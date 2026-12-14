@@ -1,0 +1,943 @@
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+
+/* =====================================================================
+   OUTPLAY server
+   - tiny in-memory KV used by the rooms (host browser = game engine)
+   - per-room access control: host token, per-seat tokens (no impersonation,
+     joiners cannot read other players' cards or write the table state)
+   - rejoin flow (coach approval for a seat taken from a new device)
+   - optional coach licensing: set env COACH_CODES="CODE1:Coach Name,CODE2:Other"
+     When set, only holders of a code can open the app / create rooms. Players
+     join with a room code (cookie issued after the room is verified).
+   ===================================================================== */
+
+const PORT = process.env.PORT || 8080;
+const SECRET = process.env.SECRET || crypto.randomBytes(32).toString("hex");
+const COACHES = new Map(); // code -> name
+String(process.env.COACH_CODES || "").split(",").map((s) => s.trim()).filter(Boolean).forEach((x) => {
+  const i = x.indexOf(":");
+  const code = (i < 0 ? x : x.slice(0, i)).trim().toUpperCase();
+  COACHES.set(code, i < 0 ? code : x.slice(i + 1).trim());
+});
+const LICENSED = COACHES.size > 0 || !!process.env.ADMIN_PASSWORD;
+const MAX_ROOMS_PER_COACH = +process.env.MAX_ROOMS_PER_COACH || 5;
+
+/* ---------- coach accounts (username + password, created only by the admin) ----------
+   Storage: Upstash Redis (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN) so accounts survive
+   restarts on free hosting; falls back to a local JSON file (DATA_FILE) otherwise.
+   Admin: set ADMIN_PASSWORD; open /admin. */
+const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || "").trim().replace(/^["']+|["']+$/g, "");
+const cleanEnv = (v) => String(v || "").trim().replace(/^["']+|["']+$/g, "").trim();
+const UP_URL = cleanEnv(process.env.UPSTASH_REDIS_REST_URL).replace(/\/$/, ""), UP_TOK = cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN);
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "accounts.json");
+const ACCOUNTS_ON = !!ADMIN_PASSWORD;
+let ACCTS = {}; // username -> { user, name, salt, hash, expires(ms, 0 = none), maxRooms, disabled, created }
+async function dbLoad() {
+  try {
+    if (UP_URL) {
+      const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["GET", "outplay_accounts"]) });
+      const d = await r.json(); ACCTS = d && d.result ? JSON.parse(d.result) : {};
+    } else if (fs.existsSync(DATA_FILE)) ACCTS = JSON.parse(fs.readFileSync(DATA_FILE, "utf8") || "{}");
+  } catch (e) { console.error("accounts load failed:", e.message); }
+}
+async function dbSave() {
+  const v = JSON.stringify(ACCTS);
+  if (UP_URL) {
+    const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["SET", "outplay_accounts", v]) });
+    const d = await r.json(); if (!d || d.error) throw new Error((d && d.error) || "db write failed");
+  } else fs.writeFileSync(DATA_FILE, v);
+}
+const READY = ACCOUNTS_ON ? Promise.all([dbLoad(), playersLoad()]).then(async () => { let ch = false; for (const a of Object.values(ACCTS)) if (ensureRoomCode(a)) ch = true; if (ch) { try { await dbSave(); } catch {} } }) : Promise.resolve();
+function hashPw(pw, salt) { return crypto.scryptSync(String(pw), salt, 32).toString("base64url"); }
+function normUser(u) { return String(u || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 32); }
+function acctActive(a) { return !!a && !a.disabled && (!a.expires || a.expires > Date.now()); }
+function acctStatus(a) { return a.disabled ? "נעצר" : (a.expires && a.expires <= Date.now() ? "פג תוקף" : "פעיל"); }
+
+/* ---------- students (username/password or Google) ---------- */
+const playersFile = () => path.join(path.dirname(DATA_FILE), "players.json");
+let PLAYERS = {}; // user -> { user, name, salt, hash, google, avV, created, last, disabled, stats:{base,sessions} }
+let playersTimer = null;
+async function playersLoad() {
+  try {
+    if (UP_URL) { const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["GET", "outplay_players"]) }); const d = await r.json(); PLAYERS = d && d.result ? JSON.parse(d.result) : {}; }
+    else if (fs.existsSync(playersFile())) PLAYERS = JSON.parse(fs.readFileSync(playersFile(), "utf8") || "{}");
+  } catch (e) { console.error("players load failed:", e.message); }
+}
+function playersSaveSoon() {
+  if (playersTimer) return;
+  playersTimer = setTimeout(async () => {
+    playersTimer = null; const v = JSON.stringify(PLAYERS);
+    try { if (UP_URL) await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["SET", "outplay_players", v]) }); else fs.writeFileSync(playersFile(), v); }
+    catch (e) { console.error("players save failed:", e.message); }
+  }, 1500);
+}
+async function playersSaveNow() { if (playersTimer) { clearTimeout(playersTimer); playersTimer = null; } const v = JSON.stringify(PLAYERS); if (UP_URL) { const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["SET", "outplay_players", v]) }); const d = await r.json(); if (!d || d.error) throw new Error((d && d.error) || "db write failed"); } else fs.writeFileSync(playersFile(), v); }
+const SUMMARY_WEBHOOK_URL = String(process.env.SUMMARY_WEBHOOK_URL || "").trim();
+const SUMMARY_WEBHOOK_SECRET = String(process.env.SUMMARY_WEBHOOK_SECRET || "").trim();
+const EXPORT_TOKEN = String(process.env.EXPORT_TOKEN || "").trim();
+async function postWebhook(payload) {
+  if (!SUMMARY_WEBHOOK_URL) return false;
+  const body = JSON.stringify(payload), sig = crypto.createHmac("sha256", SUMMARY_WEBHOOK_SECRET || "none").update(body).digest("hex");
+  for (let i = 0; i < 4; i++) {
+    try {
+      const r = await fetch(SUMMARY_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json", "X-Outplay-Signature": "sha256=" + sig, "X-Outplay-Event": payload.event }, body, signal: AbortSignal.timeout(8000) });
+      if (r.ok) return true;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+  }
+  return false;
+}
+const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || "").trim();
+const ROOM_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function genRoomCode() { let c = ""; for (let i = 0; i < 5; i++) c += ROOM_ALPHA[crypto.randomInt(ROOM_ALPHA.length)]; return c; }
+function usedRoomCode(c) { return rooms.has(c) || Object.values(ACCTS).some((a) => a.roomCode === c); }
+function ensureRoomCode(a) { if (!a.roomCode) { let c; do c = genRoomCode(); while (usedRoomCode(c)); a.roomCode = c; return true; } return false; }
+const normCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+
+
+function statsPersonal(pl, excludeSid) {
+  const out = {}; const st = pl.stats || {};
+  statAdd(out, st.base || {});
+  for (const [sid, sv] of Object.entries(st.sessions || {})) if (sid !== excludeSid) statAdd(out, sv.stats || {});
+  return out;
+}
+/* ---------- cumulative player stats (per coach account, by player name) ---------- */
+const STATS = new Map(); // owner -> { base:{}, sessions:{sid:{stats,ts}} }
+const STATS_FILE = (o) => path.join(path.dirname(DATA_FILE), "stats_" + o.replace(/[^a-z0-9_-]/gi, "_") + ".json");
+async function statsLoad(owner) {
+  if (STATS.has(owner)) return STATS.get(owner);
+  let d = null;
+  try {
+    if (UP_URL) { const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["GET", "outplay_stats:" + owner]) }); const j = await r.json(); if (j && j.result) d = JSON.parse(j.result); }
+    else if (fs.existsSync(STATS_FILE(owner))) d = JSON.parse(fs.readFileSync(STATS_FILE(owner), "utf8"));
+  } catch (e) { console.error("stats load failed:", e.message); }
+  if (!d || typeof d !== "object") d = { base: {}, sessions: {} };
+  d.base = d.base || {}; d.sessions = d.sessions || {};
+  STATS.set(owner, d); return d;
+}
+const statsTimers = new Map();
+function statsSaveSoon(owner) {
+  if (statsTimers.has(owner)) return;
+  statsTimers.set(owner, setTimeout(async () => {
+    statsTimers.delete(owner);
+    const v = JSON.stringify(STATS.get(owner));
+    try {
+      if (UP_URL) await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["SET", "outplay_stats:" + owner, v]) });
+      else fs.writeFileSync(STATS_FILE(owner), v);
+    } catch (e) { console.error("stats save failed:", e.message); }
+  }, 3000));
+}
+function statAdd(into, st) { for (const k of Object.keys(st || {})) { if (typeof st[k] === "number") into[k] = (into[k] || 0) + st[k]; } }
+function statsMerge(d, excludeSid) {
+  const out = {};
+  const put = (m) => { for (const [nm, st] of Object.entries(m || {})) { const key = String(nm).trim().toLowerCase(); if (!key) continue; out[key] = out[key] || {}; statAdd(out[key], st); } };
+  put(d.base);
+  for (const [sid, s] of Object.entries(d.sessions)) if (sid !== excludeSid) put(s.stats);
+  return out;
+}
+function statsFold(d) {
+  const ids = Object.keys(d.sessions).sort((a, b) => d.sessions[a].ts - d.sessions[b].ts);
+  while (ids.length > 25) {
+    const id = ids.shift(), m = d.sessions[id].stats || {};
+    for (const [nm, st] of Object.entries(m)) { const key = String(nm).trim().toLowerCase(); if (!key) continue; d.base[key] = d.base[key] || {}; statAdd(d.base[key], st); }
+    delete d.sessions[id];
+  }
+}
+
+
+/* ---------- practice archive (per coach account): sessions + hand histories, kept across days ---------- */
+const ARCH_DIR = path.join(path.dirname(DATA_FILE), "archive");
+const safeKey = (k) => String(k).replace(/[^a-zA-Z0-9_:.-]/g, "_");
+async function rGet(key) {
+  try {
+    if (UP_URL) { const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["GET", key]) }); const j = await r.json(); return j && j.result ? j.result : null; }
+    const f = path.join(ARCH_DIR, safeKey(key) + ".json"); return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
+  } catch (e) { console.error("archive get failed:", e.message); return null; }
+}
+async function rSet(key, val) {
+  if (UP_URL) { const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["SET", key, val]) }); const j = await r.json(); if (!j || j.error) throw new Error((j && j.error) || "write failed"); return; }
+  fs.mkdirSync(ARCH_DIR, { recursive: true }); fs.writeFileSync(path.join(ARCH_DIR, safeKey(key) + ".json"), val);
+}
+async function rDel(key) {
+  try { if (UP_URL) await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["DEL", key]) }); else { const f = path.join(ARCH_DIR, safeKey(key) + ".json"); if (fs.existsSync(f)) fs.unlinkSync(f); } } catch (e) {}
+}
+const archQueue = new Map(); // serialize writes per owner
+function archLock(owner, fn) { const prev = archQueue.get(owner) || Promise.resolve(); const next = prev.then(fn, fn); archQueue.set(owner, next.catch(() => {})); return next; }
+async function archIndex(owner) { try { const v = await rGet("outplay_arch_idx:" + owner); const a = v ? JSON.parse(v) : []; return Array.isArray(a) ? a : []; } catch { return []; } }
+
+const store = new Map();
+const createdAt = new Map();
+const rooms = new Map(); // code -> { hostToken, coach, seatTokens:[], reqs:{}, created }
+
+setInterval(() => {
+  const cutoff = Date.now() - 26 * 60 * 60 * 1000;
+  for (const [k, t] of createdAt) if (t < cutoff) { store.delete(k); createdAt.delete(k); }
+  for (const [c, r] of rooms) { const idle = Date.now() - (r.touched || r.created); let ended = false; try { ended = !!JSON.parse(store.get(`room_${c}_meta`) || "{}").ended; } catch {} if (idle > 24 * 3600 * 1000 || (ended && idle > 2 * 3600 * 1000)) rooms.delete(c); }
+}, 30 * 60 * 1000);
+
+const INDEX_HTML = fs.readFileSync(path.join(__dirname, "index.html"));
+
+/* ---------- helpers ---------- */
+function sendJSON(res, status, obj, extra) {
+  res.writeHead(status, Object.assign({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  }, extra || {}));
+  res.end(JSON.stringify(obj));
+}
+function readBody(req, max) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on("data", (c) => { size += c.length; if (size > (max || 3_000_000)) { req.destroy(); reject(new Error("body too large")); return; } chunks.push(c); });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+async function jsonBody(req, res, max) {
+  let body;
+  try { body = JSON.parse(await readBody(req, max)); } catch { sendJSON(res, 400, { ok: false, error: "bad json" }); return null; }
+  return body || {};
+}
+const tokEq = (a, b) => typeof a === "string" && typeof b === "string" && a.length === b.length && a.length > 0 && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const newToken = () => crypto.randomBytes(18).toString("base64url");
+const clientIp = (req) => String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+
+// naive rate limit for guesses: max N per window per ip+bucket
+
+/* long-poll support: per-key version counter + waiters */
+const kvVer = new Map(), kvWait = new Map();
+function kvBump(key) { kvVer.set(key, (kvVer.get(key) || 0) + 1); const w = kvWait.get(key); if (w) { kvWait.delete(key); for (const f of w) f(); } }
+function kvWaitFor(key, ms) {
+  return new Promise((resolve) => {
+    let t; const f = () => { clearTimeout(t); const w = kvWait.get(key); if (w) w.delete(f); resolve(); };
+    t = setTimeout(f, ms);
+    let w = kvWait.get(key); if (!w) kvWait.set(key, (w = new Set())); w.add(f);
+  });
+}
+const hits = new Map();
+function limited(req, bucket, max, windowMs) {
+  const k = bucket + "|" + clientIp(req), now = Date.now();
+  const arr = (hits.get(k) || []).filter((t) => now - t < windowMs);
+  arr.push(now); hits.set(k, arr);
+  return arr.length > max;
+}
+setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some((t) => now - t < 120000)) hits.delete(k); }, 60000);
+
+/* ---------- signed access cookie (only used when licensing is on) ---------- */
+function sign(payload) { return payload + "." + crypto.createHmac("sha256", SECRET).update(payload).digest("base64url"); }
+function verify(tok) {
+  if (!tok || typeof tok !== "string") return null;
+  const i = tok.lastIndexOf("."); if (i < 0) return null;
+  const p = tok.slice(0, i); if (!tokEq(sign(p), tok)) return null;
+  const [kind, val, exp] = p.split("|"); if (+exp < Date.now()) return null;
+  return { kind, val };
+}
+function cookieOf(req, name) {
+  const m = String(req.headers.cookie || "").split(/;\s*/).map((c) => c.split("=")).find((c) => c[0] === name);
+  return m ? decodeURIComponent(m.slice(1).join("=")) : null;
+}
+function setAccess(kind, val, days) {
+  const tok = sign(`${kind}|${val}|${Date.now() + days * 86400000}`);
+  return { "Set-Cookie": `op_access=${encodeURIComponent(tok)}; Path=/; Max-Age=${days * 86400}; HttpOnly; SameSite=Lax${process.env.NODE_ENV === "production" || process.env.RENDER ? "; Secure" : ""}` };
+}
+function hasAccess(req) {
+  if (!LICENSED) return true;
+  const c = verify(cookieOf(req, "op_access"));
+  if (!c) return false;
+  if (c.kind === "coach" && c.val.startsWith("u:")) return acctActive(ACCTS[c.val.slice(2)]);
+  if (c.kind === "pl") { const a = PLAYERS[c.val]; return !!a && !a.disabled; }
+  return true;
+}
+// who is calling: a coach account (c:user), a student account (p:user) or nobody
+function identOf(req) {
+  const c = verify(cookieOf(req, "op_access")); if (!c) return null;
+  if (c.kind === "coach" && c.val.startsWith("u:")) { const a = ACCTS[c.val.slice(2)]; return acctActive(a) ? { uid: "c:" + a.user, name: a.name, user: a.user, kind: "coach", rec: a } : null; }
+  if (c.kind === "pl") { const a = PLAYERS[c.val]; return a && !a.disabled ? { uid: "p:" + a.user, name: a.name, user: a.user, kind: "player", rec: a } : null; }
+  return null;
+}
+const avatarId = (id) => (id && id.rec && id.rec.avV ? id.uid + "." + id.rec.avV : null);
+const isAdmin = (req) => { const c = verify(cookieOf(req, "op_admin")); return !!(c && c.kind === "admin" && ACCOUNTS_ON); };
+const adminCookie = () => ({ "Set-Cookie": `op_admin=${encodeURIComponent(sign(`admin|1|${Date.now() + 8 * 3600000}`))}; Path=/; Max-Age=${8 * 3600}; HttpOnly; SameSite=Strict${process.env.NODE_ENV === "production" || process.env.RENDER ? "; Secure" : ""}` });
+const coachName = (c) => c.startsWith("u:") ? ((ACCTS[c.slice(2)] || {}).name || c.slice(2)) : COACHES.get(c);
+const coachMaxRooms = (c) => { if (!c.startsWith("u:")) return MAX_ROOMS_PER_COACH; const a = ACCTS[c.slice(2)] || {}; return a.maxRooms === 0 ? Infinity : (a.maxRooms || MAX_ROOMS_PER_COACH); };
+function coachFromReq(req) {
+  const c = verify(cookieOf(req, "op_access"));
+  if (c && c.kind === "coach" && COACHES.has(c.val)) return c.val;
+  if (c && c.kind === "coach" && c.val.startsWith("u:") && acctActive(ACCTS[c.val.slice(2)])) return c.val;
+  const hdr = String(req.headers["x-coach-code"] || "").trim().toUpperCase();
+  return COACHES.has(hdr) ? hdr : null;
+}
+
+/* ---------- per-room authorization ---------- */
+function who(req, room) {
+  if (!room) return { role: null };
+  if (tokEq(String(req.headers["x-host-token"] || ""), room.hostToken)) return { role: "host" };
+  const seat = parseInt(req.headers["x-seat"], 10);
+  if (Number.isInteger(seat) && seat >= 0 && tokEq(String(req.headers["x-seat-token"] || ""), room.seatTokens[seat])) return { role: "seat", seat };
+  return { role: null };
+}
+// returns null if allowed, otherwise [status, error]
+function keyPolicy(method, key, req, itemSeat) {
+  const m = /^room_([A-Z0-9]{4,8})_(.+)$/.exec(key);
+  if (!m) return null; // non-room keys (diagnostics) stay open
+  const room = rooms.get(m[1]), suf = m[2], me = who(req, room);
+  if (suf === "meta") {
+    if (method === "GET") return null;
+    if (!room) return null; // creation is handled in the set handler
+    return me.role === "host" ? null : [403, "host only"];
+  }
+  if (!room) return [404, "room not found"];
+  if (suf === "queue") {
+    if (method === "APPEND") return (me.role === "host" || (me.role === "seat" && me.seat === itemSeat)) ? null : [403, "bad seat token"];
+    return me.role === "host" ? null : [403, "host only"];
+  }
+  const sm = /^(state|hist)_s(\d+)$/.exec(suf);
+  if (sm && method === "GET") return (me.role === "host" || (me.role === "seat" && me.seat === +sm[2])) ? null : [403, "not your seat"];
+  return me.role === "host" ? null : [403, "host only"];
+}
+
+/* ---------- HTTP ---------- */
+const BASE_CSS = `*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 520px at 50% -10%,#0f1a14,#060807 70%);color:#F3F6F4;font-family:Heebo,system-ui,Arial,sans-serif}
+input,select{width:100%;padding:12px 13px;border-radius:10px;border:1px solid #222C28;background:#0B0F0D;color:#F3F6F4;font-size:16px;font-family:inherit}input:focus,select:focus{outline:2px solid #22D160;outline-offset:1px}
+button{font-family:inherit;cursor:pointer}.go{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:#22D160;color:#03140A;font-weight:800;font-size:16px}.go:hover{background:#3EDC7A}
+.ghost{width:100%;margin-top:10px;padding:12px;border-radius:12px;border:1px solid #2D3A35;background:#101513;color:#F3F6F4;font-weight:600;font-size:15px}.ghost:hover{border-color:#22D160}
+label{display:block;font-size:13px;color:#A3AFA9;margin:11px 0 5px}.e{color:#ff8a78;min-height:22px;font-size:14px;margin-top:10px;text-align:center}.ok{color:#22D160}`;
+const LOGO_SVG = `<svg class="lg" viewBox="0 0 370 100" xmlns="http://www.w3.org/2000/svg" style="direction:ltr"><g><circle cx="50" cy="50" r="48" fill="#17B84C"/><circle cx="50" cy="50" r="41" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-dasharray="16.1 16.1" transform="rotate(-11 50 50)"/><circle cx="50" cy="50" r="41" fill="none" stroke="#0A0D0C" stroke-width="14" stroke-dasharray="3 29.2" stroke-dashoffset="-6.5" transform="rotate(-11 50 50)" opacity=".85"/><circle cx="50" cy="50" r="31" fill="#0A0D0C" stroke="#FFFFFF" stroke-width="3"/><path fill="#FFFFFF" d="M50 30C50 30 34 44 34 54c0 6 4.5 10 9.5 10 2.5 0 4.5-1 5.5-2.5-.4 4-2.5 7.5-6 9.5h14c-3.5-2-5.6-5.5-6-9.5 1 1.5 3 2.5 5.5 2.5C61.5 64 66 60 66 54 66 44 50 30 50 30Z"/></g><text direction="ltr" x="104" y="68" font-family="Montserrat,Heebo,sans-serif" font-weight="900" font-style="italic" font-size="62" letter-spacing="-1.2" fill="#F3F6F4">UT<tspan fill="#22D160">PLAY</tspan></text><text direction="ltr" x="108" y="94" font-family="Montserrat,Heebo,sans-serif" font-weight="700" font-size="14" letter-spacing="6" fill="#A3AFA9">POKER LAB</text></svg>`;
+const GATE = (msg) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OUTPLAY Poker Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@1,700;1,900&display=swap" rel="stylesheet">
+<style>${BASE_CSS}body{display:flex;align-items:center;justify-content:center;padding:18px}.b{width:min(430px,100%);background:#101513;border:1px solid #222C28;border-radius:22px;padding:26px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.lgw{text-align:center;margin-bottom:6px}.lg{width:250px;max-width:80%;height:auto}p.s{color:#A3AFA9;font-size:14px;line-height:1.5;text-align:center;margin:0 0 16px}
+.tabs{display:flex;gap:5px;background:#0B0F0D;border-radius:12px;padding:4px;margin-bottom:14px;border:1px solid #222C28}.tabs button{flex:1;background:none;border:0;color:#A3AFA9;padding:9px 4px;border-radius:9px;font-weight:700;font-size:14px}.tabs button.on{background:#22D160;color:#03140A}
+.pane{display:none}.pane.on{display:block}.code{text-align:center;letter-spacing:.22em;text-transform:uppercase;font-size:22px}.sub{display:flex;gap:6px;margin-bottom:6px}.sub button{flex:1;background:none;border:0;border-bottom:2px solid #222C28;color:#A3AFA9;padding:8px;font-weight:700}.sub button.on{color:#22D160;border-color:#22D160}
+.or{display:flex;align-items:center;gap:10px;color:#6F7C76;font-size:12px;margin:14px 0 4px}.or:before,.or:after{content:"";flex:1;height:1px;background:#222C28}#gbtn{display:flex;justify-content:center;margin-top:10px}
+.wait{background:#0B0F0D;border:1px dashed #2D3A35;border-radius:14px;padding:16px;text-align:center;color:#A3AFA9;margin-top:12px;display:none}.wait b{color:#22D160}.spin{display:inline-block;width:14px;height:14px;border:2px solid #2D3A35;border-top-color:#22D160;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-inline-end:6px}@keyframes sp{to{transform:rotate(360deg)}}</style></head><body><div class="b">
+<div class="lgw">${LOGO_SVG}</div><p class="s" id="sub">מעבדת אימון פוקר</p>
+<div class="tabs"><button id="t1" class="on" onclick="tab(1)">תלמידים</button><button id="t3" onclick="tab(3)">קוד חדר</button><button id="t2" onclick="tab(2)">מאמנים</button></div>
+<div class="pane on" id="p1"><div class="sub"><button id="s1" class="on" onclick="sub(1)">כניסה</button><button id="s2" onclick="sub(2)">הרשמה</button></div>
+<div id="regname" style="display:none"><label for="rn">שם להצגה בשולחן</label><input id="rn" maxlength="30" autocomplete="nickname"></div>
+<label for="su">שם משתמש</label><input id="su" autocomplete="username" dir="ltr" autocapitalize="none"><label for="sp">סיסמה</label><input id="sp" type="password" autocomplete="current-password" dir="ltr">
+<button class="go" id="sgo" onclick="pgo()">כניסה</button><div id="gwrap" style="display:none"><div class="or">או</div><div id="gbtn"></div></div>
+<button class="ghost" id="guest" onclick="tab(3)" style="display:none">המשך כאורח עם קוד חדר (ללא שמירת נתונים)</button></div>
+<div class="pane" id="p3"><label for="c">קוד חדר</label><input id="c" class="code" placeholder="ABCDE" autocomplete="off" maxlength="8"><button class="go" onclick="go()">הצטרפות</button></div>
+<div class="pane" id="p2"><label for="u">שם משתמש</label><input id="u" autocomplete="username" dir="ltr"><label for="pw">סיסמה</label><input id="pw" type="password" autocomplete="current-password" dir="ltr"><button class="go" onclick="login()">כניסת מאמן</button></div>
+<div class="wait" id="wait"><span class="spin"></span><span id="waitt"></span></div>
+<div class="e" id="e">${msg || ""}</div></div>
+<script>
+const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search).get('join');let mode=1,waitT=null;
+function tab(n){[1,2,3].forEach(i=>{$('t'+i).classList.toggle('on',i===n);$('p'+i).classList.toggle('on',i===n)});$('e').textContent='';const f={1:'su',2:'u',3:'c'}[n];try{$(f).focus()}catch(e){}}
+function sub(n){mode=n;$('s1').classList.toggle('on',n===1);$('s2').classList.toggle('on',n===2);$('regname').style.display=n===2?'block':'none';$('sgo').textContent=n===1?'כניסה':'פתיחת חשבון';$('sp').autocomplete=n===1?'current-password':'new-password'}
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json().catch(()=>({}))}
+const after=()=>{location.href=Q?('/?join='+encodeURIComponent(Q)):'/'};
+async function pgo(){const user=$('su').value.trim(),password=$('sp').value;if(!user||!password){$('e').textContent='נא למלא שם משתמש וסיסמה';return}
+ const d=mode===1?await post('/api/player/login',{user,password}):await post('/api/player/register',{user,password,name:$('rn').value.trim()});
+ if(d.ok)after();else $('e').textContent=d.error||'הכניסה נכשלה'}
+async function login(){const user=$('u').value.trim(),password=$('pw').value;if(!user||!password){$('e').textContent='נא למלא שם משתמש וסיסמה';return}
+ const d=await post('/api/login',{user,password});if(d.ok)location.href=Q?('/?join='+encodeURIComponent(Q)):'/';else $('e').textContent=d.error||'הכניסה נכשלה'}
+async function go(){const code=$('c').value.trim();if(!code)return;const d=await post('/api/access',{code});
+ if(d.ok)location.href='/?join='+d.room;else if(d.waiting)waitFor(code,d.coach);else $('e').textContent=d.error||'קוד לא תקין'}
+function waitFor(code,coach){clearInterval(waitT);$('wait').style.display='block';$('waitt').innerHTML='המאמן <b>'+(coach||'')+'</b> עדיין לא פתח את החדר.<br>אפשר להשאיר את העמוד פתוח, תיכנסו אוטומטית כשהחדר ייפתח.';
+ waitT=setInterval(async()=>{const d=await post('/api/access',{code});if(d.ok){clearInterval(waitT);location.href='/?join='+d.room}},4000)}
+$('c').addEventListener('keydown',e=>{if(e.key==='Enter')go()});$('sp').addEventListener('keydown',e=>{if(e.key==='Enter')pgo()});$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('u').addEventListener('keydown',e=>{if(e.key==='Enter')$('pw').focus()});
+fetch('/api/config').then(r=>r.json()).then(c=>{if(c&&c.google){$('gwrap').style.display='block';const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>{google.accounts.id.initialize({client_id:c.google,callback:async r=>{const d=await post('/api/player/google',{credential:r.credential});if(d.ok)after();else $('e').textContent=d.error||'כניסה עם Google נכשלה'}});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})};document.head.appendChild(s)}}).catch(()=>{});
+if(Q){$('sub').innerHTML='הוזמנתם לחדר <b style="color:#22D160;letter-spacing:.15em">'+Q.replace(/[^A-Za-z0-9]/g,'').toUpperCase()+'</b>';$('guest').style.display='block';$('guest').onclick=()=>{tab(3);$('c').value=Q;go()};fetch('/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:Q})}).then(r=>r.json()).then(d=>{if(d.waiting){waitFor(Q,d.coach)}}).catch(()=>{})}
+</script></body></html>`;
+
+const ADMIN_PAGE = (on) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OUTPLAY · ניהול</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@1,700;1,900&display=swap" rel="stylesheet">
+<style>${BASE_CSS}body{padding:22px 14px}.w{max-width:1120px;margin:0 auto}.top{display:flex;align-items:center;gap:14px;margin-bottom:6px}.lg{height:44px;width:auto}
+.card{background:#101513;border:1px solid #222C28;border-radius:16px;padding:16px;margin-top:12px;overflow-x:auto}h2{font-size:17px;margin:0 0 10px}
+.tabs{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}.tabs button{background:#101513;border:1px solid #222C28;color:#A3AFA9;padding:9px 16px;border-radius:10px;font-weight:700}.tabs button.on{background:#22D160;color:#03140A;border-color:#22D160}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#A3AFA9;min-width:120px;flex:1}.f input,.f select{padding:9px 11px;font-size:14px}
+table{width:100%;border-collapse:collapse;min-width:760px}th{font-size:12px;color:#A3AFA9;text-align:start;padding:8px 6px;font-weight:600}td{padding:9px 6px;border-top:1px solid #222C28;vertical-align:middle;font-size:14px}
+.b{padding:6px 10px;border-radius:8px;border:1px solid #2D3A35;background:#151C19;color:#F3F6F4;font-weight:600;font-size:12.5px;margin:2px}.b:hover{border-color:#22D160}.b.r{border-color:#6a2f2a;color:#ffb3a6}.b.g{background:#22D160;color:#03140A;border-color:#22D160}
+.st{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}.st.a{background:#0f3a21;color:#4be584}.st.x{background:#40201c;color:#ff9a88}.note{color:#A3AFA9;font-size:13px;margin-top:6px}.warn{background:#2a2410;border:1px solid #6b5420;color:#f3d27a;padding:10px 14px;border-radius:12px;margin-top:12px;font-size:14px}
+.code{font-family:Montserrat,monospace;font-weight:900;letter-spacing:.12em;color:#22D160;cursor:pointer}.perm{display:inline-flex;gap:3px;align-items:center;font-size:12px;margin:0 4px;color:#A3AFA9}.perm input{width:auto}
+#login{margin:12vh auto 0!important}
+.top{padding:6px 2px 16px;border-bottom:1px solid #222C28;margin-bottom:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}.stat{background:#101513;border:1px solid #222C28;border-radius:14px;padding:14px 16px}.stat b{display:block;font-size:28px;font-weight:900;color:#22D160;line-height:1.1}.stat span{font-size:12.5px;color:#A3AFA9}
+.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;margin-top:12px}
+.cc{background:#101513;border:1px solid #222C28;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}.cc.off{opacity:.62}
+.cc .h{display:flex;align-items:center;gap:10px}.cc .av{width:42px;height:42px;border-radius:50%;background:#22D160;color:#03140A;display:grid;place-items:center;font-weight:900;font-size:18px;flex:none}
+.cc .nm{font-weight:800;font-size:16px;line-height:1.2}.cc .un{font-size:12.5px;color:#A3AFA9;direction:ltr;text-align:right}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kv div{background:#0B0F0D;border:1px solid #1b2420;border-radius:10px;padding:8px 10px;font-size:12px;color:#6F7C76}.kv div b{display:block;font-size:14px;color:#F3F6F4;margin-top:2px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;border:1px solid #2D3A35;background:#0B0F0D;color:#A3AFA9;font-size:12.5px;cursor:pointer;user-select:none;margin:0}.pill input{display:none}.pill.on{background:#0f3a21;border-color:#22D160;color:#4be584}
+.act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.act details{position:relative}.act summary{list-style:none;cursor:pointer}.act summary::-webkit-details-marker{display:none}
+.menu{position:absolute;inset-inline-end:0;top:calc(100% + 4px);z-index:20;min-width:170px;background:#151C19;border:1px solid #2D3A35;border-radius:12px;padding:6px;box-shadow:0 12px 30px #000a}.menu button{display:block;width:100%;text-align:start;background:none;border:0;color:#F3F6F4;padding:8px 10px;border-radius:8px;font-size:13.5px}.menu button:hover{background:#1f2a25}.menu button.r{color:#ff9a88}
+table{min-width:640px}tbody tr:hover{background:#131a17}
+.pane{display:none}.pane.on{display:block}.sm{font-size:12px;color:#6F7C76}.ex{background:#0B0F0D;border:1px solid #222C28;border-radius:10px;padding:8px 10px;font-size:13px;direction:ltr;text-align:left;word-break:break-all;margin-top:6px}
+</style></head><body><div class="w"><div class="top">${LOGO_SVG}<div><div style="font-weight:800;font-size:20px">מרכז ניהול</div><div class="note" style="margin:0">רק אתה רואה את העמוד הזה</div></div></div>
+<div id="login" class="card" style="max-width:380px"><label>סיסמת מנהל</label><input id="ap" type="password" dir="ltr"><button class="go" onclick="alogin()">כניסה</button><div class="e" id="le">${on ? "" : "ADMIN_PASSWORD לא הוגדר בשרת. הגדירו אותו בהגדרות Render ופרסו מחדש."}</div></div>
+<div id="main" style="display:none"><div id="warn"></div>
+<div class="stats"><div class="stat"><b id="s1">-</b><span>מאמנים</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div><div class="stat"><b id="s3">-</b><span>חדרים פעילים</span></div></div>
+<div class="tabs"><button id="tb1" class="on" onclick="tab(1)">מאמנים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button></div>
+<div class="pane on" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
+<div class="note">המאמן מקבל שם משתמש וסיסמה ראשונית, ויכול להחליף סיסמה בעצמו. לכל מאמן נוצר אוטומטית קוד חדר קבוע וקישור קבוע.</div></div>
+<div class="cg" id="rows"></div><div class="e" id="te"></div></div>
+<div class="pane" id="pn2"><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
+<div class="pane" id="pn3"><div class="card"><h2>חדרים פעילים</h2><table><thead><tr><th>קוד</th><th>מאמן</th><th>שחקנים</th><th>מצב</th><th>גיל / ללא פעילות</th><th></th></tr></thead><tbody id="rrow"></tbody></table><div class="e" id="re"></div></div></div>
+<script>
+const $=id=>document.getElementById(id);let ORIGIN=location.origin;
+async function api(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});return r.json().catch(()=>({ok:false,error:'שגיאת רשת'}))}
+async function aget(u){const r=await fetch(u);return r.json().catch(()=>({ok:false,error:'שגיאת רשת'}))}
+async function alogin(){const d=await api('/api/admin/login',{password:$('ap').value});if(d.ok){$('login').style.display='none';$('main').style.display='block';loadAll()}else $('le').textContent=d.error||'שגיאה'}
+$('ap').addEventListener('keydown',e=>{if(e.key==='Enter')alogin()});
+function tab(n){[1,2,3].forEach(i=>{$('tb'+i).classList.toggle('on',i===n);$('pn'+i).classList.toggle('on',i===n)});loadAll()}
+const fd=t=>t?new Date(t).toLocaleDateString('he-IL'):'-';const fdt=t=>t?new Date(t).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'-';
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const A=u=>esc(u).replace(/'/g,'');
+function loadAll(){loadCoaches();loadPlayers();loadRooms()}
+async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('te').textContent=d.error;return}
+ $('warn').innerHTML=d.persistent?'':'<div class="warn">אין חיבור ל-Upstash: החשבונות נשמרים בקובץ על השרת ועלולים להימחק כשהשרת מתחדש. הגדירו UPSTASH_REDIS_REST_URL ו-UPSTASH_REDIS_REST_TOKEN.</div>';
+ $('s1').textContent=d.list.length;
+ $('rows').innerHTML=d.list.map(a=>{const link=ORIGIN+'/?join='+a.roomCode,P=a.perms||{},U=A(a.user);
+ const pc=(k,l)=>'<label class="pill '+(P[k]===false?'':'on')+'"><input type="checkbox" '+(P[k]===false?'':'checked')+' onchange="this.parentNode.classList.toggle(\\'on\\',this.checked);perm(\\''+U+'\\',\\''+k+'\\',this.checked)">'+l+'</label>';
+ return '<div class="cc'+(a.disabled?' off':'')+'"><div class="h"><div class="av">'+esc((a.name||'?').charAt(0).toUpperCase())+'</div><div style="flex:1"><div class="nm">'+esc(a.name)+'</div><div class="un">'+esc(a.user)+'</div></div><span class="st '+(a.status==='פעיל'?'a':'x')+'">'+a.status+'</span></div>'
+ +'<div class="kv"><div>תוקף מנוי<b>'+(a.expires?fd(a.expires):'ללא הגבלה')+'</b></div><div>חדרים פעילים<b>'+a.rooms+' / '+(a.maxRooms?a.maxRooms:'∞')+'</b></div></div>'
+ +'<div class="kv"><div style="grid-column:1/3">קוד קבוע - לחיצה מעתיקה קישור לתלמידים<b><span class="code" onclick="cp(\\''+A(link)+'\\')">'+esc(a.roomCode)+'</span></b></div></div>'
+ +'<div class="chips">'+pc('host','אירוח')+pc('library','ספרייה')+pc('spotlab','Spot Lab')+pc('review','סקירה')+pc('export','ייצוא')+'</div>'
+ +'<div class="act"><button class="b g" onclick="ext(\\''+U+'\\',30)">+30 יום</button><button class="b" onclick="tog(\\''+U+'\\')">'+(a.disabled?'הפעל':'עצור')+'</button><details><summary class="b">עוד ▾</summary><div class="menu"><button onclick="setexp(\\''+U+'\\')">קביעת תאריך סיום</button><button onclick="pw(\\''+U+'\\')">סיסמה חדשה</button><button onclick="rooms(\\''+U+'\\','+a.maxRooms+')">מגבלת חדרים</button><button onclick="rc(\\''+U+'\\',\\''+A(a.roomCode)+'\\')">שינוי קוד קבוע</button><button onclick="rn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button class="r" onclick="del(\\''+U+'\\')">מחיקה</button></div></details></div></div>'}).join('')||'<div class="sm">עדיין אין מאמנים</div>'}
+async function loadPlayers(){const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
+ $('prow').innerHTML=d.list.map(a=>'<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b" onclick="ptog(\\''+A(a.user)+'\\')">'+(a.disabled?'שחרר':'חסום')+'</button><button class="b" onclick="ppw(\\''+A(a.user)+'\\')">סיסמה</button><button class="b" onclick="prn(\\''+A(a.user)+'\\',\\''+A(a.name)+'\\')">שם</button><button class="b g" onclick="ppromo(\\''+A(a.user)+'\\')">הפוך למאמן</button><button class="b r" onclick="pdel(\\''+A(a.user)+'\\')">מחיקה</button></td></tr>').join('')||'<tr><td colspan="6" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
+async function loadRooms(){const d=await aget('/api/admin/rooms');if(!d.ok)return;$('s3').textContent=d.list.filter(r=>!r.ended).length;
+ $('rrow').innerHTML=d.list.map(r=>'<tr><td><span class="code">'+esc(r.code)+'</span></td><td>'+esc(r.coach)+'</td><td>'+r.players+' / '+r.n+'</td><td>'+(r.ended?'נסגר':r.started?'משחקים':'ממתין')+'</td><td>'+r.ageMin+' / '+r.idleMin+' דק׳</td><td><button class="b r" onclick="closeRoom(\\''+A(r.code)+'\\')">סגירה</button></td></tr>').join('')||'<tr><td colspan="6" class="sm">אין חדרים פעילים כרגע</td></tr>'}
+async function run(u,b,box){const d=await api(u,b);$(box||'te').textContent=d.ok?'':(d.error||'שגיאה');loadAll();return d}
+async function create(){const d=await api('/api/admin/create',{user:$('nu').value,name:$('nn').value,password:$('np').value,days:$('nd').value,maxRooms:$('nr').value});$('ce').textContent=d.ok?'':(d.error||'שגיאה');if(d.ok){$('nu').value=$('nn').value=$('np').value='';loadAll()}}
+const ext=(u,days)=>run('/api/admin/extend',{user:u,days}),tog=u=>run('/api/admin/toggle',{user:u});
+function pw(u){const p=prompt('סיסמה חדשה ל-'+u+' (לפחות 6 תווים)');if(p)run('/api/admin/password',{user:u,password:p})}
+function rooms(u,n){const p=prompt('כמה חדרים פעילים מותר? (0 = ללא הגבלה)',n);if(p!==null)run('/api/admin/rooms-limit',{user:u,maxRooms:p})}
+function rc(u,c){const p=prompt('קוד חדר קבוע (4-8 אותיות/ספרות באנגלית)',c);if(p)run('/api/admin/roomcode',{user:u,code:p})}
+function rn(u,n){const p=prompt('שם להצגה',n);if(p)run('/api/admin/rename',{user:u,name:p})}
+function setexp(u){const p=prompt('תאריך סיום מנוי (YYYY-MM-DD), ריק = ללא הגבלה','');if(p!==null)run('/api/admin/setexpiry',{user:u,date:p})}
+function perm(u,k,v){api('/api/admin/perms',{user:u,[k]:v}).then(d=>{if(!d.ok)$('te').textContent=d.error||'שגיאה'})}
+function del(u){if(confirm('למחוק את '+u+' לצמיתות?'))run('/api/admin/delete',{user:u})}
+const ptog=u=>run('/api/admin/player/toggle',{user:u},'pe');
+function ppw(u){const p=prompt('סיסמה חדשה ל-'+u+' (לפחות 6 תווים)');if(p)run('/api/admin/player/password',{user:u,password:p},'pe')}
+function prn(u,n){const p=prompt('שם להצגה',n);if(p)run('/api/admin/player/rename',{user:u,name:p},'pe')}
+function ppromo(u){if(confirm('להפוך את '+u+' למאמן (ללא הגבלת חדרים)?'))run('/api/admin/player/promote',{user:u,days:0},'pe')}
+function pdel(u){if(confirm('למחוק את התלמיד '+u+' ואת הנתונים שלו?'))run('/api/admin/player/delete',{user:u},'pe')}
+function closeRoom(c){if(confirm('לסגור את החדר '+c+'? כל השחקנים יצאו.'))run('/api/admin/closeroom',{code:c},'re')}
+function cp(t){navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>alert('הקישור הועתק:\\n'+t))}
+setInterval(()=>{if($('main').style.display==='block'&&$('pn3').classList.contains('on'))loadRooms()},8000);
+</script></div></body></html>`;
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, "http://x");
+    const p = url.pathname;
+
+    if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
+    await READY;
+
+    { const rm = /^\/r\/([A-Za-z0-9]{3,8})\/?$/.exec(p); if (rm) { res.writeHead(302, { Location: "/?join=" + rm[1].toUpperCase(), "Cache-Control": "no-store" }); res.end(); return; } }
+    /* ---- admin (you only) ---- */
+    if (p === "/admin") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY" }); res.end(ADMIN_PAGE(ACCOUNTS_ON)); return; }
+    if (p === "/api/admin/login" && req.method === "POST") {
+      if (!ACCOUNTS_ON) return sendJSON(res, 404, { ok: false, error: "ADMIN_PASSWORD לא הוגדר בשרת" });
+      if (limited(req, "adminlogin", 6, 300000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד כמה דקות" });
+      const b = await jsonBody(req, res, 2000); if (!b) return;
+      if (!tokEq(String(b.password || ""), ADMIN_PASSWORD)) return sendJSON(res, 403, { ok: false, error: "סיסמה שגויה" });
+      return sendJSON(res, 200, { ok: true }, adminCookie());
+    }
+    if (p.startsWith("/api/admin/")) {
+      if (!isAdmin(req)) return sendJSON(res, 401, { ok: false, error: "לא מחובר" });
+      const persist = async () => { try { await dbSave(); return null; } catch (e) { return "שמירה נכשלה: " + e.message; } };
+      if (p === "/api/admin/list") {
+        let active = {}; for (const r of rooms.values()) if (r.coach) active[r.coach] = (active[r.coach] || 0) + 1;
+        const list = Object.values(ACCTS).map((a) => ({ user: a.user, name: a.name, expires: a.expires || 0, maxRooms: a.maxRooms === undefined ? 0 : a.maxRooms, disabled: !!a.disabled, status: acctStatus(a), created: a.created, roomCode: a.roomCode || "", perms: a.perms || {}, rooms: active["u:" + a.user] || 0, hasAv: !!a.avV }));
+        return sendJSON(res, 200, { ok: true, list, persistent: !!UP_URL, players: Object.keys(PLAYERS).length, google: !!GOOGLE_CLIENT_ID });
+      }
+      if (p === "/api/admin/players") {
+        const list = Object.values(PLAYERS).map((a) => ({ user: a.user, name: a.name, google: a.google || "", disabled: !!a.disabled, created: a.created || 0, last: a.last || 0, hasAv: !!a.avV, hands: (statsPersonal(a).h || statsPersonal(a).hands || 0) }));
+        list.sort((x, y) => (y.last || 0) - (x.last || 0));
+        return sendJSON(res, 200, { ok: true, list });
+      }
+      if (p === "/api/admin/rooms") {
+        const list = [];
+        for (const [code, r] of rooms) {
+          let meta = {}; try { meta = JSON.parse(store.get(`room_${code}_meta`) || "{}"); } catch {}
+          list.push({ code, coach: r.coach ? coachName(r.coach) : "-", players: (meta.seats || []).filter(Boolean).length, n: meta.n || 0, started: !!meta.started, ended: !!meta.ended, mode: meta.modeKey || "", ageMin: Math.round((Date.now() - r.created) / 60000), idleMin: Math.round((Date.now() - (r.touched || r.created)) / 60000), seats: meta.seats || [] });
+        }
+        return sendJSON(res, 200, { ok: true, list });
+      }
+      const b = await jsonBody(req, res, 6000); if (!b) return;
+      if (p === "/api/admin/closeroom") {
+        const code = String(b.code || "").toUpperCase(), r = rooms.get(code); if (!r) return sendJSON(res, 404, { ok: false, error: "החדר לא נמצא" });
+        const key = `room_${code}_meta`; try { const m = JSON.parse(store.get(key)); m.ended = true; store.set(key, JSON.stringify(m)); kvBump(key); } catch {}
+        rooms.delete(code); return sendJSON(res, 200, { ok: true });
+      }
+      if (p.startsWith("/api/admin/player/")) {
+        const u = normUser(b.user), a = PLAYERS[u]; if (!a) return sendJSON(res, 404, { ok: false, error: "תלמיד לא נמצא" });
+        if (p === "/api/admin/player/toggle") a.disabled = !a.disabled;
+        else if (p === "/api/admin/player/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt); }
+        else if (p === "/api/admin/player/rename") a.name = String(b.name || a.name).trim().slice(0, 30) || a.name;
+        else if (p === "/api/admin/player/delete") { delete PLAYERS[u]; await rDel("outplay_avatar:p:" + u); }
+        else if (p === "/api/admin/player/promote") {
+          if (ACCTS[u]) return sendJSON(res, 409, { ok: false, error: "קיים מאמן בשם הזה" });
+          if (!a.hash) return sendJSON(res, 400, { ok: false, error: "חשבון Google: קבעו לו סיסמה קודם" });
+          const days = Math.max(0, Math.round(+b.days || 0));
+          ACCTS[u] = { user: u, name: a.name, salt: a.salt, hash: a.hash, expires: days ? Date.now() + days * 86400000 : 0, maxRooms: 0, disabled: false, created: Date.now(), avV: a.avV || 0 };
+          ensureRoomCode(ACCTS[u]); const av = await rGet("outplay_avatar:p:" + u); if (av) await rSet("outplay_avatar:c:" + u, av);
+          delete PLAYERS[u]; const e1 = await persist(); if (e1) return sendJSON(res, 500, { ok: false, error: e1 });
+        } else return sendJSON(res, 404, { ok: false, error: "unknown" });
+        try { await playersSaveNow(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
+        return sendJSON(res, 200, { ok: true });
+      }
+      const user = normUser(b.user);
+      if (p === "/api/admin/create") {
+        const pw = String(b.password || "");
+        if (!user || user.length < 3) return sendJSON(res, 400, { ok: false, error: "שם משתמש: לפחות 3 תווים באנגלית/ספרות" });
+        if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" });
+        if (ACCTS[user] || PLAYERS[user]) return sendJSON(res, 409, { ok: false, error: "שם המשתמש תפוס" });
+        const days = Math.max(0, Math.round(+b.days || 0)), salt = crypto.randomBytes(12).toString("base64url");
+        const mr = b.maxRooms === "" || b.maxRooms === undefined || +b.maxRooms <= 0 ? 0 : Math.min(5000, Math.round(+b.maxRooms));
+        ACCTS[user] = { user, name: String(b.name || user).slice(0, 60), salt, hash: hashPw(pw, salt), expires: days ? Date.now() + days * 86400000 : 0, maxRooms: mr, disabled: false, created: Date.now(), perms: {} };
+        ensureRoomCode(ACCTS[user]);
+      } else {
+        const a = ACCTS[user]; if (!a) return sendJSON(res, 404, { ok: false, error: "משתמש לא נמצא" });
+        if (p === "/api/admin/extend") { const base = Math.max(a.expires || 0, Date.now()); a.expires = base + Math.max(1, Math.round(+b.days || 30)) * 86400000; a.disabled = false; }
+        else if (p === "/api/admin/setexpiry") { a.expires = b.date ? new Date(b.date + "T23:59:59").getTime() : 0; }
+        else if (p === "/api/admin/toggle") a.disabled = !a.disabled;
+        else if (p === "/api/admin/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt); }
+        else if (p === "/api/admin/rooms-limit") a.maxRooms = (+b.maxRooms > 0) ? Math.min(5000, Math.round(+b.maxRooms)) : 0;
+        else if (p === "/api/admin/rename") a.name = String(b.name || a.name).slice(0, 60);
+        else if (p === "/api/admin/roomcode") {
+          const c = normCode(b.code) || ""; if (c.length < 4) return sendJSON(res, 400, { ok: false, error: "קוד: 4 עד 8 אותיות/ספרות" });
+          if (Object.values(ACCTS).some((x) => x.roomCode === c && x.user !== a.user) || (rooms.has(c) && rooms.get(c).coach !== "u:" + a.user)) return sendJSON(res, 409, { ok: false, error: "הקוד תפוס" });
+          a.roomCode = c;
+        }
+        else if (p === "/api/admin/perms") { a.perms = a.perms || {}; for (const k of ["host", "library", "spotlab", "review", "export"]) if (typeof b[k] === "boolean") a.perms[k] = b[k]; }
+        else if (p === "/api/admin/delete") { delete ACCTS[user]; await rDel("outplay_avatar:c:" + user); }
+        else return sendJSON(res, 404, { ok: false, error: "unknown" });
+      }
+      const er = await persist(); if (er) return sendJSON(res, 500, { ok: false, error: er });
+      return sendJSON(res, 200, { ok: true });
+    }
+    if (p === "/api/login" && req.method === "POST") {
+      if (limited(req, "login", 8, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד דקה" });
+      const b = await jsonBody(req, res, 2000); if (!b) return;
+      const a = ACCTS[normUser(b.user)];
+      const good = a && tokEq(hashPw(String(b.password || ""), a.salt), a.hash);
+      if (!good) return sendJSON(res, 403, { ok: false, error: "שם משתמש או סיסמה שגויים" });
+      if (a.disabled) return sendJSON(res, 403, { ok: false, error: "החשבון הושהה. פנו אל הספק." });
+      if (!acctActive(a)) return sendJSON(res, 403, { ok: false, error: "המנוי הסתיים. פנו אל הספק לחידוש." });
+      return sendJSON(res, 200, { ok: true, kind: "coach", name: a.name }, setAccess("coach", "u:" + a.user, 7));
+    }
+    if (p === "/api/changepw" && req.method === "POST") {
+      if (limited(req, "changepw", 6, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד דקה" });
+      const c = coachFromReq(req); const a = c && c.startsWith("u:") ? ACCTS[c.slice(2)] : null;
+      if (!a) return sendJSON(res, 401, { ok: false, error: "יש להתחבר עם שם משתמש וסיסמה" });
+      const b = await jsonBody(req, res, 2000); if (!b) return;
+      if (!tokEq(hashPw(String(b.old || ""), a.salt), a.hash)) return sendJSON(res, 403, { ok: false, error: "הסיסמה הנוכחית שגויה" });
+      const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה חדשה: לפחות 6 תווים" });
+      a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt);
+      try { await dbSave(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
+      return sendJSON(res, 200, { ok: true });
+    }
+    if (p === "/api/logout") return sendJSON(res, 200, { ok: true }, { "Set-Cookie": "op_access=; Path=/; Max-Age=0; HttpOnly" });
+
+    /* ---- public config + access ---- */
+    if (p === "/api/config") {
+      const coach = LICENSED ? coachFromReq(req) : null, id = identOf(req);
+      const a = coach && coach.startsWith("u:") ? ACCTS[coach.slice(2)] : null;
+      return sendJSON(res, 200, { ok: true, licensed: LICENSED, coach: coach ? coachName(coach) : null, isCoach: !LICENSED || !!coach,
+        accounts: ACCOUNTS_ON, roomCode: a ? a.roomCode || null : null, perms: a ? (a.perms || {}) : null, google: GOOGLE_CLIENT_ID || null,
+        me: id ? { uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id) } : null });
+    }
+    if (p === "/api/access" && req.method === "POST") {
+      if (limited(req, "access", 20, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד דקה" });
+      const b = await jsonBody(req, res, 2000); if (!b) return;
+      const code = String(b.code || "").trim().toUpperCase();
+      const strong = identOf(req);
+      if (COACHES.has(code)) return sendJSON(res, 200, { ok: true, kind: "coach" }, setAccess("coach", code, 30));
+      if (rooms.has(code) && store.has(`room_${code}_meta`)) return sendJSON(res, 200, { ok: true, kind: "player", room: code }, strong ? {} : setAccess("player", code, 3));
+      const owner = Object.values(ACCTS).find((a) => a.roomCode === code && acctActive(a));
+      if (owner) return sendJSON(res, 200, { ok: false, waiting: true, coach: owner.name, error: "המאמן " + owner.name + " עדיין לא פתח את החדר" }, strong ? {} : setAccess("player", code, 3));
+      return sendJSON(res, 403, { ok: false, error: "קוד לא תקין או שהחדר לא קיים" });
+    }
+
+    /* ---- student accounts ---- */
+    const plCookie = (a) => setAccess("pl", a.user, 90);
+    if (p === "/api/player/register" && req.method === "POST") {
+      if (!ACCOUNTS_ON) return sendJSON(res, 404, { ok: false, error: "החשבונות כבויים בשרת" });
+      if (limited(req, "register", 6, 600000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב מאוחר יותר" });
+      const b = await jsonBody(req, res, 4000); if (!b) return;
+      const user = normUser(b.user), pw = String(b.password || ""), name = String(b.name || "").trim().slice(0, 30);
+      if (user.length < 3) return sendJSON(res, 400, { ok: false, error: "שם משתמש: לפחות 3 תווים באנגלית/ספרות" });
+      if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" });
+      if (name.length < 2) return sendJSON(res, 400, { ok: false, error: "נא להזין שם להצגה (לפחות 2 תווים)" });
+      if (PLAYERS[user] || ACCTS[user]) return sendJSON(res, 409, { ok: false, error: "שם המשתמש תפוס" });
+      const salt = crypto.randomBytes(12).toString("base64url");
+      PLAYERS[user] = { user, name, salt, hash: hashPw(pw, salt), avV: 0, created: Date.now(), last: Date.now(), stats: { base: {}, sessions: {} } };
+      try { await playersSaveNow(); } catch (e) { delete PLAYERS[user]; return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
+      return sendJSON(res, 200, { ok: true, kind: "player", name }, plCookie(PLAYERS[user]));
+    }
+    if (p === "/api/player/login" && req.method === "POST") {
+      if (limited(req, "plogin", 10, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד דקה" });
+      const b = await jsonBody(req, res, 2000); if (!b) return;
+      const a = PLAYERS[normUser(b.user)];
+      if (!a || !a.hash || !tokEq(hashPw(String(b.password || ""), a.salt), a.hash)) return sendJSON(res, 403, { ok: false, error: "שם משתמש או סיסמה שגויים" });
+      if (a.disabled) return sendJSON(res, 403, { ok: false, error: "החשבון הושהה. פנו אל המאמן." });
+      a.last = Date.now(); playersSaveSoon();
+      return sendJSON(res, 200, { ok: true, kind: "player", name: a.name }, plCookie(a));
+    }
+    if (p === "/api/player/google" && req.method === "POST") {
+      if (!GOOGLE_CLIENT_ID) return sendJSON(res, 404, { ok: false, error: "כניסה עם Google לא הוגדרה בשרת" });
+      if (limited(req, "google", 12, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות" });
+      const b = await jsonBody(req, res, 8000); if (!b) return;
+      let info = null;
+      try { const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(String(b.credential || ""))); info = await r.json(); } catch {}
+      if (!info || info.aud !== GOOGLE_CLIENT_ID || !info.sub || (info.email_verified !== "true" && info.email_verified !== true)) return sendJSON(res, 403, { ok: false, error: "האימות מול Google נכשל" });
+      const user = "g" + String(info.sub).replace(/[^0-9a-z]/gi, "").slice(0, 28).toLowerCase();
+      let a = PLAYERS[user], isNew = false;
+      if (!a) { isNew = true; a = PLAYERS[user] = { user, name: String(info.given_name || info.name || "Player").slice(0, 30), google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; }
+      a.last = Date.now(); if (a.disabled) return sendJSON(res, 403, { ok: false, error: "החשבון הושהה" });
+      if (isNew && info.picture) { try { const pr = await fetch(String(info.picture).replace(/=s\d+(-c)?$/, "") + "=s160-c"); const buf = Buffer.from(await pr.arrayBuffer()); if (buf.length > 800 && buf.length < 90000) { await rSet("outplay_avatar:p:" + user, "image/jpeg|" + buf.toString("base64")); a.avV = 1; } } catch {} }
+      try { await playersSaveNow(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
+      return sendJSON(res, 200, { ok: true, kind: "player", name: a.name, isNew }, plCookie(a));
+    }
+    if (p === "/api/avatar" && req.method === "GET") {
+      const idq = String(url.searchParams.get("id") || "").split(".")[0];
+      if (!/^[pc]:[a-z0-9._-]{1,40}$/.test(idq)) return sendJSON(res, 400, { ok: false });
+      const v = await rGet("outplay_avatar:" + idq); if (!v) { res.writeHead(404); res.end(); return; }
+      const i = v.indexOf("|"), mime = v.slice(0, i), buf = Buffer.from(v.slice(i + 1), "base64");
+      res.writeHead(200, { "Content-Type": mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" }); res.end(buf); return;
+    }
+    if (p.startsWith("/api/me")) {
+      const id = identOf(req); if (!id) return sendJSON(res, 401, { ok: false, error: "לא מחובר" });
+      const rec = id.rec;
+      if (p === "/api/me/summaries" && req.method === "GET") return sendJSON(res, 200, { ok: true, list: (rec.summaries || []).slice().reverse() });
+      if (p === "/api/me" && req.method === "GET") {
+        const st = id.kind === "player" ? statsPersonal(rec) : null;
+        return sendJSON(res, 200, { ok: true, uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), stats: st, google: !!rec.google, roomCode: rec.roomCode || null, since: rec.created || 0 });
+      }
+      const b = await jsonBody(req, res, 200000); if (!b) return;
+      if (p === "/api/me/profile") {
+        if (b.name !== undefined) { const nm = String(b.name).trim().slice(0, 30); if (nm.length < 2) return sendJSON(res, 400, { ok: false, error: "שם קצר מדי" }); rec.name = nm; }
+        if (b.avatar === null) { rec.avV = 0; await rDel("outplay_avatar:" + id.uid); }
+        else if (typeof b.avatar === "string") {
+          const mm = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/=]+)$/.exec(b.avatar);
+          if (!mm || b.avatar.length > 140000) return sendJSON(res, 400, { ok: false, error: "תמונה לא תקינה או גדולה מדי" });
+          const buf = Buffer.from(mm[2], "base64"), sig = buf.slice(0, 4).toString("hex");
+          if (!(sig.startsWith("ffd8ff") || sig === "89504e47" || (buf.slice(0, 4).toString() === "RIFF"))) return sendJSON(res, 400, { ok: false, error: "קובץ תמונה לא תקין" });
+          await rSet("outplay_avatar:" + id.uid, mm[1] + "|" + mm[2]); rec.avV = (rec.avV || 0) + 1;
+        }
+        try { if (id.kind === "player") await playersSaveNow(); else await dbSave(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
+        return sendJSON(res, 200, { ok: true, name: rec.name, av: avatarId(identOf(req)) });
+      }
+      if (p === "/api/me/summaries") return sendJSON(res, 200, { ok: true, list: (rec.summaries || []).slice().reverse() });
+      if (p === "/api/me/password") {
+        if (id.kind !== "player" || !rec.hash) return sendJSON(res, 400, { ok: false, error: "החשבון מחובר דרך Google" });
+        if (!tokEq(hashPw(String(b.old || ""), rec.salt), rec.hash)) return sendJSON(res, 403, { ok: false, error: "הסיסמה הנוכחית שגויה" });
+        const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה חדשה: לפחות 6 תווים" });
+        rec.salt = crypto.randomBytes(12).toString("base64url"); rec.hash = hashPw(pw, rec.salt); await playersSaveNow();
+        return sendJSON(res, 200, { ok: true });
+      }
+      return sendJSON(res, 404, { ok: false });
+    }
+
+    /* ---- KV ---- */
+    if (p === "/api/export/summaries" && req.method === "GET") {
+      const tk = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+      if (!EXPORT_TOKEN || !tokEq(tk, EXPORT_TOKEN)) return sendJSON(res, 403, { ok: false, error: "bad token" });
+      const q = url.searchParams, since = +q.get("since") || 0, only = String(q.get("user") || "").toLowerCase(), out = [];
+      for (const pl of Object.values(PLAYERS)) { if (only && pl.user !== only) continue; for (const r of pl.summaries || []) if (r.ts > since) out.push(Object.assign({ user: pl.user, name: pl.name }, r)); }
+      out.sort((a, b2) => a.ts - b2.ts); return sendJSON(res, 200, { ok: true, list: out.slice(0, 1000) });
+    }
+    if (p === "/api/kv/health") return sendJSON(res, 200, { ok: true });
+    if (p === "/api/health") return sendJSON(res, 200, { ok: true, keys: store.size, rooms: rooms.size });
+
+    if (p.startsWith("/api/") && !hasAccess(req)) return sendJSON(res, 401, { ok: false, error: "no access" });
+
+
+    if (p.startsWith("/api/archive/")) {
+      const owner = LICENSED ? coachFromReq(req) : "_open";
+      if (!owner) return sendJSON(res, 403, { ok: false, error: "coach only" });
+      const own = safeKey(owner);
+      if (p === "/api/archive/list") { const idx = await archIndex(own); idx.sort((a, b) => (b.updated || 0) - (a.updated || 0)); return sendJSON(res, 200, { ok: true, sessions: idx }); }
+      if (p === "/api/archive/get") {
+        const sid = safeKey(new URL(req.url, "http://x").searchParams.get("sid") || "");
+        const idx = await archIndex(own), m = idx.find((x) => String(x.sid) === sid);
+        if (!m) return sendJSON(res, 404, { ok: false, error: "not found" });
+        let hands = [];
+        for (let c = 0; c < (m.chunks || 1); c++) { const v = await rGet("outplay_arch:" + own + ":" + sid + ":" + c); if (v) { try { hands = hands.concat(JSON.parse(v)); } catch {} } }
+        return sendJSON(res, 200, { ok: true, meta: m, hands });
+      }
+      if (p === "/api/archive/delete" && req.method === "POST") {
+        const b = await jsonBody(req, res, 2000); if (!b) return; const sid = safeKey(b.sid || "");
+        await archLock(own, async () => { const idx = await archIndex(own), m = idx.find((x) => String(x.sid) === sid); if (!m) return; for (let c = 0; c < (m.chunks || 1) + 1; c++) await rDel("outplay_arch:" + own + ":" + sid + ":" + c); await rSet("outplay_arch_idx:" + own, JSON.stringify(idx.filter((x) => String(x.sid) !== sid))); });
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (p === "/api/archive/put" && req.method === "POST") {
+        const b = await jsonBody(req, res, 900000); if (!b) return;
+        const sid = safeKey(b.sid || ""), c = Math.max(0, Math.min(200, Math.round(+b.chunk || 0)));
+        if (!sid || !Array.isArray(b.hands) || b.hands.length > 120) return sendJSON(res, 400, { ok: false, error: "bad" });
+        const mm = b.meta || {};
+        try {
+          await archLock(own, async () => {
+            await rSet("outplay_arch:" + own + ":" + sid + ":" + c, JSON.stringify(b.hands));
+            let idx = await archIndex(own), m = idx.find((x) => String(x.sid) === sid);
+            if (!m) { m = { sid, started: Date.now() }; idx.push(m); }
+            m.title = String(mm.title || "").slice(0, 80); m.mode = String(mm.mode || "").slice(0, 40); m.n = +mm.n || 0; m.bb = +mm.bb || 0; m.hero = String(mm.hero || "").slice(0, 40);
+            m.started = +mm.started || m.started; m.updated = Date.now(); m.hands = Math.max(+b.total || 0, 0); m.chunks = Math.max(m.chunks || 1, c + 1);
+            idx.sort((a, x) => (x.updated || 0) - (a.updated || 0));
+            while (idx.length > 60) { const o = idx.pop(); for (let k = 0; k < (o.chunks || 1) + 1; k++) await rDel("outplay_arch:" + own + ":" + o.sid + ":" + k); }
+            await rSet("outplay_arch_idx:" + own, JSON.stringify(idx));
+          });
+        } catch (e) { return sendJSON(res, 500, { ok: false, error: e.message }); }
+        return sendJSON(res, 200, { ok: true });
+      }
+      return sendJSON(res, 404, { ok: false });
+    }
+    if (p === "/api/session/summary" && req.method === "POST") {
+      const b = await jsonBody(req, res, 200000); if (!b) return;
+      const code = normCode(b.room), room = rooms.get(code);
+      if (!room || !tokEq(String(req.headers["x-host-token"] || ""), room.hostToken)) return sendJSON(res, 403, { ok: false, error: "no host" });
+      if (room.summarized && room.summarized === String(b.sid)) return sendJSON(res, 200, { ok: true, dup: true });
+      room.summarized = String(b.sid || "");
+      let meta = {}; try { meta = JSON.parse(store.get(`room_${code}_meta`) || "{}"); } catch {}
+      const ts = Date.now(), players = [], hands = Math.max(0, Math.min(100000, +b.hands || 0));
+      for (const [nm, uid] of Object.entries(b.uids && typeof b.uids === "object" ? b.uids : {})) {
+        const m2 = /^p:(.+)$/.exec(String(uid)), pl = m2 && PLAYERS[m2[1]], st = b.stats && b.stats[nm];
+        if (!pl || !st) continue;
+        const clean = {}; for (const [k, v] of Object.entries(st)) if (typeof v === "number" && isFinite(v) && /^[a-zA-Z0-9]{1,16}$/.test(k)) clean[k] = v;
+        const net = b.net && typeof b.net[nm] === "number" && isFinite(b.net[nm]) ? Math.round(b.net[nm] * 100) / 100 : null;
+        const rec = { id: String(b.sid).slice(0, 40) + ":" + pl.user, ts, room: code, coach: room.coach ? coachName(room.coach) : "", hands, netBB: net, stats: clean };
+        pl.summaries = (pl.summaries || []).filter((x) => x.id !== rec.id); pl.summaries.push(rec); if (pl.summaries.length > 60) pl.summaries.shift();
+        players.push({ user: pl.user, name: pl.name, google: pl.google || "", netBB: net, hands, stats: clean });
+      }
+      if (players.length) playersSaveSoon();
+      const payload = { event: "session.ended", sessionId: String(b.sid), room: code, coach: room.coach ? coachName(room.coach) : "", endedAt: new Date(ts).toISOString(), hands, durationMin: Math.round((+b.durationMin || 0) * 10) / 10, players };
+      if (players.length) postWebhook(payload).then((ok) => { if (!ok) console.log("webhook failed for", code); });
+      return sendJSON(res, 200, { ok: true, players: players.length, webhook: !!SUMMARY_WEBHOOK_URL });
+    }
+    if (p === "/api/stats/get" || p === "/api/stats/put") {
+      const owner = LICENSED ? coachFromReq(req) : "_open";
+      if (!owner) return sendJSON(res, 403, { ok: false, error: "coach only" });
+      const d = await statsLoad(owner);
+      if (p === "/api/stats/get") {
+        const q2 = new URL(req.url, "http://x").searchParams, sid = String(q2.get("exclude") || "");
+        const out = statsMerge(d, sid);
+        try { const um = JSON.parse(q2.get("uids") || "{}"); for (const [nm, uid] of Object.entries(um)) { const m2 = /^p:(.+)$/.exec(String(uid)); if (m2 && PLAYERS[m2[1]]) out[String(nm).trim().toLowerCase()] = statsPersonal(PLAYERS[m2[1]], sid); } } catch {}
+        return sendJSON(res, 200, { ok: true, stats: out });
+      }
+      const b = await jsonBody(req, res, 400000); if (!b) return;
+      const sid = String(b.sid || "").slice(0, 40); if (!sid || typeof b.stats !== "object") return sendJSON(res, 400, { ok: false });
+      const clean = {}; let cnt = 0;
+      for (const [nm, st] of Object.entries(b.stats)) { if (++cnt > 60) break; const o = {}; for (const [k, v] of Object.entries(st || {})) if (typeof v === "number" && isFinite(v) && /^[a-zA-Z0-9]{1,16}$/.test(k)) o[k] = v; clean[String(nm).slice(0, 40)] = o; }
+      d.sessions[sid] = { stats: clean, ts: Date.now() }; statsFold(d); statsSaveSoon(owner);
+      if (b.uids && typeof b.uids === "object") {
+        let ch = false;
+        for (const [nm, uid] of Object.entries(b.uids)) {
+          const m2 = /^p:(.+)$/.exec(String(uid)), pl = m2 && PLAYERS[m2[1]], st = clean[String(nm).slice(0, 40)];
+          if (!pl || !st) continue;
+          pl.stats = pl.stats || { base: {}, sessions: {} }; pl.stats.sessions[sid] = { stats: st, ts: Date.now() };
+          const ids = Object.keys(pl.stats.sessions).sort((x, y) => pl.stats.sessions[x].ts - pl.stats.sessions[y].ts);
+          while (ids.length > 40) { const o = ids.shift(); statAdd(pl.stats.base, pl.stats.sessions[o].stats || {}); delete pl.stats.sessions[o]; }
+          ch = true;
+        }
+        if (ch) playersSaveSoon();
+      }
+      return sendJSON(res, 200, { ok: true });
+    }
+
+    if (p === "/api/kv/get" && req.method === "GET") {
+      const key = url.searchParams.get("key") || "";
+      if (!key || key.length > 200) return sendJSON(res, 400, { ok: false, error: "bad key" });
+      const deny = keyPolicy("GET", key, req); if (deny) return sendJSON(res, deny[0], { ok: false, error: deny[1] });
+      const since = url.searchParams.get("since"), wait = Math.min(25000, +url.searchParams.get("wait") || 0);
+      if (since !== null && wait > 0 && String(kvVer.get(key) || 0) === since) await kvWaitFor(key, wait);
+      return sendJSON(res, 200, { ok: true, value: store.has(key) ? store.get(key) : null, ver: kvVer.get(key) || 0 });
+    }
+
+    if (p === "/api/kv/set" && req.method === "POST") {
+      const body = await jsonBody(req, res); if (!body) return;
+      const { key, value } = body;
+      if (!key || typeof key !== "string" || key.length > 200) return sendJSON(res, 400, { ok: false, error: "bad key" });
+      const big = /_hist_(s\d+|full)$/.test(key);
+      if (typeof value !== "string" || value.length > (big ? 2_500_000 : 500_000)) return sendJSON(res, 400, { ok: false, error: "bad value" });
+      const m = /^room_([A-Z0-9]{4,8})_meta$/.exec(key);
+      let outVal = value;
+      const exRoom = m ? rooms.get(m[1]) : null;
+      const coachNow = LICENSED && m ? coachFromReq(req) : null;
+      const ownAcct = coachNow && coachNow.startsWith("u:") ? ACCTS[coachNow.slice(2)] : null;
+      const replacing = !!(m && exRoom && ownAcct && ownAcct.roomCode === m[1] && exRoom.coach === coachNow && !tokEq(String(req.headers["x-host-token"] || ""), exRoom.hostToken));
+      if (m && (!exRoom || replacing)) {
+        // room creation (or the coach re-opening their own permanent room)
+        let coach = null;
+        if (LICENSED) {
+          coach = coachNow;
+          if (!coach) return sendJSON(res, 403, { ok: false, error: "נדרש קוד מאמן תקף ליצירת חדר" });
+          if (ownAcct && ownAcct.perms && ownAcct.perms.host === false) return sendJSON(res, 403, { ok: false, error: "אין לחשבון הרשאה לארח חדרים" });
+          const taken = Object.values(ACCTS).some((a) => a.roomCode === m[1] && "u:" + a.user !== coach);
+          if (taken) return sendJSON(res, 409, { ok: false, error: "הקוד שייך למאמן אחר" });
+          let active = 0; for (const r of rooms.values()) if (r.coach === coach && r !== exRoom) active++;
+          if (active >= coachMaxRooms(coach)) return sendJSON(res, 429, { ok: false, error: "הגעת למספר החדרים המקסימלי הפעיל" });
+        }
+        const ht = String(req.headers["x-host-token"] || "");
+        if (ht.length < 16) return sendJSON(res, 400, { ok: false, error: "missing host token" });
+        if (replacing) { for (const k of [...store.keys()]) if (k.startsWith(`room_${m[1]}_`)) { store.delete(k); createdAt.delete(k); kvBump(k); } }
+        try { const mo = JSON.parse(value); const id = identOf(req); mo.uids = Array.from({ length: mo.n || 0 }, () => null); mo.avs = Array.from({ length: mo.n || 0 }, () => null); if (id) { mo.uids[0] = id.uid; mo.avs[0] = avatarId(id); } mo.permanent = !!(ownAcct && ownAcct.roomCode === m[1]); outVal = JSON.stringify(mo); } catch {}
+        rooms.set(m[1], { hostToken: ht, coach, seatTokens: [], reqs: {}, created: Date.now(), touched: Date.now() });
+      } else {
+        const deny = keyPolicy("SET", key, req); if (deny) return sendJSON(res, deny[0], { ok: false, error: deny[1] });
+        // seats / accounts / avatars are owned by the server: a host write never clobbers a concurrent claim
+        if (m && exRoom && store.has(key)) { try { const cur = JSON.parse(store.get(key)), mo = JSON.parse(value); if (Array.isArray(cur.seats)) { const h0 = mo.seats && mo.seats[0]; mo.seats = cur.seats.slice(); if (h0) mo.seats[0] = h0; mo.uids = cur.uids || mo.uids; mo.avs = cur.avs || mo.avs; outVal = JSON.stringify(mo); } } catch {} }
+      }
+      { const rm = m ? rooms.get(m[1]) : (/^room_([A-Z0-9]{4,8})_/.exec(key) || [])[1] && rooms.get(/^room_([A-Z0-9]{4,8})_/.exec(key)[1]); if (rm) rm.touched = Date.now(); }
+      store.set(key, outVal); createdAt.set(key, Date.now()); kvBump(key);
+      return sendJSON(res, 200, { ok: true });
+    }
+
+
+    if (p === "/api/kv/append" && req.method === "POST") {
+      const body = await jsonBody(req, res); if (!body) return;
+      const { key, item } = body;
+      if (!key || typeof key !== "string" || key.length > 200) return sendJSON(res, 400, { ok: false, error: "bad key" });
+      if (item === undefined) return sendJSON(res, 400, { ok: false, error: "missing item" });
+      const deny = keyPolicy("APPEND", key, req, item && item.seat); if (deny) return sendJSON(res, deny[0], { ok: false, error: deny[1] });
+      let arr = [];
+      const existing = store.has(key) ? store.get(key) : null;
+      if (existing) { try { arr = JSON.parse(existing); if (!Array.isArray(arr)) arr = []; } catch { arr = []; } }
+      if (arr.length > 200) arr = arr.slice(-100);
+      arr.push(item);
+      const s = JSON.stringify(arr);
+      if (s.length > 500_000) return sendJSON(res, 400, { ok: false, error: "queue too large" });
+      store.set(key, s); createdAt.set(key, Date.now()); kvBump(key);
+      return sendJSON(res, 200, { ok: true });
+    }
+
+    // atomic read-and-clear of a queue (host only) - no action can be lost between read and clear
+    if (p === "/api/kv/drain" && req.method === "POST") {
+      const body = await jsonBody(req, res); if (!body) return;
+      const key = body.key;
+      if (!key || typeof key !== "string" || !/_queue$/.test(key)) return sendJSON(res, 400, { ok: false, error: "bad key" });
+      const deny = keyPolicy("DRAIN", key, req); if (deny) return sendJSON(res, deny[0], { ok: false, error: deny[1] });
+      let arr = []; try { arr = JSON.parse(store.get(key) || "[]"); } catch {}
+      const dw = Math.min(5000, +body.wait || 0);
+      if (!arr.length && dw > 0) { await kvWaitFor(key, dw); try { arr = JSON.parse(store.get(key) || "[]"); } catch {} }
+      store.set(key, "[]");
+      return sendJSON(res, 200, { ok: true, items: Array.isArray(arr) ? arr : [] });
+    }
+
+    /* ---- seats ---- */
+    if (p === "/api/kv/claim-seat" && req.method === "POST") {
+      const body = await jsonBody(req, res); if (!body) return;
+      const { key } = body; let name = body.name;
+      const m = /^room_([A-Z0-9]{4,8})_meta$/.exec(String(key || ""));
+      if (!m) return sendJSON(res, 400, { ok: false, error: "bad key" });
+      const id = identOf(req);
+      if ((typeof name !== "string" || !name.trim()) && id) name = id.name;
+      if (typeof name !== "string" || !name.trim() || name.length > 40) return sendJSON(res, 400, { ok: false, error: "bad name" });
+      const room = rooms.get(m[1]), raw = store.get(key);
+      if (!room || !raw) return sendJSON(res, 404, { ok: false, error: "room not found" });
+      let meta; try { meta = JSON.parse(raw); } catch { return sendJSON(res, 500, { ok: false, error: "corrupt room state" }); }
+      if (meta.ended) return sendJSON(res, 200, { ok: true, seat: -1, reason: "ended" });
+      meta.uids = meta.uids || []; meta.avs = meta.avs || [];
+      if (meta.requireAccount && !id) return sendJSON(res, 200, { ok: true, seat: -1, reason: "needaccount" });
+      room.touched = Date.now();
+      const save = () => { const s2 = JSON.stringify(meta); store.set(key, s2); createdAt.set(key, Date.now()); kvBump(key); return s2; };
+      // the same account sitting here already (any device, any time) -> straight back in
+      if (id) {
+        const mine = meta.uids.findIndex((u, i) => i > 0 && u === id.uid && meta.seats[i]);
+        if (mine > 0) { room.seatTokens[mine] = newToken(); return sendJSON(res, 200, { ok: true, seat: mine, token: room.seatTokens[mine], value: JSON.stringify(meta), back: true, name: meta.seats[mine] }); }
+        if (meta.uids[0] === id.uid) return sendJSON(res, 200, { ok: true, seat: -1, reason: "host" });
+      }
+      const nm = name.trim();
+      if (meta.seats.some((s) => s && s.toLowerCase() === nm.toLowerCase())) return sendJSON(res, 200, { ok: true, seat: -1, reason: "exists" });
+      const seat = meta.seats.findIndex((s, i) => i > 0 && s === null);
+      if (seat < 0) return sendJSON(res, 200, { ok: true, seat: -1, reason: "full" });
+      meta.seats[seat] = nm; meta.uids[seat] = id ? id.uid : null; meta.avs[seat] = id ? avatarId(id) : null;
+      if (meta.started) { meta.late = meta.late || []; if (!meta.late.includes(seat)) meta.late.push(seat); }
+      room.seatTokens[seat] = newToken();
+      return sendJSON(res, 200, { ok: true, seat, token: room.seatTokens[seat], value: save(), late: !!meta.started });
+    }
+
+    // host frees a seat (player left / was removed) so the same person or a new one can sit again
+    if (p === "/api/room/seatfree" && req.method === "POST") {
+      const b = await jsonBody(req, res, 2000); if (!b) return;
+      const code = String(b.code || "").toUpperCase(), room = rooms.get(code);
+      if (!room || who(req, room).role !== "host") return sendJSON(res, 403, { ok: false, error: "host only" });
+      const key = `room_${code}_meta`; let meta; try { meta = JSON.parse(store.get(key)); } catch { return sendJSON(res, 404, { ok: false }); }
+      const seat = +b.seat; if (!Number.isInteger(seat) || seat < 1 || seat >= meta.seats.length) return sendJSON(res, 400, { ok: false });
+      meta.seats[seat] = null; if (meta.uids) meta.uids[seat] = null; if (meta.avs) meta.avs[seat] = null; if (meta.late) meta.late = meta.late.filter((x) => x !== seat);
+      room.seatTokens[seat] = newToken(); store.set(key, JSON.stringify(meta)); kvBump(key);
+      return sendJSON(res, 200, { ok: true });
+    }
+    // host marks late joiners as seated (applied at the start of a hand)
+    if (p === "/api/room/lateack" && req.method === "POST") {
+      const b = await jsonBody(req, res, 2000); if (!b) return;
+      const code = String(b.code || "").toUpperCase(), room = rooms.get(code);
+      if (!room || who(req, room).role !== "host") return sendJSON(res, 403, { ok: false, error: "host only" });
+      const key = `room_${code}_meta`; let meta; try { meta = JSON.parse(store.get(key)); } catch { return sendJSON(res, 404, { ok: false }); }
+      meta.late = (meta.late || []).filter((x) => !(b.seats || []).includes(x)); store.set(key, JSON.stringify(meta)); kvBump(key);
+      return sendJSON(res, 200, { ok: true });
+    }
+
+    // Coming back after refresh / dropped connection. Same device (valid token) -> straight in.
+    // Otherwise the coach has to approve before the seat is handed over.
+    if (p === "/api/room/rejoin" && req.method === "POST") {
+      if (limited(req, "rejoin", 20, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות" });
+      const b = await jsonBody(req, res, 4000); if (!b) return;
+      const code = String(b.code || "").toUpperCase(), nm = String(b.name || "").trim().toLowerCase();
+      const room = rooms.get(code), raw = store.get(`room_${code}_meta`);
+      if (!room || !raw) return sendJSON(res, 404, { ok: false, error: "room not found" });
+      const meta = JSON.parse(raw); if (meta.ended) return sendJSON(res, 200, { ok: false, error: "החדר נסגר" });
+      const seat = meta.seats.findIndex((s) => s && s.trim().toLowerCase() === nm);
+      if (seat < 0) return sendJSON(res, 404, { ok: false, error: "לא נמצא שחקן בשם הזה בחדר" });
+      if (seat === 0) return sendJSON(res, 403, { ok: false, error: "מושב המארח אפשרי רק מהמכשיר של המאמן" });
+      if (tokEq(String(b.token || ""), room.seatTokens[seat])) return sendJSON(res, 200, { ok: true, seat, token: room.seatTokens[seat], name: meta.seats[seat], value: JSON.stringify(meta) });
+      const old = room.reqs[seat];
+      if (old && old.status === "pending" && Date.now() - old.ts < 300000) return sendJSON(res, 200, { ok: true, pending: true, reqId: old.id });
+      const id = newToken().slice(0, 10);
+      room.reqs[seat] = { id, seat, name: meta.seats[seat], ts: Date.now(), status: "pending" };
+      return sendJSON(res, 200, { ok: true, pending: true, reqId: id });
+    }
+    if (p === "/api/room/rejoin-status" && req.method === "GET") {
+      const code = String(url.searchParams.get("code") || "").toUpperCase(), id = url.searchParams.get("req");
+      const room = rooms.get(code); if (!room) return sendJSON(res, 404, { ok: false, error: "room not found" });
+      const r = Object.values(room.reqs).find((x) => x.id === id);
+      if (!r) return sendJSON(res, 200, { ok: true, status: "none" });
+      if (r.status === "approved" && !r.delivered) {
+        r.delivered = true; room.seatTokens[r.seat] = newToken(); // old device loses the seat
+        return sendJSON(res, 200, { ok: true, status: "approved", seat: r.seat, token: room.seatTokens[r.seat], name: r.name });
+      }
+      return sendJSON(res, 200, { ok: true, status: r.delivered ? "used" : (Date.now() - r.ts > 300000 && r.status === "pending" ? "expired" : r.status) });
+    }
+    if (p === "/api/room/requests" && req.method === "GET") {
+      const code = String(url.searchParams.get("code") || "").toUpperCase(), room = rooms.get(code);
+      if (!room || who(req, room).role !== "host") return sendJSON(res, 403, { ok: false, error: "host only" });
+      const list = Object.values(room.reqs).filter((r) => r.status === "pending" && Date.now() - r.ts < 300000).map((r) => ({ id: r.id, seat: r.seat, name: r.name }));
+      return sendJSON(res, 200, { ok: true, list });
+    }
+    if (p === "/api/room/decide" && req.method === "POST") {
+      const b = await jsonBody(req, res, 2000); if (!b) return;
+      const code = String(b.code || "").toUpperCase(), room = rooms.get(code);
+      if (!room || who(req, room).role !== "host") return sendJSON(res, 403, { ok: false, error: "host only" });
+      const r = Object.values(room.reqs).find((x) => x.id === b.id);
+      if (!r || r.status !== "pending") return sendJSON(res, 404, { ok: false, error: "no such request" });
+      r.status = b.approve ? "approved" : "denied";
+      return sendJSON(res, 200, { ok: true });
+    }
+    // coach removes a player's access (e.g. kicked / lost device)
+    if (p === "/api/room/revoke" && req.method === "POST") {
+      const b = await jsonBody(req, res, 2000); if (!b) return;
+      const code = String(b.code || "").toUpperCase(), room = rooms.get(code);
+      if (!room || who(req, room).role !== "host") return sendJSON(res, 403, { ok: false, error: "host only" });
+      if (Number.isInteger(b.seat) && b.seat > 0) room.seatTokens[b.seat] = newToken();
+      return sendJSON(res, 200, { ok: true });
+    }
+
+    /* ---- app ---- */
+    if (!hasAccess(req)) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(GATE("")); return; }
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN" });
+    res.end(INDEX_HTML);
+  } catch (e) {
+    sendJSON(res, 500, { ok: false, error: String((e && e.message) || e) });
+  }
+});
+
+server.listen(PORT, () => console.log("OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)")));
