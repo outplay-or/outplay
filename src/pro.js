@@ -313,7 +313,7 @@ function grade(d, hero, q, c, bb, type, target) {
     if (type === "fold" && eq > need + margin) { d.grade = "mistake"; d.loss = evCall / bb; d.best = "קול"; d.text = `קיפלת עם בערך ${pct(eq)} אקוויטי מול הטווח המשוער של היריב, כשמחיר הקופה דורש ${pct(need)}.`; }
     else if (type === "call" && eq < need - margin) { d.grade = "mistake"; d.loss = -evCall / bb; d.best = "פולד"; d.text = `שילמת עם בערך ${pct(eq)} אקוויטי, ומחיר הקופה דורש ${pct(need)}. בלי סיכוי לשפר בהמשך, הקול הזה מפסיד.`; }
     else if (type === "fold" || type === "call") { d.grade = "good"; d.text = `אקוויטי משוער ${pct(eq)} מול ${pct(need)} שמחיר הקופה דורש. ההחלטה בכיוון הנכון.`; }
-    else { d.grade = "info"; d.text = `העלית עם אקוויטי משוער של ${pct(eq)} (מחיר הקופה לקול: ${pct(need)}).`; }
+    else { d.grade = "info"; d.text = `עשית רייז עם אקוויטי משוער של ${pct(eq)} (מחיר הקופה לקול: ${pct(need)}).`; }
     d.estimate = true;
     return;
   }
