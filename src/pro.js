@@ -708,7 +708,7 @@ function decisionBlock(d) {
 }
 function exploitBlock(tags) {
   if (!tags || !tags.length) return "";
-  const T = { icm: "אול-אין או קול של בוט לפי ICM של השולחן: מבנה הפרסים והסטאקים של כולם.", cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או הקול של הבוט מבוסס על טבלת נאש מחושבת." };
+  const T = { board: "החלטה בפלופ לפי סוג הבורד: c-bet קטן ותדיר בבורדים יבשים, יותר צ'קים בבורדים מחוברים ובצבע אחד, וכמעט בלי הימור לתוך מי שהעלה.", icm: "אול-אין או קול של בוט לפי ICM של השולחן: מבנה הפרסים והסטאקים של כולם.", cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או הקול של הבוט מבוסס על טבלת נאש מחושבת." };
   const uniq = [...new Set(tags)];
   return `<div class="opr-x"><div class="opc-t">איך הבוטים שיחקו נגדך ביד הזו</div>${uniq.map((t) => `<div class="opc-leak">${esc(T[t] || t)}</div>`).join("")}</div>`;
 }
@@ -1186,6 +1186,53 @@ function proDecide(seat, base) {
   return d;
 }
 
+// ---- flop texture for tournament postflop (bots + practice lab) ----
+// classes follow the public GTO Wizard MTT flop studies: paired / dry high boards get small, frequent c-bets,
+// low disconnected boards a bit less, monotone and straight-possible boards much more checking.
+const BX = (() => {
+  const RR = "23456789TJQKA";
+  const info = (b) => {
+    const r = b.map((c) => RR.indexOf(c[0])), s = b.map((c) => c[1]);
+    const u = [...new Set(r)].sort((x, y) => x - y), mono = new Set(s).size === 1, rainbow = new Set(s).size === b.length;
+    const paired = u.length < r.length, hi = Math.max(...r);
+    const withA = u.includes(12) ? [-1].concat(u) : u;
+    let straight = false; for (let i = 0; i + 2 < withA.length; i++) if (withA[i + 2] - withA[i] <= 4) straight = true;
+    return { r, mono, rainbow, paired, hi, straight };
+  };
+  const cls = (b) => { const x = info(b); if (x.mono || (x.straight && !x.paired)) return "wet"; if (x.paired || x.hi >= 11) return "dry"; if (x.hi <= 7) return "low"; return "mid"; };
+  // c-bet plan by class: [frequency, size as part of the pot]
+  const PLAN = { dry: [0.85, 0.33], low: [0.7, 0.33], mid: [0.65, 0.33], wet: [0.4, 0.5] };
+  return { info, cls, PLAN };
+})();
+OPRO.board = BX;
+// bots in tournaments (15-60BB, heads-up, single-raised or 3-bet pot): c-bet by board class, and almost never lead into the raiser
+function mttPost(seat, d) {
+  if (!G || G.street !== "FLOP" || !d || G.board.length !== 3) return null;
+  const q = G.p[seat]; if (!q || !q.hole || q.hole.length !== 2 || callAmt(seat) > 0) return null;
+  const others = G.p.map((x, i) => i).filter((i) => i !== seat && !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
+  if (others.length !== 1) return null;
+  const v = others[0], effBB = Math.min(q.stack + q.bet, G.p[v].stack + G.p[v].bet) / G.bb;
+  if (effBB < 12 || effBB > 60) return null;
+  const pre = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "PREFLOP");
+  let pfa = null; pre.forEach((a) => { if (a.t === "raise" || a.t === "bet") pfa = a.i; });
+  if (pfa == null) return null;
+  const flopActs = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "FLOP");
+  if (flopActs.some((a) => a.t === "bet" || a.t === "raise")) return null;
+  let made = 0, dr = 0; try { made = GTO.made(q.hole, G.board); dr = drawStrength(q.hole, G.board); } catch (e) { return null; }
+  const betting = d.type === "raise" || d.type === "jam";
+  if (seat !== pfa) {
+    // leading into the raiser: rare at equilibrium. Keep a lead only with a very strong hand, sometimes.
+    if (pfa === v && !flopActs.some((a) => a.i === v) && betting && !(made >= 0.86 && Math.random() < 0.3)) return { type: "call" };
+    return null;
+  }
+  const [f, size] = BX.PLAN[BX.cls(G.board)];
+  const strong = made >= 0.55 || dr > 0.3;
+  const pBet = strong ? Math.min(1, f + 0.25) : Math.max(0.05, f - 0.3);
+  if (Math.random() >= pBet) return betting && !strong ? { type: "call" } : null;
+  if (betting) return null; // the engine already bets: keep its size
+  const t = Math.max(G.bb, Math.round(G.pot * size));
+  return t >= q.stack ? { type: "jam" } : GTO.raiseTo(seat, t);
+}
 // bots in ICM modes (bubble / final table): short-stack shoves and calls come from the ICM solve of this exact table
 function icmBot(seat) {
   if (!ICM.on() || !G || G.street !== "PREFLOP") return null;
@@ -1233,6 +1280,7 @@ function wrap() {
       try { const q = G.p[seat]; if (x && x.type === "raise" && (!(x.amount > G.maxBet) || !canRaise(seat))) d = { type: "call" }; else if (x && x.type === "jam" && q.stack <= 0) d = { type: "call" }; else if (x) d = x; } catch (e) {}
     }
     if (!OPRO.off) { try { const y = icmBot(seat); if (y && !(y.type === "jam" && G.p[seat].stack <= 0)) { d = y; tag("icm"); } } catch (e) { console.warn("icm bot", e); } }
+    if (!OPRO.off) { try { const y = mttPost(seat, d); if (y && y.type !== d.type) { if (!(y.type === "raise" && !canRaise(seat))) { d = y; tag("board"); } } } catch (e) { console.warn("board bot", e); } }
     return d;
   };
   window.finishHand = finishHand = function () {
@@ -1291,6 +1339,7 @@ const MODS = {
   mix:    { he: "תדירויות של סולבר", icon: "◐", desc: "באיזו תדירות משחקים יד באסטרטגיה מעורבת", lv: [3] },
   combo:  { he: "קומבינטוריקה", icon: "∑", desc: "לספור קומבינציות עם בלוקרים, ויחס ואליו מול בלופים", lv: [3] },
   range:  { he: "בניית טווח", icon: "▦", desc: "לצבוע את טווח הפוש על הטבלה", lv: [2, 3] },
+  mttp:   { he: "פוסטפלופ בטורנירים 20-60BB", icon: "◇", desc: "c-bet לפי בורד, דונק, פרוב, SPR וקופות 3-bet בסטאקים של טורניר", lv: [2, 3] },
   icm:    { he: "ICM: שולחן גמר ובועה", icon: "$", desc: "פוש, פולד או קול כשהפרסים קובעים, לא רק הצ'יפים", lv: [2, 3] },
   realp:  { he: "פלופ, טרן וריבר מידיים אמיתיות", icon: "♦", desc: "מול הימור אחרי הפלופ: פולד, קול או רייז", lv: [2, 3] },
   pro:    { he: "ידיים של מקצוענים", icon: "★", desc: "ההחלטה המרכזית מיד אמיתית של שחקן חזק, ומה הוא עשה", lv: [1, 2, 3] },
@@ -1525,6 +1574,31 @@ const comboFull = (cls) => comboList(cls).length;
 const comboCount = (cls, dead) => comboList(cls).filter(([x, y]) => !dead.includes(x) && !dead.includes(y)).length;
 
 /* ---- spot generators: each returns {mod, p} (params only, so reviews can be rebuilt) ---- */
+// boards for the tournament postflop drills (drawn with the lab's seeded random)
+function mttDeal(n, used) { const RR = "23456789TJQKA", o = [], u = new Set(used || []); while (o.length < n) { const c = RR[(R() * 13) | 0] + "shdc"[(R() * 4) | 0]; if (!u.has(c)) { u.add(c); o.push(c); } } return o; }
+function mttBoard(want) {
+  for (let t = 0; t < 600; t++) {
+    const b = mttDeal(3), x = BX.info(b), c = BX.cls(b);
+    if (want === "any") return b;
+    if (want === "pairlow" && x.paired && x.hi <= 8 && x.hi >= 3) return b;
+    if (want === c) return b;
+  }
+  return mttDeal(3);
+}
+// flop that checked through (dry-ish, two-tone) + a turn of the asked type
+function mttProbeBoard(type) {
+  for (let t = 0; t < 2000; t++) {
+    const b = mttDeal(4), f = b.slice(0, 3), x = BX.info(f), tr = b[3], RR = "23456789TJQKA";
+    if (x.paired || x.mono || x.straight) continue;
+    const fs = f.map((c) => c[1]), two = fs.filter((z) => z === fs.find((y) => fs.filter((w) => w === y).length === 2)).length === 2;
+    const tx = BX.info(b), tr0 = RR.indexOf(tr[0]);
+    if (type === "flush" && two && f.filter((c) => c[1] === tr[1]).length === 2 && !tx.paired) return b;
+    if (type === "straight" && !tx.paired && tx.straight && f.filter((c) => c[1] === tr[1]).length < 2 && !BX.info(f).straight) return b;
+    if (type === "blank" && !tx.paired && !tx.straight && tr0 <= 5 && tr0 < Math.min(...x.r) && f.filter((c) => c[1] === tr[1]).length < 2) return b;
+    if (type === "over" && !tx.paired && !tx.straight && tr0 >= 10 && tr0 > x.hi && f.filter((c) => c[1] === tr[1]).length < 2) return b;
+  }
+  return mttDeal(4);
+}
 // ICM practice table: seats in acting order, last two are SB and BB (BB posts the ante)
 function icmGymTable(p) {
   const n = p.n, c = Array(n).fill(0); c[n - 2] = 0.5; c[n - 1] = 2;
@@ -1562,6 +1636,18 @@ const GEN = {
       if (w > bw) { bw = w; best = i; }
     }
     return { mod: "call", p: { behind, ante, st, i: best, cb: 1 } };
+  },
+  mttp(lv) {
+    const kinds = lv >= 3 ? ["cbet", "cbet", "donk", "facecb", "spr", "probe", "probe", "tbp", "cover"] : ["cbet", "cbet", "donk", "facecb", "spr", "spr"];
+    const kind = pick(kinds), p = { kind };
+    const want = { cbet: pick(["dry", "dry", "low", "wet", "wet"]), donk: pick(["dry", "low", "mid", "wet"]), facecb: "any", spr: pick(["low", "mid", "wet"]), probe: "any", tbp: pick(["dry", "low"]), cover: "pairlow" }[kind];
+    p.board = mttBoard(want);
+    if (kind === "cbet" || kind === "donk") p.bb = pick([20, 25, 30, 40, 50]);
+    if (kind === "facecb") p.q = pick(["raise", "fold"]);
+    if (kind === "spr") { p.deep = pick([40, 40, 60, 100]); p.three = R() < 0.7; }
+    if (kind === "probe") { p.turn = pick(["flush", "straight", "blank", "blank", "over"]); p.board = mttProbeBoard(p.turn); }
+    if (kind === "tbp") p.q = pick(["flop", "turn"]);
+    return { mod: "mttp", p };
   },
   icm(lv) {
     // a synthetic table in acting order (blinds last): stacks in BB, a payout preset, hero first in or facing a first-in shove
@@ -1689,6 +1775,71 @@ function build(sp) {
         };
       },
     };
+  }
+  if (sp.mod === "mttp") {
+    const L = (t) => `<span dir="ltr" class="gym-num">${t}</span>`;
+    const SRCN = (t) => `<p class="opr-src">מקור: <b>${t}</b>. ההסבר והתרגיל בניסוח שלנו.</p>`;
+    const GW = "GTO Wizard Blog";
+    // keep "3-bet", "40BB", "25-33%" readable inside Hebrew lines
+    const FX = (t) => String(t).replace(/(\d+-bet|c-bet|\d+(?:\.\d+)?BB|\d+(?:-\d+)?%\+?|SPR [^()]*×SPR)/g, (m) => ISO(m));
+    const ex = (right, opts, why, src) => ({ right, opts: opts.map(([k, l]) => [k, FX(l)]), explain: (k) => ({ ok: k === right, loss: 0, html: `<p>${FX(why)}</p>${SRCN(src)}` }) });
+    let title = "", ctx = "", Q;
+    if (p.kind === "cbet") {
+      const c = BX.cls(p.board);
+      title = "c-bet: מה עושים ברוב הטווח?";
+      ctx = `טורניר עם אנטה, ${p.bb}BB אפקטיבי. פתחת מ-BTN ל-2BB, ה-BB שילם ועשה צ'ק. מה האסטרטגיה עם רוב הטווח שלך?`;
+      const why = {
+        dry: "בבורד יבש (זוג על הבורד, או קלף גבוה בלי חיבורים) לטווח שפתח מ-BTN יש הרבה יותר ידיים חזקות מלטווח שהגן מה-BB. ל-BB יש הרבה ידיים עם קצת אקוויטי שקשה לו לממש. הימור קטן ותדיר לוקח את הקופה הרבה פעמים ומכריח אותו להחליט עם ידיים חלשות. בבורד עם A הסולבר מהמר כמעט עם כל הטווח.",
+        low: "בבורד נמוך ולא מחובר ה-BB פוגע יותר מבבורד גבוה, אבל ל-BTN עדיין יש את הזוגות הגבוהים. התשובה עדיין הימור קטן עם רוב הטווח, רק עם יותר צ'קים מאשר בבורד עם A או K (בערך שלושה רבעים הימור).",
+        wet: "בבורד בצבע אחד או בבורד שכבר מאפשר סטרייט, ה-BB פוגע הרבה, יש לו הרבה דרואים ואיום של צ'ק-רייז. היתרון של הטווח שלך קטן, אז עושים הרבה יותר צ'קים, ומהמרים בעיקר עם ידיים חזקות ועם דרואים טובים.",
+        mid: "בבורד בינוני ולא מחובר עדיין מהמרים קטן ברוב הטווח.",
+      }[c];
+      Q = ex(c === "wet" ? "check" : "small", [["small", "c-bet קטן (25-33%) עם רוב הטווח"], ["big", "c-bet גדול (75%+) עם רוב הטווח"], ["check", "הרבה צ'קים, הימור רק עם חלק מהטווח"]], why, `${GW}, "Flop Heuristics: IP C-Betting in MTTs" (BTN מול BB ב-40BB); ב-20BB דוח פלופים של poker.academy`);
+    } else if (p.kind === "donk") {
+      title = "דונק או צ'ק?";
+      ctx = `טורניר עם אנטה, ${p.bb}BB. BTN פתח ל-2BB ואתה ב-BB שילמת. הפלופ נפתח ואתה ראשון לפעול. מה עושים עם רוב הטווח?`;
+      Q = ex("check", [["check", "צ'ק לפותח עם כמעט כל הטווח"], ["small", "דונק קטן עם רוב הטווח"], ["big", "דונק גדול עם הידיים החזקות"]],
+        "אחרי שהגנת מה-BB הטווח של הפותח חזק יותר כמעט בכל פלופ. האקוויטי של ה-BB הוא בדרך כלל מתחת ל-45%, ובפלופים הגרועים בערך 35%. לכן משאירים את ההימור לפותח, ומשתמשים בצ'ק-רייז עם הידיים החזקות. בממוצע הסולבר עושה דונק רק בערך ב-2% מהמקרים, בעיקר בפלופים נמוכים ומחוברים. מול שחקן שכמעט לא עושה c-bet, כדאי לעשות יותר דונק.",
+        `${GW}, "Flop Heuristics for Defending the Blinds in MTTs" ו-"Is Donk Betting for Donkeys?"`);
+    } else if (p.kind === "cover") {
+      title = "דונק כשאתה מכסה";
+      ctx = `שולחן גמר, ICM. BTN עם 20BB פתח, ואתה ב-BB עם סטאק שמכסה אותו בהרבה. שילמת. אתה ראשון לפעול. מה משתנה?`;
+      Q = ex("lead", [["lead", "דונק בחלק גדול מהטווח"], ["check", "צ'ק עם כל הטווח, כמו תמיד"], ["shove", "אול-אין עם כל הטווח"]],
+        "כשאתה מכסה בהרבה, הסיכון שלך ושל היריב לא סימטרי: הוא בסכנת הדחה ואתה לא. שחקן מכוסה מקפל יותר ועושה פחות רייזים, ולכן כדאי לך לקחת את ההובלה ולהמר. בבורד זוג נמוך אתה יכול לייצג טריפס, ובאחת הסימולציות ב-20BB ה-BB עשה דונק בערך עם 38% מהטווח. ב-chip EV, בלי ICM, כמעט לא היה דונק.",
+        `${GW}, "Donk Betting As the Covering Stack in MTTs"`);
+    } else if (p.kind === "facecb") {
+      title = "מול c-bet מה-BB";
+      ctx = p.q === "raise" ? "אתה ב-BB אחרי שהגנת מול BTN. מול איזה גודל c-bet עושים יותר צ'ק-רייז?" : "אתה ב-BB אחרי שהגנת מול BTN. מול איזה גודל c-bet מקפלים יותר?";
+      Q = p.q === "raise"
+        ? ex("small", [["small", "מול הימור קטן (33%)"], ["big", "מול הימור גדול (75%)"], ["same", "אותו דבר בשני המקרים"]], "כשה-BTN מהמר קטן הטווח שלו כולל הרבה ידיים בינוניות, והן לא אוהבות לקבל רייז. לכן מול הימור קטן ה-BB עושה יותר צ'ק-רייז. מול הימור גדול ה-BB מקפל יותר ועושה פחות רייזים, וכשהוא עושה רייז, הרייז קטן יותר.", `${GW}, "Flop Heuristics for Defending the Blinds in MTTs"`)
+        : ex("big", [["big", "מול הימור גדול (75%)"], ["small", "מול הימור קטן (33%)"], ["same", "אותו דבר בשני המקרים"]], "מחיר הקופה: מול 33% צריך בערך 20% אקוויטי כדי לשלם, ומול 75% צריך בערך 30%. לכן מול הימור גדול ה-BB מקפל הרבה יותר ידיים חלשות.", `${GW}, "Flop Heuristics for Defending the Blinds in MTTs"`);
+    } else if (p.kind === "spr") {
+      const pot = p.three ? (p.deep >= 100 ? 21 : p.deep >= 60 ? 19 : 17) : 5.5, inv = p.three ? (pot - 1.5) / 2 : 2, stack = p.deep - inv, spr = stack / pot;
+      const commit = spr <= 3.2;
+      title = "SPR: כמה שווה זוג אחד?";
+      ctx = `${p.three ? "קופת 3-bet" : "קופה עם רייז אחד"}, ${p.deep}BB לפני היד. בפלופ הקופה ${L(pot + "BB")} ונשארו לך ${L(stack.toFixed(1) + "BB")}, כלומר SPR בערך ${L(spr.toFixed(1))}. יש לך טופ פייר עם קיקר טוב. מה התוכנית?`;
+      const need = spr / (1 + 2 * spr);
+      Q = ex(commit ? "stack" : "control", [["stack", "מוכן להכניס את כל הסטאק"], ["control", "לשחק זהיר יותר, לא בהכרח כל הסטאק עם זוג אחד"]],
+        `כדי לשלם אול-אין של כל הסטאק כאן צריך בערך ${L((100 * need).toFixed(0) + "%")} אקוויטי (הנוסחה: ${L("SPR / (1 + 2×SPR)")}). ` + (commit ? "ב-SPR נמוך כמו כאן, טופ פייר טוב ואוברפייר הם כמעט הנאטס: רוב הידיים שימשיכו איתך חלשות יותר, ונכנסים עם כל הסטאק." : "מעל SPR של 4 בערך, להכניס את כל הסטאק עם זוג אחד מתחיל להיות מסוכן: כשהכסף נכנס עד הריבר, היריב בדרך כלל מראה יד חזקה יותר. שומרים על הקופה בגודל שמתאים ליד."),
+        `${GW}, "Stack-to-pot ratio"`);
+    } else if (p.kind === "probe") {
+      const t = p.turn;
+      title = "פרוב בטרן";
+      ctx = `BTN פתח ואתה ב-BB שילמת. בפלופ עשית צ'ק וה-BTN עשה צ'ק אחריך. הטרן נפתח, ואתה ראשון. מה עושים?`;
+      const right = t === "flush" || t === "straight" ? "polar" : "check";
+      const why = (right === "polar" ? (t === "flush" ? "הטרן משלים צבע." : "הטרן משלים סטרייט אפשרי.") + " ה-BTN שעשה צ'ק בפלופ מחזיק פחות ידיים כאלה, כי עם דרואים חזקים הוא היה מהמר הרבה פעמים. לך יש יותר ידיים חזקות, אז מהמרים גדול ומקוטב: ידיים חזקות ובלופים, ולא ידיים בינוניות." : (t === "over" ? "קלף גבוה בטרן משפר ידיים בינוניות של ה-BTN (קלפים גבוהים שעשו צ'ק)." : "קלף נמוך שלא מתחבר לכלום לא משנה את היחסים בין הטווחים.") + " בקלפים כאלה ה-BB עושה פרוב לעיתים רחוקות, ואם כן, בהימור קטן. גם בטרן הכי טוב ל-BB הוא לא מהמר יותר מבערך חצי מהטווח.");
+      Q = ex(right, [["polar", "הימור גדול ומקוטב בחלק מהטווח"], ["check", "בעיקר צ'ק, הימור קטן לפעמים"], ["all", "הימור קטן עם כל הטווח"]], why, `${GW}, "The Turn Probe Bet" ו-"Probe Betting"`);
+    } else if (p.kind === "tbp") {
+      title = "קופת 3-bet ב-40BB";
+      if (p.q === "flop") {
+        ctx = "40BB. CO פתח, עשית 3-bet מה-BTN וה-CO שילם. הפלופ יבש ולא מחובר. ה-CO עשה צ'ק. מה עושים ברוב הטווח?";
+        Q = ex("small", [["small", "c-bet קטן עם כל הטווח כמעט"], ["big", "c-bet גדול עם טווח מקוטב"], ["check", "הרבה צ'קים"]], "ה-3-bet הוריד את ה-SPR מתחת ל-4. ככה זוגות חזקים כמעט שווים כמו הנאטס, והעמדה פחות חשובה. בבורד יבש מהמרים עם כל הטווח בגודל קטן, כי הסטאקים קצרים והקופה כבר גדולה.", `${GW}, מאמרים על קופות 3-bet בטורנירים (Mastering Three-Bet Pots in MTTs)`);
+      } else {
+        ctx = "40BB. עשית 3-bet מה-BTN, ה-CO שילם, הימרת בפלופ והוא שילם. בטרן הוא עשה צ'ק. יש לך יד חזקה. איך ממשיכים?";
+        Q = ex("geo", [["geo", "הימור של 25-50% מהקופה, ואול-אין בריבר"], ["shove", "אול-אין עכשיו"], ["check", "צ'ק כדי לא להפחיד"]], "בעומק 40BB ובעמדה, מי שעשה 3-bet כמעט אף פעם לא עושה אול-אין בטרן. הוא מהמר 25-50% כדי שהסטאקים ייכנסו בצורה הדרגתית עד הריבר (גדילה גאומטרית של הקופה). ככה הוא מקבל תשלום גם מידיים חלשות יותר.", `${GW}, מאמרים על קופות 3-bet בטורנירים`);
+      }
+    }
+    return { sp, title: FX(title), ctx: FX(ctx), cards: null, board: p.board, opts: Q.opts, right: Q.right, explain: Q.explain };
   }
   if (sp.mod === "icm") {
     const L = (t) => `<span dir="ltr" class="gym-num">${t}</span>`, P = (x, d) => L(pct(x, d)), key = S.classes[p.i], cards = sampleCards(key), n = p.n;
@@ -2079,7 +2230,7 @@ GYM.start = function (what, seed) {
   else if (what && MODS[what]) for (let k = 0; k < (what === "range" ? 3 : 10); k++) list.push(GEN[what](lv));
   else {
     GYM.dueReviews().slice(0, 4).forEach((r) => list.push({ mod: r.mod, p: r.p, rid: r.id }));
-    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real", "whybet", "whybet", "pro"] : lv === 3 ? ["push", "call", "icm", "odds", "mix", "mix", "combo", "combo", "vs3bet", "realp", "realp", "pro", "pro"] : ["push", "call", "icm", "odds", "bbdef", "bbdef", "vs3bet", "vs3bet", "real", "realp", "whybet", "pro", "pro"];
+    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real", "whybet", "whybet", "pro"] : lv === 3 ? ["push", "call", "icm", "mttp", "odds", "mix", "mix", "combo", "combo", "vs3bet", "realp", "realp", "pro", "pro"] : ["push", "call", "icm", "mttp", "odds", "bbdef", "bbdef", "vs3bet", "vs3bet", "real", "realp", "whybet", "pro", "pro"];
     while (list.length < 15) list.push(GEN[pick(mix)](lv));
   }
   R = Math.random;
