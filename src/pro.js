@@ -979,6 +979,7 @@ OPRO.loadContent = async () => {
     const r = await fetch("/api/content/pro", { credentials: "same-origin" }); if (!r.ok) return;
     const d = await r.json(); if (!d || !d.ok) return;
     if (d.tier) OPRO.setTier(d.tier);
+    OPRO.setAccess(d.access, d.plan, d.site);
     const have = new Set(PROH.map((h) => h.ctx));
     for (const h of d.hands || []) { const x = Object.assign({}, h, { ctx: hyd(h.ctx), q: hyd(h.q), exp: hyd(h.exp), res: hyd(h.res) }); if (!have.has(x.ctx)) { PROH.push(x); have.add(x.ctx); } }
   } catch (e) {}
@@ -1538,6 +1539,46 @@ const ACCESS = { tier: 3 };
 OPRO.setTier = (t) => { const n = Math.max(1, Math.min(3, +t || 1)); if (n === ACCESS.tier) return; ACCESS.tier = n; try { GYM.render(); } catch (e) {} };
 const canLevel = (l) => l <= ACCESS.tier;
 OPRO.canLevel = canLevel;
+/* the student's plan: trial or subscription state, and the 3 topics from the site quiz. When a trial or a subscription
+   has ended (SUBS_ON on the server), the library tab, gym included, shows a lock card instead. */
+const PLAN = { acc: null, plan: null, site: "https://outplaylab.co.il", key: "" };
+const dayHe = (t) => new Date(t).toLocaleDateString("he-IL");
+function lockHTML(a) {
+  const lv = ["", "בסיס", "מתקדמים", "טופ"][a.level || 1], was = a.until ? "ב-" + dayHe(a.until) : "";
+  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>חדר הכושר והספרייה סגורים כרגע</b>
+  <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הגישה שלך הסתיימה."} כדי להמשיך להתאמן ברמת ${lv}, מצטרפים למנוי באתר והגישה נפתחת מחדש.</p>
+  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">להצטרפות למנוי</a>
+  <span>המשחק מול הבוטים והחדרים עם המאמן נשארים פתוחים.</span></div>`;
+}
+OPRO.setAccess = (acc, plan, site) => {
+  if (site) PLAN.site = site;
+  const key = JSON.stringify([acc || null, plan || null]); if (key === PLAN.key) return;
+  PLAN.key = key; PLAN.acc = acc || null; PLAN.plan = plan || null;
+  // first time the server tells the student's level: the gym opens there
+  const lv = acc && acc.level; if (lv && !acc.locked && GYM.state && GYM.state.planLv !== lv && canLevel(lv)) { GYM.state.planLv = lv; GYM.state.level = lv; try { GYM.save(); } catch (e) {} }
+  const tl = document.getElementById("tabLibrary"), locked = !!(acc && acc.locked);
+  if (tl) {
+    let lk = document.getElementById("opLock");
+    tl.classList.toggle("op-locked", locked);
+    if (locked) { if (!lk) { lk = document.createElement("div"); lk.id = "opLock"; tl.prepend(lk); } lk.innerHTML = lockHTML(acc); }
+    else if (lk) lk.remove();
+  }
+  const root = document.getElementById("gymRoot"); // redraw only the gym home, never a running exercise
+  if (root && (!root.firstElementChild || root.querySelector(".gym-top"))) try { GYM.render(); } catch (e) {}
+};
+function planHTML() {
+  const a = PLAN.acc, p = PLAN.plan, now = Date.now(); let h = "";
+  const join = `<a href="${esc(PLAN.site)}" target="_blank" rel="noopener">`;
+  if (a && a.trial && a.until) { const d = Math.max(1, Math.ceil((a.until - now) / 864e5)); h += `<div class="gym-plan-bar">תקופת ניסיון: ${d === 1 ? "נשאר יום אחד" : `נשארו ${d} ימים`}. ${join}להצטרפות למנוי</a></div>`; }
+  else if (a && a.sub && a.until && !a.noEnd && a.until - now < 5 * 864e5) h += `<div class="gym-plan-bar">המנוי שלך מסתיים ב-${dayHe(a.until)}. ${join}לחידוש המנוי</a></div>`;
+  if (p && p.topics && p.topics.length) {
+    const c = p.challenge && MODS[p.challenge.mod] ? p.challenge : null;
+    h += `<div class="gym-plan"><div class="gym-plan-h"><b>התוכנית שלך מהשאלון</b><span>קבוצת ${esc(p.levelHe || "")}</span></div>
+    <ol>${p.topics.map((t) => `<li>${esc(t.he).replace(/[A-Za-z0-9][A-Za-z0-9+\-.%/]*/g, (m) => ISO(m))}</li>`).join("")}</ol>
+    ${c ? `<button type="button" class="btn gold" onclick="OPRO.gym.plan()">לאתגר שלך: ${esc(MODS[c.mod].he)}</button>` : ""}</div>`;
+  }
+  return h;
+}
 setTimeout(() => OPRO.loadContent(), 0);
 
 function modStats(m) { const s = GYM.state.mods[m] || { n: 0, ok: 0, loss: 0 }; return s; }
@@ -1559,7 +1600,7 @@ GYM.render = function () {
   const st = GYM.state, d = st.days[today()] || { n: 0, ok: 0 }, due = GYM.dueReviews().length;
   const car = LS.get("op_leaks", newProfile()), leaks = OPRO.leaks(car);
   const goalPct = Math.min(100, Math.round((d.n / st.goal) * 100));
-  root.innerHTML = `
+  root.innerHTML = `${planHTML()}
   <div class="gym-top">
     <div class="gym-goal"><div class="gym-ring" style="--p:${goalPct}"><b>${d.n}</b><span>/${st.goal}</span></div><div><b>היעד היומי</b><span>${goalPct >= 100 ? "הושלם. כל הכבוד." : `עוד ${st.goal - d.n} תרגילים להיום`}</span></div></div>
     <div class="gym-kpi"><b>${st.streak || 0}</b><span>ימים ברצף</span></div>
@@ -1569,13 +1610,20 @@ GYM.render = function () {
   <div class="gym-cta">
     <button type="button" class="btn gold" onclick="OPRO.gym.start()">התחל אימון יומי (15 תרגילים)</button>
     ${due ? `<button type="button" class="btn" onclick="OPRO.gym.start('review')">חזרה על טעויות (${due})</button>` : ""}
-    <button type="button" class="btn ghost" onclick="OPRO.gym.challenge()">אתגר לתלמיד (קישור)</button>
+    <button type="button" class="btn ghost gym-coach" onclick="OPRO.gym.challenge()">אתגר לתלמיד (קישור)</button>
   </div>
   ${pathHTML(st.level)}
   <div class="opc-t gym-sec">כל המודולים ברמה ${lvlName(st.level)}</div>
   <div class="gym-mods">${Object.keys(MODS).filter((m) => MODS[m].lv.includes(st.level)).map((m) => { const s = modStats(m); return `<button type="button" class="gym-mod" onclick="OPRO.gym.start('${m}')"><div class="gym-ic">${MODS[m].icon}</div><b>${MODS[m].he}</b><span>${MODS[m].desc}</span><em>${s.n ? `${pct(s.ok / s.n)} הצלחה · ${s.n} תרגילים` : "עוד לא התחלת"}</em></button>`; }).join("")}</div>
   <div class="gym-leaks"><div class="opc-t">הדליפות שלך מהמשחק מול הבוטים</div>${leaks.length ? leaks.map((l) => `<div class="opc-leak"><b>${esc(l.he)}</b> (${pct(l.rate)} מ-${l.n} פעמים). ${esc(l.fix)}</div>`).join("") : `<div class="opc-empty">${car.hands ? `שיחקת ${car.hands} ידיים מול הבוטים ולא נמצאה דליפה מובהקת.` : "שחק מול הבוטים במצב מקצוען, והמערכת תזהה כאן את הדפוסים שעולים לך כסף."}</div>`}</div>
   <div class="gym-foot">התשובות בפוש/פולד ובקול מול אול-אין מחושבות מטבלאות נאש שנבנו אצלנו (chip EV, בלי ICM). האקוויטי מחושב מסימולציה של כל יד מול כל יד. "ידיים מטורנירים אמיתיים" לקוחות מידיים ששוחקו בפועל, בלי שמות.</div>`;
+};
+// the challenge from the quiz: its module, at the highest level the module has that the subscription opens
+GYM.plan = () => {
+  const c = PLAN.plan && PLAN.plan.challenge; if (!c || !MODS[c.mod]) return;
+  const ok = MODS[c.mod].lv.filter((l) => canLevel(l) && l <= c.lv), l = ok.length ? ok[ok.length - 1] : MODS[c.mod].lv.find(canLevel);
+  if (!l) { say("האתגר הזה פתוח במנוי ברמה גבוהה יותר."); return; }
+  GYM.state.level = l; GYM.save(); GYM.start(c.mod);
 };
 GYM.setLevel = (l) => {
   if (!canLevel(l)) { say(`רמת ${lvlName(l)} פתוחה במנוי ${lvlName(l)}.`); return; }

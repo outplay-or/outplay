@@ -355,7 +355,7 @@ button{font-family:inherit;cursor:pointer}.go{width:100%;margin-top:14px;padding
 .ghost{width:100%;margin-top:10px;padding:12px;border-radius:12px;border:1px solid #2D3A35;background:#101513;color:#F3F6F4;font-weight:600;font-size:15px}.ghost:hover{border-color:#22D160}
 label{display:block;font-size:13px;color:#A3AFA9;margin:11px 0 5px}.e{color:#ff8a78;min-height:22px;font-size:14px;margin-top:10px;text-align:center}.ok{color:#22D160}`;
 const LOGO_SVG = `<svg class="lg" viewBox="0 0 370 100" xmlns="http://www.w3.org/2000/svg" style="direction:ltr"><g><circle cx="50" cy="50" r="48" fill="#17B84C"/><circle cx="50" cy="50" r="41" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-dasharray="16.1 16.1" transform="rotate(-11 50 50)"/><circle cx="50" cy="50" r="41" fill="none" stroke="#0A0D0C" stroke-width="14" stroke-dasharray="3 29.2" stroke-dashoffset="-6.5" transform="rotate(-11 50 50)" opacity=".85"/><circle cx="50" cy="50" r="31" fill="#0A0D0C" stroke="#FFFFFF" stroke-width="3"/><path fill="#FFFFFF" d="M50 30C50 30 34 44 34 54c0 6 4.5 10 9.5 10 2.5 0 4.5-1 5.5-2.5-.4 4-2.5 7.5-6 9.5h14c-3.5-2-5.6-5.5-6-9.5 1 1.5 3 2.5 5.5 2.5C61.5 64 66 60 66 54 66 44 50 30 50 30Z"/></g><text direction="ltr" x="104" y="68" font-family="Montserrat,Heebo,sans-serif" font-weight="900" font-style="italic" font-size="62" letter-spacing="-1.2" fill="#F3F6F4">UT<tspan fill="#22D160">PLAY</tspan></text><text direction="ltr" x="108" y="94" font-family="Montserrat,Heebo,sans-serif" font-weight="700" font-size="14" letter-spacing="6" fill="#A3AFA9">POKER LAB</text></svg>`;
-const GATE = (msg) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OUTPLAY Poker Lab</title>
+const GATE = (msg, jn) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OUTPLAY Poker Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@1,700;1,900&display=swap" rel="stylesheet">
 <style>${BASE_CSS}body{display:flex;align-items:center;justify-content:center;padding:18px}.b{width:min(430px,100%);background:#101513;border:1px solid #222C28;border-radius:22px;padding:26px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
 .lgw{text-align:center;margin-bottom:6px}.lg{width:250px;max-width:80%;height:auto}p.s{color:#A3AFA9;font-size:14px;line-height:1.5;text-align:center;margin:0 0 16px}
@@ -378,7 +378,7 @@ const GATE = (msg) => `<!doctype html><html lang="he" dir="rtl"><head><meta char
 <div class="wait" id="wait"><span class="spin"></span><span id="waitt"></span></div>
 <div class="e" id="e">${msg || ""}</div></div>
 <script>
-const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search).get('join');let mode=1,waitT=null;if(!Q){const rb=document.getElementById('s2');if(rb)rb.style.display='none';const sb=document.querySelector('.sub');if(sb)sb.style.display='none'}if(/[?&](c|code)=1/.test(location.search))setTimeout(()=>{$('gl').style.display='flex'},0);
+const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search).get('join'),J=${jn ? JSON.stringify(LEVEL_HE[jn.lv]) : "''"},JT=${jn && TRIAL_DAYS > 0 && (!TRIAL_MAX || trialsUsed() < TRIAL_MAX) ? TRIAL_DAYS : 0};let mode=1,waitT=null;if(!Q&&!J){const rb=document.getElementById('s2');if(rb)rb.style.display='none';const sb=document.querySelector('.sub');if(sb)sb.style.display='none'}if(/[?&](c|code)=1/.test(location.search))setTimeout(()=>{$('gl').style.display='flex'},0);
 function tab(n){[1,2,3].forEach(i=>{$('t'+i).classList.toggle('on',i===n);$('p'+i).classList.toggle('on',i===n)});$('e').textContent='';$('l1').style.display=n===1?'none':'';$('l2').style.display=$('l3').style.display=n===1?'':'none';document.querySelector('#gl span').style.display=n===1?'':'none';const f={1:'su',2:'u',3:'c'}[n];try{$(f).focus()}catch(e){}}
 function sub(n){mode=n;$('s1').classList.toggle('on',n===1);$('s2').classList.toggle('on',n===2);$('regname').style.display=n===2?'block':'none';$('sgo').textContent=n===1?'כניסה':'פתיחת חשבון';$('sp').autocomplete=n===1?'current-password':'new-password'}
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json().catch(()=>({}))}
@@ -394,7 +394,8 @@ async function go(){const code=$('c').value.trim();if(!code)return;const d=await
 function waitFor(code,coach){clearInterval(waitT);$('wait').style.display='block';$('waitt').innerHTML='המאמן <b>'+(coach||'')+'</b> עדיין לא פתח את החדר.<br>אפשר להשאיר את העמוד פתוח, תיכנסו אוטומטית כשהחדר ייפתח.';
  waitT=setInterval(async()=>{const d=await post('/api/access',{code});if(d.ok){clearInterval(waitT);location.href='/?join='+d.room}},4000)}
 $('c').addEventListener('keydown',e=>{if(e.key==='Enter')go()});$('sp').addEventListener('keydown',e=>{if(e.key==='Enter')pgo()});$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('u').addEventListener('keydown',e=>{if(e.key==='Enter')$('pw').focus()});
-fetch('/api/config').then(r=>r.json()).then(c=>{if(c&&c.googleOnly){document.body.classList.add('go-only');$('gl').style.display='flex';$('sub').innerHTML=Q?$('sub').innerHTML:'כניסה לתלמידים עם חשבון Google';const o=document.querySelector('#gwrap .or');if(o)o.style.display='none'}if(c&&c.google){$('gwrap').style.display='block';const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>{google.accounts.id.initialize({client_id:c.google,callback:async r=>{const d=await post('/api/player/google',{credential:r.credential,code:Q||''});if(d.ok)after();else $('e').textContent=d.error||'כניסה עם Google נכשלה'}});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})};document.head.appendChild(s)}}).catch(()=>{});
+fetch('/api/config').then(r=>r.json()).then(c=>{if(c&&c.googleOnly){document.body.classList.add('go-only');$('gl').style.display='flex';$('sub').innerHTML=(Q||J)?$('sub').innerHTML:'כניסה לתלמידים עם חשבון Google';const o=document.querySelector('#gwrap .or');if(o)o.style.display='none'}if(c&&c.google){$('gwrap').style.display='block';const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>{google.accounts.id.initialize({client_id:c.google,callback:async r=>{const d=await post('/api/player/google',{credential:r.credential,code:Q||''});if(d.ok)after();else $('e').textContent=d.error||'כניסה עם Google נכשלה'}});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})};document.head.appendChild(s)}}).catch(()=>{});
+if(J&&!Q){$('sub').innerHTML='הרשמה לקבוצת <b style="color:#22D160">'+J+'</b>'+(JT?'<br><span style="font-size:13px">'+JT+' ימי ניסיון בחדר הכושר ובספרייה, בלי התחייבות</span>':'');sub(2)}
 if(Q){$('sub').innerHTML='הוזמנתם לחדר <b style="color:#22D160;letter-spacing:.15em">'+Q.replace(/[^A-Za-z0-9]/g,'').toUpperCase()+'</b>';$('guest').style.display='block';$('guest').onclick=()=>{tab(3);$('c').value=Q;go()};fetch('/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:Q})}).then(r=>r.json()).then(d=>{if(d.waiting){waitFor(Q,d.coach)}}).catch(()=>{})}
 </script></body></html>`;
 
@@ -406,7 +407,7 @@ const ADMIN_PAGE = (on) => `<!doctype html><html lang="he" dir="rtl"><head><meta
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#A3AFA9;min-width:120px;flex:1}.f input,.f select{padding:9px 11px;font-size:14px}
 table{width:100%;border-collapse:collapse;min-width:760px}th{font-size:12px;color:#A3AFA9;text-align:start;padding:8px 6px;font-weight:600}td{padding:9px 6px;border-top:1px solid #222C28;vertical-align:middle;font-size:14px}
 .b{padding:6px 10px;border-radius:8px;border:1px solid #2D3A35;background:#151C19;color:#F3F6F4;font-weight:600;font-size:12.5px;margin:2px}.b:hover{border-color:#22D160}.b.r{border-color:#6a2f2a;color:#ffb3a6}.b.g{background:#22D160;color:#03140A;border-color:#22D160}
-.st{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}.st.a{background:#0f3a21;color:#4be584}.st.x{background:#40201c;color:#ff9a88}.note{color:#A3AFA9;font-size:13px;margin-top:6px}.warn{background:#2a2410;border:1px solid #6b5420;color:#f3d27a;padding:10px 14px;border-radius:12px;margin-top:12px;font-size:14px}
+.st{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}.st.a{background:#0f3a21;color:#4be584}.st.t{background:#2a2410;color:#f3d27a}.st.x{background:#40201c;color:#ff9a88}.note{color:#A3AFA9;font-size:13px;margin-top:6px}.warn{background:#2a2410;border:1px solid #6b5420;color:#f3d27a;padding:10px 14px;border-radius:12px;margin-top:12px;font-size:14px}
 .code{font-family:Montserrat,monospace;font-weight:900;letter-spacing:.12em;color:#22D160;cursor:pointer}.perm{display:inline-flex;gap:3px;align-items:center;font-size:12px;margin:0 4px;color:#A3AFA9}.perm input{width:auto}
 #login{margin:12vh auto 0!important}
 .top{padding:6px 2px 16px;border-bottom:1px solid #222C28;margin-bottom:4px}
@@ -425,11 +426,13 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div id="login" class="card" style="max-width:380px"><label>סיסמת מנהל</label><input id="ap" type="password" dir="ltr"><button class="go" onclick="alogin()">כניסה</button><div class="e" id="le">${on ? "" : "ADMIN_PASSWORD לא הוגדר בשרת. הגדירו אותו בהגדרות Render ופרסו מחדש."}</div></div>
 <div id="main" style="display:none"><div id="warn"></div>
 <div class="stats"><div class="stat"><b id="s1">-</b><span>מאמנים</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div><div class="stat"><b id="s3">-</b><span>חדרים פעילים</span></div></div>
-<div class="tabs"><button id="tb1" class="on" onclick="tab(1)">מאמנים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button></div>
+<div class="tabs"><button id="tb1" class="on" onclick="tab(1)">מאמנים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb4" onclick="tab(4)">סשנים קרובים</button></div>
 <div class="pane on" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 <div class="note">המאמן מקבל שם משתמש וסיסמה ראשונית, ויכול להחליף סיסמה בעצמו. לכל מאמן נוצר אוטומטית קוד חדר קבוע וקישור קבוע.</div></div>
 <div class="cg" id="rows"></div><div class="e" id="te"></div></div>
-<div class="pane" id="pn2"><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
+<div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מנוי</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
+<div class="pane" id="pn4"><div class="card"><h2>סשן חדש</h2><div class="row"><div class="f">רמה<select id="slv"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f">מועד<input id="sdt" type="datetime-local"></div><div class="f">כותרת<input id="stt" placeholder="למשל: סשן הגנה מה-BB"></div><div class="f">קישור הרשמה (ריק = האתר)<input id="sur" dir="ltr" placeholder="https://"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="sadd()">הוספה</button></div><div class="e" id="se"></div>
+<div class="note">אחרי כל סשן, התלמיד מקבל במייל הסיכום את הסשן הבא ברמה שלו עם כפתור הרשמה.</div></div><div class="card"><table><thead><tr><th>מועד</th><th>רמה</th><th>כותרת</th><th>הרשמה</th><th></th></tr></thead><tbody id="srow"></tbody></table></div></div>
 <div class="pane" id="pn3"><div class="card"><h2>חדרים פעילים</h2><table><thead><tr><th>קוד</th><th>מאמן</th><th>שחקנים</th><th>מצב</th><th>גיל / ללא פעילות</th><th></th></tr></thead><tbody id="rrow"></tbody></table><div class="e" id="re"></div></div></div>
 <script>
 const $=id=>document.getElementById(id);let ORIGIN=location.origin;
@@ -437,11 +440,11 @@ async function api(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-T
 async function aget(u){const r=await fetch(u);return r.json().catch(()=>({ok:false,error:'שגיאת רשת'}))}
 async function alogin(){const d=await api('/api/admin/login',{password:$('ap').value});if(d.ok){$('login').style.display='none';$('main').style.display='block';loadAll()}else $('le').textContent=d.error||'שגיאה'}
 $('ap').addEventListener('keydown',e=>{if(e.key==='Enter')alogin()});
-function tab(n){[1,2,3].forEach(i=>{$('tb'+i).classList.toggle('on',i===n);$('pn'+i).classList.toggle('on',i===n)});loadAll()}
+function tab(n){[1,2,3,4].forEach(i=>{$('tb'+i).classList.toggle('on',i===n);$('pn'+i).classList.toggle('on',i===n)});loadAll()}
 const fd=t=>t?new Date(t).toLocaleDateString('he-IL'):'-';const fdt=t=>t?new Date(t).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'-';
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const A=u=>esc(u).replace(/'/g,'');
-function loadAll(){loadCoaches();loadPlayers();loadRooms()}
+function loadAll(){loadCoaches();loadPlayers();loadRooms();loadSched()}
 async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('te').textContent=d.error;return}
  $('warn').innerHTML=d.persistent?'':'<div class="warn">אין חיבור ל-Upstash: החשבונות נשמרים בקובץ על השרת ועלולים להימחק כשהשרת מתחדש. הגדירו UPSTASH_REDIS_REST_URL ו-UPSTASH_REDIS_REST_TOKEN.</div>';
  $('s1').textContent=d.list.length;
@@ -453,7 +456,21 @@ async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('
  +'<div class="chips">'+pc('host','אירוח')+pc('library','ספרייה')+pc('spotlab','Spot Lab')+pc('review','סקירה')+pc('export','ייצוא')+'</div>'
  +'<div class="act"><button class="b g" onclick="ext(\\''+U+'\\',30)">+30 יום</button><button class="b" onclick="tog(\\''+U+'\\')">'+(a.disabled?'הפעל':'עצור')+'</button><details><summary class="b">עוד ▾</summary><div class="menu"><button onclick="setexp(\\''+U+'\\')">קביעת תאריך סיום</button><button onclick="pw(\\''+U+'\\')">סיסמה חדשה</button><button onclick="rooms(\\''+U+'\\','+a.maxRooms+')">מגבלת חדרים</button><button onclick="rc(\\''+U+'\\',\\''+A(a.roomCode)+'\\')">שינוי קוד קבוע</button><button onclick="rn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button class="r" onclick="del(\\''+U+'\\')">מחיקה</button></div></details></div></div>'}).join('')||'<div class="sm">עדיין אין מאמנים</div>'}
 async function loadPlayers(){const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
- $('prow').innerHTML=d.list.map(a=>'<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b" onclick="ptog(\\''+A(a.user)+'\\')">'+(a.disabled?'שחרר':'חסום')+'</button><button class="b" onclick="ppw(\\''+A(a.user)+'\\')">סיסמה</button><button class="b" onclick="prn(\\''+A(a.user)+'\\',\\''+A(a.name)+'\\')">שם</button><button class="b" onclick="ptier(\\''+A(a.user)+'\\','+(+a.tier||1)+')">מנוי '+(+a.tier||1)+'</button><button class="b g" onclick="ppromo(\\''+A(a.user)+'\\')">הפוך למאמן</button><button class="b r" onclick="pdel(\\''+A(a.user)+'\\')">מחיקה</button></td></tr>').join('')||'<tr><td colspan="6" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
+ $('plinks').innerHTML='<h2>קישורי הרשמה לפי רמה</h2>'+(d.subs?'':'<div class="warn" style="margin:0 0 8px">SUBS_ON כבוי: כרגע לכל התלמידים יש גישה מלאה, ותאריכי המנוי לא נאכפים.</div>')+(d.links.length?d.links.map(l=>'<div style="margin-top:8px"><b>'+esc(l.he)+'</b> <span class="sm">לחיצה מעתיקה</span><div class="ex" style="cursor:pointer" onclick="cp(\\''+A(l.url)+'\\')">'+esc(l.url)+'</div></div>').join(''):'<div class="sm">ההרשמה דרך קישורי רמה כבויה (LEVEL_SIGNUP=0)</div>')
+  +'<div class="note">ניסיון: '+(d.trial.days?d.trial.days+' ימים לכל נרשם חדש'+(d.trial.max?', נוצלו '+d.trial.used+' מתוך '+d.trial.max:' ('+d.trial.used+' עד עכשיו)'):'כבוי')+' · קליטת שאלון מהאתר: '+(d.site?'פעילה':'כבויה, חסר SITE_SECRET')+' · מייל: '+(d.mail?'פעיל':'לא מוגדר')+' · ואטסאפ: '+(d.wa?'מוגדר':'חסר WHATSAPP_URL')+'</div>';
+ $('prow').innerHTML=d.list.map(a=>{const U=A(a.user),q=a.quiz;return '<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+(q?' <span class="st t" title="'+esc((q.topics||[]).join(' · ')+(q.phone?' · '+q.phone:''))+'">שאלון</span>':'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+(LV[+a.tier]||'-')+(a.via?' <span class="sm">מהקישור</span>':'')+'</td><td>'+subCell(a)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b g" onclick="pext(\\''+U+'\\')">+30 יום</button><button class="b" onclick="pexp(\\''+U+'\\','+(a.subUntil>0?a.subUntil:0)+')">תאריך סיום</button><button class="b" onclick="ptier(\\''+U+'\\','+(+a.tier||1)+')">רמה</button><details style="display:inline-block;position:relative"><summary class="b">עוד ▾</summary><div class="menu"><button onclick="ptog(\\''+U+'\\')">'+(a.disabled?'שחרור':'חסימה')+'</button><button onclick="pmail(\\''+U+'\\')">תצוגת המיילים</button><button onclick="ppw(\\''+U+'\\')">סיסמה</button><button onclick="prn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button onclick="ppromo(\\''+U+'\\')">הפוך למאמן</button><button class="r" onclick="pdel(\\''+U+'\\')">מחיקה</button></div></details></td></tr>'}).join('')||'<tr><td colspan="8" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
+const LV=['','בסיס','מתקדמים','טופ'];
+function subCell(a){const c=a.acc||{};if(a.subUntil===null)return '<span class="sm">ללא תאריך סיום</span>';
+ if(c.sub)return '<span class="st a">'+(a.subUntil===0?'ללא תאריך סיום':'עד '+fd(a.subUntil))+'</span>';
+ if(c.trial)return '<span class="st t">ניסיון עד '+fd(a.trialUntil)+'</span>';
+ const end=Math.max(a.subUntil>0?a.subUntil:0,a.trialUntil||0);return '<span class="st x">'+(end?'הסתיים '+fd(end):'אין מנוי')+'</span>'}
+const pext=u=>run('/api/admin/player/extend',{user:u,days:30},'pe');
+const pmail=u=>window.open('/api/admin/preview?user='+encodeURIComponent(u));
+function pexp(u,t){const v=prompt('תאריך סיום מנוי ל-'+u+' (YYYY-MM-DD)\\n0 = ללא תאריך סיום, ריק = סגירת המנוי',t?new Date(t).toISOString().slice(0,10):'');if(v!==null)run('/api/admin/player/setexpiry',{user:u,date:v},'pe')}
+async function loadSched(){const d=await aget('/api/admin/sched');if(!d.ok)return;
+ $('srow').innerHTML=d.list.map(x=>'<tr><td>'+fdt(x.ts)+'</td><td>'+(x.lv?LV[x.lv]:'כל הרמות')+'</td><td>'+esc(x.title||'-')+'</td><td dir="ltr" class="sm">'+esc(x.url||'האתר')+'</td><td><button class="b r" onclick="sdel(\\''+A(x.id)+'\\')">מחיקה</button></td></tr>').join('')||'<tr><td colspan="5" class="sm">אין סשנים קרובים. בלי סשן, המייל אחרי הסשן מפנה לאתר.</td></tr>'}
+async function sadd(){const t=$('sdt').value?new Date($('sdt').value).getTime():0;const d=await api('/api/admin/sched/add',{ts:t,lv:+$('slv').value,title:$('stt').value,url:$('sur').value});$('se').textContent=d.ok?'':(d.error||'שגיאה');if(d.ok){$('stt').value=$('sur').value='';loadSched()}}
+function sdel(id){if(confirm('למחוק את הסשן?'))api('/api/admin/sched/del',{id}).then(loadSched)}
 async function loadRooms(){const d=await aget('/api/admin/rooms');if(!d.ok)return;$('s3').textContent=d.list.filter(r=>!r.ended).length;
  $('rrow').innerHTML=d.list.map(r=>'<tr><td><span class="code">'+esc(r.code)+'</span></td><td>'+esc(r.coach)+'</td><td>'+r.players+' / '+r.n+'</td><td>'+(r.ended?'נסגר':r.started?'משחקים':'ממתין')+'</td><td>'+r.ageMin+' / '+r.idleMin+' דק׳</td><td><button class="b r" onclick="closeRoom(\\''+A(r.code)+'\\')">סגירה</button></td></tr>').join('')||'<tr><td colspan="6" class="sm">אין חדרים פעילים כרגע</td></tr>'}
 async function run(u,b,box){const d=await api(u,b);$(box||'te').textContent=d.ok?'':(d.error||'שגיאה');loadAll();return d}
@@ -468,7 +485,7 @@ function perm(u,k,v){api('/api/admin/perms',{user:u,[k]:v}).then(d=>{if(!d.ok)$(
 function del(u){if(confirm('למחוק את '+u+' לצמיתות?'))run('/api/admin/delete',{user:u})}
 const ptog=u=>run('/api/admin/player/toggle',{user:u},'pe');
 function ppw(u){const p=prompt('סיסמה חדשה ל-'+u+' (לפחות 6 תווים)');if(p)run('/api/admin/player/password',{user:u,password:p},'pe')}
-function ptier(u,t){const v=prompt('מנוי ל-'+u+': 1 בסיס, 2 מתקדמים, 3 טופ',t||1);if(v)run('/api/admin/player/tier',{user:u,tier:+v},'pe')}
+function ptier(u,t){const v=prompt('רמה ל-'+u+': 1 בסיס, 2 מתקדמים, 3 טופ',t||1);if(v)run('/api/admin/player/tier',{user:u,tier:+v},'pe')}
 function prn(u,n){const p=prompt('שם להצגה',n);if(p)run('/api/admin/player/rename',{user:u,name:p},'pe')}
 function ppromo(u){if(confirm('להפוך את '+u+' למאמן (ללא הגבלת חדרים)?'))run('/api/admin/player/promote',{user:u,days:0},'pe')}
 function pdel(u){if(confirm('למחוק את התלמיד '+u+' ואת הנתונים שלו?'))run('/api/admin/player/delete',{user:u},'pe')}
@@ -606,7 +623,8 @@ async function sendSummaryMails(toks, base, force) {
     const raw = await rGet("outplay_sum:" + tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
     if (!d) { out.push({ tok, ok: false, error: "הסיכום לא נמצא" }); continue; }
     if (d.mailed && !force) { out.push({ tok, ok: true, skipped: true }); continue; }
-    const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, base + "/s/" + tok) });
+    let nx = ""; try { nx = await nextBlock(pl); } catch (e) { console.error("next session block", e.message); }
+    const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, base + "/s/" + tok, nx) });
     if (r.ok) { d.mailed = Date.now(); delete d.mailErr; await rSet("outplay_sum:" + tok, JSON.stringify(d)); }
     else { console.error("summary mail failed", pl.user, r.error); d.mailErr = { ts: Date.now(), error: String(r.error || "שגיאה").slice(0, 200) }; try { await rSet("outplay_sum:" + tok, JSON.stringify(d)); } catch {} }
     out.push({ tok, user: pl.user, name: pl.name, ok: r.ok, error: r.error || null });
@@ -620,9 +638,111 @@ function scheduleMail(key, toks, base, ms) {
 }
 // subscriptions: tier 1 basic, 2 advanced, 3 top (players carry rec.tier, set by the admin)
 const SUBS_ON = String(process.env.SUBS_ON || "0") === "1";
-const tierOf = (id) => { if (!SUBS_ON) return 3; if (!id) return 1; if (id.kind === "coach") return 3; return Math.max(1, Math.min(3, +id.rec.tier || 1)); };
+const tierOf = (id) => accessOf(id).tier;
 let PRO_HANDS = [];
 try { PRO_HANDS = JSON.parse(fs.readFileSync(path.join(__dirname, "content", "pro-hands.json"), "utf8")).filter((h) => h && h.lv >= 1 && h.lv <= 3); } catch (e) { console.error("content/pro-hands.json not loaded:", e.message); }
+/* ---------- student plans: a sign-up link per level, a subscription end date per student, a trial, and the quiz from the site ----------
+   rec.tier: 1 basics, 2 advanced, 3 top. rec.subUntil: 0 = no end date, >0 = open until then, -1 = no subscription.
+   rec.trialUntil: end of the trial. Accounts from before (no subUntil) keep what they had: their tier, or basics, with no end date.
+   All of this only gates anything with SUBS_ON=1. */
+const LEVELS = { basic: 1, basics: 1, base: 1, beginner: 1, "1": 1, advanced: 2, adv: 2, "2": 2, top: 3, pro: 3, "3": 3 };
+const LEVEL_KEY = [null, "basic", "advanced", "top"], LEVEL_HE = [null, "בסיס", "מתקדמים", "טופ"];
+const lvOf = (x) => LEVELS[String(x == null ? "" : x).trim().toLowerCase()] || 0;
+const TRIAL_DAYS = Math.max(0, Math.min(60, +(process.env.TRIAL_DAYS == null ? 7 : process.env.TRIAL_DAYS) || 0));
+const TRIAL_MAX = Math.max(0, Math.round(+process.env.TRIAL_MAX || 0)); // 0 = every new sign-up; 25 = only the first 25
+const LEVEL_SIGNUP = String(process.env.LEVEL_SIGNUP || "1") !== "0";
+const SITE_SECRET = String(process.env.SITE_SECRET || "").trim();
+const SITE_URL = String(process.env.SITE_URL || "https://outplaylab.co.il").trim().replace(/\/$/, "");
+const WHATSAPP_URL = String(process.env.WHATSAPP_URL || "").trim();
+const trialsUsed = () => Object.values(PLAYERS).filter((a) => a.trialStart).length;
+function accessOf(id) {
+  if (!SUBS_ON) return { subs: false, locked: false, tier: 3 };
+  if (!id) return { subs: true, locked: false, tier: 1, guest: true };
+  if (id.kind === "coach") return { subs: true, locked: false, tier: 3, coach: true };
+  const a = id.rec, lv = Math.max(1, Math.min(3, +a.tier || 1)), now = Date.now();
+  if (a.subUntil === undefined || a.subUntil === null) return { subs: true, locked: false, tier: lv, level: lv, sub: true, noEnd: true };
+  const sub = a.subUntil === 0 || a.subUntil > now, trial = !sub && (a.trialUntil || 0) > now;
+  return { subs: true, locked: !(sub || trial), tier: sub || trial ? lv : 1, level: lv, sub, trial, noEnd: a.subUntil === 0,
+    until: sub ? a.subUntil : trial ? a.trialUntil : Math.max(a.subUntil > 0 ? a.subUntil : 0, a.trialUntil || 0) };
+}
+// a new student who came through a level link: the level, no subscription yet, and the trial (while trials are left)
+function startPlan(a, lv) {
+  a.tier = lv; a.viaLink = LEVEL_KEY[lv]; a.subUntil = -1;
+  if (!a.level) a.level = lv === 1 ? "basic" : "adv";
+  if (TRIAL_DAYS > 0 && !a.trialStart && (!TRIAL_MAX || trialsUsed() < TRIAL_MAX)) { a.trialStart = Date.now(); a.trialUntil = Date.now() + TRIAL_DAYS * 86400000; }
+}
+// an account that already exists and opens a level link: only one that has no plan and no level gets one
+// a student with a plan (level link, subscription or a level set in /admin) gets the training lab: gym, library and the bots.
+// Students of a coach's room with no plan stay as before: join a room only.
+const hasPlan = (a) => !!a && ((a.subUntil !== undefined && a.subUntil !== null) || !!a.tier || !!a.trialStart);
+function applyLink(a, lv) { if ((a.subUntil === undefined || a.subUntil === null) && !a.tier) startPlan(a, lv); }
+function joinOf(req) {
+  const c = verify(cookieOf(req, "op_join")); if (!c || c.kind !== "join") return null;
+  const [l, q] = String(c.val).split("~"), lv = lvOf(l); return lv ? { lv, q: String(q || "").replace(/[^a-f0-9]/g, "").slice(0, 32) } : null;
+}
+const joinClear = `op_join=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
+const withCookies = (h, ...more) => ({ "Set-Cookie": [].concat(h && h["Set-Cookie"] ? h["Set-Cookie"] : [], ...more) });
+
+/* topics a student works on, by level; each one opens a gym module */
+const TOPICS = {
+  1: [{ id: "whybet", he: "סיבה לכל הימור: ואליו או בלוף", mod: "whybet" }, { id: "plan", he: "תכנון יד: לדעת מה עושים בטרן כבר כשמהמרים בפלופ", mod: "pro" },
+      { id: "aggr", he: "אגרסיביות אחרי הפלופ: לקחת את הקופות שהיריבים מוותרים עליהן", mod: "whybet" }, { id: "pre", he: "פריפלופ פשוט: אילו ידיים פותחים מכל עמדה", mod: "real" },
+      { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם סטאק קצר", mod: "push" }],
+  2: [{ id: "bbdef", he: "הגנה מה-BB: פולד, קול או 3-bet", mod: "bbdef" }, { id: "cbet", he: "c-bet או צ'ק: מתי ממשיכים להמר אחרי הפלופ", mod: "realp" },
+      { id: "vs3bet", he: "סירים עם 3-bet: מה עושים אחרי שקיבלת 3-bet", mod: "vs3bet" }, { id: "mdf", he: "MDF: כמה צריך להגן מול הימור", mod: "odds" },
+      { id: "range", he: "טווח פוש לפי עמדה", mod: "range" }, { id: "call", he: "קול מול אול-אין לפי EV", mod: "call" }],
+  3: [{ id: "solver", he: "עבודה עם סולבר: תדירויות באסטרטגיה מעורבת", mod: "mix" }, { id: "combo", he: "קומבינטוריקה ובלוקרים", mod: "combo" },
+      { id: "deep", he: "ניתוח עמוק של פלופ, טרן וריבר", mod: "realp" }, { id: "balance", he: "איזון טווחים: כמה ואליו מול כמה בלופים", mod: "combo" },
+      { id: "pros", he: "ידיים של מקצוענים: ההחלטה המרכזית", mod: "pro" }],
+};
+// the site may send topic ids it chose, and answers marked right or wrong by topic; otherwise the level's first three
+function pickTopics(lv, b) {
+  const cat = TOPICS[lv], w = {}; cat.forEach((t, i) => (w[t.id] = (cat.length - i) * 0.01));
+  (Array.isArray(b.topics) ? b.topics : []).slice(0, 6).forEach((t, i) => { if (w[t] !== undefined) w[t] += 10 - i; });
+  const ans = Array.isArray(b.answers) ? b.answers : [];
+  for (const x of ans) if (x && typeof x === "object" && w[x.topic] !== undefined) w[x.topic] += (x.ok === false || x.correct === false) ? 2 : (x.ok === true || x.correct === true) ? -0.5 : 0;
+  return cat.slice().sort((x, y) => w[y.id] - w[x.id]).slice(0, 3).map((t) => t.id);
+}
+function planOut(a) {
+  const q = a && a.intake; if (!q) return null;
+  const lv = Math.max(1, Math.min(3, +q.level || 1)), cat = TOPICS[lv];
+  const topics = (q.topics || []).map((id) => cat.find((t) => t.id === id)).filter(Boolean);
+  return { level: lv, levelHe: LEVEL_HE[lv], topics, challenge: topics[0] ? { mod: topics[0].mod, lv } : null };
+}
+const normName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]+/g, "");
+async function quizIdx() { try { const r = await rGet("outplay_quizidx"); const x = r ? JSON.parse(r) : []; return Array.isArray(x) ? x : []; } catch { return []; } }
+// first login: match the quiz by the id in the sign-up link, else by e-mail, else by a name that only one open quiz has
+async function claimQuiz(a, { q, email, name }) {
+  if (a.intake) return false;
+  const idx = await quizIdx(), open = idx.filter((x) => !x.by), em = String(email || "").toLowerCase();
+  let hit = q ? open.find((x) => x.id === q) : null;
+  if (!hit && em) hit = open.filter((x) => x.email && x.email === em).pop();
+  if (!hit && name) { const n = normName(name), c = open.filter((x) => n.length > 2 && x.nameN === n && Date.now() - x.ts < 45 * 86400000); if (c.length === 1) hit = c[0]; }
+  if (!hit) return false;
+  let rec = null; try { const r = await rGet("outplay_quiz:" + hit.id); rec = r ? JSON.parse(r) : null; } catch {}
+  if (!rec) return false;
+  a.intake = { id: rec.id, ts: rec.ts, level: rec.level, topics: rec.topics, score: rec.score == null ? null : rec.score, phone: rec.phone || "" };
+  if (!a.level) a.level = rec.level === 1 ? "basic" : "adv";
+  hit.by = a.user; rec.by = a.user;
+  try { await rSet("outplay_quizidx", JSON.stringify(idx)); await rSet("outplay_quiz:" + rec.id, JSON.stringify(rec)); } catch (e) { console.error("quiz claim save", e.message); }
+  return true;
+}
+// a subscription paid on the site, waiting for a student who has not signed in yet
+async function subPending(a, email) {
+  const em = String(email || "").toLowerCase(); if (!em) return false;
+  const r = await rGet("outplay_subpend:" + em); if (!r) return false;
+  let x = null; try { x = JSON.parse(r); } catch {} if (!x) return false;
+  if (x.level) a.tier = x.level; a.subUntil = x.until; await rDel("outplay_subpend:" + em); return true;
+}
+const siteSigOk = (req, raw) => { const sig = String(req.headers["x-outplay-signature"] || "").replace(/^sha256=/i, "").trim().toLowerCase(); return !!SITE_SECRET && tokEq(sig, crypto.createHmac("sha256", SITE_SECRET).update(raw).digest("hex")); };
+
+/* upcoming sessions per level (set in /admin), for the "next session" block in the mail after each session */
+let SCHED = null;
+async function schedGet() { if (SCHED) return SCHED; try { const r = await rGet("outplay_sched"); SCHED = r ? JSON.parse(r) : []; } catch { SCHED = []; } if (!Array.isArray(SCHED)) SCHED = []; return SCHED; }
+async function schedSave() { await rSet("outplay_sched", JSON.stringify(SCHED || [])); }
+const levelOfPlayer = (a) => +a.tier || (a.intake && +a.intake.level) || (a.level === "adv" ? 2 : 1);
+async function nextSession(lv) { const now = Date.now(); return (await schedGet()).filter((s) => s.ts > now && (!s.lv || s.lv === lv)).sort((x, y) => x.ts - y.ts)[0] || null; }
+const whenHe = (ts) => { try { return new Date(ts).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", weekday: "long", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return new Date(ts).toISOString().slice(0, 16).replace("T", " "); } };
 // display names: no markup characters, no control characters
 const cleanName = (x) => String(x == null ? "" : x).replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
 const safeName = (x) => String(x || "").replace(/[^\w.\-\u0590-\u05FF ]+/g, "_").slice(0, 120) || "file";
@@ -907,7 +1027,8 @@ async function sendMail({ to, subject, html }) {
   } catch (e) { return { ok: false, error: e.message }; }
 }
 // keep Latin/number runs (4-bet, AK, 3x) readable inside Hebrew text in mail clients
-const ltrRuns = (t) => escH(t).replace(/[A-Za-z0-9][A-Za-z0-9+\-.%/]*(?: [A-Za-z0-9][A-Za-z0-9+\-.%/]*)*/g, (m) => `<span dir="ltr" style="unicode-bidi:embed">${m}</span>`);
+// (split first, escape after: escaping first turned the apostrophe in צ'ק into &#39; and then wrapped the 39)
+const ltrRuns = (t) => String(t == null ? "" : t).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/]*(?: [A-Za-z0-9][A-Za-z0-9+\-.%/]*)*)/).map((x, i) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed">${escH(x)}</span>` : escH(x))).join("");
 function keyVidBlock(d, url) {
   const key = (d.key || []).slice(0, 2); if (!key.length) return "";
   const tok = (String(url).match(/\/s\/([a-f0-9]+)/) || [])[1] || "", base = String(url).replace(/\/s\/[a-f0-9]+\/?$/, "");
@@ -918,7 +1039,7 @@ function keyVidBlock(d, url) {
   }).join("");
   return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים עם התנודה הגדולה ביותר שלך בסשן.${LESSONS[d.lesson] ? " שאלה לכל יד: " + escH(LESSONS[d.lesson].ask) : ""}</div>${rows}</div>`;
 }
-function summaryEmail(d, url) {
+function summaryEmail(d, url, nx) {
   const B = deepBlocks(d, { mistakes: 3 }), L = LESSONS[d.lesson];
   const date = new Date(d.ts || Date.now()).toLocaleDateString("he-IL");
   const hw = hwList(d).map((x, i) => `<tr><td style="width:26px;vertical-align:top;padding:6px 0"><span style="display:inline-block;width:22px;height:22px;border-radius:50%;background:${BR.am};color:${BR.on};font-weight:800;font-size:12px;line-height:22px;text-align:center">${i + 1}</span></td><td style="padding:6px 0;font-size:14px;line-height:1.55;color:${BR.tx}"><b style="color:${BR.am}">${escH(x[0])}:</b> ${escH(x[1])}</td></tr>`).join("");
@@ -930,9 +1051,42 @@ function summaryEmail(d, url) {
 <div style="font-size:14px;color:${BR.tx};margin-top:10px">סגנון המשחק שלך: <b style="color:${BR.gr}">${escH(d.style.label)}</b></div></div>
 ${B.score}${B.insights}${B.mistakes}${keyVidBlock(d, url)}${B.stats}${B.positions}${B.progress}
 <div style="background:${BR.sf};border:1px solid ${BR.bd};border-right:4px solid ${BR.am};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;margin:0 0 2px;color:${BR.tx}">שיעורי הבית שלך</div><div style="font-size:13px;color:${BR.mu};margin:0 0 6px">נבנו מהנתונים והידיים שלך באימון הזה.</div><table role="presentation" style="width:100%;border-collapse:collapse">${hw}</table></div>
+${nx || ""}
 <div style="text-align:center;margin:20px 0 8px"><a href="${url}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:16px;padding:13px 30px;border-radius:12px;display:inline-block">לסיכום המלא וגרף הסשן</a></div>
 <div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB · הסיכום נוצר אוטומטית בסיום האימון.<br>אפשר להשיב למייל הזה עם שאלות למאמן.</div>
 </div></div>`;
+}
+
+// the block at the end of the mail after a session: the next session at the student's level and a sign-up button
+async function nextBlock(pl) {
+  const lv = levelOfPlayer(pl), s = await nextSession(lv), url = (s && s.url) || SITE_URL;
+  const btn = `<a href="${escH(url)}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:15px;padding:11px 24px;border-radius:12px;display:inline-block">${s ? "להרשמה לסשן" : "לסשנים הקרובים"}</a>`;
+  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-right:4px solid ${BR.gr};border-radius:16px;padding:16px;margin:0 0 14px">
+<div style="font-size:17px;font-weight:800;margin:0 0 4px;color:${BR.tx}">הסשן הבא ברמת ${LEVEL_HE[lv]}</div>
+<div style="font-size:14px;color:${BR.mu};margin:0 0 12px">${s ? `<b style="color:${BR.tx}">${escH(s.title || "סשן אימון")}</b> · ${escH(whenHe(s.ts))}` : "המועדים הבאים מתפרסמים באתר. כדאי לשריין מקום, הקבוצות קטנות."}</div>${btn}</div>`;
+}
+function welcomeEmail(a, base) {
+  const acc = accessOf({ kind: "player", rec: a }), lv = Math.max(1, Math.min(3, +a.tier || (a.intake && a.intake.level) || 1)), plan = planOut(a);
+  const li = (t) => `<tr><td style="width:22px;vertical-align:top;padding:5px 0;color:${BR.gr};font-weight:900">✓</td><td style="padding:5px 0;font-size:14.5px;color:${BR.tx};line-height:1.5">${t}</td></tr>`;
+  const card = (inner, edge) => `<div style="background:${BR.sf};border:1px solid ${BR.bd};${edge ? `border-right:4px solid ${edge};` : ""}border-radius:16px;padding:16px 18px;margin:0 0 14px">${inner}</div>`;
+  const trial = a.trialUntil && a.trialUntil > Date.now() && !(a.subUntil === 0 || a.subUntil > Date.now());
+  return `<div dir="rtl" style="margin:0;padding:18px 10px;background:${BR.bg};font-family:${FONT};color:${BR.tx}"><div style="max-width:600px;margin:0 auto">
+<div style="background:${BR.sf};border:1px solid ${BR.bd};border-top:4px solid ${BR.gr};border-radius:16px;padding:20px;margin:0 0 14px">
+<div style="direction:ltr;text-align:right"><span style="font-family:Montserrat,${FONT};font-style:italic;font-weight:900;font-size:22px;color:${BR.gr}">OUTPLAY</span> <span style="font-weight:800;font-size:13px;letter-spacing:2px;color:${BR.tx}">POKER LAB</span></div>
+<div style="font-size:24px;font-weight:800;margin:10px 0 4px;color:${BR.tx}">היי ${escH(a.name)}, ברוך הבא ל-OUTPLAY</div>
+<div style="font-size:14.5px;color:${BR.mu};line-height:1.6">נרשמת לקבוצת <b style="color:${BR.gr}">${LEVEL_HE[lv]}</b>.${trial ? ` יש לך ${TRIAL_DAYS} ימי ניסיון, עד ${escH(new Date(a.trialUntil).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" }))}.` : ""}</div></div>
+${plan && plan.topics.length ? card(`<div style="font-size:17px;font-weight:800;margin:0 0 4px">3 הנושאים שלך מהשאלון</div><div style="font-size:13px;color:${BR.mu};margin:0 0 8px">מכאן מתחילים. בפלטפורמה מחכה לך אתגר בחדר הכושר שמתאים בדיוק להם.</div><table style="width:100%;border-collapse:collapse">${plan.topics.map((t) => li(ltrRuns(t.he))).join("")}</table>`, BR.am) : ""}
+${card(`<div style="font-size:17px;font-weight:800;margin:0 0 8px">מה מחכה לך בפלטפורמה</div><table style="width:100%;border-collapse:collapse">
+${li(`חדר כושר ברמת ${LEVEL_HE[lv]}: אימון יומי של ${ltrRuns("15")} תרגילים, עם הסבר על כל החלטה`)}${li("ספריית ידיים וספוטים, כולל ידיים של מקצוענים")}${li("משחק מול בוטים שמתאימים את עצמם אליך, ודוח דליפות אחרי כל משחק")}${li("סיכום אישי אחרי כל סשן עם המאמן: הידיים המרכזיות שלך ושיעורי בית")}</table>`)}
+<div style="text-align:center;margin:20px 0 10px"><a href="${escH(base)}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:16px;padding:13px 30px;border-radius:12px;display:inline-block">כניסה לפלטפורמה</a></div>
+${WHATSAPP_URL ? `<div style="text-align:center;margin:0 0 10px"><a href="${escH(WHATSAPP_URL)}" style="background:${BR.sf2};color:${BR.tx};text-decoration:none;font-weight:700;font-size:15px;padding:11px 24px;border-radius:12px;display:inline-block;border:1px solid ${BR.bd}">להצטרפות לקהילת הוואטסאפ</a></div>` : ""}
+<div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB · אפשר להשיב למייל הזה עם כל שאלה.</div>
+</div></div>`;
+}
+async function sendWelcome(a, base) {
+  if (!MAIL_ON || !a.google || a.welcomed) return;
+  const r = await sendMail({ to: a.google, subject: "ברוך הבא ל-OUTPLAY POKER LAB", html: welcomeEmail(a, base) });
+  if (r.ok) { a.welcomed = Date.now(); playersSaveSoon(); } else console.error("welcome mail failed", a.user, r.error);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -959,6 +1113,16 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": type, "Content-Length": total, "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex" }); res.end(buf); return;
     } }
     { const sm = /^\/s\/([a-f0-9]{16,40})\/?$/.exec(p); if (sm) { const raw = await rGet("outplay_sum:" + sm[1]); if (!raw) { res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" }); res.end("<meta charset=utf-8><body style=\"font-family:sans-serif;text-align:center;padding:60px\" dir=rtl>הסיכום לא נמצא"); return; } let dd = null; try { dd = JSON.parse(raw); } catch {} if (!dd) { res.writeHead(404); res.end(); return; } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }); dd.tok = sm[1]; res.end(summaryPage(dd)); return; } }
+    /* sign-up link per level: /join/basic, /join/advanced, /join/top (optional ?q=<quiz id> from the site).
+       A new student signs in with Google and gets that level; someone already signed in just goes in. */
+    { const jm = /^\/join\/([A-Za-z0-9]{1,12})\/?$/.exec(p); if (jm) {
+      const lv = lvOf(jm[1]), q = String(url.searchParams.get("q") || "").replace(/[^a-f0-9]/g, "").slice(0, 32);
+      if (!lv || !LEVEL_SIGNUP) { res.writeHead(302, { Location: "/", "Cache-Control": "no-store" }); res.end(); return; }
+      const id = identOf(req);
+      if (id && id.kind === "player") { applyLink(id.rec, lv); try { await claimQuiz(id.rec, { q, email: id.rec.google }); } catch {} playersSaveSoon(); res.writeHead(302, { Location: "/", "Cache-Control": "no-store" }); res.end(); return; }
+      const tok = sign(`join|${lv}~${q}|${Date.now() + 2 * 86400000}`);
+      res.writeHead(302, { Location: "/", "Cache-Control": "no-store", "Set-Cookie": `op_join=${encodeURIComponent(tok)}; Path=/; Max-Age=${2 * 86400}; HttpOnly; SameSite=Lax${process.env.NODE_ENV === "production" || process.env.RENDER ? "; Secure" : ""}` }); res.end(); return;
+    } }
     { const rm = /^\/r\/([A-Za-z0-9]{3,8})\/?$/.exec(p); if (rm) { res.writeHead(302, { Location: "/?join=" + rm[1].toUpperCase(), "Cache-Control": "no-store" }); res.end(); return; } }
     /* ---- admin (you only) ---- */
     if (p === "/admin") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY" }); res.end(ADMIN_PAGE(ACCOUNTS_ON)); return; }
@@ -978,9 +1142,10 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { ok: true, list, persistent: !!UP_URL, players: Object.keys(PLAYERS).length, google: !!GOOGLE_CLIENT_ID });
       }
       if (p === "/api/admin/players") {
-        const list = Object.values(PLAYERS).map((a) => ({ user: a.user, name: a.name, google: a.google || "", disabled: !!a.disabled, created: a.created || 0, last: a.last || 0, hasAv: !!a.avV, tier: a.tier || 1, hands: (statsPersonal(a).h || statsPersonal(a).hands || 0) }));
+        const list = Object.values(PLAYERS).map((a) => ({ user: a.user, name: a.name, google: a.google || "", disabled: !!a.disabled, created: a.created || 0, last: a.last || 0, hasAv: !!a.avV, tier: a.tier || 1, acc: accessOf({ kind: "player", rec: a }), subUntil: a.subUntil === undefined ? null : a.subUntil, trialUntil: a.trialUntil || 0, via: a.viaLink || "", quiz: a.intake ? { topics: (planOut(a) || { topics: [] }).topics.map((t) => t.he), phone: a.intake.phone || "", level: a.intake.level } : null, hands: (statsPersonal(a).h || statsPersonal(a).hands || 0) }));
         list.sort((x, y) => (y.last || 0) - (x.last || 0));
-        return sendJSON(res, 200, { ok: true, list });
+        const base = baseUrl(req), links = [1, 2, 3].map((l) => ({ level: l, he: LEVEL_HE[l], url: base + "/join/" + LEVEL_KEY[l] }));
+        return sendJSON(res, 200, { ok: true, list, subs: SUBS_ON, links: LEVEL_SIGNUP ? links : [], trial: { days: TRIAL_DAYS, max: TRIAL_MAX, used: trialsUsed() }, site: !!SITE_SECRET, mail: MAIL_ON, wa: !!WHATSAPP_URL });
       }
       if (p === "/api/admin/rooms") {
         const list = [];
@@ -990,7 +1155,22 @@ const server = http.createServer(async (req, res) => {
         }
         return sendJSON(res, 200, { ok: true, list });
       }
+      if (p === "/api/admin/preview" && req.method === "GET") { // the welcome mail and the next-session block, as this student gets them
+        const a = PLAYERS[normUser(url.searchParams.get("user"))]; if (!a) return sendJSON(res, 404, { ok: false, error: "תלמיד לא נמצא" });
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "script-src 'none'" });
+        res.end(`<meta charset="utf-8"><body style="margin:0;background:#060807">${welcomeEmail(a, baseUrl(req))}<div dir="rtl" style="max-width:600px;margin:10px auto;font-family:Heebo,Arial;color:#A3AFA9;font-size:13px;padding:0 10px">כך נראה בלוק הסשן הבא בסוף המייל אחרי סשן:</div><div dir="rtl" style="max-width:600px;margin:0 auto;padding:0 10px;font-family:Heebo,Arial">${await nextBlock(a)}</div></body>`); return;
+      }
+      if (p === "/api/admin/sched" && req.method === "GET") { const now = Date.now(); return sendJSON(res, 200, { ok: true, list: (await schedGet()).filter((x) => x.ts > now - 86400000).sort((x, y) => x.ts - y.ts) }); }
       const b = await jsonBody(req, res, 6000); if (!b) return;
+      if (p === "/api/admin/sched/add") {
+        const ts = Math.round(+b.ts || 0), lv = Math.round(+b.lv || 0), title = cleanName(b.title).slice(0, 80), su = String(b.url || "").trim().slice(0, 400);
+        if (!(ts > Date.now())) return sendJSON(res, 400, { ok: false, error: "נא לבחור מועד עתידי" });
+        if (!(lv >= 0 && lv <= 3)) return sendJSON(res, 400, { ok: false, error: "רמה לא תקינה" });
+        if (su && !/^https?:\/\//i.test(su)) return sendJSON(res, 400, { ok: false, error: "קישור ההרשמה צריך להתחיל ב-https://" });
+        await schedGet(); SCHED.push({ id: crypto.randomBytes(5).toString("hex"), ts, lv, title, url: su }); SCHED = SCHED.filter((x) => x.ts > Date.now() - 7 * 86400000).slice(-200);
+        await schedSave(); return sendJSON(res, 200, { ok: true });
+      }
+      if (p === "/api/admin/sched/del") { await schedGet(); SCHED = SCHED.filter((x) => x.id !== String(b.id || "")); await schedSave(); return sendJSON(res, 200, { ok: true }); }
       if (p === "/api/admin/closeroom") {
         const code = String(b.code || "").toUpperCase(), r = rooms.get(code); if (!r) return sendJSON(res, 404, { ok: false, error: "החדר לא נמצא" });
         const key = `room_${code}_meta`; try { const m = JSON.parse(store.get(key)); m.ended = true; store.set(key, JSON.stringify(m)); kvBump(key); } catch {}
@@ -1000,6 +1180,8 @@ const server = http.createServer(async (req, res) => {
         const u = normUser(b.user), a = PLAYERS[u]; if (!a) return sendJSON(res, 404, { ok: false, error: "תלמיד לא נמצא" });
         if (p === "/api/admin/player/toggle") a.disabled = !a.disabled;
         else if (p === "/api/admin/player/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt); }
+        else if (p === "/api/admin/player/extend") { const base = Math.max(a.subUntil > 0 ? a.subUntil : 0, Date.now()); a.subUntil = base + Math.max(1, Math.min(800, Math.round(+b.days || 30))) * 86400000; if (!a.tier) a.tier = 1; a.disabled = false; }
+        else if (p === "/api/admin/player/setexpiry") { const v = String(b.date == null ? "" : b.date).trim(); if (v === "0") a.subUntil = 0; else if (v === "" || v === "-") a.subUntil = -1; else { const t = new Date(v.slice(0, 10) + "T23:59:59+02:00").getTime(); if (!isFinite(t)) return sendJSON(res, 400, { ok: false, error: "תאריך לא תקין (YYYY-MM-DD)" }); a.subUntil = t; } if (!a.tier) a.tier = 1; }
         else if (p === "/api/admin/player/tier") { const t = Math.round(+b.tier); if (!(t >= 1 && t <= 3)) return sendJSON(res, 400, { ok: false, error: "מנוי: 1, 2 או 3" }); a.tier = t; }
         else if (p === "/api/admin/player/rename") a.name = cleanName(b.name || a.name).slice(0, 30) || a.name;
         else if (p === "/api/admin/player/delete") { delete PLAYERS[u]; await rDel("outplay_avatar:p:" + u); }
@@ -1073,7 +1255,7 @@ const server = http.createServer(async (req, res) => {
       const a = coach && coach.startsWith("u:") ? ACCTS[coach.slice(2)] : null;
       return sendJSON(res, 200, { ok: true, licensed: LICENSED, coach: coach ? coachName(coach) : null, isCoach: !LICENSED || !!coach,
         accounts: ACCOUNTS_ON, roomCode: a ? a.roomCode || null : null, perms: a ? (a.perms || {}) : null, google: GOOGLE_CLIENT_ID || null, googleOnly: GOOGLE_ONLY, mail: MAIL_ON, drive: (await driveCfgGet(), driveConnected()),
-        me: id ? { uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id) } : null });
+        me: id ? { uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), lab: id.kind === "player" && hasPlan(id.rec) } : null });
     }
     if (p === "/api/access" && req.method === "POST") {
       if (limited(req, "access", 20, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד דקה" });
@@ -1094,7 +1276,8 @@ const server = http.createServer(async (req, res) => {
       if (GOOGLE_ONLY) return sendJSON(res, 403, { ok: false, error: "ההרשמה מתבצעת עם חשבון Google בלבד" });
       if (limited(req, "register", 6, 600000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב מאוחר יותר" });
       const b = await jsonBody(req, res, 4000); if (!b) return;
-      if (!joinCodeValid(b.code)) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה רק דרך הקישור שקיבלת מהמאמן" });
+      const jn = LEVEL_SIGNUP ? joinOf(req) : null;
+      if (!joinCodeValid(b.code) && !jn) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה דרך קישור ההרשמה מהאתר או הקישור שקיבלת מהמאמן" });
       const user = normUser(b.user), pw = String(b.password || ""), name = cleanName(b.name).slice(0, 30);
       if (user.length < 3) return sendJSON(res, 400, { ok: false, error: "שם משתמש: לפחות 3 תווים באנגלית/ספרות" });
       if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" });
@@ -1102,8 +1285,9 @@ const server = http.createServer(async (req, res) => {
       if (PLAYERS[user] || ACCTS[user]) return sendJSON(res, 409, { ok: false, error: "שם המשתמש תפוס" });
       const salt = crypto.randomBytes(12).toString("base64url");
       PLAYERS[user] = { user, name, salt, hash: hashPw(pw, salt), avV: 0, created: Date.now(), last: Date.now(), stats: { base: {}, sessions: {} } };
+      if (jn) { startPlan(PLAYERS[user], jn.lv); try { await claimQuiz(PLAYERS[user], { q: jn.q, name }); } catch {} }
       try { await playersSaveNow(); } catch (e) { delete PLAYERS[user]; return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
-      return sendJSON(res, 200, { ok: true, kind: "player", name }, plCookie(PLAYERS[user]));
+      return sendJSON(res, 200, { ok: true, kind: "player", name }, jn ? withCookies(plCookie(PLAYERS[user]), joinClear) : plCookie(PLAYERS[user]));
     }
     if (p === "/api/player/login" && req.method === "POST") {
       if (GOOGLE_ONLY) return sendJSON(res, 403, { ok: false, error: "הכניסה לתלמידים מתבצעת עם חשבון Google" });
@@ -1124,12 +1308,17 @@ const server = http.createServer(async (req, res) => {
       if (!info || info.aud !== GOOGLE_CLIENT_ID || !info.sub || (info.email_verified !== "true" && info.email_verified !== true)) return sendJSON(res, 403, { ok: false, error: "האימות מול Google נכשל" });
       const user = "g" + String(info.sub).replace(/[^0-9a-z]/gi, "").slice(0, 28).toLowerCase();
       let a = PLAYERS[user], isNew = false;
-      if (!a && !joinCodeValid(b.code)) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה רק דרך הקישור שקיבלת מהמאמן" });
-      if (!a) { isNew = true; a = PLAYERS[user] = { user, name: cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; }
+      const jn = LEVEL_SIGNUP ? joinOf(req) : null;
+      if (!a && !joinCodeValid(b.code) && !jn) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה דרך קישור ההרשמה מהאתר או הקישור שקיבלת מהמאמן" });
+      if (!a) { isNew = true; a = PLAYERS[user] = { user, name: cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; if (jn) startPlan(a, jn.lv); }
+      else if (jn) applyLink(a, jn.lv);
+      try { await subPending(a, info.email); } catch {}
+      try { await claimQuiz(a, { q: jn && jn.q, email: info.email, name: info.name }); } catch (e) { console.error("quiz claim", e.message); }
       a.last = Date.now(); if (a.disabled) return sendJSON(res, 403, { ok: false, error: "החשבון הושהה" });
       if (isNew && info.picture) { try { const pr = await fetch(String(info.picture).replace(/=s\d+(-c)?$/, "") + "=s160-c"); const buf = Buffer.from(await pr.arrayBuffer()); if (buf.length > 800 && buf.length < 90000) { await rSet("outplay_avatar:p:" + user, "image/jpeg|" + buf.toString("base64")); a.avV = 1; } } catch {} }
       try { await playersSaveNow(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
-      return sendJSON(res, 200, { ok: true, kind: "player", name: a.name, isNew }, plCookie(a));
+      if (isNew) sendWelcome(a, baseUrl(req)).catch((e) => console.error("welcome", e.message));
+      return sendJSON(res, 200, { ok: true, kind: "player", name: a.name, isNew }, jn ? withCookies(plCookie(a), joinClear) : plCookie(a));
     }
     if (p === "/api/avatar" && req.method === "GET") {
       const idq = String(url.searchParams.get("id") || "").split(".")[0];
@@ -1138,12 +1327,51 @@ const server = http.createServer(async (req, res) => {
       const i = v.indexOf("|"), mime = v.slice(0, i), buf = Buffer.from(v.slice(i + 1), "base64");
       res.writeHead(200, { "Content-Type": mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" }); res.end(buf); return;
     }
+    /* ---- from the site (server to server, signed with SITE_SECRET: header X-Outplay-Signature: sha256=<hex HMAC-SHA256 of the raw body>) ---- */
+    if ((p === "/api/site/quiz" || p === "/api/site/subscription") && req.method === "POST") {
+      if (!SITE_SECRET) return sendJSON(res, 404, { ok: false, error: "SITE_SECRET is not set on the server" });
+      if (limited(req, "site", 120, 60000)) return sendJSON(res, 429, { ok: false, error: "too many requests" });
+      let raw = ""; try { raw = await readBody(req, 30000); } catch { return sendJSON(res, 413, { ok: false, error: "body too large" }); }
+      if (!siteSigOk(req, raw)) return sendJSON(res, 401, { ok: false, error: "bad signature" });
+      let b = null; try { b = JSON.parse(raw); } catch {} if (!b || typeof b !== "object") return sendJSON(res, 400, { ok: false, error: "bad json" });
+      if (!(Math.abs(Date.now() - (+b.ts || 0)) < 15 * 60000)) return sendJSON(res, 400, { ok: false, error: "ts must be the send time in ms (Date.now()), within 15 minutes" });
+      const lv = lvOf(b.level), email = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,}$/.test(String(b.email || "").trim()) ? String(b.email).trim().toLowerCase() : "";
+      if (p === "/api/site/quiz") {
+        if (!lv) return sendJSON(res, 400, { ok: false, error: "level: basic, advanced or top" });
+        const name = cleanName(b.name).slice(0, 60), phone = String(b.phone || "").replace(/[^\d+]/g, "").slice(0, 20);
+        if (name.length < 2) return sendJSON(res, 400, { ok: false, error: "name is required" });
+        let answers = b.answers == null ? null : b.answers; try { if (JSON.stringify(answers).length > 12000) answers = null; } catch { answers = null; }
+        const id = crypto.randomBytes(8).toString("hex"), topics = pickTopics(lv, b);
+        const score = typeof b.score === "number" && isFinite(b.score) ? Math.round(b.score * 10) / 10 : null;
+        const rec = { id, ts: Date.now(), name, phone, email, level: lv, topics, score, answers };
+        await rSet("outplay_quiz:" + id, JSON.stringify(rec));
+        const idx = await quizIdx(); idx.push({ id, ts: rec.ts, email, phone, nameN: normName(name) }); while (idx.length > 3000) idx.shift();
+        await rSet("outplay_quizidx", JSON.stringify(idx));
+        return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id });
+      }
+      // a subscription paid on the site: level and either days (added to what is left) or until (YYYY-MM-DD or ms)
+      if (!email) return sendJSON(res, 400, { ok: false, error: "email is required" });
+      const pl = Object.values(PLAYERS).find((x) => String(x.google || "").toLowerCase() === email);
+      const days = Math.max(0, Math.min(800, Math.round(+b.days || 0)));
+      const untilIn = typeof b.until === "number" ? b.until : b.until ? new Date(String(b.until).slice(0, 10) + "T23:59:59+02:00").getTime() : 0;
+      if (!days && !(untilIn > Date.now())) return sendJSON(res, 400, { ok: false, error: "days or until is required" });
+      if (!pl) {
+        const until = untilIn > Date.now() ? untilIn : Date.now() + days * 86400000;
+        await rSet("outplay_subpend:" + email, JSON.stringify({ level: lv || 0, until, ts: Date.now() }));
+        return sendJSON(res, 200, { ok: true, pending: true, until: new Date(until).toISOString() });
+      }
+      if (lv) pl.tier = lv;
+      pl.subUntil = untilIn > Date.now() ? untilIn : Math.max(pl.subUntil > 0 ? pl.subUntil : 0, Date.now()) + days * 86400000;
+      try { await playersSaveNow(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "save failed" }); }
+      return sendJSON(res, 200, { ok: true, user: pl.user, level: LEVEL_KEY[+pl.tier || 1], until: new Date(pl.subUntil).toISOString() });
+    }
     /* ---- paid content by tier: level 2-3 pro hands leave the server only for accounts with that tier.
        SUBS_ON=1 turns the check on; until then everyone gets tier 3 (as today). Coaches always get 3. ---- */
     if (p === "/api/content/pro" && req.method === "GET") {
       const id = identOf(req), tier = tierOf(id);
       res.setHeader("Cache-Control", "private, no-store");
-      return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, hands: PRO_HANDS.filter((h) => h.lv <= tier) });
+      const acc = accessOf(id);
+      return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, access: acc, plan: id && id.kind === "player" ? planOut(id.rec) : null, site: SITE_URL, trialDays: TRIAL_DAYS, hands: PRO_HANDS.filter((h) => h.lv <= tier) });
     }
     if (p.startsWith("/api/me")) {
       const id = identOf(req); if (!id) return sendJSON(res, 401, { ok: false, error: "לא מחובר" });
@@ -1164,7 +1392,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === "/api/me" && req.method === "GET") {
         const st = id.kind === "player" ? statsPersonal(rec) : null;
-        return sendJSON(res, 200, { ok: true, uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), stats: st, google: !!rec.google, roomCode: rec.roomCode || null, since: rec.created || 0, tier: tierOf(id) });
+        return sendJSON(res, 200, { ok: true, uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), stats: st, google: !!rec.google, roomCode: rec.roomCode || null, since: rec.created || 0, tier: tierOf(id), access: accessOf(id), plan: id.kind === "player" ? planOut(rec) : null });
       }
       const b = await jsonBody(req, res, 200000); if (!b) return;
       if (p === "/api/me/profile") {
@@ -1675,7 +1903,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     /* ---- app ---- */
-    if (!hasAccess(req)) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(GATE("")); return; }
+    if (!hasAccess(req)) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(GATE("", joinOf(req))); return; }
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN" });
     res.end(INDEX_HTML);
   } catch (e) {
