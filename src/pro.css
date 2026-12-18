@@ -56,6 +56,7 @@
 .opr-board{margin-top:8px}.opr-board .opc{width:28px;height:38px;font-size:12px}
 .opr-best b{color:#22D160}
 .opr-note{color:#A3AFA9!important;font-size:12.5px!important}
+.opr-src{color:#A3AFA9!important;font-size:12px!important;margin-top:4px!important}.opr-src b{color:#22D160}
 .opr-x{margin-top:6px}
 .opr-grid{margin-top:10px}
 
@@ -105,6 +106,8 @@
 .gym-qh{display:flex;align-items:center;gap:8px}.gym-n{color:#A3AFA9;font-size:13px;margin-inline-start:auto}
 .gym-q h3{margin:12px 0 6px;font-size:21px}
 .gym-ctx{color:#cfd8d3;font-size:15px;line-height:1.65;margin:0 0 12px}.gym-ctx b{color:#F3F6F4}
+.gym-num{unicode-bidi:isolate;display:inline-block}
+.gym-stk{display:inline-block;margin-top:6px;color:#A3AFA9;font-size:13px;line-height:1.7}.gym-stk b{color:#22D160}
 .gym-cards{display:flex;justify-content:flex-start;align-items:center;gap:4px;margin:6px 0 16px}
 .gym-cards .opc{width:56px;height:78px;font-size:24px;border-radius:9px}.gym-cards .opc i{font-size:22px}
 .gym-vs{margin:0 12px;color:#A3AFA9;font-weight:700}

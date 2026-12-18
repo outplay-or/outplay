@@ -98,6 +98,222 @@ S.evCall = (j, behind, st, ante, cb, widen) => {
 };
 S.cell = (i) => ({ row: Math.floor(i / 13), col: i % 13 });
 
+
+/* =====================================================================
+   1b. ICM  (Malmuth-Harville) + push/fold solved for the actual table
+   Prize equity from the real stacks and a payout structure; ranges come
+   from a fictitious-play Nash solve with ICM payoffs, run in the browser
+   for the spot at hand. A second caller (overcall) is played out as a
+   three-way all-in with a Monte-Carlo showdown.
+   ===================================================================== */
+const ICM = (OPRO.icm = {});
+// payout presets (relative). Final table: a typical live MTT final table (9 places).
+// Bubble: the table stands for the field on the money bubble - N players, N-1 paid, top-heavy like a real MTT
+// (1st about 14x the min-cash). Tuned so that equal 25BB stacks give a bubble factor near 1.5
+// (BB needs ~61% instead of 47.5% to call a shove) - flatter payouts would turn it into a satellite bubble.
+ICM.FT = [100, 64, 46, 35, 27, 21, 16.5, 13.5, 11];
+ICM.BUBBLE = [100, 50, 30, 20, 14, 11, 9, 8, 7];
+ICM.presetOf = (mode, n) => {
+  if (mode === "ft40") return { kind: "ft", he: "שולחן גמר", prizes: ICM.FT.slice(0, n) };
+  if (/^b/.test(mode || "")) return { kind: "bubble", he: "בועה", prizes: ICM.BUBBLE.slice(0, Math.max(1, n - 1)).concat([0]) };
+  return null;
+};
+// the structure this game uses: a coach-set G.payouts wins, then the mode preset
+ICM.structure = () => {
+  if (!G) return null;
+  const alive = G.p.filter((q) => (q.stack || 0) + (q.total || 0) > 0).length;
+  if (Array.isArray(G.payouts) && G.payouts.length) return { kind: "custom", he: "מבנה פרסים של המשחק", prizes: G.payouts.slice(0, alive).concat(Array(Math.max(0, alive - G.payouts.length)).fill(0)) };
+  return ICM.presetOf(G.mode, alive);
+};
+ICM.on = () => !!ICM.structure();
+// Malmuth-Harville: expected prize of each player. Players with 0 chips take the last places.
+ICM.eq = (stacks, prizes) => {
+  const n = stacks.length, out = new Float64Array(n);
+  const P = prizes.slice(0, n); while (P.length < n) P.push(0);
+  const liveIdx = [], dead = [];
+  stacks.forEach((s, i) => (s > 1e-9 ? liveIdx : dead).push(i));
+  // busted players share the bottom places
+  if (dead.length) { const bottom = P.slice(n - dead.length), avg = bottom.reduce((a, b) => a + b, 0) / dead.length; dead.forEach((i) => (out[i] = avg)); }
+  const m = liveIdx.length; if (!m) return out;
+  const st = liveIdx.map((i) => stacks[i]), memo = new Map();
+  const rec = (mask) => { // expected payouts of the players still in mask, for places (m - |mask|) ...
+    if (memo.has(mask)) return memo.get(mask);
+    const res = new Float64Array(m); let tot = 0, cnt = 0;
+    for (let a = 0; a < m; a++) if (mask & (1 << a)) { tot += st[a]; cnt++; }
+    const place = m - cnt;
+    if (cnt === 1) { for (let a = 0; a < m; a++) if (mask & (1 << a)) res[a] = P[place]; memo.set(mask, res); return res; }
+    for (let a = 0; a < m; a++) {
+      if (!(mask & (1 << a))) continue;
+      const p = st[a] / tot, sub = rec(mask & ~(1 << a));
+      res[a] += p * P[place];
+      for (let b = 0; b < m; b++) if (b !== a && mask & (1 << b)) res[b] += p * sub[b];
+    }
+    memo.set(mask, res); return res;
+  };
+  const r = rec((1 << m) - 1);
+  liveIdx.forEach((i, a) => (out[i] = r[a]));
+  return out;
+};
+// final stacks after an all-in between `who` (2 or 3 players) given the showdown order (best first); dead = chips of others in the pot
+ICM.settle = (base, invest, order, dead) => {
+  const f = base.slice(); const left = {}; order.forEach((p) => (left[p] = invest[p]));
+  let first = true;
+  while (true) {
+    const inPot = order.filter((p) => left[p] > 1e-9); if (inPot.length < 1) break;
+    const layer = Math.min(...inPot.map((p) => left[p]));
+    let pot = layer * inPot.length; inPot.forEach((p) => (left[p] -= layer));
+    if (first) { pot += dead; first = false; }
+    const win = order.find((p) => inPot.includes(p)); f[win] += pot;
+    if (inPot.length === 1) break;
+  }
+  order.forEach((p) => (f[p] += 0)); return f;
+};
+// the spot as the engine sees it now: per seat the chips behind (r), chips in the pot (c), total (T)
+// `sh` (the shover) is put back to what he had posted before his move (blind / ante), so the same tree
+// is solved whether we look before the shove (his decision) or after it (a caller's decision)
+ICM.posted = (i) => (((G.hs && G.hs.posts) || []).filter((x) => x.i === i).reduce((a, x) => a + (x.v || 0), 0));
+ICM.table = (sh) => {
+  const r = G.p.map((q) => Math.max(0, q.stack || 0)), c = G.p.map((q) => Math.max(0, q.total || 0));
+  if (sh != null && c[sh] > 0) { const p0 = Math.min(c[sh], ICM.posted(sh)); r[sh] += c[sh] - p0; c[sh] = p0; }
+  return { r, c, T: r.map((x, i) => x + c[i]), pot: c.reduce((a, b) => a + b, 0) };
+};
+// card helpers for the Monte-Carlo three-way showdown
+const SU = "shdc";
+const cstr = (n) => RK[n >> 2] + SU[n & 3];
+const pickCombo = (range, used) => { // a random combo from a weighted class range, avoiding dead cards
+  let tot = 0; const N = S.N;
+  for (let j = 0; j < N; j++) tot += range[j] * S.nCombos[j];
+  for (let t = 0; t < 40; t++) {
+    let x = Math.random() * tot, j = 0;
+    for (; j < N; j++) { x -= range[j] * S.nCombos[j]; if (x <= 0) break; }
+    if (j >= N) j = N - 1;
+    const cb = S.combos[j][(Math.random() * S.combos[j].length) | 0];
+    if (!used.has(cb[0]) && !used.has(cb[1])) return cb;
+  }
+  return null;
+};
+// distribution of showdown orders (best first) for hero's cards vs two ranges
+ICM.order3 = (heroCards, R1, R2, n) => {
+  const hc = heroCards.map((c) => RK.indexOf(c[0]) * 4 + SU.indexOf(c[1])), out = {}; let done = 0;
+  for (let t = 0; t < (n || 500); t++) {
+    const used = new Set(hc); const a = pickCombo(R1, used); if (!a) continue; used.add(a[0]); used.add(a[1]);
+    const b = pickCombo(R2, used); if (!b) continue; used.add(b[0]); used.add(b[1]);
+    const board = []; while (board.length < 5) { const x = (Math.random() * 52) | 0; if (!used.has(x)) { used.add(x); board.push(x); } }
+    const bs = board.map(cstr), H = [hc, a, b].map((h) => best7(h.map(cstr).concat(bs)));
+    const ord = [0, 1, 2].sort((x, y) => cmp(H[y], H[x]));
+    const key = ord.join(""); out[key] = (out[key] || 0) + 1; done++;
+  }
+  for (const k in out) out[k] /= done || 1;
+  return out;
+};
+// ICM Nash for a first-in shove by seat `sh` with the players behind (in order). Payoffs in prize equity.
+// linear=true solves the same tree in chips (chip EV), for comparison.
+const solveCache = new Map();
+ICM.solve = (sh, behind, opt) => {
+  opt = opt || {};
+  const st = opt.prizes ? { prizes: opt.prizes } : ICM.structure(), tb = opt.tb || ICM.table(sh);
+  const prizes = opt.linear || !st ? null : st.prizes;
+  const util = (fin) => (prizes ? ICM.eq(fin, prizes) : fin);
+  const key = [sh, behind.join("."), tb.T.join("."), tb.c.join("."), prizes ? prizes.join(".") : "chips", opt.iters || 0].join("|");
+  if (solveCache.has(key)) return solveCache.get(key);
+  const N = S.N, K = behind.length;
+  // states
+  const foldAll = tb.r.slice(); foldAll[sh] += tb.pot;
+  const Ufa = util(foldAll);
+  const shFold = tb.r.slice(); { const bbSeat = opt.bbSeat != null ? opt.bbSeat : behind[K - 1]; if (bbSeat != null) shFold[bbSeat] += tb.pot; }
+  const Ushf = util(shFold);
+  const hu = behind.map((k) => {
+    const m = Math.min(tb.T[sh], tb.T[k]), dead = tb.pot - tb.c[sh] - tb.c[k];
+    const win = tb.r.slice(), lose = tb.r.slice();
+    win[sh] = tb.T[sh] + m + dead; win[k] = tb.T[k] - m;
+    lose[sh] = tb.T[sh] - m; lose[k] = tb.T[k] + m + dead;
+    return { k, Uw: util(win), Ul: util(lose) };
+  });
+  // fictitious play
+  const push = new Float64Array(N).fill(0.5), call = behind.map(() => new Float64Array(N).fill(0.2));
+  const iters = opt.iters || 120, eqv = new Float64Array(N), pc = behind.map(() => new Float64Array(N)), eqc = behind.map(() => new Float64Array(N));
+  const thrC = hu.map((h) => { const A = h.Ul[h.k], B = h.Uw[h.k], F = Ufa[h.k]; return A - B > 1e-12 ? (F - B) / (A - B) : 2; });
+  for (let it = 1; it <= iters; it++) {
+    for (let j = 0; j < N; j++) { let num = 0, den = 0; for (let i = 0; i < N; i++) { const w = S.W[j * N + i] * push[i]; num += w * S.E[j * N + i]; den += w; } eqv[j] = den > 0 ? num / den : 0.5; }
+    for (let a = 0; a < K; a++) { const C = call[a], t = thrC[a]; for (let j = 0; j < N; j++) C[j] += ((eqv[j] > t ? 1 : 0) - C[j]) / (it + 1); }
+    for (let a = 0; a < K; a++) { const C = call[a]; for (let i = 0; i < N; i++) { let all = 0, den = 0, num = 0; for (let j = 0; j < N; j++) { const w = S.W[i * N + j]; all += w; const wc = w * C[j]; den += wc; num += wc * S.E[i * N + j]; } pc[a][i] = all ? den / all : 0; eqc[a][i] = den ? num / den : 0.5; } }
+    for (let i = 0; i < N; i++) {
+      let pf = 1, ev = 0;
+      for (let a = 0; a < K; a++) { const p = pc[a][i], e = eqc[a][i]; ev += pf * p * (e * hu[a].Uw[sh] + (1 - e) * hu[a].Ul[sh]); pf *= 1 - p; }
+      ev += pf * Ufa[sh];
+      push[i] += ((ev > Ushf[sh] ? 1 : 0) - push[i]) / (it + 1);
+    }
+  }
+  const res = { sh, behind, push, call, hu, Ufa, Ushf, thrC, prizes, pool: prizes ? prizes.reduce((a, b) => a + b, 0) : null, tb };
+  if (solveCache.size > 60) solveCache.clear();
+  solveCache.set(key, res); return res;
+};
+const inR = (r) => { const o = new Float32Array(S.N); for (let i = 0; i < S.N; i++) o[i] = r[i] >= 0.5 ? 1 : r[i] > 0.15 ? r[i] : 0; return o; };
+// overcall range of seat j after `first` called: j's own call range, only the hands that are ahead of the caller's range
+ICM.ocRange = (sol, a, b) => {
+  const C1 = inR(sol.call[a]), Cj = inR(sol.call[b]), o = new Float32Array(S.N);
+  for (let x = 0; x < S.N; x++) if (Cj[x] && S.eqVs(x, C1).eq >= 0.5) o[x] = Cj[x];
+  return o;
+};
+// three-way result in prize equity for `me` (one of sh/k/j) from an order distribution [me, R1 holder, R2 holder]
+function u3(sol, me, p1, p2, dist, prizes) {
+  const tb = sol.tb, inv = {}; [me, p1, p2].forEach((p) => (inv[p] = tb.T[p]));
+  const dead = tb.pot - tb.c[me] - tb.c[p1] - tb.c[p2];
+  const base = tb.r.slice(); [me, p1, p2].forEach((p) => (base[p] = 0));
+  const who = [me, p1, p2]; let u = 0;
+  for (const key in dist) { const order = key.split("").map((x) => who[+x]); const fin = ICM.settle(base, inv, order, dead); u += dist[key] * (prizes ? ICM.eq(fin, prizes)[me] : fin[me]); }
+  return u;
+}
+// hero's EV (prize equity) of shoving these exact cards vs folding, with up to two callers
+ICM.evShove = (sol, cards, fast) => {
+  const i = S.idxOf[S.key(cards[0], cards[1])], N = S.N, sh = sol.sh, K = sol.behind.length;
+  let pf = 1, ev = 0, pCall = 0, pOver = 0;
+  for (let a = 0; a < K; a++) {
+    const C = inR(sol.call[a]); let all = 0, den = 0, num = 0;
+    for (let j = 0; j < N; j++) { const w = S.W[i * N + j]; all += w; den += w * C[j]; num += w * C[j] * S.E[i * N + j]; }
+    const p = all ? den / all : 0, e = den ? num / den : 0.5;
+    if (p < 1e-4) continue;
+    // a later player overcalls?
+    let pNo = 1, evOc = 0, pOc = 0;
+    for (let b = a + 1; b < K && !fast; b++) {
+      const O = ICM.ocRange(sol, a, b); let oa = 0, od = 0;
+      for (let j = 0; j < N; j++) { const w = S.W[i * N + j]; oa += w; od += w * O[j]; }
+      const po = oa ? (od / oa) * 0.85 : 0; // a little less often: the caller's hand removes some of those combos
+      if (po < 0.003) continue;
+      const dist = ICM.order3(cards, C, O, 400);
+      evOc += pNo * po * u3(sol, sh, sol.behind[a], sol.behind[b], dist, sol.prizes); pOc += pNo * po; pNo *= 1 - po;
+    }
+    const hu = e * sol.hu[a].Uw[sh] + (1 - e) * sol.hu[a].Ul[sh];
+    ev += pf * p * (pNo * hu + evOc);
+    pCall += pf * p; pOver += pf * p * pOc; pf *= 1 - p;
+  }
+  ev += pf * sol.Ufa[sh];
+  return { ev, fold: sol.Ushf[sh], pCall, pOver, i };
+};
+// a caller's EV (prize equity) of calling the shove with these cards, players after him may overcall
+ICM.evCall = (sol, a, cards, fast) => {
+  const me = sol.behind[a], j = S.idxOf[S.key(cards[0], cards[1])], N = S.N, R = inR(sol.push), K = sol.behind.length;
+  const { eq } = S.eqVs(j, R);
+  let pNo = 1, evOc = 0;
+  const myCall = new Float32Array(N); myCall[j] = 1;
+  for (let b = a + 1; b < K && !fast; b++) {
+    const Cj = inR(sol.call[b]), O = new Float32Array(N);
+    for (let x = 0; x < N; x++) if (Cj[x] && S.E[x * N + j] >= 0.5) O[x] = Cj[x];
+    let oa = 0, od = 0; for (let x = 0; x < N; x++) { const w = S.W[j * N + x]; oa += w; od += w * O[x]; }
+    const po = oa ? (od / oa) * 0.85 : 0; if (po < 0.003) continue;
+    const dist = ICM.order3(cards, R, O, 400);
+    evOc += pNo * po * u3(sol, me, sol.sh, sol.behind[b], dist, sol.prizes); pNo *= 1 - po;
+  }
+  const h = sol.hu[a], hu = eq * h.Ul[me] + (1 - eq) * h.Uw[me];
+  const ev = pNo * hu + evOc, fold = sol.Ufa[me];
+  const need = h.Ul[me] - h.Uw[me] > 1e-12 ? (fold - h.Uw[me]) / (h.Ul[me] - h.Uw[me]) : 1;
+  return { ev, fold, eq, need, pOver: 1 - pNo, rangePct: S.rangePct(R) };
+};
+// required equity to call in chips, for the "risk premium" line
+ICM.chipNeed = (sol, a) => { const tb = sol.tb, k = sol.behind[a], m = Math.min(tb.T[sol.sh], tb.T[k]); const dead = tb.pot - tb.c[sol.sh] - tb.c[k]; return (m - tb.c[k]) / (2 * m + dead); };
+const pp = (x, pool) => ISO((x >= 0 ? "+" : "") + (100 * x / pool).toFixed(2) + "%");
+ICM.fmt = pp;
+
 /* ---------- small UI helpers ---------- */
 function cardHTML(c) {
   const r = c[0] === "T" ? "10" : c[0], s = c[1];
@@ -210,6 +426,13 @@ function capture(type, target) {
   C.hand.decisions.push(d);
 }
 
+// seats after `seat` in acting order that still hold cards; `foldedBefore` = seats that folded before that point
+function seatsAfter(seat, foldedBefore) {
+  const out = [], n = G.p.length;
+  for (let k = 1; k < n; k++) { const x = (seat + k) % n, q = G.p[x]; if (q && q.hole && q.hole.length === 2 && !(foldedBefore && foldedBefore.has(x))) out.push(x); }
+  return out;
+}
+const SRC = { icm: "ICM לפי מבנה הפרסים", chip: "נאש ב-chip EV", range: "טבלת טווחים (קירוב)", approx: "הערכת אקוויטי (קירוב)" };
 function grade(d, hero, q, c, bb, type, target) {
   const acts = (G.hs && G.hs.acts) || [];
   const live = G.p.map((p, i) => i).filter((i) => !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
@@ -233,12 +456,13 @@ function grade(d, hero, q, c, bb, type, target) {
         const mine = wOf[cls];
         const spotTxt = { open: "פתיחה ראשונה", vsOpen: "מול רייז פתיחה", vs3bet: "מול 3-bet", vs4bet: "מול 4-bet", vs5bet: "מול 5-bet", cold: "קופה עם כמה רייזים" }[sp.spot];
         const mix = ["agg", "call", "fold"].filter((x) => wOf[x] > 0.005).map((x) => `${names[x]} ${Math.round(wOf[x] * 100)}%`).join(" · ");
-        d.best = names[best]; d.estimate = true; d.range = { spot: sp.spot, w: wOf };
+        d.best = names[best]; d.estimate = true; d.src = "range"; d.range = { spot: sp.spot, w: wOf };
         d.grade = mine >= 0.25 ? "good" : mine > 0.05 ? "inaccuracy" : wOf[best] >= 0.85 ? "mistake" : "inaccuracy";
         d.text = `${spotTxt}, ${d.key} מ-${d.pos}, עומק ${effBB.toFixed(0)}BB. לפי טבלת הטווחים: ${mix || "פולד 100%"}.` +
           (d.grade === "good" ? (mine < 0.95 ? " זו אסטרטגיה מעורבת, וההחלטה שלך חלק ממנה." : " ההחלטה תואמת את הטווח.") : ` הפעולה המועדפת כאן: ${names[best]}.`) +
           (sp.spot === "vs4bet" && effBB >= 120 && cls === "fold" && sp.call > 0.3 ? " בעומק כזה ומול 4-bet קטן, המחיר טוב והעמדה שווה הרבה - מגינים רחב." : "") +
-          (sp.spot === "open" && effBB >= 150 && cls === "agg" && /o$/.test(d.key) && mine < 0.25 ? " בעומק גדול ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." : "");
+          (sp.spot === "open" && effBB >= 150 && cls === "agg" && /o$/.test(d.key) && mine < 0.25 ? " בעומק גדול ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." : "") +
+          (sp.live ? ` (טווח פתיחה לטורניר לייב, 8-9 שחקנים עם אנטה, ${sp.live.lbl}: בערך ${sp.live.pct}% מהידיים מהמקום הזה. מבוסס על טבלאות פתיחה מפורסמות לטורנירים, כקירוב.)` : "");
         return;
       }
     }
@@ -246,19 +470,36 @@ function grade(d, hero, q, c, bb, type, target) {
     if (!raises.length && !calls.length && !heroActed && d.pos !== "BB") {
       const behind = others.length;
       if (effBB <= 25 && (type === "fold" || type === "jam" || (type === "raise" && target >= (q.bet + q.stack) * 0.5))) {
+        if (ICM.on()) {
+          const order = seatsAfter(hero, new Set(G.p.map((x, k) => k).filter((k) => G.p[k].fold)));
+          const sol = ICM.solve(hero, order), r = ICM.evShove(sol, q.hole), diff = r.ev - r.fold, pool = sol.pool, shove = type !== "fold";
+          const chip = S.evShove(S.idxOf[d.key], behind, Math.max(1, effBB), ante), chipRight = chip.ev - chip.fold > 0 ? "jam" : "fold";
+          const right = diff > 0 ? "jam" : "fold", lossPct = 100 * Math.abs(diff) / pool;
+          d.exact = true; d.src = "icm"; d.best = right === "jam" ? "אול-אין" : "פולד";
+          d.lossPct = (shove ? right === "fold" : right === "jam") && lossPct >= 0.1 ? lossPct : 0;
+          d.grade = d.lossPct >= 0.5 ? "mistake" : d.lossPct > 0 ? "inaccuracy" : "good";
+          d.spot = { kind: "icmpush", range: sol.push, i: r.i, st: effBB };
+          const st0 = ICM.structure();
+          d.text = `${d.key} מ-${d.pos} עם ${effBB.toFixed(1)}BB, ${order.length === 1 ? "שחקן אחד" : order.length + " שחקנים"} אחריך, ${st0.he}. לפי ICM: אול-אין ${pp(r.ev - r.fold, pool)} מהפרסים לעומת פולד` +
+            ` (קול ב-${pct(r.pCall)} מהפעמים${r.pOver >= 0.01 ? `, ובערך ${pct(r.pOver)} גם שחקן שני נכנס` : ""}).` +
+            (chipRight !== right ? ` בלי ICM (chip EV) התשובה הייתה ${chipRight === "jam" ? "אול-אין" : "פולד"}: ${right === "fold" ? "על הבועה הסיכון להיפסל שווה יותר מהצ'יפים שתרוויח." : "כאן הלחץ של ה-ICM על היריבים עובד לטובתך."}` : " גם בלי ICM (chip EV) זו אותה תשובה.");
+          if (type === "raise") d.text += " ההימור שלך גדול מחצי מהסטאק, אז נחשב אותו כמו אול-אין.";
+          return;
+        }
         const i = S.idxOf[d.key], st = Math.max(1, effBB), r = S.evShove(i, behind, st, ante);
         const diff = r.ev - r.fold, thr = S.pushMax(ante, behind, i), shove = type !== "fold";
         const right = diff > 0 ? "jam" : "fold";
-        d.exact = true; d.ev = { shove: r.ev, fold: r.fold };
+        d.exact = true; d.src = "chip"; d.ev = { shove: r.ev, fold: r.fold };
         d.best = right === "jam" ? "אול-אין" : "פולד";
         d.loss = (shove ? right === "fold" : right === "jam") && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
         d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 ? "inaccuracy" : "good";
         d.spot = { kind: "push", behind, st, ante, i };
-        d.text = `${d.key} מ-${d.pos} עם ${st.toFixed(1)}BB ו-${behind} שחקנים אחריך. לפי נאש: ${thr ? `עושים פוש עם היד הזו עד ${thr}BB` : "היד הזו לא בטווח הפוש בשום עומק"}. ` +
+        d.text = `${d.key} מ-${d.pos} עם ${st.toFixed(1)}BB ו-${behind === 1 ? "שחקן אחד" : behind + " שחקנים"} אחריך. לפי נאש: ${thr ? `עושים פוש עם היד הזו עד ${thr}BB` : "היד הזו לא בטווח הפוש בשום עומק"}. ` +
           `EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד (מקבלים קול ב-${pct(r.pCall)} מהפעמים, ועם קול יש לך ${pct(r.eqCalled)}).`;
         if (type === "raise") d.text += " ההימור שלך גדול מחצי מהסטאק, אז נחשב אותו כמו אול-אין.";
         return;
       }
+      d.src = "range";
       if (effBB <= 12 && type === "raise") {
         d.grade = "warn"; d.text = `ב-${effBB.toFixed(1)}BB זה בעיקר פוש או פולד. רייז קטן קושר אותך לקופה ומוותר על חלק מהפולד אקוויטי.`; return;
       }
@@ -279,11 +520,27 @@ function grade(d, hero, q, c, bb, type, target) {
         const foldsBefore = pre.slice(0, idxR).filter((a) => a.t === "fold").length;
         const behind = Math.max(1, dealt - foldsBefore - 1);
         const st = Math.max(1, Math.min(startTotal(q), startTotal(shq)) / bb);
+        if (st <= 25 && ICM.on()) {
+          const foldedPre = new Set(pre.slice(0, idxR).filter((x) => x.t === "fold").map((x) => x.i));
+          const order = seatsAfter(sh, foldedPre), ai = order.indexOf(hero);
+          if (ai >= 0) {
+            const sol = ICM.solve(sh, order), r = ICM.evCall(sol, ai, q.hole), diff = r.ev - r.fold, pool = sol.pool;
+            const right = diff > 0 ? "call" : "fold", lossPct = 100 * Math.abs(diff) / pool, chipNeed = ICM.chipNeed(sol, ai);
+            d.exact = true; d.src = "icm"; d.best = right === "call" ? "קול" : "פולד";
+            d.lossPct = type !== right && lossPct >= 0.1 ? lossPct : 0;
+            d.grade = d.lossPct >= 0.5 ? "mistake" : d.lossPct > 0 ? "inaccuracy" : "good";
+            d.spot = { kind: "icmcall", range: sol.call[ai], i: S.idxOf[d.key], st };
+            d.text = `אול-אין של ${st.toFixed(1)}BB מ-${GTO.pos(sh).cat}, ${ICM.structure().he}. לפי ICM הטווח שלו כ-${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
+              `ב-chip EV היית צריך ${pct(chipNeed)}, עם ICM צריך ${pct(Math.min(1, r.need))}` + (r.need > chipNeed + 0.005 ? ` (פרמיית סיכון של ${pct(r.need - chipNeed)}).` : ".") +
+              ` קול ${pp(diff, pool)} מהפרסים לעומת פולד` + (r.pOver >= 0.01 ? `, כולל ${pct(r.pOver)} ששחקן אחריך ייכנס גם.` : ".");
+            return;
+          }
+        }
         if (st <= 25) {
           const cb = d.pos === "BB" ? 1 : d.pos === "SB" ? 0.5 : 0;
           const r = S.evCall(S.idxOf[d.key], behind, st, ante, cb);
           const diff = r.ev - r.fold, right = diff > 0 ? "call" : "fold";
-          d.exact = true; d.best = right === "call" ? "קול" : "פולד";
+          d.exact = true; d.src = "chip"; d.best = right === "call" ? "קול" : "פולד";
           d.loss = type !== right && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
           d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 ? "inaccuracy" : "good";
           d.spot = { kind: "call", behind, st, ante, i: S.idxOf[d.key], cb };
@@ -310,15 +567,21 @@ function grade(d, hero, q, c, bb, type, target) {
     const margin = G.street === "RIVER" ? 0.06 : G.street === "TURN" ? 0.08 : 0.1;
     d.eq = eq; d.need = need;
     const evCall = eq * (G.pot + c) - c;
-    if (type === "fold" && eq > need + margin) { d.grade = "mistake"; d.loss = evCall / bb; d.best = "קול"; d.text = `קיפלת עם בערך ${pct(eq)} אקוויטי מול הטווח המשוער של היריב, כשמחיר הקופה דורש ${pct(need)}.`; }
-    else if (type === "call" && eq < need - margin) { d.grade = "mistake"; d.loss = -evCall / bb; d.best = "פולד"; d.text = `שילמת עם בערך ${pct(eq)} אקוויטי, ומחיר הקופה דורש ${pct(need)}. בלי סיכוי לשפר בהמשך, הקול הזה מפסיד.`; }
-    else if (type === "fold" || type === "call") { d.grade = "good"; d.text = `אקוויטי משוער ${pct(eq)} מול ${pct(need)} שמחיר הקופה דורש. ההחלטה בכיוון הנכון.`; }
+    // the equity is an estimate against an assumed range, so only a clear gap counts as a mistake; a small one is an inaccuracy
+    const gap = type === "fold" ? eq - need : type === "call" ? need - eq : 0;
+    d.src = "approx";
+    if ((type === "fold" || type === "call") && gap > margin) {
+      d.grade = gap > 2 * margin ? "mistake" : "inaccuracy"; d.loss = Math.abs(evCall) / bb; d.best = type === "fold" ? "קול" : "פולד";
+      d.text = type === "fold" ? `קיפלת עם בערך ${pct(eq)} אקוויטי מול הטווח המשוער של היריב, כשמחיר הקופה דורש ${pct(need)}.` : `שילמת עם בערך ${pct(eq)} אקוויטי, ומחיר הקופה דורש ${pct(need)}. בלי סיכוי לשפר בהמשך, הקול הזה מפסיד.`;
+      if (d.grade === "inaccuracy") d.text += " הפער לא גדול, והאקוויטי הוא הערכה, אז זו לא טעות חמורה.";
+    }
+    else if (type === "fold" || type === "call") { d.grade = "good"; d.text = `אקוויטי משוער ${pct(eq)} מול ${pct(need)} שמחיר הקופה דורש.` + (Math.abs(eq - need) <= margin ? " זה קרוב, ושתי הפעולות סבירות." : " ההחלטה בכיוון הנכון."); }
     else { d.grade = "info"; d.text = `עשית רייז עם אקוויטי משוער של ${pct(eq)} (מחיר הקופה לקול: ${pct(need)}).`; }
     d.estimate = true;
     return;
   }
   const eq = GTO.equity(hero, opps, 400, 0, 0);
-  d.eq = eq; d.estimate = true;
+  d.eq = eq; d.estimate = true; d.src = "approx";
   if (type === "call") { d.grade = "info"; d.text = `צ'ק עם אקוויטי משוער של ${pct(eq)}.` + (eq > 0.7 && G.street === "RIVER" ? " ביד חזקה כזו בריבר כדאי בדרך כלל להמר לואליו." : ""); }
   else { d.grade = "info"; d.text = eq >= 0.6 ? `הימור לואליו (${pct(eq)} אקוויטי משוער).` : eq <= 0.33 ? `בלוף או סמי-בלוף (${pct(eq)} אקוויטי משוער). מול בוט שמשלם הרבה, בלופים צריכים להיות נדירים.` : `הימור עם יד בינונית (${pct(eq)}). לשקול צ'ק כדי לשלוט בגודל הקופה.`; }
 }
@@ -348,7 +611,7 @@ function afterHand() {
   ss.log.push(rec); if (ss.log.length > 60) ss.log.shift();
   C.last = rec; C.hand = null;
   // mistakes become review drills in the gym
-  rec.decisions.forEach((d) => { if (d.spot && d.grade === "mistake") GYM.addReview({ mod: d.spot.kind === "push" ? "push" : "call", p: d.spot, src: "live" }); });
+  rec.decisions.forEach((d) => { if (d.spot && (d.spot.kind === "push" || d.spot.kind === "call") && d.grade === "mistake") GYM.addReview({ mod: d.spot.kind === "push" ? "push" : "call", p: d.spot, src: "live" }); });
   renderCoach();
   const bad = rec.decisions.some((d) => d.grade === "mistake");
   if (bad && C.cfg.on && C.cfg.pauseOnMistake && !G.paused && !G.ended) { try { togglePause(); } catch (e) {} openReview(rec); }
@@ -430,8 +693,13 @@ function decisionBlock(d) {
   if (d.board && d.board.length) h += `<div class="opr-board ltr">${d.board.map(cardHTML).join("")}</div>`;
   h += `<p>${esc(d.text || "")}</p>`;
   if (d.best && d.grade !== "good") h += `<p class="opr-best">הפעולה הטובה יותר: <b>${esc(d.best)}</b></p>`;
-  if (d.estimate) h += '<p class="opr-note">האקוויטי מחושב מול טווח משוער של היריב, לא מול הקלפים שלו בפועל.</p>';
-  if (d.spot) {
+  if (d.estimate && d.src === "approx") h += '<p class="opr-note">האקוויטי מחושב מול טווח משוער של היריב, לא מול הקלפים שלו בפועל.</p>';
+  if (d.lossPct) h += `<p class="opr-note">ההפסד בהחלטה הזו: ${ISO(d.lossPct.toFixed(2) + "%")} מקופת הפרסים.</p>`;
+  if (d.src && SRC[d.src]) h += `<p class="opr-src">מקור התשובה: <b>${SRC[d.src]}</b></p>`;
+  if (d.spot && (d.spot.kind === "icmpush" || d.spot.kind === "icmcall")) {
+    const sp = d.spot;
+    h += `<div class="opr-grid"><div class="opc-t">${sp.kind === "icmpush" ? "טווח הפוש לפי ICM" : "טווח הקול לפי ICM"} ב-${sp.st.toFixed(1)}BB</div>${gridHTML((i) => ({ cls: (sp.range[i] >= 0.5 ? "in" : "") + (i === sp.i ? " me" : "") }))}</div>`;
+  } else if (d.spot) {
     const sp = d.spot;
     const inR = (i) => sp.kind === "push" ? S.inPush(sp.ante, sp.behind, i, sp.st) : S.inCall(sp.ante, sp.behind, sp.cb, i, sp.st);
     h += `<div class="opr-grid"><div class="opc-t">${sp.kind === "push" ? `טווח הפוש לפי נאש ב-${sp.st.toFixed(1)}BB` : `טווח הקול לפי נאש ב-${sp.st.toFixed(1)}BB`}</div>${gridHTML((i) => ({ cls: (inR(i) ? "in" : "") + (i === sp.i ? " me" : "") }))}</div>`;
@@ -440,7 +708,7 @@ function decisionBlock(d) {
 }
 function exploitBlock(tags) {
   if (!tags || !tags.length) return "";
-  const T = { cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או הקול של הבוט מבוסס על טבלת נאש מחושבת." };
+  const T = { icm: "אול-אין או קול של בוט לפי ICM של השולחן: מבנה הפרסים והסטאקים של כולם.", cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או הקול של הבוט מבוסס על טבלת נאש מחושבת." };
   const uniq = [...new Set(tags)];
   return `<div class="opr-x"><div class="opc-t">איך הבוטים שיחקו נגדך ביד הזו</div>${uniq.map((t) => `<div class="opc-leak">${esc(T[t] || t)}</div>`).join("")}</div>`;
 }
@@ -632,6 +900,38 @@ const DR = (() => {
 })();
 OPRO.ranges = DR;
 function wIn(m, k) { return m && m[k] ? m[k] : 0; }
+// ---------- live MTT opening ladder: 8-9 handed, BB ante, 25-60BB, first in (not SB) ----------
+// How much of the deck each seat opens, by players left to act behind (8 = UTG at 9-max ... 2 = BTN).
+// The percentages follow published 9-max / 8-max MTT charts with a BB ante (40BB and 25-30BB / 50-60BB pages of
+// bbzpoker, rangerpro, preflopwizard, gtogecko, sharkling, simplegto - all gave UTG ~15-17%, HJ ~26-28%, CO ~35%,
+// BTN ~50%). Our own numbers, not a copy of any one chart: the hands are ordered by how often they open from earlier
+// seats in our range tables, ties broken by all-in equity, then the seat takes its share from the top.
+const LIVE = (() => {
+  const T = {
+    a: { lbl: "25-35BB", 8: 16, 7: 17.5, 6: 19.5, 5: 23, 4: 28, 3: 36, 2: 50 },
+    b: { lbl: "35-50BB", 8: 15.5, 7: 17, 6: 19, 5: 23, 4: 28, 3: 36, 2: 51 },
+    c: { lbl: "50-60BB", 8: 14.5, 7: 16, 6: 18, 5: 22, 4: 27, 3: 35, 2: 50 },
+  };
+  const N = S.N, sc = new Float64Array(N), tabs = ["EP9", "EP", "HJ", "CO", "BTN"];
+  S.classes.forEach((k, i) => {
+    let s = 0; tabs.forEach((t) => (s += Math.max(wIn(DR.RFI[t], k), wIn(DR.RFIA[t], k))));
+    let e = 0, w = 0; for (let j = 0; j < N; j++) { const x = S.W[i * N + j]; e += x * S.E[i * N + j]; w += x; }
+    sc[i] = s + e / w;
+  });
+  const order = S.classes.map((k, i) => i).sort((x, y) => sc[y] - sc[x]);
+  const cache = {};
+  const band = (bb) => (bb < 35 ? "a" : bb < 50 ? "b" : "c");
+  const open = (behind, bb) => {
+    const bd = band(bb), b = Math.max(2, Math.min(8, behind)), key = bd + b;
+    if (cache[key]) return cache[key];
+    const target = (T[bd][b] / 100) * 1326, m = {};
+    let got = 0;
+    for (const i of order) { const n = S.nCombos[i]; if (got >= target) break; const w = Math.min(1, (target - got) / n); m[S.classes[i]] = w; got += n * w; }
+    return (cache[key] = { m, pct: T[bd][b], lbl: T[bd].lbl });
+  };
+  return { T, open, order };
+})();
+OPRO.live = LIVE;
 function roll(w) { return w >= 1 || Math.random() < w; }
 // deepSpot: the solver-style recommendation for a deep preflop spot, as weights.
 // { spot, agg (raise/jam weight), call (weight), aggAct() -> engine action, aggName, sizeTxt } or null
@@ -659,6 +959,11 @@ function deepSpot(seat) {
   const base = { k, cat, effBB };
   if (!raises.length) {
     if (calls.length || cat === "BB") return null;
+    if (anteOn() && effBB <= 60 && cat !== "SB" && G.p.filter((x) => (x.stack || 0) + (x.total || 0) > 0).length >= 7) {
+      let nb = 0; for (let g = 1; g < G.n; g++) { const x = G.p[(seat + g) % G.n]; if (x && !x.fold && x.hole && x.hole.length === 2) nb++; }
+      const L = LIVE.open(nb, effBB);
+      return Object.assign(base, { spot: "open", agg: wIn(L.m, k), call: 0, live: L, aggAct: () => R(bb * 2), aggName: "רייז", sizeTxt: xb(bb * 2) });
+    }
     let tab = DR.RFI[cat] || DR.RFI.EP;
     if (cat === "EP" && m >= 8) {
       let n = 0, s = seat; for (let g = 0; g < 12; g++) { s = (s + 1) % G.n; if (!G.p[s].fold && G.p[s].hole && G.p[s].hole.length === 2) { n++; if (catOf(s) === "HJ") break; } }
@@ -881,6 +1186,35 @@ function proDecide(seat, base) {
   return d;
 }
 
+// bots in ICM modes (bubble / final table): short-stack shoves and calls come from the ICM solve of this exact table
+function icmBot(seat) {
+  if (!ICM.on() || !G || G.street !== "PREFLOP") return null;
+  const q = G.p[seat]; if (!q || !q.hole || q.hole.length !== 2) return null;
+  const pre = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "PREFLOP");
+  const others = G.p.map((x, k) => k).filter((k) => k !== seat && !G.p[k].fold && G.p[k].hole && G.p[k].hole.length === 2);
+  if (!others.length) return null;
+  const tot = (x) => (x.stack || 0) + (x.total || 0);
+  const effBB = Math.min(tot(q), Math.max(...others.map((k) => tot(G.p[k])))) / G.bb;
+  if (effBB > 15) return null;
+  const i = S.idxOf[S.key(q.hole[0], q.hole[1])];
+  const vol = pre.filter((a) => a.t !== "fold" && a.t !== "check");
+  const r = (w) => (w >= 0.85 ? true : w <= 0.15 ? false : Math.random() < w);
+  if (!vol.length) {
+    if (GTO.pos(seat).cat === "BB") return null;
+    const sol = ICM.solve(seat, seatsAfter(seat, new Set(G.p.map((x, k) => k).filter((k) => G.p[k].fold))), { iters: 80 });
+    return r(sol.push[i]) ? { type: "jam" } : { type: callAmt(seat) > 0 ? "fold" : "call" };
+  }
+  if (vol.length === 1 && G.p[vol[0].i].allin && (vol[0].t === "raise" || vol[0].t === "bet")) {
+    const sh = vol[0].i, idx = pre.indexOf(vol[0]);
+    const order = seatsAfter(sh, new Set(pre.slice(0, idx).filter((a) => a.t === "fold").map((a) => a.i))), a = order.indexOf(seat);
+    if (a < 0) return null;
+    const sol = ICM.solve(sh, order, { iters: 80 });
+    return r(sol.call[a][i]) ? { type: "call" } : { type: "fold" };
+  }
+  return null;
+}
+OPRO.icmBot = icmBot;
+
 /* ---- wrap the engine ---- */
 function wrap() {
   if (typeof act !== "function" || typeof botDecide !== "function" || typeof finishHand !== "function" || typeof newHand !== "function") { setTimeout(wrap, 200); return; }
@@ -898,6 +1232,7 @@ function wrap() {
       // same legality guard as the engine
       try { const q = G.p[seat]; if (x && x.type === "raise" && (!(x.amount > G.maxBet) || !canRaise(seat))) d = { type: "call" }; else if (x && x.type === "jam" && q.stack <= 0) d = { type: "call" }; else if (x) d = x; } catch (e) {}
     }
+    if (!OPRO.off) { try { const y = icmBot(seat); if (y && !(y.type === "jam" && G.p[seat].stack <= 0)) { d = y; tag("icm"); } } catch (e) { console.warn("icm bot", e); } }
     return d;
   };
   window.finishHand = finishHand = function () {
@@ -956,6 +1291,7 @@ const MODS = {
   mix:    { he: "תדירויות של סולבר", icon: "◐", desc: "באיזו תדירות משחקים יד באסטרטגיה מעורבת", lv: [3] },
   combo:  { he: "קומבינטוריקה", icon: "∑", desc: "לספור קומבינציות עם בלוקרים, ויחס ואליו מול בלופים", lv: [3] },
   range:  { he: "בניית טווח", icon: "▦", desc: "לצבוע את טווח הפוש על הטבלה", lv: [2, 3] },
+  icm:    { he: "ICM: שולחן גמר ובועה", icon: "$", desc: "פוש, פולד או קול כשהפרסים קובעים, לא רק הצ'יפים", lv: [2, 3] },
   realp:  { he: "פלופ, טרן וריבר מידיים אמיתיות", icon: "♦", desc: "מול הימור אחרי הפלופ: פולד, קול או רייז", lv: [2, 3] },
   pro:    { he: "ידיים של מקצוענים", icon: "★", desc: "ההחלטה המרכזית מיד אמיתית של שחקן חזק, ומה הוא עשה", lv: [1, 2, 3] },
   real:   { he: "ידיים מטורנירים אמיתיים", icon: "♠", desc: "החלטות פריפלופ מתוך ידיים ששוחקו בטורנירים", lv: [1, 2, 3] },
@@ -1189,6 +1525,17 @@ const comboFull = (cls) => comboList(cls).length;
 const comboCount = (cls, dead) => comboList(cls).filter(([x, y]) => !dead.includes(x) && !dead.includes(y)).length;
 
 /* ---- spot generators: each returns {mod, p} (params only, so reviews can be rebuilt) ---- */
+// ICM practice table: seats in acting order, last two are SB and BB (BB posts the ante)
+function icmGymTable(p) {
+  const n = p.n, c = Array(n).fill(0); c[n - 2] = 0.5; c[n - 1] = 2;
+  const T = p.stacks.slice(), r = T.map((x, i) => x - c[i]);
+  return { r, c, T, pot: 2.5 };
+}
+function icmGymPrizes(p) { return p.kind === "ft" ? ICM.FT.slice(0, p.n) : ICM.BUBBLE.slice(0, p.n - 1).concat([0]); }
+function icmGymSolve(p, linear) {
+  const behind = []; for (let x = p.sh + 1; x < p.n; x++) behind.push(x);
+  return ICM.solve(p.sh, behind, { tb: icmGymTable(p), prizes: icmGymPrizes(p), linear, bbSeat: p.n - 1, iters: 120 });
+}
 const GEN = {
   push(lv) {
     const behind = lv === 1 ? pick([1, 1, 2, 3]) : ri(1, 8);
@@ -1215,6 +1562,32 @@ const GEN = {
       if (w > bw) { bw = w; best = i; }
     }
     return { mod: "call", p: { behind, ante, st, i: best, cb: 1 } };
+  },
+  icm(lv) {
+    // a synthetic table in acting order (blinds last): stacks in BB, a payout preset, hero first in or facing a first-in shove
+    const kind = R() < 0.5 ? "ft" : "bubble", n = kind === "ft" ? pick([6, 7, 8, 9]) : pick([7, 8, 9]);
+    const stacks = Array.from({ length: n }, () => pick([5, 7, 8, 10, 12, 14, 16, 18, 20, 24, 30, 38]));
+    const mode = R() < 0.55 ? "push" : "call";
+    let sh, hero;
+    if (mode === "push") { hero = ri(Math.max(0, n - 6), n - 2); sh = hero; }
+    else { hero = R() < 0.65 ? n - 1 : n - 2; sh = ri(Math.max(0, n - 6), hero - 1); }
+    stacks[hero] = Math.min(stacks[hero], pick([7, 9, 10, 12, 14, 16, 18]));
+    const p = { kind, n, stacks, sh, hero, mode, i: 0 };
+    const sol = icmGymSolve(p), chip = icmGymSolve(p, true), a = sol.behind.indexOf(hero);
+    const vI = (sl, i) => (mode === "push" ? sl.push[i] : sl.call[a][i]);
+    // half the questions have "play" as the answer; skip near-equal spots; prefer hands where chip EV says otherwise
+    const wantPlay = R() < 0.5, pool = sol.pool;
+    let best = 0, bw = -1;
+    for (let k = 0; k < 40; k++) {
+      const i = ri(0, 168), v = vI(sol, i), c = vI(chip, i);
+      if (Math.abs(v - 0.5) < 0.3 && k < 36) continue;
+      const cards = sampleCards(S.classes[i]);
+      const r = mode === "push" ? ICM.evShove(sol, cards, true) : ICM.evCall(sol, a, cards, true), gap = (100 * (r.ev - r.fold)) / pool;
+      const w = (gap > 0 === wantPlay ? 3 : 1) * (Math.abs(gap) >= 0.08 ? 2 : 0.3) * ((v >= 0.5) !== (c >= 0.5) ? 2 : 1) * (Math.abs(gap) < 1.5 ? 1.5 : 1) * (0.5 + R());
+      if (w > bw) { bw = w; best = i; }
+    }
+    p.i = best;
+    return { mod: "icm", p };
   },
   odds(lv) {
     const pot = pick([4, 6, 8, 10, 12, 15, 20, 24, 30]);
@@ -1313,6 +1686,42 @@ function build(sp) {
           html: `${close ? "<p><b>שתי הפעולות כמעט שוות</b>, אז שתיהן נחשבות נכונות.</p>" : ""}<p>הטווח של ${pos} ב-${p.st}BB לפי נאש: <b>${pct(r.rangePct)}</b> מהידיים. ל-${key} יש מולו <b>${pct(r.eq)}</b>.</p>
                  <p>מחיר הקופה דורש <b>${pct(r.need)}</b>. EV של קול ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.</p>
                  <div class="opr-grid"><div class="opc-t">טווח הפוש של היריב</div>${gridHTML((i) => ({ cls: (S.inPush(p.ante, p.behind, i, p.st) ? "in" : "") + (i === p.i ? " me" : "") }))}</div>`,
+        };
+      },
+    };
+  }
+  if (sp.mod === "icm") {
+    const L = (t) => `<span dir="ltr" class="gym-num">${t}</span>`, P = (x, d) => L(pct(x, d)), key = S.classes[p.i], cards = sampleCards(key), n = p.n;
+    const nm = (x) => (x === n - 1 ? "BB" : posName(n - 1 - x, n));
+    const sol = icmGymSolve(p), chip = icmGymSolve(p, true), a = sol.behind.indexOf(p.hero), pool = sol.pool;
+    const isPush = p.mode === "push";
+    const r = isPush ? ICM.evShove(sol, cards) : ICM.evCall(sol, a, cards);
+    const diff = r.ev - r.fold, right = diff > 0 ? (isPush ? "jam" : "call") : "fold";
+    const cv = isPush ? chip.push[p.i] : chip.call[chip.behind.indexOf(p.hero)][p.i], chipRight = cv >= 0.5 ? (isPush ? "jam" : "call") : "fold";
+    const close = (100 * Math.abs(diff)) / pool < 0.03;
+    const he = p.kind === "ft" ? "שולחן גמר" : "בועה";
+    const stk = p.stacks.map((x, i) => (i === p.hero ? `<b><span dir="ltr">${nm(i)} ${x}BB</span> (אתה)</b>` : `<span dir="ltr">${nm(i)} ${x}BB</span>`)).join(" · ");
+    const pz = icmGymPrizes(p), pzTxt = p.kind === "ft" ? `פרסים (יחסית למקום ראשון): <span dir="ltr">${pz.join(" / ")}</span>` : `${n - 1} מקומות משלמים ומקום ${n} יוצא בלי כלום (בועה)`;
+    const ctx = `${he}, ${n} שחקנים, אנטה BB. ${isPush ? `כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.` : `<b>${nm(p.sh)}</b> עושה אול-אין ראשון לקופה עם ${p.stacks[p.sh]}BB, כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.`}<br><span class="gym-stk">${stk}</span><br><span class="gym-stk">${pzTxt}</span>`;
+    const lbl = (x) => (x === "jam" ? "אול-אין" : x === "call" ? "קול" : "פולד");
+    return {
+      sp, title: isPush ? "ICM: פוש או פולד?" : "ICM: קול או פולד?",
+      ctx, cards, opts: isPush ? [["jam", "אול-אין"], ["fold", "פולד"]] : [["call", "קול"], ["fold", "פולד"]], right,
+      explain(choice) {
+        const ok = choice === right || close;
+        const evTxt = `${lbl(isPush ? "jam" : "call")} ${L((diff >= 0 ? "+" : "") + ((100 * diff) / pool).toFixed(2) + "%")} מקופת הפרסים לעומת פולד.`;
+        const why = isPush
+          ? `<p>${key} מ-${nm(p.hero)}: לפי ICM ${right === "jam" ? "עושים פוש" : "מקפלים"}. ${evTxt} משלמים לך ב-${P(r.pCall)} מהפעמים${r.pOver > 0.005 ? `, ובחלק מהן נכנס גם שחקן שני (${P(r.pOver, 1)})` : ""}.</p>`
+          : `<p>הטווח של ${nm(p.sh)} לפי ICM: <b>${P(r.rangePct)}</b> מהידיים, ול-${key} יש מולו <b>${P(r.eq)}</b>. ב-chip EV היית צריך ${P(ICM.chipNeed(sol, a))}, עם ICM צריך <b>${P(r.need)}</b> (פרמיית סיכון של ${P(Math.max(0, r.need - ICM.chipNeed(sol, a)))}). ${evTxt}${r.pOver > 0.005 ? ` כולל ${P(r.pOver)} ששחקן אחריך ייכנס גם.` : ""}</p>`;
+        const cmpTxt = chipRight !== right
+          ? `<p>בלי ICM (chip EV) התשובה הייתה <b>${lbl(chipRight)}</b>. ${right === "fold" ? "ההבדל: צ'יפים שמפסידים שווים יותר מצ'יפים שמרוויחים, כי ההדחה עולה בכסף." : "ההבדל: היריבים לא יכולים לשלם רחב בגלל הלחץ של ה-ICM, וזה עובד לטובתך."}</p>`
+          : `<p>גם בלי ICM (chip EV) זו אותה תשובה.</p>`;
+        const grid = isPush ? (i) => ({ cls: (sol.push[i] >= 0.5 ? "in" : "") + (i === p.i ? " me" : "") }) : (i) => ({ cls: (sol.call[a][i] >= 0.5 ? "in" : "") + (i === p.i ? " me" : "") });
+        return {
+          ok, loss: 0,
+          html: `${close ? "<p><b>שתי הפעולות כמעט שוות</b>, אז שתיהן נחשבות נכונות.</p>" : ""}${why}${cmpTxt}
+                 <p class="opr-src">מקור התשובה: <b>${SRC.icm}</b> (Malmuth-Harville). הטווחים נפתרו לשולחן הזה בדיוק, עם הסטאקים והפרסים שלו.</p>
+                 <div class="opr-grid"><div class="opc-t">${isPush ? "טווח הפוש שלך לפי ICM" : "טווח הקול שלך לפי ICM"}</div>${gridHTML(grid)}</div>`,
         };
       },
     };
@@ -1649,7 +2058,7 @@ GYM.render = function () {
   <div class="opc-t gym-sec">כל המודולים ברמה ${lvlName(st.level)}</div>
   <div class="gym-mods">${Object.keys(MODS).filter((m) => MODS[m].lv.includes(st.level)).map((m) => { const s = modStats(m); return `<button type="button" class="gym-mod" onclick="OPRO.gym.start('${m}')"><div class="gym-ic">${MODS[m].icon}</div><b>${MODS[m].he}</b><span>${MODS[m].desc}</span><em>${s.n ? `${pct(s.ok / s.n)} הצלחה · ${s.n} תרגילים` : "עוד לא התחלת"}</em></button>`; }).join("")}</div>
   <div class="gym-leaks"><div class="opc-t">הדליפות שלך מהמשחק מול הבוטים</div>${leaks.length ? leaks.map((l) => `<div class="opc-leak"><b>${esc(l.he)}</b> (${pct(l.rate)} מ-${l.n} פעמים). ${esc(l.fix)}</div>`).join("") : `<div class="opc-empty">${car.hands ? `שיחקת ${car.hands} ידיים מול הבוטים ולא נמצאה דליפה מובהקת.` : "שחק מול הבוטים במצב מקצוען, והמערכת תזהה כאן את הדפוסים שעולים לך כסף."}</div>`}</div>
-  <div class="gym-foot">התשובות בפוש/פולד ובקול מול אול-אין מחושבות מטבלאות נאש שנבנו אצלנו (chip EV, בלי ICM). האקוויטי מחושב מסימולציה של כל יד מול כל יד. "ידיים מטורנירים אמיתיים" לקוחות מידיים ששוחקו בפועל, בלי שמות.</div>`;
+  <div class="gym-foot">התשובות בפוש/פולד ובקול מול אול-אין מחושבות מטבלאות נאש שנבנו אצלנו (chip EV). בתרגילי ה-ICM הטווחים נפתרים לכל שולחן לפי הסטאקים ומבנה הפרסים. האקוויטי מחושב מסימולציה של כל יד מול כל יד. "ידיים מטורנירים אמיתיים" לקוחות מידיים ששוחקו בפועל, בלי שמות.</div>`;
 };
 // the challenge from the quiz: its module, at the highest level the module has that the subscription opens
 GYM.plan = () => {
@@ -1670,7 +2079,7 @@ GYM.start = function (what, seed) {
   else if (what && MODS[what]) for (let k = 0; k < (what === "range" ? 3 : 10); k++) list.push(GEN[what](lv));
   else {
     GYM.dueReviews().slice(0, 4).forEach((r) => list.push({ mod: r.mod, p: r.p, rid: r.id }));
-    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real", "whybet", "whybet", "pro"] : lv === 3 ? ["push", "call", "odds", "mix", "mix", "combo", "combo", "vs3bet", "realp", "realp", "pro", "pro"] : ["push", "call", "odds", "bbdef", "bbdef", "vs3bet", "vs3bet", "real", "realp", "whybet", "pro", "pro"];
+    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real", "whybet", "whybet", "pro"] : lv === 3 ? ["push", "call", "icm", "odds", "mix", "mix", "combo", "combo", "vs3bet", "realp", "realp", "pro", "pro"] : ["push", "call", "icm", "odds", "bbdef", "bbdef", "vs3bet", "vs3bet", "real", "realp", "whybet", "pro", "pro"];
     while (list.length < 15) list.push(GEN[pick(mix)](lv));
   }
   R = Math.random;
