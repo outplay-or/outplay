@@ -7108,13 +7108,15 @@ function hookStart() {
    ===================================================================== */
 const GYM = (OPRO.gym = {});
 const MODS = {
-  push:   { he: "פוש/פולד", icon: "⇧", desc: "אול-אין או פולד ראשון לקופה, לפי נאש", lv: [1, 2] },
-  call:   { he: "קול מול אול-אין", icon: "↺", desc: "לשלם או לקפל מול פוש, לפי EV", lv: [1, 2] },
-  odds:   { he: "מחיר קופה ו-MDF", icon: "%", desc: "כמה אקוויטי צריך, וכמה צריך להגן", lv: [1, 2] },
+  push:   { he: "פוש/פולד", icon: "⇧", desc: "אול-אין או פולד ראשון לקופה, לפי נאש", lv: [1, 2, 3] },
+  call:   { he: "קול מול אול-אין", icon: "↺", desc: "לשלם או לקפל מול פוש, לפי EV", lv: [1, 2, 3] },
+  odds:   { he: "מחיר קופה ו-MDF", icon: "%", desc: "כמה אקוויטי צריך, וכמה צריך להגן", lv: [1, 2, 3] },
   equity: { he: "אקוויטי יד מול יד", icon: "≈", desc: "להרגיש מי מוביל ובכמה", lv: [1, 2] },
-  range:  { he: "בניית טווח", icon: "▦", desc: "לצבוע את טווח הפוש על הטבלה", lv: [2] },
-  realp:  { he: "פלופ, טרן וריבר מידיים אמיתיות", icon: "♦", desc: "מול הימור אחרי הפלופ: פולד, קול או רייז", lv: [2] },
-  real:   { he: "ידיים מטורנירים אמיתיים", icon: "♠", desc: "החלטות פריפלופ מתוך ידיים ששוחקו בטורנירים", lv: [1, 2] },
+  mix:    { he: "תדירויות של סולבר", icon: "◐", desc: "באיזו תדירות משחקים יד באסטרטגיה מעורבת", lv: [3] },
+  combo:  { he: "קומבינטוריקה", icon: "∑", desc: "לספור קומבינציות עם בלוקרים, ויחס ואליו מול בלופים", lv: [3] },
+  range:  { he: "בניית טווח", icon: "▦", desc: "לצבוע את טווח הפוש על הטבלה", lv: [2, 3] },
+  realp:  { he: "פלופ, טרן וריבר מידיים אמיתיות", icon: "♦", desc: "מול הימור אחרי הפלופ: פולד, קול או רייז", lv: [2, 3] },
+  real:   { he: "ידיים מטורנירים אמיתיים", icon: "♠", desc: "החלטות פריפלופ מתוך ידיים ששוחקו בטורנירים", lv: [1, 2, 3] },
 };
 // real tournament preflop spots (anonymized: cards, position, depth, players, action taken)
 const REAL = [["KsAs","UTG","EP",7.8,1,8,7,"r"],["3sKd","UTG1","EP",8.0,1,8,6,"f"],["5c6d","MP","EP",8.1,1,8,5,"f"],["4sQd","UTG","EP",13.2,1,8,7,"f"],["Ad2h","MP","EP",13.5,1,8,5,"f"],["9c2h","HJ","HJ",13.6,1,8,4,"f"],["5cQc","BTN","BTN",13.7,1,7,2,"f"],["3c6d","UTG","EP",15.6,1,8,7,"f"],["9c5s","UTG1","EP",15.7,1,8,6,"f"],["8s4c","HJ","HJ",19.1,1,8,4,"f"],["2c9d","CO","CO",19.2,1,8,3,"f"],["AdTh","UTG","EP",8.5,1,8,7,"r"],["7d6c","UTG1","EP",8.7,1,8,6,"f"],["8c2h","HJ","HJ",11.1,1,8,4,"f"],["6dQh","CO","CO",11.2,1,8,3,"f"],["9h4c","UTG","EP",14.2,1,8,7,"f"],["2cTc","UTG1","EP",14.4,1,8,6,"f"],["6hJh","MP","EP",14.5,1,8,5,"f"],["Tc4h","UTG","EP",18.7,1,7,6,"f"],["9h4c","HJ","HJ",18.8,1,7,4,"f"],["Ts4c","CO","CO",18.9,1,8,3,"f"],["4c7h","MP","EP",25.7,1,8,6,"f","UTG1","EP",2.3],["2hQs","HJ","HJ",25.8,1,8,5,"f","MP","EP",2.3],["QsJh","CO","CO",25.9,1,8,5,"f","MP","EP",2.0],["8hAc","BTN","BTN",26.1,1,7,5,"f","MP","EP",2.0],["4sQd","UTG","EP",27.9,1,8,7,"f"],["Th3d","MP","EP",28.1,1,7,5,"f"],["Qd2c","HJ","HJ",28.2,1,8,4,"f"],["AcTc","BTN","BTN",26.2,1,8,6,"c","UTG1","EP",2.0],["3c6s","UTG","EP",28.0,1,8,7,"f"],["5h3h","UTG1","EP",28.1,1,8,6,"f"],["9sAs","MP","EP",25.8,1,8,5,"r"],["3cKs","HJ","HJ",25.9,1,8,4,"f"],["AcTd","CO","CO",26.0,1,8,5,"f","MP","EP",2.0],["8h9h","BB","BB",26.8,1,8,7,"c","UTG","EP",2.0],["AdKc","UTG","EP",24.4,1,8,7,"r"],["QdTs","MP","EP",24.7,1,8,5,"f"],["6s9h","CO","CO",24.9,1,8,3,"f"],["Kd9h","BTN","BTN",25.1,1,8,5,"f","MP","EP",2.1],["2dJs","BB","BB",26.8,1,8,4,"f","HJ","HJ",2.0],["TsTh","UTG","EP",31.1,1,8,7,"r"],["Qc6s","UTG1","EP",35.7,1,8,6,"f"],["8cAh","HJ","HJ",33.4,1,8,4,"r"],["6cKc","CO","CO",33.5,1,8,6,"f","UTG1","EP",2.0],["2hAc","BTN","BTN",33.6,1,8,4,"f","HJ","HJ",2.0],["KcJh","SB","SB",30.4,1,8,1,"c"],["Kc3c","BB","BB",25.6,1,8,3,"c","CO","CO",2.1],["8s9h","UTG","EP",25.7,1,8,7,"f"],["8d7s","MP","EP",25.8,1,7,6,"f","UTG","EP",2.3],["2hJh","HJ","HJ",30.2,1,8,6,"f","UTG1","EP",2.0],["4dJh","CO","CO",30.4,1,8,5,"f","MP","EP",2.0],["Js7d","BTN","BTN",30.5,1,8,7,"f","UTG","EP",2.0],["Qc8s","SB","SB",31.1,1,7,4,"f","HJ","HJ",2.0],["AhJs","UTG","EP",34.3,1,8,7,"r"],["2cKd","UTG","EP",34.4,1,7,6,"f"],["3h3s","BTN","BTN",29.7,1,8,3,"c","CO","CO",2.0],["3s2h","SB","SB",30.3,1,8,1,"f"],["Kh3s","BB","BB",32.4,1,8,2,"c","BTN","BTN",2.0],["2d6s","UTG","EP",32.6,1,8,7,"f"],["9cJd","UTG1","EP",32.7,1,8,6,"f"],["Qc2c","CO","CO",32.9,1,8,7,"f","UTG","EP",2.0],["8d6h","BTN","BTN",33.0,1,8,3,"f","CO","CO",2.0],["9cJd","SB","SB",33.7,1,8,3,"f","CO","CO",2.0],["Jh5c","BB","BB",34.8,1,8,3,"f","CO","CO",2.1],["Jc7s","UTG","EP",43.6,1,8,7,"f"],["Ts3d","UTG1","EP",43.7,1,8,7,"f","UTG","EP",2.0],["TsTh","MP","EP",54.9,1,8,6,"r","UTG1","EP",2.0],["7s8c","HJ","HJ",55.0,1,8,4,"f"],["4c2h","BTN","BTN",47.2,1,8,4,"f","HJ","HJ",2.5],["KsTd","SB","SB",47.8,1,8,5,"f","MP","EP",2.2],["2s4h","UTG","EP",50.1,1,8,7,"f"],["9s8c","UTG1","EP",50.2,1,8,6,"f"],["6dAd","MP","EP",64.9,1,8,5,"r"],["9c6s","HJ","HJ",65.0,1,8,5,"f","MP","EP",2.5],["3c5s","BTN","BTN",65.3,1,8,3,"f","CO","CO",2.5],["Td9h","SB","SB",65.9,1,8,3,"f","CO","CO",2.5],["7h6c","UTG","EP",67.1,1,8,7,"f"],["Ac5h","UTG1","EP",56.3,1,8,6,"r"],["5hKs","MP","EP",56.4,1,8,5,"f"],["2h9h","HJ","HJ",56.5,1,8,4,"f"],["4d4s","CO","CO",80.3,1,8,5,"c","MP","EP",2.5],["ThJh","UTG","EP",5.7,1,8,7,"j"],["9s5s","UTG1","EP",5.9,1,8,6,"f"],["9d8h","MP","EP",6.0,1,8,5,"f"],["8cAs","UTG","EP",15.1,1,7,6,"r"],["Js4h","UTG","EP",19.8,1,8,7,"f"],["9s2c","MP","EP",23.5,1,8,5,"f"],["9sAs","CO","CO",19.1,1,8,3,"c"],["8c3s","SB","SB",19.9,1,7,1,"f"],["7s5c","UTG","EP",21.2,1,7,6,"f"],["5sKs","SB","SB",26.7,1,8,4,"f","HJ","HJ",2.1],["Tc9d","BB","BB",28.8,1,8,2,"c","BTN","BTN",2.0],["TsJh","UTG","EP",29.0,1,8,7,"f"],["2d5h","UTG1","EP",29.1,1,8,6,"f"],["Ts7d","BB","BB",46.1,1,7,6,"c","UTG","EP",2.0],["Kh2s","UTG","EP",46.2,1,7,6,"f"],["7d5c","HJ","HJ",46.4,1,6,4,"f"],["TdAh","MP","EP",46.5,1,8,7,"f","UTG","EP",2.0],["9d6d","HJ","HJ",60.5,1,8,4,"r"],["Kh9s","BTN","BTN",58.2,1,7,2,"r"],["5s3c","SB","SB",58.9,1,7,5,"f","MP","EP",2.0],["9d5h","UTG","EP",60.2,1,7,6,"f"],["2d9c","MP","EP",60.3,1,8,5,"f"],["8sTh","HJ","HJ",57.7,1,8,4,"r"],["QsJs","UTG","EP",68.8,1,7,6,"r"],["3hJh","MP","EP",68.9,1,7,6,"f","UTG","EP",2.0],["7hJd","HJ","HJ",74.7,1,7,4,"r"],["4dAh","BTN","BTN",66.5,1,8,7,"f","UTG","EP",2.0],["QsTc","UTG","EP",66.9,1,7,6,"r"],["Qs5h","MP","EP",67.1,1,7,5,"f"],["2cAc","HJ","HJ",54.8,1,7,4,"r"],["ThAd","CO","CO",55.4,1,8,5,"c","MP","EP",12.5],["Td7s","BTN","BTN",48.0,1,8,6,"f","UTG1","EP",2.0],["7s7h","SB","SB",48.1,1,8,6,"c","UTG1","EP",2.0],["Qs4s","UTG","EP",48.9,1,7,6,"f"],["4h6d","MP","EP",49.0,1,7,5,"f"],["Qc4c","HJ","HJ",49.2,1,7,4,"f"],["Ac7s","HJ","HJ",61.6,1,8,6,"f","UTG1","EP",2.0],["2hJs","CO","CO",61.7,1,8,3,"f"],["4cJh","BTN","BTN",61.9,1,8,4,"f","HJ","HJ",6.5],["Ks2c","SB","SB",62.5,1,8,7,"f","UTG","EP",2.2],["Tc4c","BB","BB",64.6,1,8,3,"c","CO","CO",2.0],["8s3d","UTG","EP",64.8,1,8,7,"f"],["JsKs","UTG1","EP",62.3,1,8,6,"r"],["KsTd","MP","EP",57.5,1,8,5,"r"],["8s9s","HJ","HJ",65.2,1,8,5,"r","MP","EP",2.0],["6h8d","CO","CO",63.2,1,8,3,"f"],["Td8s","SB","SB",55.3,1,8,2,"f","BTN","BTN",2.0],["9c6s","BB","BB",55.4,1,7,4,"c","HJ","HJ",2.0],["6d9d","UTG","EP",61.0,1,7,6,"f"],["TdAd","MP","EP",42.9,1,7,5,"r"],["Ah8d","HJ","HJ",43.0,1,7,4,"r"],["Kh7s","BTN","BTN",43.2,1,7,2,"r"],["QhQc","SB","SB",43.3,1,7,1,"r"],["4h2c","UTG","EP",35.9,1,7,6,"f"],["Qc6h","MP","EP",36.0,1,7,5,"f"],["TcTh","HJ","HJ",36.2,1,7,4,"r"],["9s9h","HJ","HJ",45.1,1,8,4,"r"],["9h8d","CO","CO",43.1,1,8,3,"f"],["2h2d","BTN","BTN",46.6,1,8,2,"r"],["6d3c","UTG","EP",49.0,1,7,6,"f"],["4h5c","HJ","HJ",49.3,1,8,4,"f"],["4sQd","SB","SB",39.4,1,8,7,"f","UTG","EP",2.0],["3dAs","UTG","EP",47.1,1,8,7,"f"],["QsJc","MP","EP",47.3,1,7,5,"r"],["2hKh","HJ","HJ",47.9,1,7,4,"r"],["QhQs","HJ","HJ",58.6,1,8,4,"r"],["QhTd","CO","CO",58.8,1,8,6,"f","UTG1","EP",2.0],["TsAs","BTN","BTN",58.9,1,8,2,"r"],["5cTh","SB","SB",59.1,1,7,6,"f","UTG","EP",2.0],["5hAd","UTG","EP",45.1,1,7,6,"r"],["3s2h","MP","EP",37.9,1,7,5,"f"],["8sQh","HJ","HJ",43.5,1,7,4,"r"],["Ks4c","CO","CO",40.1,1,7,5,"f","MP","EP",2.0],["Ts9d","BTN","BTN",40.2,1,8,3,"f","CO","CO",2.0],["3h5c","SB","SB",40.4,1,8,3,"f","CO","CO",2.0],["9c6s","BB","BB",40.5,1,8,7,"f","UTG","EP",2.1],["Ts5h","UTG","EP",40.7,1,8,7,"r"],["AhJh","UTG1","EP",44.5,1,8,6,"r"],["3cTc","MP","EP",44.6,1,8,5,"f"],["6hQs","HJ","HJ",44.8,1,8,5,"f","MP","EP",2.0],["Ks2c","CO","CO",44.9,1,8,3,"f"],["9s2d","BTN","BTN",51.5,1,8,7,"f","UTG","EP",2.0],["5s5h","SB","SB",47.6,1,7,1,"c"],["4cJh","BB","BB",48.8,1,7,6,"f","UTG","EP",2.1],["3sAc","MP","EP",49.1,1,8,6,"f","UTG1","EP",2.0],["7dAh","HJ","HJ",53.9,1,8,4,"r"],["2sQs","SB","SB",48.4,1,8,3,"f","CO","CO",2.0],["ThQs","UTG","EP",56.8,1,8,7,"r"],["JsAd","UTG1","EP",57.0,1,8,6,"r"],["4c5h","MP","EP",50.9,1,8,6,"f","UTG1","EP",2.0],["7sQh","HJ","HJ",61.8,1,8,4,"f"],["KhKd","UTG","EP",53.9,1,8,7,"r"],["JdAd","UTG1","EP",51.4,1,8,6,"r"],["2s3h","MP","EP",51.5,1,8,5,"f"],["Jh7d","CO","CO",51.8,1,8,7,"f","UTG","EP",2.0],["8s3s","BB","BB",69.7,1,8,6,"c","UTG1","EP",2.0],["2s2h","UTG","EP",73.6,1,8,7,"r"],["Kd5s","UTG1","EP",73.7,1,8,6,"f"],["6d7h","HJ","HJ",73.9,1,7,4,"f"],["8h7s","HJ","HJ",74.0,1,8,4,"f"],["As6d","BTN","BTN",69.8,1,7,4,"r","HJ","HJ",2.0],["9d2c","UTG","EP",72.1,1,8,7,"f"],["6hAc","UTG1","EP",72.2,1,8,6,"f"],["7sKs","MP","EP",90.4,1,8,7,"f","UTG","EP",2.0],["9d8s","HJ","HJ",90.6,1,8,4,"f"],["7h9c","CO","CO",90.7,1,8,7,"f","UTG","EP",2.0],["Ks5c","BTN","BTN",90.9,1,8,6,"f","UTG1","EP",2.0],["3hKd","SB","SB",83.9,1,7,1,"r"],["Ad4d","UTG","EP",37.7,1,8,7,"r"],["Ah7s","UTG1","EP",50.4,1,8,6,"f"],["Kc3c","MP","EP",50.6,1,7,5,"f"],["7d6h","HJ","HJ",50.7,1,8,5,"f","MP","EP",2.0],["6hAs","UTG","EP",42.3,1,8,7,"f"],["9s2c","UTG1","EP",50.9,1,8,6,"f"],["3d2d","HJ","HJ",47.3,1,8,4,"f"],["9c5c","CO","CO",47.4,1,8,4,"f","HJ","HJ",2.0],["2d6d","BB","BB",53.9,1,7,5,"c","MP","EP",2.0],["8c4d","UTG1","EP",54.0,1,8,6,"f"],["5hJs","MP","EP",54.2,1,8,7,"f","UTG","EP",2.0],["Ac8c","CO","CO",78.0,1,8,7,"c","UTG","EP",2.0],["Ac4d","BTN","BTN",78.2,1,8,7,"f","UTG","EP",2.0],["7c6c","SB","SB",73.8,1,8,5,"c","MP","EP",2.3],["Tc3h","UTG","EP",75.1,1,8,7,"f"],["6s7s","UTG1","EP",75.3,1,8,7,"f","UTG","EP",2.0],["6dTc","MP","EP",75.4,1,8,5,"f"],["QdAd","HJ","HJ",98.3,1,8,4,"r"],["TcTd","BB","BB",103.6,1,8,7,"c","UTG","EP",2.2],["Qd4d","UTG","EP",80.7,1,7,6,"f"],["6d3d","UTG1","EP",48.5,1,8,6,"f"],["8cAs","HJ","HJ",65.6,1,8,5,"f","MP","EP",2.2],["6sQh","CO","CO",65.8,1,8,4,"f","HJ","HJ",2.0],["Jc2d","SB","SB",62.8,1,8,5,"f","MP","EP",2.1],["As2c","BB","BB",62.9,1,7,1,"c","SB","SB",2.2],["5s8d","UTG1","EP",63.1,1,8,6,"f"],["Ah5d","MP","EP",63.2,1,7,5,"f"],["Js5s","BTN","BTN",47.7,1,7,4,"f","HJ","HJ",2.0],["4hAs","SB","SB",47.9,1,8,1,"r"],["Kh4d","UTG","EP",48.1,1,8,7,"f"],["3c4h","UTG1","EP",56.3,1,8,6,"f"],["3hQs","MP","EP",58.7,1,8,5,"r"],["ThTc","HJ","HJ",62.4,1,8,4,"r"],["QcAh","CO","CO",30.3,1,8,3,"r"],["2sQh","BTN","BTN",30.4,1,8,3,"f","CO","CO",2.2],["Ac5c","SB","SB",26.2,1,8,4,"j","HJ","HJ",2.2],["4d6c","UTG","EP",27.5,1,8,7,"f"],["6hQd","UTG1","EP",27.6,1,8,6,"f"],["KhQs","MP","EP",39.0,1,8,5,"r"],["3d4d","HJ","HJ",39.1,1,8,4,"f"],["Th5c","CO","CO",39.3,1,8,6,"f","UTG1","EP",2.0],["2sTs","SB","SB",37.4,1,8,1,"r"],["Qd2d","UTG","EP",55.2,1,8,7,"f"],["9s3s","UTG1","EP",66.4,1,8,6,"f"],["3d5s","MP","EP",66.6,1,8,5,"f"],["9hJd","CO","CO",69.1,1,8,3,"r"],["8c5c","BTN","BTN",32.5,1,8,5,"c","MP","EP",2.2],["3cAd","UTG","EP",14.9,1,8,7,"f"],["As4c","UTG1","EP",15.1,1,8,6,"f"],["8dTh","MP","EP",15.2,1,8,5,"f"],["QhTh","CO","CO",50.8,1,8,6,"c","UTG1","EP",2.2],["4cTc","BTN","BTN",63.6,1,8,6,"f","UTG1","EP",2.3],["Ah4h","SB","SB",69.8,1,8,7,"c","UTG","EP",2.0],["4h8c","BB","BB",71.0,1,8,7,"f","UTG","EP",2.0],["2s6h","UTG","EP",71.1,1,8,7,"f"],["JhAh","UTG1","EP",68.6,1,8,6,"r"],["KcAc","MP","EP",59.8,1,8,5,"r"],["3c3h","HJ","HJ",64.1,1,8,6,"c","UTG1","EP",2.0],["3dTc","BB","BB",89.8,1,8,1,"f","SB","SB",2.5],["6cAs","UTG","EP",89.9,1,8,7,"f"],["6sAc","UTG1","EP",90.1,1,8,6,"f"],["4dTh","MP","EP",90.2,1,8,6,"f","UTG1","EP",2.0],["Qc5s","HJ","HJ",90.4,1,8,5,"f","MP","EP",2.2],["KsQh","CO","CO",96.2,1,8,3,"r"],["7hAc","BTN","BTN",96.3,1,8,6,"f","UTG1","EP",2.3],["Qc5h","SB","SB",88.3,1,8,2,"f","BTN","BTN",2.0],["7c9s","BB","BB",58.4,1,8,6,"c","UTG1","EP",2.0],["AhKc","UTG","EP",55.8,1,8,7,"r"],["7dQs","UTG1","EP",56.0,1,8,6,"f"],["8sJc","MP","EP",56.1,1,8,5,"f"],["Jc8d","HJ","HJ",67.5,1,7,6,"f","UTG","EP",2.0],["Js2c","BTN","BTN",59.9,1,8,5,"f","MP","EP",2.0],["Ac8s","SB","SB",60.6,1,6,3,"f","CO","CO",2.3],["3dKc","UTG1","EP",61.9,1,8,6,"f"],["4h5c","MP","EP",62.0,1,8,6,"f","UTG1","EP",2.1],["2h5c","HJ","HJ",62.1,1,8,4,"f"],["4dTd","CO","CO",62.3,1,8,4,"f","HJ","HJ",2.2],["Jd3s","BTN","BTN",62.4,1,8,3,"f","CO","CO",2.3],["2cQh","SB","SB",63.1,1,8,7,"f","UTG","EP",2.0],["4s5h","UTG","EP",66.3,1,8,7,"f"],["Qh9d","UTG1","EP",66.5,1,8,7,"f","UTG","EP",2.3],["AhJc","MP","EP",75.9,1,8,5,"r"],["Jc2s","HJ","HJ",76.1,1,8,6,"f","UTG1","EP",2.0],["5cAs","CO","CO",78.4,1,8,3,"r"],["6d8c","BTN","BTN",78.6,1,8,2,"f"],["2d5s","BB","BB",80.4,1,8,7,"f","UTG","EP",2.0],["6d6h","UTG","EP",77.8,1,8,7,"r"],["4cAd","UTG1","EP",78.0,1,8,6,"f"],["2d7s","MP","EP",78.1,1,8,5,"f"],["9dKs","HJ","HJ",78.3,1,8,6,"f","UTG1","EP",2.0],["Tc3d","CO","CO",78.4,1,8,3,"f"],["JdJh","SB","SB",77.6,1,8,2,"r","BTN","BTN",2.2],["9dTd","BB","BB",85.8,1,8,6,"c","UTG1","EP",2.0],["AhJs","UTG","EP",63.3,1,8,7,"r"],["Kd4d","MP","EP",63.5,1,7,5,"f"],["QdAh","HJ","HJ",61.0,1,7,4,"r"],["3c2d","CO","CO",61.2,1,8,3,"f"],["Tc6c","UTG","EP",74.1,1,8,7,"f"],["9h9c","UTG1","EP",70.0,1,8,6,"r"],["Kc8c","MP","EP",67.5,1,7,5,"r"],["7cKs","HJ","HJ",67.7,1,8,7,"f","UTG","EP",2.0],["AsKs","CO","CO",91.4,1,8,3,"r"],["2h6c","BTN","BTN",91.5,1,8,3,"f","CO","CO",2.3],["8c3d","UTG","EP",120.5,1,8,7,"f"],["Tc7h","UTG1","EP",122.7,1,8,6,"f"],["2h9h","MP","EP",125.5,1,8,7,"f","UTG","EP",2.7],["QhJc","BTN","BTN",121.3,1,8,7,"c","UTG","EP",2.0],["5hQs","SB","SB",121.4,1,8,4,"f","HJ","HJ",2.0],["KcJd","UTG","EP",122.2,1,8,7,"r"],["2d8h","UTG1","EP",102.1,1,8,6,"f"],["4h9s","MP","EP",146.3,1,8,5,"f"],["7s6c","HJ","HJ",154.0,1,8,6,"f","UTG1","EP",2.7],["Tc2h","CO","CO",154.2,1,8,4,"f","HJ","HJ",2.5],["Jd9d","BTN","BTN",154.3,1,8,6,"c","UTG1","EP",2.0],["4s6h","SB","SB",154.5,1,7,2,"f","BTN","BTN",2.7],["4s5s","UTG1","EP",155.3,1,8,7,"f","UTG","EP",2.3],["6cJc","MP","EP",159.3,1,8,5,"f"],["7s8c","CO","CO",159.6,1,8,3,"f"],["8c7c","SB","SB",159.9,1,8,2,"r","BTN","BTN",2.6],["Js3s","UTG","EP",213.5,1,8,7,"f"],["Kd2c","MP","EP",214.2,1,7,5,"f"],["Tc3d","HJ","HJ",210.8,1,7,4,"f"],["Ad4s","CO","CO",216.6,1,8,6,"f","UTG1","EP",2.5],["4s7h","BTN","BTN",216.8,1,8,4,"f","HJ","HJ",2.7],["QsAc","SB","SB",216.9,1,8,2,"r","BTN","BTN",2.6],["7c5c","UTG","EP",217.2,1,8,7,"f"],["AhKh","UTG1","EP",192.6,1,8,6,"r"],["TdJh","MP","EP",192.7,1,8,5,"f"],["Qc4c","HJ","HJ",192.9,1,8,6,"f","UTG1","EP",2.7],["AsQh","CO","CO",226.8,1,8,6,"r","UTG1","EP",2.1],["Ks9s","SB","SB",221.4,1,8,3,"r","CO","CO",2.7],["7sQc","UTG","EP",215.3,1,8,7,"f"],["4sTh","UTG1","EP",216.0,1,8,6,"f"],["QdKh","MP","EP",199.6,1,8,6,"r","UTG1","EP",2.3],["2c3h","HJ","HJ",199.7,1,8,4,"f"],["2d8h","CO","CO",199.8,1,8,6,"f","UTG1","EP",2.5],["9hQs","UTG","EP",200.0,1,7,6,"f"],["ThAd","HJ","HJ",10.7,1,5,4,"j"],["9s6h","CO","CO",10.8,1,5,3,"f"],["9c3d","BTN","BTN",10.9,1,5,2,"f"],["KcJc","HJ","HJ",12.6,1,5,4,"r"],["Ad9s","CO","CO",10.5,1,5,3,"j"],["6hAc","BTN","BTN",10.6,1,5,2,"f"],["Td6c","HJ","HJ",12.6,1,5,4,"f"],["QsJh","CO","CO",12.7,1,5,3,"f"],["6c4c","BTN","BTN",12.9,1,5,2,"f"],["2c9c","UTG","EP",14.8,1,7,6,"f"],["JdJh","MP","EP",6.3,1,7,5,"r"],["3s7s","HJ","HJ",6.4,1,7,4,"f"],["7d8h","CO","CO",6.6,1,7,3,"f"],["5d9s","UTG","EP",8.8,1,8,7,"f"],["3dKc","UTG1","EP",9.0,1,8,6,"f"],["2c2h","MP","EP",9.1,1,9,6,"f"],["4d3s","LJ","EP",9.3,1,9,5,"f"],["8c7s","HJ","HJ",9.4,1,9,4,"f"],["3d5s","BTN","BTN",9.7,1,9,2,"f"],["4cKc","UTG","EP9",12.7,1,9,8,"f"],["9c9h","UTG1","EP",10.0,1,9,7,"j"],["8dJd","MP","EP",10.1,1,9,6,"f"],["Jh4s","UTG","EP9",15.3,1,9,8,"f"],["Jc2c","UTG1","EP",15.4,1,9,7,"f"],["3hQc","MP","EP",15.6,1,9,6,"f"],["Th4d","UTG","EP9",8.0,1,9,8,"f"],["4sQd","BTN","BTN",5.5,1,5,2,"f"],["Qh8d","HJ","HJ",7.4,1,5,4,"f"],["9sJh","CO","CO",7.6,1,5,3,"f"],["8s9c","BTN","BTN",7.7,1,5,2,"f"],["JsKs","HJ","HJ",9.3,1,5,4,"r"],["9d3h","CO","CO",9.5,1,5,3,"f"],["5s6d","BTN","BTN",9.6,1,5,2,"f"],["9c6d","HJ","HJ",11.6,1,5,4,"f"],["Kc9h","CO","CO",11.7,1,5,3,"f"],["4dTs","HJ","HJ",17.3,1,5,4,"f"],["JhTd","CO","CO",17.4,1,5,3,"f"],["Kd6s","UTG","EP",19.5,1,7,6,"f"],["4c8d","MP","EP",19.7,1,7,5,"f"],["2c3h","HJ","HJ",19.8,1,7,4,"f"],["JhTh","HJ","HJ",17.6,1,5,4,"r"],["2dQd","CO","CO",20.2,1,5,3,"f"],["3sJd","LJ","EP",23.8,1,6,5,"f"],["2s6d","HJ","HJ",23.9,1,6,4,"f"],["3h8d","LJ","EP",20.3,1,6,5,"f"],["Ks5s","HJ","HJ",23.9,1,6,4,"r"],["JcJs","CO","CO",21.6,1,6,3,"r"],["4sKc","BTN","BTN",23.8,1,6,2,"r"],["2h7h","BB","BB",26.6,1,6,3,"c","CO","CO",2.0],["ThJh","LJ","EP",24.3,1,6,5,"r"],["Ah9h","HJ","HJ",24.7,1,7,4,"r"],["9s6c","CO","CO",25.8,1,7,3,"f"],["6c6h","SB","SB",24.9,1,7,1,"j"],["6dQd","UTG","EP",23.6,1,7,6,"r"],["5cAd","MP","EP",23.8,1,7,5,"f"],["Kh2c","HJ","HJ",30.9,1,7,4,"r"],["8h2h","CO","CO",31.0,1,7,3,"f"],["Kh7c","BTN","BTN",31.1,1,7,6,"f","UTG","EP",2.0],["7cJd","SB","SB",31.8,1,7,6,"f","UTG","EP",2.0],["ThAd","BB","BB",35.4,1,7,3,"c","CO","CO",2.0],["Qc9d","UTG","EP",35.6,1,7,6,"f"],["JcJd","MP","EP",17.2,1,7,5,"r"],["8c5d","HJ","HJ",17.3,1,7,4,"f"],["Kc6h","CO","CO",17.5,1,7,3,"f"],["2dJh","UTG","EP",18.8,1,7,6,"f"],["3d8c","MP","EP",18.9,1,7,5,"f"],["Jh9c","HJ","HJ",21.1,1,7,4,"r"],["4d3h","CO","CO",21.2,1,8,3,"f"],["9sQh","BB","BB",28.0,1,8,4,"c","HJ","HJ",2.0],["Qh8s","UTG","EP",28.1,1,7,6,"f"],["Qc7s","CO","CO",35.3,1,5,3,"f"],["Qd6d","CO","CO",35.5,1,6,5,"f","LJ","EP",2.0],["8dQs","BB","BB",39.9,1,8,3,"c","CO","CO",2.0],["9c7h","UTG","EP",40.1,1,8,7,"f"],["4c6d","MP","EP",40.3,1,7,5,"f"],["3sTc","HJ","HJ",40.4,1,7,5,"f","MP","EP",2.0],["TcKh","BTN","BTN",54.2,1,7,6,"f","UTG","EP",2.0],["7c9c","SB","SB",52.3,1,7,1,"r"],["5c5d","BB","BB",47.2,1,7,2,"c","BTN","BTN",2.0],["4s7s","UTG","EP",47.4,1,8,7,"f"],["8dJs","UTG1","EP",47.5,1,8,7,"f","UTG","EP",2.0],["7s2s","MP","EP",47.7,1,8,7,"f","UTG","EP",2.3],["8dTd","CO","CO",54.8,1,8,3,"r"],["5hKc","BTN","BTN",54.9,1,8,3,"f","CO","CO",2.0],["Kd7c","SB","SB",55.6,1,8,6,"f","UTG1","EP",2.0],["2h2d","BB","BB",62.2,1,8,1,"c","SB","SB",3.5],["7hKh","UTG","EP",67.6,1,8,7,"r"],["8hTh","SB","SB",48.2,1,6,1,"r"],["4s5d","UTG","EP",30.3,1,8,7,"f"],["Ac6s","MP","EP",20.8,1,8,5,"c"],["2s4h","HJ","HJ",21.0,1,8,4,"f"],["TcQc","SB","SB",21.4,1,7,1,"r"],["JcQs","UTG","EP",25.3,1,7,6,"r"],["As4c","MP","EP",26.4,1,7,6,"f","UTG","EP",2.0],["6cJs","CO","CO",23.4,1,8,3,"r"],["3c4d","BTN","BTN",24.5,1,8,2,"r"],["ThAs","SB","SB",28.7,1,8,1,"j"],["9c8d","UTG","EP",29.0,1,8,7,"f"],["4s5c","MP","EP",27.0,1,7,5,"f"],["5dQs","HJ","HJ",27.1,1,7,4,"r"],["2cJh","CO","CO",27.3,1,7,5,"f","MP","EP",2.5],["Qc6h","BTN","BTN",33.4,1,7,4,"f","HJ","HJ",2.5],["6s3h","UTG","EP",34.8,1,7,6,"f"],["Jh8s","UTG1","EP",30.0,1,8,6,"f"],["2s9d","MP","EP",30.2,1,8,5,"f"],["3h3d","HJ","HJ",30.3,1,8,6,"f","UTG1","EP",2.0],["6h9d","CO","CO",28.4,1,8,3,"r"],["3dTc","SB","SB",34.2,1,8,2,"f","BTN","BTN",2.0],["2cTs","UTG","EP",34.9,1,8,7,"f"],["7dAc","UTG1","EP",35.0,1,8,6,"r"],["3hTh","MP","EP",35.2,1,8,5,"r"],["JdKc","HJ","HJ",35.3,1,8,4,"r"],["As9h","BTN","BTN",42.7,1,8,3,"c","CO","CO",2.0],["4h9h","SB","SB",42.8,1,8,5,"f","MP","EP",2.3],["Kh6c","BB","BB",43.5,1,8,5,"f","MP","EP",2.0],["As6s","UTG","EP",44.6,1,8,7,"r"],["Kd4s","UTG1","EP",44.8,1,8,6,"f"],["Qd7d","MP","EP",44.9,1,8,7,"f","UTG","EP",2.0],["7s5d","CO","CO",47.2,1,8,4,"f","HJ","HJ",2.0],["QdKd","CO","CO",84.2,1,7,4,"c","HJ","HJ",2.0],["5cQc","BTN","BTN",98.4,1,7,4,"f","HJ","HJ",2.1],["4h6d","SB","SB",99.0,1,7,5,"f","MP","EP",2.0],["4c4s","UTG","EP",101.4,1,8,7,"r"],["4h9s","MP","EP",101.5,1,7,6,"f","UTG","EP",2.0],["Th9h","HJ","HJ",103.7,1,7,6,"c","UTG","EP",2.0],["4cTd","BTN","BTN",104.0,1,7,2,"f"],["2cJd","SB","SB",104.6,1,7,1,"f"],["2d9c","UTG","EP",103.4,1,7,6,"f"],["8dAc","MP","EP",124.2,1,7,5,"f"],["QdTd","MP","EP",126.9,1,8,5,"r"],["Tc8c","HJ","HJ",127.0,1,8,6,"f","UTG1","EP",2.0],["9d9h","UTG","EP",126.6,1,8,7,"r"],["Kc8c","UTG1","EP",122.9,1,8,6,"r"],["Qh5h","MP","EP",123.1,1,8,5,"f"],["4dKh","HJ","HJ",154.0,1,8,4,"f"],["2d6c","CO","CO",154.1,1,8,3,"f"],["3s5d","BTN","BTN",154.3,1,8,7,"f","UTG","EP",2.0],["Qd4s","BB","BB",156.1,1,7,3,"f","CO","CO",2.0],["9hKd","UTG","EP",122.7,1,8,7,"f"],["4h6d","HJ","HJ",124.5,1,7,4,"f"],["TdJd","CO","CO",124.7,1,7,5,"c","MP","EP",2.0],["QsKh","BTN","BTN",124.8,1,7,2,"r"],["Jc7s","UTG","EP",156.5,1,8,7,"f"],["5c4h","UTG1","EP",157.2,1,8,6,"f"],["Jh7c","MP","EP",158.3,1,8,5,"f"],["9d4c","HJ","HJ",158.5,1,8,4,"f"],["8dKd","CO","CO",158.6,1,8,3,"r"],["8h3h","UTG","EP",151.8,1,8,7,"f"],["7h3h","UTG1","EP",152.4,1,8,6,"f"],["Jh5h","HJ","HJ",147.0,1,8,4,"f"],["2s6h","CO","CO",147.1,1,8,3,"f"],["Ks8s","BTN","BTN",147.3,1,8,7,"f","UTG","EP",2.1],["8dTh","SB","SB",144.7,1,8,4,"f","HJ","HJ",2.1],["4sQd","UTG","EP",117.1,1,7,6,"f"],["Ks6h","MP","EP",117.3,1,8,5,"f"],["QsJd","HJ","HJ",134.2,1,8,4,"r"],["9sAh","BTN","BTN",65.5,1,8,4,"c","HJ","HJ",2.0],["5hQd","SB","SB",65.7,1,8,1,"c"],["6hQc","BB","BB",66.3,1,8,5,"f","MP","EP",2.0],["5s8h","UTG","EP",67.4,1,8,7,"f"],["JdJs","UTG1","EP",67.6,1,8,6,"r"],["7cQd","MP","EP",67.7,1,8,5,"f"],["TdAs","HJ","HJ",67.9,1,8,4,"r"],["Jh6h","CO","CO",68.0,1,8,5,"f","MP","EP",2.0],["Jh4c","BTN","BTN",68.2,1,8,6,"f","UTG1","EP",2.0],["AhJd","SB","SB",68.3,1,8,1,"r"],["4c7c","BB","BB",68.9,1,7,2,"c","BTN","BTN",2.0],["8s4c","UTG","EP",81.6,1,7,6,"f"],["QhTc","MP","EP",81.7,1,7,5,"r"],["Ts3h","HJ","HJ",81.9,1,7,4,"f"],["Jc2c","CO","CO",82.0,1,8,3,"r"],["5c3s","BTN","BTN",82.2,1,8,4,"f","HJ","HJ",2.0],["8d7s","SB","SB",82.3,1,8,3,"f","CO","CO",2.0],["2d5d","UTG","EP",85.1,1,8,7,"f"],["5c7h","UTG1","EP",85.3,1,8,6,"f"],["9sJs","MP","EP",85.4,1,8,5,"r"],["AdKd","HJ","HJ",85.6,1,8,4,"r"],["Ks5c","CO","CO",85.7,1,8,3,"f"],["7s7c","BTN","BTN",75.3,1,8,3,"c","CO","CO",4.0],["JhKs","SB","SB",75.5,1,8,4,"c","HJ","HJ",2.0],["3s4d","UTG","EP",81.2,1,8,7,"f"],["Qd2s","UTG1","EP",81.3,1,8,6,"f"],["Qd9d","MP","EP",81.5,1,8,7,"f","UTG","EP",2.0],["Qc4d","HJ","HJ",97.9,1,8,4,"f"],["7d9d","CO","CO",98.0,1,8,5,"f","MP","EP",2.0],["Jd6s","BTN","BTN",98.2,1,8,4,"f","HJ","HJ",2.0],["4c2s","UTG","EP",102.2,1,8,7,"f"],["7sAh","UTG1","EP",102.3,1,8,6,"f"],["9d5d","MP","EP",103.0,1,8,6,"f","UTG1","EP",2.0],["9c6c","HJ","HJ",104.1,1,8,4,"r"],["Ad7d","UTG","EP",89.6,1,8,7,"r"],["Ks7d","UTG1","EP",89.8,1,8,6,"f"],["2c9c","HJ","HJ",108.1,1,8,4,"f"],["Kc9c","CO","CO",135.3,1,8,3,"r"],["9c9s","BTN","BTN",139.5,1,8,3,"r","CO","CO",4.0],["2c3s","SB","SB",139.6,1,7,1,"f"],["Tc5s","UTG","EP",141.4,1,8,7,"f"],["8hTc","UTG1","EP",141.6,1,8,6,"f"],["3h6c","HJ","HJ",141.9,1,8,4,"f"],["3sAs","CO","CO",142.0,1,7,3,"r"],["Th9h","BTN","BTN",142.2,1,7,6,"c","UTG","EP",2.0],["Jc2h","SB","SB",142.3,1,7,4,"f","HJ","HJ",2.2],["5h7d","UTG","EP",108.8,1,8,7,"f"],["Ad9s","UTG1","EP",108.9,1,8,6,"r"],["2hTh","MP","EP",111.2,1,8,5,"f"],["QcKd","BTN","BTN",101.9,1,8,2,"r"],["Qc2d","UTG","EP",106.9,1,7,6,"f"],["Ts2d","MP","EP",109.3,1,7,5,"f"],["Tc4d","HJ","HJ",109.9,1,7,4,"f"],["7cQs","CO","CO",111.1,1,7,3,"f"],["6c2c","UTG","EP",111.8,1,8,7,"f"],["Td2d","UTG","EP",116.1,1,7,6,"f"],["7dQh","HJ","HJ",118.4,1,8,4,"f"],["KdJd","MP","EP",170.4,1,7,5,"r"],["3h7c","UTG","EP",251.9,1,7,6,"f"],["5d8d","MP","EP",252.1,1,7,5,"r"],["3s7s","HJ","HJ",252.2,1,7,6,"f","UTG","EP",4.55],["Jh6c","BTN","BTN",121.0,1,8,3,"f","CO","CO",2.0],["TcAs","SB","SB",122.2,1,7,6,"r","UTG","EP",2.2],["Js2h","UTG","EP",122.5,1,8,7,"f"],["QdJd","UTG1","EP",122.6,1,8,6,"r"],["AcQd","CO","CO",131.8,1,6,3,"r"],["6cQd","UTG","EP",160.4,1,7,6,"f"],["Ad5s","MP","EP",160.5,1,8,6,"f","UTG1","EP",2.0],["AsQc","HJ","HJ",160.7,1,8,5,"r","MP","EP",2.0],["4sQd","CO","CO",160.8,1,8,3,"f"],["9hAc","SB","SB",165.8,1,8,1,"r"],["8d4h","UTG","EP",166.1,1,8,7,"f"],["Qs6s","UTG1","EP",166.3,1,8,6,"f"],["JdQc","MP","EP",166.4,1,8,5,"r"],["2sQc","SB","SB",150.8,1,8,1,"j"],["JdAh","UTG","EP",151.6,1,8,7,"r"],["7hAd","UTG1","EP",152.7,1,8,6,"f"],["8d2h","MP","EP",152.9,1,8,5,"f"],["Th6c","CO","CO",153.2,1,8,7,"f","UTG","EP",2.0],["AdKc","MP","EP",158.3,1,8,5,"r"],["6s5c","HJ","HJ",211.2,1,8,4,"f"],["8d5h","CO","CO",211.3,1,7,3,"f"],["6c4d","SB","SB",101.3,1,8,6,"f","UTG1","EP",2.2],["5dQs","UTG","EP",102.6,1,8,7,"f"],["QcQd","UTG1","EP",86.0,1,8,6,"r"],["5c9s","MP","EP",86.2,1,8,5,"f"],["2dQs","HJ","HJ",86.3,1,8,7,"f","UTG","EP",2.5],["Ts5c","BB","BB",105.7,1,8,7,"f","UTG","EP",2.0],["Ks6d","UTG","EP",105.9,1,8,7,"f"],["2s3s","UTG1","EP",106.0,1,8,6,"f"],["2cKd","MP","EP",106.2,1,8,5,"f"],["3s5d","CO","CO",106.3,1,7,6,"f","UTG","EP",2.5],["Qs6s","SB","SB",107.1,1,8,2,"f","BTN","BTN",2.0],["As8s","UTG","EP",115.4,1,8,7,"r"],["TcKh","UTG1","EP",112.9,1,8,6,"r"],["4hTd","MP","EP",141.2,1,8,5,"f"],["Kh3h","HJ","HJ",141.4,1,8,4,"f"],["9d4c","CO","CO",141.6,1,8,7,"f","UTG","EP",2.0],["2c8s","SB","SB",141.9,1,7,3,"f","CO","CO",2.5],["Jc7c","BB","BB",136.8,1,7,4,"c","HJ","HJ",2.2],["6sJc","UTG1","EP",136.9,1,8,6,"f"],["3hJc","MP","EP",137.1,1,8,5,"f"],["4d2c","HJ","HJ",137.2,1,8,5,"f","MP","EP",2.0],["8h4d","CO","CO",137.3,1,8,3,"f"],["7dTs","BTN","BTN",137.5,1,8,4,"f","HJ","HJ",2.2]];
@@ -7247,12 +7249,31 @@ let R = Math.random;
 const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(R() * arr.length)];
 
+/* ---- combinatorics helpers (level 3) ---- */
+const COMBO_CLS = ["AA", "KK", "QQ", "JJ", "TT", "99", "AKo", "AKs", "AQo", "AQs", "KQo", "KQs", "AJs", "KJs", "QJs", "JTs", "AK", "AQ", "KQ"];
+function comboDeal(n, used) {
+  const u = new Set(used || []), out = [];
+  while (out.length < n) { const c = "23456789TJQKA"[ri(0, 12)] + "shdc"[ri(0, 3)]; if (!u.has(c)) { u.add(c); out.push(c); } }
+  return out;
+}
+function comboList(cls) { // every concrete two-card combo of a class like "AKs", "AKo", "AK", "QQ"
+  const a = cls[0], b = cls[1], t = cls[2] || "", S4 = "shdc", out = [];
+  for (const x of S4) for (const y of S4) {
+    if (a === b) { if (x < y) out.push([a + x, b + y]); continue; }
+    if (t === "s" && x !== y) continue; if (t === "o" && x === y) continue;
+    out.push([a + x, b + y]);
+  }
+  return out;
+}
+const comboFull = (cls) => comboList(cls).length;
+const comboCount = (cls, dead) => comboList(cls).filter(([x, y]) => !dead.includes(x) && !dead.includes(y)).length;
+
 /* ---- spot generators: each returns {mod, p} (params only, so reviews can be rebuilt) ---- */
 const GEN = {
   push(lv) {
     const behind = lv === 1 ? pick([1, 1, 2, 3]) : ri(1, 8);
     const ante = lv === 1 ? 0 : (R() < 0.6 ? 1 : 0);
-    const stArr = S.stacks.filter((x) => x >= (lv === 1 ? 5 : 2) && x <= (lv === 1 ? 15 : 20));
+    const stArr = S.stacks.filter((x) => x >= (lv === 1 ? 5 : 2) && x <= (lv === 1 ? 15 : lv === 3 ? 25 : 20));
     const st = pick(stArr);
     // prefer hands near the edge of the range: that is where students learn
     let best = null, bw = -1;
@@ -7278,13 +7299,34 @@ const GEN = {
   odds(lv) {
     const pot = pick([4, 6, 8, 10, 12, 15, 20, 24, 30]);
     const frac = pick(lv === 1 ? [0.33, 0.5, 0.75, 1] : [0.25, 0.33, 0.5, 0.66, 0.75, 1, 1.5, 2]);
-    const kind = lv === 1 ? "need" : pick(["need", "need", "mdf"]);
+    const kind = lv === 1 ? "need" : lv === 3 ? pick(["need", "mdf", "bluff", "bluff"]) : pick(["need", "need", "mdf"]);
     return { mod: "odds", p: { pot, bet: Math.round(pot * frac * 10) / 10, kind } };
   },
   equity(lv) {
     let a, b, k = 0;
     do { a = ri(0, 168); b = ri(0, 168); k++; } while ((a === b || S.W[a * 169 + b] === 0) && k < 50);
     return { mod: "equity", p: { a, b } };
+  },
+  // level 3: guess the frequency of a mixed hand in the range tables
+  mix(lv) {
+    const spots = [];
+    Object.keys(DR.VS).forEach((tk) => { const [a, c] = DR.VS[tk]; Object.keys(a).forEach((k) => { if (a[k] > 0.15 && a[k] < 0.9) spots.push({ t: "vs", tk, k, a: 0 }); }); Object.keys(c).forEach((k) => { if (c[k] > 0.15 && c[k] < 0.9 && !(a[k] > 0)) spots.push({ t: "vs", tk, k, a: 1 }); }); });
+    Object.keys(DR.RFI).forEach((pz) => Object.keys(DR.RFI[pz]).forEach((k) => { const w = DR.RFI[pz][k]; if (w > 0.15 && w < 0.9) spots.push({ t: "rfi", tk: pz, k }); }));
+    return { mod: "mix", p: pick(spots) };
+  },
+  // level 3: combinatorics with blockers
+  combo(lv) {
+    const kind = pick(["count", "count", "ratio"]);
+    if (kind === "count") {
+      for (let t = 0; t < 40; t++) {
+        const board = comboDeal(3), hero = comboDeal(2, board), cls = pick(COMBO_CLS);
+        const n = comboCount(cls, board.concat(hero));
+        if (n !== comboFull(cls) || R() < 0.2) return { mod: "combo", p: { kind, board, hero, cls } };
+      }
+    }
+    // value : bluff on the river - a small polarized range on a given board
+    const board = comboDeal(5);
+    return { mod: "combo", p: { kind: "ratio", board, pot: pick([10, 12, 16, 20]), bet: pick([0.5, 0.75, 1]) } };
   },
   real(lv) { return { mod: "real", p: { j: realPick() } }; },
   realp(lv) { return { mod: "realp", p: { j: Math.floor(R() * REALP.length) } }; },
@@ -7335,19 +7377,20 @@ function build(sp) {
   }
   if (sp.mod === "odds") {
     const need = p.bet / (p.pot + 2 * p.bet), mdf = p.pot / (p.pot + p.bet);
-    const val = p.kind === "need" ? need : mdf;
+    const val = p.kind === "mdf" ? mdf : need; // bluff share on the river = the caller's needed equity
     const ans = Math.round(val * 100);
     const set = new Set([ans]); const cand = [ans - 15, ans - 10, ans - 7, ans + 7, ans + 10, ans + 15, ans - 20, ans + 20].filter((x) => x > 2 && x < 98);
     while (set.size < 4 && cand.length) set.add(cand.splice(Math.floor(R() * cand.length), 1)[0]);
     const opts = [...set].sort((a, b) => a - b).map((x) => [String(x), x + "%"]);
     return {
-      sp, title: p.kind === "need" ? "כמה אקוויטי צריך?" : "כמה צריך להגן (MDF)?",
-      ctx: p.kind === "need" ? `בקופה <b>${p.pot}BB</b>. היריב מהמר <b>${p.bet}BB</b>. כמה אקוויטי צריך כדי ששילום יהיה רווחי?` : `בקופה <b>${p.pot}BB</b>. היריב מהמר <b>${p.bet}BB</b>. באיזה חלק מהטווח צריך להמשיך כדי שבלוף שלו לא ירוויח אוטומטית?`,
+      sp, title: p.kind === "need" ? "כמה אקוויטי צריך?" : p.kind === "bluff" ? "כמה בלופים בהימור הזה?" : "כמה צריך להגן (MDF)?",
+      ctx: p.kind === "bluff" ? `ריבר. בקופה <b>${p.pot}BB</b> ואתה מהמר <b>${p.bet}BB</b> עם טווח מקוטב. איזה אחוז מטווח ההימור יכול להיות בלופים כדי שהיריב יהיה אדיש לקול?` : p.kind === "need" ? `בקופה <b>${p.pot}BB</b>. היריב מהמר <b>${p.bet}BB</b>. כמה אקוויטי צריך כדי ששילום יהיה רווחי?` : `בקופה <b>${p.pot}BB</b>. היריב מהמר <b>${p.bet}BB</b>. באיזה חלק מהטווח צריך להמשיך כדי שבלוף שלו לא ירוויח אוטומטית?`,
       cards: null, opts, right: String(ans),
       explain(choice) {
         return {
           ok: choice === String(ans), loss: 0,
-          html: p.kind === "need"
+          html: p.kind === "bluff" ? `<p>היריב משלם ${p.bet} כדי לזכות ב-${(p.pot + 2 * p.bet).toFixed(1)}, אז הוא צריך ${pct(need)} כדי לשלם. כשהבלופים הם <b>${pct(need)}</b> מהטווח שלך, הקול שלו לא מרוויח ולא מפסיד.</p><p class="opr-note">זה אותו מספר כמו "כמה אקוויטי צריך" מהצד של המשלם. הימור קטן = מעט בלופים, הימור גדול = יותר בלופים.</p>`
+            : p.kind === "need"
             ? `<p>משלמים ${p.bet} כדי לזכות בקופה של ${p.pot} + ${p.bet} + ${p.bet} = ${(p.pot + 2 * p.bet).toFixed(1)}. ${p.bet} חלקי ${(p.pot + 2 * p.bet).toFixed(1)} = <b>${pct(need)}</b>.</p><p class="opr-note">כלל אצבע: הימור חצי קופה דורש 25%, הימור קופה מלאה דורש 33%.</p>`
             : `<p>MDF = קופה חלקי (קופה + הימור) = ${p.pot} / ${(p.pot + p.bet).toFixed(1)} = <b>${pct(mdf)}</b>.</p><p class="opr-note">אם מקפלים יותר מזה, היריב מרוויח בבלוף עם כל שני קלפים.</p>`,
         };
@@ -7415,6 +7458,47 @@ function build(sp) {
       },
     };
   }
+  if (sp.mod === "mix") {
+    const W = p.t === "rfi" ? DR.RFI[p.tk][p.k] : DR.VS[p.tk][p.a][p.k];
+    const buckets = [[0, 0.3, "פחות מ-30%"], [0.3, 0.5, "30%-50%"], [0.5, 0.7, "50%-70%"], [0.7, 1.01, "יותר מ-70%"]];
+    const bi = buckets.findIndex((b) => W >= b[0] && W < b[1]);
+    const [me, op] = p.t === "vs" ? p.tk.split(":") : [p.tk, ""];
+    const PN = { EP: "עמדה מוקדמת", EP9: "UTG בשולחן מלא", HJ: "HJ", CO: "CO", BTN: "BTN", SB: "SB", BB: "BB", IP: "עמדה אחרי הפותח" };
+    const act = p.t === "rfi" ? "פותח ברייז" : p.a === 0 ? "עושה " + ISO("3-bet") : "משלם";
+    return {
+      sp, title: "באיזו תדירות?", cards: sampleCards(p.k), opts: buckets.map((b, k) => [String(k), b[2]]), right: String(bi),
+      ctx: p.t === "rfi" ? `כולם קיפלו אליך ב-<b>${PN[me] || me}</b>, עומק 100BB. באיזה אחוז מהפעמים הטבלה <b>${act}</b> עם <b>${p.k}</b>?` : `<b>${op}</b> פותח ואתה ב-<b>${PN[me] || me}</b>, עומק 100BB. באיזה אחוז מהפעמים הטבלה <b>${act}</b> עם <b>${p.k}</b>?`,
+      explain(choice) {
+        return { ok: choice === String(bi), loss: 0, html: `<p>${p.k}: <b>${Math.round(W * 100)}%</b> ${act}.</p><p class="opr-note">ידיים בגבול הטווח משוחקות באסטרטגיה מעורבת: לפעמים כך ולפעמים אחרת, כדי שהיריב לא יוכל לנצל אותך. ידיים עם בלוקרים טובים (אס או מלך) או עם יכולת לשחק אחרי הפלופ (סוטד, מחוברות) הן המועמדות הטבעיות. הטבלאות הן קירוב, לא פלט של סולבר.</p>` };
+      },
+    };
+  }
+  if (sp.mod === "combo") {
+    const cardsTxt = (arr) => arr.map((c) => (c[0] === "T" ? "10" : c[0]) + SUIT_CH[c[1]]).join(" ");
+    if (p.kind === "count") {
+      const full = comboFull(p.cls), n = comboCount(p.cls, p.board.concat(p.hero));
+      const set = new Set([n]); [n - 1, n + 1, n - 2, n + 2, n - 3, n + 3, full].filter((x) => x >= 0 && x <= 16).forEach((x) => { if (set.size < 4) set.add(x); });
+      const nm = p.cls.length === 2 && p.cls[0] !== p.cls[1] ? p.cls + " (סוטד ואופסוט)" : p.cls;
+      return {
+        sp, title: "כמה קומבינציות?", cards: p.hero, board: p.board, opts: [...set].sort((a, b) => a - b).map((x) => [String(x), String(x)]), right: String(n),
+        ctx: `אתה מחזיק את הקלפים שלך, ובלוח 3 קלפים. כמה קומבינציות של <b>${ISO(nm)}</b> יכולות להיות ליריב?`,
+        explain(choice) {
+          return { ok: choice === String(n), loss: 0, html: `<p>בלי בלוקרים יש ל-${ISO(p.cls)} <b>${full}</b> קומבינציות. אחרי הקלפים שרואים (שלך ושל הלוח) נשארו <b>${n}</b>.</p><p class="opr-note">זוג: 6 קומבינציות (כל קלף שרואים מאותה דרגה מוריד ל-3, ושניים ל-1). סוטד: 4. אופסוט: 12. כל קלף שרואים מוריד קומבינציות, וזה בדיוק מה שהופך בלוקרים לחשובים בבלוף ובקול.</p>` };
+        },
+      };
+    }
+    // ratio: optimal bluff share for a polarized river bet
+    const bet = Math.round(p.pot * p.bet), share = bet / (p.pot + 2 * bet), ans = Math.round(share * 100);
+    const value = 12, bl = Math.round(value * share / (1 - share));
+    const set = new Set([ans]); [ans - 10, ans + 10, ans - 17, ans + 17, ans + 25].filter((x) => x > 3 && x < 70).forEach((x) => { if (set.size < 4) set.add(x); });
+    return {
+      sp, title: "כמה בלופים בטווח?", cards: null, board: p.board, opts: [...set].sort((a, b) => a - b).map((x) => [String(x), x + "%"]), right: String(ans),
+      ctx: `ריבר. בקופה <b>${p.pot}BB</b> ואתה מהמר <b>${bet}BB</b> עם טווח מקוטב (ידיים חזקות ובלופים). איזה חלק מטווח ההימור צריך להיות בלופים כדי שהיריב יהיה אדיש בין קול לפולד?`,
+      explain(choice) {
+        return { ok: choice === String(ans), loss: 0, html: `<p>היריב משלם ${bet} כדי לזכות ב-${p.pot + 2 * bet}, אז הוא צריך ${ans}% כדי לשלם. כשהבלופים הם בדיוק <b>${ans}%</b> מהטווח, הקול שלו לא מרוויח ולא מפסיד.</p><p>לדוגמה: עם ${value} קומבינציות של ואליו, מוסיפים בערך <b>${bl}</b> קומבינציות של בלוף.</p><p class="opr-note">הימור קטן = מעט בלופים. הימור בגודל הקופה = שליש בלופים. אוברבט = יותר בלופים. בוחרים בלופים עם בלוקרים לידיים שהיריב משלם איתן.</p>` };
+      },
+    };
+  }
   if (sp.mod === "range") {
     const pos = posName(p.behind, 6);
     return { sp, title: "צבע את טווח הפוש", ctx: `<b>${pos}</b>, ${p.st}BB, כולם קיפלו אליך. סמן את כל הידיים שדוחפים לפי נאש (בלי אנטה).`, range: true, right: null };
@@ -7423,7 +7507,7 @@ function build(sp) {
 
 /* ---- gym UI ---- */
 const RUN = { list: [], k: 0, res: [], answered: false, cur: null, seed: 0 };
-function lvlName(l) { return l === 1 ? "בסיסי" : "מתקדם"; }
+function lvlName(l) { return l === 1 ? "בסיסי" : l === 3 ? "טופ" : "מתקדם"; }
 function modStats(m) { const s = GYM.state.mods[m] || { n: 0, ok: 0, loss: 0 }; return s; }
 GYM.render = function () {
   const root = document.getElementById("gymRoot"); if (!root) return;
@@ -7435,7 +7519,7 @@ GYM.render = function () {
     <div class="gym-goal"><div class="gym-ring" style="--p:${goalPct}"><b>${d.n}</b><span>/${st.goal}</span></div><div><b>היעד היומי</b><span>${goalPct >= 100 ? "הושלם. כל הכבוד." : `עוד ${st.goal - d.n} תרגילים להיום`}</span></div></div>
     <div class="gym-kpi"><b>${st.streak || 0}</b><span>ימים ברצף</span></div>
     <div class="gym-kpi"><b>${st.xp || 0}</b><span>נקודות</span></div>
-    <div class="gym-lv"><span>רמה</span><div class="gym-seg">${[1, 2].map((l) => `<button type="button" class="${st.level === l ? "active" : ""}" onclick="OPRO.gym.setLevel(${l})">${lvlName(l)}</button>`).join("")}</div></div>
+    <div class="gym-lv"><span>רמה</span><div class="gym-seg">${[1, 2, 3].map((l) => `<button type="button" class="${st.level === l ? "active" : ""}" onclick="OPRO.gym.setLevel(${l})">${lvlName(l)}</button>`).join("")}</div></div>
   </div>
   <div class="gym-cta">
     <button type="button" class="btn gold" onclick="OPRO.gym.start()">התחל אימון יומי (15 תרגילים)</button>
@@ -7454,7 +7538,7 @@ GYM.start = function (what, seed) {
   else if (what && MODS[what]) for (let k = 0; k < (what === "range" ? 3 : 10); k++) list.push(GEN[what](lv));
   else {
     GYM.dueReviews().slice(0, 4).forEach((r) => list.push({ mod: r.mod, p: r.p, rid: r.id }));
-    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real"] : ["push", "push", "call", "call", "odds", "equity", "real", "real"];
+    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real"] : lv === 3 ? ["push", "call", "odds", "mix", "mix", "combo", "combo", "real", "realp", "realp"] : ["push", "push", "call", "call", "odds", "equity", "real", "real"];
     while (list.length < 15) list.push(GEN[pick(mix)](lv));
   }
   R = Math.random;
@@ -7470,7 +7554,7 @@ function show() {
   root.innerHTML = `${prog}<div class="gym-q">
     <div class="gym-qh"><span class="opb ${sp.rid ? "warn" : "info"}">${sp.rid ? "חזרה" : MODS[sp.mod].he}</span><span class="gym-n">${RUN.k + 1}/${RUN.list.length}</span><button type="button" class="opm-x" onclick="OPRO.gym.quit()">✕</button></div>
     <h3>${Q.title}</h3><p class="gym-ctx">${Q.ctx}</p>
-    ${Q.cards ? `<div class="gym-cards ltr">${Q.cards.map(cardHTML).join("")}${Q.vs ? `<span class="gym-vs">מול</span>${Q.vs.map(cardHTML).join("")}` : ""}${Q.board ? `<span class="gym-vs">לוח</span><span class="gym-board">${Q.board.map(cardHTML).join("")}</span>` : ""}</div>` : ""}
+    ${Q.cards || Q.board ? `<div class="gym-cards ltr">${(Q.cards || []).map(cardHTML).join("")}${Q.vs ? `<span class="gym-vs">מול</span>${Q.vs.map(cardHTML).join("")}` : ""}${Q.board ? `<span class="gym-vs">לוח</span><span class="gym-board">${Q.board.map(cardHTML).join("")}</span>` : ""}</div>` : ""}
     <div class="gym-opts">${Q.opts.map(([k, l]) => `<button type="button" class="gym-opt" data-k="${esc(k)}" onclick="OPRO.gym.answer(this.dataset.k)">${esc(l)}</button>`).join("")}</div>
     <div id="gymFb"></div></div>`;
 }
