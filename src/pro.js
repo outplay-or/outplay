@@ -1618,6 +1618,7 @@ GYM.answer = function (k) {
   record(Q.sp, ex.ok, ex.loss);
   document.getElementById("gymFb").innerHTML = `<div class="gym-fb ${ex.ok ? "ok" : "bad"}"><b>${ex.ok ? "נכון" : "לא נכון"}${ex.loss ? ` · ${ex.loss.toFixed(2)}BB` : ""}</b>${ex.html}</div><div class="gym-next"><button type="button" class="btn gold" onclick="OPRO.gym.next()">${RUN.k + 1 < RUN.list.length ? "הבא" : "לסיכום"}</button></div>`;
   const fb = document.getElementById("gymFb"); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  try { if (typeof sfx === "function") sfx(ex.ok ? "right" : "wrong"); } catch (e) {}
 };
 function record(sp, ok, loss) {
   const st = GYM.state, d = today();

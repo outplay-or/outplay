@@ -195,6 +195,14 @@ main{flex:1;min-width:0;position:relative}
 /* seats (anchored on the avatar centre) */
 .seat{position:absolute;width:0;height:0;transform:scale(var(--ss,1));transform-origin:0 0;z-index:5;direction:ltr}
 .seat.turn,.seat.me{z-index:8}
+/* alive: the player to act breathes, buttons answer a press, winners get a floating +amount */
+.seat.turn .avwrap{animation:turnBreath 1.8s ease-in-out infinite}
+@keyframes turnBreath{0%,100%{filter:drop-shadow(0 0 0 rgba(34,209,96,0))}50%{filter:drop-shadow(0 0 10px rgba(34,209,96,.55))}}
+.btn,button.b,.gym-opt,#sideRail button{transition:transform .12s ease,filter .15s ease,box-shadow .2s ease}
+.btn:active,.gym-opt:active:not(:disabled),#sideRail button:active{transform:scale(.96)}
+.btn:hover:not(:disabled){filter:brightness(1.08)}
+.winfloat{position:fixed;z-index:60;pointer-events:none;font:800 18px Heebo,system-ui,sans-serif;color:#22D160;text-shadow:0 2px 10px rgba(0,0,0,.8),0 0 14px rgba(34,209,96,.45);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.seat.turn .avwrap{animation:none}.btn:active,.gym-opt:active,#sideRail button:active{transform:none}}
 .seat .up{position:absolute;left:0;bottom:calc(var(--avs,60px)*.3);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;z-index:1;pointer-events:none}
 .seat.me .up,.seat.sd .up{bottom:calc(var(--avs,60px)*.46)}
 .hole{display:flex;justify-content:center}
@@ -734,7 +742,7 @@ h2{font-weight:800;letter-spacing:-.01em}
             <div class="field"><label>בנק זמן</label><select id="timeBankChips"><option value="0">כבוי</option><option value="2">2 × 30 שניות</option><option value="3" selected>3 × 30 שניות</option><option value="5">5 × 30 שניות</option></select></div>
             <div class="field"><label>יד הבאה אוטומטית</label><select id="auto"><option value="1" selected>פועל</option><option value="0">כבוי</option></select></div>
             <div class="field"><label>זמן צפייה בתוצאה</label><select id="reviewMs"><option value="1500">1.5 שניות</option><option value="2500" selected>2.5 שניות</option><option value="4000">4 שניות</option><option value="6000">6 שניות</option><option value="9000">9 שניות</option></select></div>
-            <div class="field"><label>צלילים</label><select id="sound"><option value="0" selected>כבוי</option><option value="1">פועל</option></select></div>
+            <div class="field"><label>צלילים</label><select id="sound"><option value="0">כבוי</option><option value="1" selected>פועל</option></select></div>
             <div class="field"><label>פורמט</label><select id="tourneyFormat" onchange="renderPlayers()"><option value="0" selected>רגיל</option><option value="1">באונטי (PKO)</option></select></div>
             <div class="field" id="bountyAmountField" style="display:none"><label>באונטי בסיס ($)</label><input type="number" id="bountyAmountUSD" value="20" min="1" step="1" oninput="this.dataset.userEdited='1';syncBountySeats()"></div>
           </div>
@@ -1396,7 +1404,11 @@ window.addEventListener('orientationchange',()=>{setTimeout(()=>{if(typeof G!=='
 const MODES={d10:['10BB',2500,5000,10],d15:['15BB',2000,4000,15],d20:['20BB',1250,2500,20],d30:['30BB',1000,2000,30],d50:['50BB',500,1000,50],d100:['100BB',250,500,100],d200:['200BB',125,250,200],b25:['Bubble Avg 25BB',10000,20000,25],b40:['Bubble Avg 40BB',5000,10000,40],ft40:['Final Table Avg 40BB',10000,20000,40],c100:['Cash 100BB',100,200,100],c150:['Cash 150BB',100,200,150],c200:['Cash 200BB',100,200,200],c300:['Cash 300BB',100,200,300],c400:['Cash 400BB',100,200,400],c500:['Cash 500BB',100,200,500]};
 let modeCat='t';
 let sel='d20', G=null, timer=null, levelTimer=null, revealSeat=null, history=[];
-let soundOn=false, wasShown={}, actx=null;
+let soundOn=(()=>{try{return localStorage.getItem('op_sound')!=='0'}catch(e){return true}})(), wasShown={}, actx=null;
+// browsers start audio only after a tap: unlock it on the first one
+document.addEventListener('pointerdown',function un(){try{if(soundOn)ensureAudio()}catch(e){}document.removeEventListener('pointerdown',un)},{once:true});
+window.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('sound');if(el)el.value=soundOn?'1':'0'});
+function toggleSound(){soundOn=!soundOn;try{localStorage.setItem('op_sound',soundOn?'1':'0')}catch(e){}const el=$('sound');if(el)el.value=soundOn?'1':'0';if(soundOn){ensureAudio();sfx('call')}render()}
 function fmt(n){return Math.round(n||0).toLocaleString()}function ri(n){if(n<=1)return 0;let a=new Uint32Array(1),lim=Math.floor(2**32/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=lim);return a[0]%n}function sh(a){for(let i=a.length-1;i>0;i--){let j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function fmtChip(n){if(typeof liveShowBB!=='undefined'&&liveShowBB&&G&&G.bb)return(n/G.bb).toFixed(1)+' BB';return fmt(n)}
 function deck(){let a=[];for(let s of 'shdc')for(let r of '23456789TJQKA')a.push(r+s);return sh(a)}
@@ -1596,7 +1608,7 @@ function loadSpot(spot){
  $('lobby').classList.add('hidden');$('game').classList.remove('hidden');$('exitBtn').classList.remove('hidden');$('hudmini').classList.remove('hidden');$('topStatus').classList.add('hidden');
  render();
  $('privName').textContent=G.p[G.current].name;
- $('privacy').classList.add('open');beep();
+ $('privacy').classList.add('open');sfx('turn');
 }
 function backToLobby(){clearInterval(timer);clearInterval(levelTimer);G=null;$('privacy').classList.remove('open');$('exitBtn').classList.add('hidden');$('hudmini').classList.add('hidden');$('topStatus').classList.remove('hidden');$('game').classList.add('hidden');$('lobby').classList.remove('hidden');switchTab('free')}
 function confirmBackToLobby(){
@@ -1722,7 +1734,7 @@ function startSession(){let n=+$('num').value,m=sel==='custom'?customMode():MODE
  sh(multipliers);
  G.p=Array.from({length:n},(_,i)=>({name:$('nm'+i).value.trim()||`Player ${i+1}`,stack:Math.round(base*(multipliers[i]||1)),bet:0,total:0,hole:[],fold:false,allin:false,busted:false}));
  history=[];$('lobby').classList.add('hidden');$('game').classList.remove('hidden');$('exitBtn').classList.remove('hidden');$('hudmini').classList.remove('hidden');$('topStatus').classList.add('hidden');newHand();clearInterval(timer);timer=setInterval(tick,1000)
- soundOn=+($('sound')?.value||0)===1;wasShown={};try{if(soundOn)ensureAudio();}catch(e){}
+ soundOn=+($('sound')?.value||0)===1;try{localStorage.setItem('op_sound',soundOn?'1':'0')}catch(e){}wasShown={};try{if(soundOn)ensureAudio();}catch(e){}
  if($('soloBots')&&$('soloBots').value==='1'){let humanSeat=+($('soloSeat')?.value||0);G.botSeats=Array.from({length:n},(_,i)=>i).filter(i=>i!==humanSeat)}else{G.botSeats=[]}
  botScheduledFor=null;clearTimeout(botTimer);
  if(G.botSeats&&G.botSeats.length&&G.botSeats.includes(G.current)){$('privacy').classList.remove('open');revealSeat=null;render()} // first actor is a bot: newHand ran before botSeats existed
@@ -2985,6 +2997,51 @@ function wheelAdjustRaise(ev){
 }
 function ensureAudio(){if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}
 function beep(){try{if(!soundOn)return;ensureAudio();let o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=660;g.gain.value=.0001;o.connect(g);g.connect(actx.destination);let t=actx.currentTime;g.gain.exponentialRampToValueAtTime(.05,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.start(t);o.stop(t+.2)}catch(e){}}
+/* ---- OUTPLAY sounds: synthesized table sounds (cards, chips, check knock, fold, all-in, win).
+   Same synth for live play (actx) and for the hand videos (an offline AudioContext routed into the recording). ---- */
+const SFX={
+ nb:new WeakMap(),
+ noise(ctx){let b=this.nb.get(ctx);if(!b){b=ctx.createBuffer(1,ctx.sampleRate*0.6,ctx.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.nb.set(ctx,b)}return b},
+ env(ctx,out,t,a,peak,dec){const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+dec);g.connect(out);return g},
+ hiss(ctx,out,t,{f=2500,q=1.2,type='bandpass',peak=.25,dec=.06,dur=.12,f2=null}={}){const n=ctx.createBufferSource();n.buffer=this.noise(ctx);const bf=ctx.createBiquadFilter();bf.type=type;bf.frequency.setValueAtTime(f,t);if(f2)bf.frequency.exponentialRampToValueAtTime(f2,t+dur);bf.Q.value=q;n.connect(bf);bf.connect(this.env(ctx,out,t,.004,peak,dec));n.start(t,Math.random()*.4);n.stop(t+dur+.05)},
+ tone(ctx,out,t,f,{type='sine',peak=.12,a=.004,dec=.08,f2=null}={}){const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dec);o.connect(this.env(ctx,out,t,a,peak,dec));o.start(t);o.stop(t+a+dec+.05)},
+ clink(ctx,out,t,v=1){const f=3200+Math.random()*2200;this.tone(ctx,out,t,f,{type:'triangle',peak:.05*v,dec:.05});this.tone(ctx,out,t,f*1.48,{peak:.025*v,dec:.035});this.hiss(ctx,out,t,{f:6000,q:.8,peak:.05*v,dec:.025,dur:.04})},
+ chips(ctx,out,t,n=4,gap=.035,v=1){for(let k=0;k<n;k++)this.clink(ctx,out,t+k*gap*(0.7+Math.random()*.6),v*(1-k*.06))},
+ play(kind,ctx,out,t,n){
+  t=t==null?ctx.currentTime+.01:t;
+  switch(kind){
+   case 'card':this.hiss(ctx,out,t,{f:2800,q:.9,peak:.22,dec:.055,dur:.08,f2:1600});this.tone(ctx,out,t,180,{peak:.04,dec:.04});break;
+   case 'deal':for(let k=0;k<(n||2);k++)this.play('card',ctx,out,t+k*.11);break;
+   case 'check':[0,.13].forEach(d=>{this.tone(ctx,out,t+d,150,{peak:.22,dec:.09,f2:90});this.hiss(ctx,out,t+d,{type:'lowpass',f:900,q:.5,peak:.12,dec:.04,dur:.05})});break;
+   case 'fold':this.hiss(ctx,out,t,{type:'bandpass',f:1800,q:.6,peak:.12,dec:.18,dur:.22,f2:500});break;
+   case 'call':this.chips(ctx,out,t,3);break;
+   case 'bet':case 'raise':this.chips(ctx,out,t,5,.032);break;
+   case 'allin':this.tone(ctx,out,t,70,{peak:.25,dec:.35,f2:45});this.chips(ctx,out,t+.02,12,.035,1.1);break;
+   case 'win':this.chips(ctx,out,t,9,.045,.9);[523.25,659.25,783.99,1046.5].forEach((f,k)=>this.tone(ctx,out,t+.18+k*.09,f,{peak:.06,a:.01,dec:.6}));break;
+   case 'right':[659.25,987.77].forEach((f,k)=>this.tone(ctx,out,t+k*.09,f,{type:'triangle',peak:.07,a:.005,dec:.28}));break;
+   case 'wrong':this.tone(ctx,out,t,220,{type:'triangle',peak:.08,dec:.22,f2:150});break;
+   case 'turn':this.tone(ctx,out,t,880,{peak:.06,a:.01,dec:.18});this.tone(ctx,out,t+.12,1318.5,{peak:.05,a:.01,dec:.3});break;
+   case 'intro':this.hiss(ctx,out,t,{type:'lowpass',f:300,q:.7,peak:.12,dec:.5,dur:.6,f2:3000});[392,587.33].forEach((f,k)=>this.tone(ctx,out,t+.35+k*.12,f,{peak:.05,a:.02,dec:.7}));break;
+  }
+ }
+};
+// a short pop on the avatar of the player who just acted (bigger for raises and all-ins)
+function seatPop(i,t){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;setTimeout(()=>{const av=document.querySelector('#table .seat[data-k="'+i+'"] .avwrap');if(!av||!av.animate)return;
+ const big=t==='allin'||t==='raise'||t==='bet',k=t==='fold'?[{transform:'scale(1)',opacity:1},{transform:'scale(.94)',opacity:.75},{transform:'scale(1)',opacity:1}]:[{transform:'scale(1)'},{transform:`scale(${big?1.12:1.06})`},{transform:'scale(1)'}];
+ av.animate(k,{duration:big?420:300,easing:'cubic-bezier(.3,1.5,.5,1)'});
+ if(t==='allin'){av.animate([{boxShadow:'0 0 0 0 #22D160aa'},{boxShadow:'0 0 0 18px #22D16000'}],{duration:900,easing:'ease-out'})}},30)}catch(e){}}
+function sfx(kind,n){try{if(!soundOn)return;ensureAudio();SFX.play(kind,actx,actx.destination,null,n)}catch(e){}}
+// live table: one sound per new action / board card / result, for the host and for remote players alike
+const sfxSeen={hand:0,acts:0,board:0,won:0};
+function sfxWatch(){
+ if(!G||!soundOn)return;
+ const acts=(G.hs&&G.hs.acts)||[],bd=(typeof shownBoard==='function'?shownBoard():G.board)||[];
+ if(sfxSeen.hand!==G.hand){Object.assign(sfxSeen,{hand:G.hand,acts:acts.length,board:bd.length,won:0});if(G.hand)sfx('deal',2);return}
+ if(acts.length>sfxSeen.acts){const a=acts[acts.length-1];sfx(a.ai?'allin':a.t==='check'?'check':a.t);seatPop(a.i,a.ai?'allin':a.t)}
+ else if(bd.length>sfxSeen.board)sfx('deal',bd.length-sfxSeen.board);
+ if(G.street==='SHOWDOWN'&&!G.pendingReveal&&!sfxSeen.won&&G.handResult){sfxSeen.won=1;setTimeout(()=>sfx('win'),250)}
+ sfxSeen.acts=acts.length;sfxSeen.board=bd.length;
+}
 
 /* ---- chips + cards ---- */
 function chipTier(amt){
@@ -3446,6 +3503,7 @@ function _renderImpl(){if(!G)return;let m=MODES[G.mode]||[G.spotTitle||'תרגי
  while(handPotTrail.length<G.log.length)handPotTrail.push(G.pot);
  if(G.hand)potTrailByHand[G.hand]=handPotTrail.slice();
  $('sideRail').innerHTML=`
+  <button title="צלילים" onclick="toggleSound()"><span class="rail-icon">${soundOn?'🔊':'🔇'}</span><span class="rail-label">${soundOn?'צלילים':'בלי צלילים'}</span></button>
   ${(remoteMode&&isHost)?`<button title="הצגת הקלפים של כל השחקנים (רק אצלך)" onclick="coachPeekToggle()"><span class="rail-icon">${window.COACH_PEEK?'🙈':'👁'}</span><span class="rail-label">${window.COACH_PEEK?'הסתר קלפים':'הצג קלפים'}</span></button>`:''}
   ${((!remoteMode||isHost)&&isCashMode())?`<button title="Run it twice - הרצת הקלפים כמה פעמים כשיש all-in" onclick="cycleRIT()"><span class="rail-icon">🔁</span><span class="rail-label">${window.RIT?('RIT ×'+window.RIT):'RIT כבוי'}</span></button>`:''}
   ${(!remoteMode||isHost)?`<button title="סימון היד לדיון" onclick="toggleCurMark()"><span class="rail-icon">${((G.street==='SHOWDOWN'&&history.length&&history[history.length-1].mark)||(G.street!=='SHOWDOWN'&&G.mark))?'★':'☆'}</span><span class="rail-label">סמן יד</span></button>`:''}
@@ -4705,6 +4763,7 @@ function render(){
 }
 function _renderImpl(){
  if(!G)return;
+ try{sfxWatch()}catch(e){}
  const kind=layoutKind(),n=G.n,bbSeat=currentBlindSeats().bb;
  updateStatsFromHistory();
  document.body.classList.add('ingame');$('topTools').style.display='flex';
@@ -4805,7 +4864,11 @@ function sweepToWinners(pay){
    const el=document.createElement('div');el.className='sweepchips';el.innerHTML=chipStack(v,G.bb,1.9);document.body.appendChild(el);
    const w=el.offsetWidth||40,h=el.offsetHeight||30;el.style.left=(sx-w/2)+'px';el.style.top=(sy-h/2)+'px';
    const a=el.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${(ex-sx)*.5}px,${(ey-sy)*.5-30}px) scale(1.1)`,opacity:1,offset:.5},{transform:`translate(${ex-sx}px,${ey-sy}px) scale(.55)`,opacity:.1}],{duration:1100,delay:600,easing:'cubic-bezier(.45,.05,.3,1)',fill:'both'});
-   a.onfinish=()=>el.remove();setTimeout(()=>el.remove(),2500)})}catch(e){}
+   a.onfinish=()=>el.remove();setTimeout(()=>el.remove(),2500);
+   const fl=document.createElement('div');fl.className='winfloat';fl.textContent='+'+(G.bb?(Math.round(v/G.bb*10)/10)+' BB':fmt(v));document.body.appendChild(fl);
+   fl.style.left=(ex-(fl.offsetWidth||60)/2)+'px';fl.style.top=(r.top-10)+'px';
+   const b=fl.animate([{transform:'translateY(8px) scale(.8)',opacity:0},{transform:'translateY(-14px) scale(1.08)',opacity:1,offset:.25},{transform:'translateY(-46px) scale(1)',opacity:0}],{duration:1900,delay:1300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
+   b.onfinish=()=>fl.remove();setTimeout(()=>fl.remove(),3800)})}catch(e){}
 }
 
 /* ================= player popup (stats + colour tag + note) ================= */
@@ -5001,18 +5064,20 @@ function keyHandIdx(arr,name){
 async function makeHandVideo(H,hero,sp){
  const mime=vidMime();if(mime===null||typeof HTMLCanvasElement.prototype.captureStream!=='function')return null;
  const cv=document.createElement('canvas');cv.width=VID_W;cv.height=VID_H;const c=cv.getContext('2d');
- const rec=new MediaRecorder(cv.captureStream(30),Object.assign({videoBitsPerSecond:1300000},mime?{mimeType:mime}:{}));
+ const VR=vidRecorder(cv,1300000),rec=VR.rec,au=VR.au;
  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};const done=new Promise(r=>{rec.onstop=r});
- rec.start(500);
+ rec.start(500);if(au)SFX.play('intro',au.ctx,au.out);
  const steps=vidSteps(H),total=steps.reduce((a,x)=>a+x.hold*sp,0);let el=0;
  for(const st of steps){
+  vidStepSound(au,H,st);
   const t0=performance.now(),hold=st.hold*sp*1000;
   while(!vidGenCancel){const ms=performance.now()-t0;if(ms>=hold)break;drawVideoFrame(c,H,st,ms/1000/sp,{hero,all:false,bb:true,prog:Math.min(1,(el+ms/1000)/total)});await new Promise(r=>setTimeout(r,33))}
   el+=st.hold*sp;if(vidGenCancel)break;
  }
- await new Promise(r=>setTimeout(r,300));if(rec.state!=='inactive')rec.stop();await done;
+ if(!vidGenCancel){if(au)SFX.play('intro',au.ctx,au.out);const t0=performance.now();while(!vidGenCancel){const t=(performance.now()-t0)/1000;if(t>=VID_OUTRO)break;vidOutro(c,t);await new Promise(r=>setTimeout(r,33))}}
+ await new Promise(r=>setTimeout(r,600));if(rec.state!=='inactive')rec.stop();await done;try{if(au)au.ctx.close()}catch(e){}
  if(vidGenCancel||!chunks.length)return null;
- const type=(rec.mimeType||mime||'video/webm').split(';')[0];return {blob:new Blob(chunks,{type}),type};
+ const type=(rec.mimeType||VR.mime||mime||'video/webm').split(';')[0];return {blob:new Blob(chunks,{type}),type};
 }
 async function uploadSummaryVideo(tok,n,blob,type){
  const buf=new Uint8Array(await blob.arrayBuffer()),CH=420000,cnt=Math.max(1,Math.ceil(buf.length/CH));
@@ -5540,7 +5605,47 @@ function showResumeBar(){
 setTimeout(()=>{try{if(!G&&!location.search.includes('join='))showResumeBar()}catch(e){}},400);
 
 /* ================= HAND VIDEO + SCREEN RECORDING ================= */
-const VID_W=720,VID_H=1280;
+const VID_W=720,VID_H=1280,VID_PACE=1;
+// recorder with a sound track: canvas video + the synth sounds mixed in (falls back to silent video if the browser refuses)
+function vidRecorder(cv,bps){
+ const vs=cv.captureStream(30);let au=null;
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){const ctx=new AC(),dest=ctx.createMediaStreamDestination(),bus=ctx.createGain();bus.gain.value=.9;
+  const comp=ctx.createDynamicsCompressor();bus.connect(comp);comp.connect(dest);try{ctx.resume()}catch(e){}au={ctx,dest,out:bus}}}catch(e){au=null}
+ if(au){
+  const ms=new MediaStream([...vs.getVideoTracks(),...au.dest.stream.getAudioTracks()]);
+  const cand=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/mp4','video/webm'];
+  for(const m of cand){try{if(MediaRecorder.isTypeSupported(m)){const rec=new MediaRecorder(ms,{mimeType:m,videoBitsPerSecond:bps,audioBitsPerSecond:96000});return {rec,mime:m,au}}}catch(e){}}
+  try{au.ctx.close()}catch(e){}au=null;
+ }
+ const mime=vidMime();return {rec:new MediaRecorder(vs,Object.assign({videoBitsPerSecond:bps},mime?{mimeType:mime}:{})),mime,au:null};
+}
+// closing card of every hand video: the green chip opens up, then the logo and one line
+function vidOutro(c,t,W,Hh){
+ W=W||VID_W;Hh=Hh||VID_H;const F='Heebo,system-ui,-apple-system,Segoe UI,Arial,sans-serif',e=Math.min(1,t/0.6),ez=1-Math.pow(1-e,3);
+ const g=c.createRadialGradient(W/2,Hh*.42,20,W/2,Hh*.42,Hh*.7);g.addColorStop(0,'#0f2219');g.addColorStop(1,'#060807');c.fillStyle=g;c.fillRect(0,0,W,Hh);
+ const cx=W/2,cy=Hh*.40,R=70+40*ez;c.save();c.translate(cx,cy);c.rotate((1-ez)*-1.2);
+ c.beginPath();c.arc(0,0,R,0,Math.PI*2);c.fillStyle='#22D160';c.fill();
+ for(let k=0;k<8;k++){c.save();c.rotate(k*Math.PI/4);c.fillStyle='#fff';c.fillRect(-R*.11,-R,R*.22,R*.2);c.fillStyle='#103d24';c.fillRect(-R*.02,-R,R*.04,R*.2);c.restore()}
+ c.beginPath();c.arc(0,0,R*.68,0,Math.PI*2);c.fillStyle='#fff';c.fill();c.beginPath();c.arc(0,0,R*.6,0,Math.PI*2);c.fillStyle='#060807';c.fill();
+ c.fillStyle='#fff';c.font=`700 ${Math.round(R*.78)}px ${F}`;c.textAlign='center';c.textBaseline='middle';c.fillText('♠',0,R*.04);c.restore();
+ const a2=Math.max(0,Math.min(1,(t-.35)/.5));c.globalAlpha=a2;c.textBaseline='alphabetic';c.textAlign='center';
+ c.font=`900 italic 54px Montserrat,${F}`;c.fillStyle='#22D160';c.fillText('OUTPLAY',cx,cy+R+90);
+ c.font=`800 24px ${F}`;c.fillStyle='#F3F6F4';c.fillText('POKER LAB',cx,cy+R+126);
+ const a3=Math.max(0,Math.min(1,(t-.8)/.5));c.globalAlpha=a3;c.font=`600 26px ${F}`;c.fillStyle='#A3AFA9';c.fillText('היד הבאה מחכה לך בשולחן',cx,cy+R+190);
+ c.globalAlpha=1;
+}
+const VID_OUTRO=2.2;
+// the sound for a video step, played into the recording
+function vidStepSound(au,H,st){
+ if(!au)return;const e=H.events[st.k]||{},o=au.out,c=au.ctx;
+ try{
+  if(st.kind==='deal')SFX.play('deal',c,o,null,4);
+  else if(st.kind==='act')SFX.play(e.ai?'allin':e.t==='check'?'check':(e.t||'call'),c,o);
+  else if(st.kind==='board')SFX.play('deal',c,o,null,e.st==='FLOP'?3:1);
+  else if(st.kind==='unc')SFX.play('call',c,o);
+  else if(st.kind==='result')SFX.play('win',c,o,c.currentTime+.35);
+ }catch(err){}
+}
 let vidCancel=false,vidBusy=false;
 function vidMime(){
  if(typeof MediaRecorder==='undefined')return null;
@@ -5551,13 +5656,13 @@ function vidMime(){
 function vidSteps(H){
  // [{k, hold(sec), kind}] - k is the index of the last replay event shown
  const ev=H.events,steps=[];let lastPost=-1;ev.forEach((e,i)=>{if(e.k==='post')lastPost=i});
- steps.push({k:lastPost,hold:1.5,kind:'deal'});
+ const P=VID_PACE;steps.push({k:lastPost,hold:2.0*P,kind:'deal'});
  for(let i=lastPost+1;i<ev.length;i++){
   const e=ev[i];
-  if(e.k==='act')steps.push({k:i,hold:1.05,kind:'act'});
-  else if(e.k==='board')steps.push({k:i,hold:1.5,kind:'board'});
-  else if(e.k==='uncalled')steps.push({k:i,hold:0.7,kind:'unc'});
-  else if(e.k==='result')steps.push({k:i,hold:3.4,kind:'result'});
+  if(e.k==='act')steps.push({k:i,hold:(e.t==='fold'?1.15:e.ai?1.9:1.45)*P,kind:'act'});
+  else if(e.k==='board')steps.push({k:i,hold:2.1*P,kind:'board'});
+  else if(e.k==='uncalled')steps.push({k:i,hold:0.9*P,kind:'unc'});
+  else if(e.k==='result')steps.push({k:i,hold:4.4*P,kind:'result'});
  }
  return steps;
 }
@@ -5693,11 +5798,10 @@ async function recordHandVideo(idxList,opts){
  const ov=vidOverlay(),cv=document.getElementById('vidCv'),c=cv.getContext('2d'),txt=document.getElementById('vidTxt'),bar=document.getElementById('vidBar');
  const hero=heroName(),all=coachView()&&(opts.all!=null?opts.all:(typeof rp!=='undefined'&&rp.showAll)),bb=(typeof replayShowBB!=='undefined'&&replayShowBB);
  const Hs=list.map(k=>normalizeHand(history[k]));
- const total=Hs.reduce((a,H)=>a+vidDuration(H)+(Hs.length>1?1.2:0),0);
- let rec,chunks=[];
+ const total=Hs.reduce((a,H)=>a+vidDuration(H)+(Hs.length>1?1.2:0),0)+VID_OUTRO;
+ let rec,au=null,chunks=[];
  try{
-  const stream=cv.captureStream(30);
-  rec=new MediaRecorder(stream,Object.assign({videoBitsPerSecond:4000000},mime?{mimeType:mime}:{}));
+  const VR=vidRecorder(cv,4000000);rec=VR.rec;au=VR.au;if(au)SFX.play('intro',au.ctx,au.out);
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   const done=new Promise(r=>{rec.onstop=r});
   rec.start(500);
@@ -5714,6 +5818,7 @@ async function recordHandVideo(idxList,opts){
     elapsed+=1.2;
    }
    for(const st of vidSteps(H)){
+    vidStepSound(au,H,st);
     const t0=performance.now();
     while(!vidCancel){
      const t=(performance.now()-t0)/1000;if(t>=st.hold)break;
@@ -5725,16 +5830,17 @@ async function recordHandVideo(idxList,opts){
     elapsed+=st.hold;if(vidCancel)break;
    }
   }
-  await wait(250);
+  if(!vidCancel){if(au)SFX.play('intro',au.ctx,au.out);const t0=performance.now();while(!vidCancel){const t=(performance.now()-t0)/1000;if(t>=VID_OUTRO)break;vidOutro(c,t);txt.textContent='מסיים את הסרטון…';await new Promise(r=>requestAnimationFrame(r))}}
+  await wait(600);
   if(rec.state!=='inactive')rec.stop();
-  await done;
+  await done;try{if(au)au.ctx.close()}catch(e){}
   if(!vidCancel&&chunks.length){
    const type=(rec.mimeType||mime||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm';
    const blob=new Blob(chunks,{type});
    vidDownload(blob,Hs.length===1?`OUTPLAY_hand_${Hs[0].hand}.${ext}`:`OUTPLAY_session_${Hs.length}hands.${ext}`);
    toast('הסרטון הורד');
   }else if(vidCancel)toast('ההקלטה בוטלה');
- }catch(e){console.error('video failed',e);toast('הקלטת הסרטון נכשלה');try{if(rec&&rec.state!=='inactive')rec.stop()}catch(_){}}
+ }catch(e){console.error('video failed',e);toast('הקלטת הסרטון נכשלה');try{if(rec&&rec.state!=='inactive')rec.stop()}catch(_){}try{if(au)au.ctx.close()}catch(_){}}
  finally{vidBusy=false;ov.remove()}
 }
 function openSessionVideo(){
@@ -6262,6 +6368,16 @@ body.no-library [data-perm=library],body.no-spotlab [data-perm=spotlab],body.no-
 .gym-opt:disabled{cursor:default}
 .gym-fb{margin-top:14px;border-radius:12px;padding:12px 14px;border:1px solid #222C28;background:#0b100e;font-size:14px;line-height:1.6}
 .gym-fb.ok{border-color:#22D16077}.gym-fb.bad{border-color:#E5484D77}
+/* feedback that moves: the card rises in, a right answer glows once, a wrong one gives a short shake */
+.gym-fb{animation:gymFbIn .32s cubic-bezier(.2,.8,.2,1) both}
+.gym-fb.ok{animation:gymFbIn .32s cubic-bezier(.2,.8,.2,1) both,gymGlow 1.1s ease-out .1s 1}
+.gym-opt.right{animation:gymPop .35s cubic-bezier(.3,1.6,.5,1) 1}
+.gym-opt.wrong{animation:gymShake .38s ease-in-out 1}
+@keyframes gymFbIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes gymGlow{0%{box-shadow:0 0 0 0 #22D16066}100%{box-shadow:0 0 0 14px #22D16000}}
+@keyframes gymPop{0%{transform:scale(1)}45%{transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes gymShake{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion:reduce){.gym-fb,.gym-fb.ok,.gym-opt.right,.gym-opt.wrong{animation:none}}
 .gym-fb>b{font-size:15px}.gym-fb.ok>b{color:#22D160}.gym-fb.bad>b{color:#ff6b70}
 .gym-fb p{margin:6px 0 0}
 .gym-next{display:flex;justify-content:flex-start;align-items:center;gap:12px;margin-top:12px}
@@ -7943,6 +8059,7 @@ GYM.answer = function (k) {
   record(Q.sp, ex.ok, ex.loss);
   document.getElementById("gymFb").innerHTML = `<div class="gym-fb ${ex.ok ? "ok" : "bad"}"><b>${ex.ok ? "נכון" : "לא נכון"}${ex.loss ? ` · ${ex.loss.toFixed(2)}BB` : ""}</b>${ex.html}</div><div class="gym-next"><button type="button" class="btn gold" onclick="OPRO.gym.next()">${RUN.k + 1 < RUN.list.length ? "הבא" : "לסיכום"}</button></div>`;
   const fb = document.getElementById("gymFb"); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  try { if (typeof sfx === "function") sfx(ex.ok ? "right" : "wrong"); } catch (e) {}
 };
 function record(sp, ok, loss) {
   const st = GYM.state, d = today();

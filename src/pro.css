@@ -116,6 +116,16 @@
 .gym-opt:disabled{cursor:default}
 .gym-fb{margin-top:14px;border-radius:12px;padding:12px 14px;border:1px solid #222C28;background:#0b100e;font-size:14px;line-height:1.6}
 .gym-fb.ok{border-color:#22D16077}.gym-fb.bad{border-color:#E5484D77}
+/* feedback that moves: the card rises in, a right answer glows once, a wrong one gives a short shake */
+.gym-fb{animation:gymFbIn .32s cubic-bezier(.2,.8,.2,1) both}
+.gym-fb.ok{animation:gymFbIn .32s cubic-bezier(.2,.8,.2,1) both,gymGlow 1.1s ease-out .1s 1}
+.gym-opt.right{animation:gymPop .35s cubic-bezier(.3,1.6,.5,1) 1}
+.gym-opt.wrong{animation:gymShake .38s ease-in-out 1}
+@keyframes gymFbIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes gymGlow{0%{box-shadow:0 0 0 0 #22D16066}100%{box-shadow:0 0 0 14px #22D16000}}
+@keyframes gymPop{0%{transform:scale(1)}45%{transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes gymShake{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion:reduce){.gym-fb,.gym-fb.ok,.gym-opt.right,.gym-opt.wrong{animation:none}}
 .gym-fb>b{font-size:15px}.gym-fb.ok>b{color:#22D160}.gym-fb.bad>b{color:#ff6b70}
 .gym-fb p{margin:6px 0 0}
 .gym-next{display:flex;justify-content:flex-start;align-items:center;gap:12px;margin-top:12px}
