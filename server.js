@@ -444,6 +444,10 @@ const PUBLIC_URL = String(process.env.PUBLIC_URL || "").replace(/\/$/, "");
 const baseUrl = (req) => PUBLIC_URL || (String(req.headers["x-forwarded-proto"] || "https").split(",")[0] + "://" + req.headers.host);
 const MAIL_FROM = String(process.env.MAIL_FROM || process.env.SMTP_USER || "").trim();
 const OUTPLAY_INBOX = String(process.env.OUTPLAY_INBOX || "").trim();
+// every mail leaves from the OUTPLAY address (MAIL_FROM) under the name "OUTPLAY Poker Lab"; replies go to OUTPLAY (MAIL_REPLY_TO, else OUTPLAY_INBOX, else MAIL_FROM)
+const MAIL_ADDR = (MAIL_FROM.match(/<([^>]+)>/) || [null, MAIL_FROM])[1].trim();
+const MAIL_NAME = String(process.env.MAIL_FROM_NAME || (MAIL_FROM.includes("<") ? MAIL_FROM.split("<")[0].replace(/"/g, "").trim() : "") || "OUTPLAY Poker Lab");
+const MAIL_REPLY = String(process.env.MAIL_REPLY_TO || OUTPLAY_INBOX || MAIL_ADDR).trim();
 
 /* ---------- v60: OUTPLAY Google Drive. Session recordings and the auto-edited highlight video land in the OUTPLAY account's Drive ----------
    Setup (once): env GOOGLE_CLIENT_SECRET (same OAuth client as GOOGLE_CLIENT_ID), add <site>/admin/drive/callback to the client's
@@ -520,7 +524,9 @@ async function driveUploadFile(file, name, type) {
 function queueHighlights(sid, opt) { jobState[sid] = { st: "queued", ts: Date.now() }; jobQ.push({ sid, opt: opt || {} }); runJobs(); }
 async function runJobs() {
   if (jobBusy) return; jobBusy = true;
-  while (jobQ.length) { const j = jobQ.shift(); try { await highlightJob(j.sid, j.opt); } catch (e) { jobState[j.sid] = { st: "error", err: String(e.message || e).slice(0, 300), ts: Date.now() }; console.error("highlights failed", j.sid, e.message); } }
+  while (jobQ.length) { const j = jobQ.shift(); try { await highlightJob(j.sid, j.opt); } catch (e) { jobState[j.sid] = { st: "error", err: String(e.message || e).slice(0, 300), ts: Date.now() }; console.error("highlights failed", j.sid, e.message);
+    // no highlights: the students still get the full recording
+    try { const raw = await rGet("outplay_rec:" + j.sid); const rec = raw ? JSON.parse(raw) : null; if (rec) { rec.hlFailed = true; await rSet("outplay_rec:" + j.sid, JSON.stringify(rec)); } } catch (e2) {} } }
   jobBusy = false;
 }
 async function highlightJob(sid, opt) {
@@ -546,6 +552,32 @@ async function highlightJob(sid, opt) {
     await rSet("outplay_rec:" + sid, JSON.stringify(rec)); jobState[sid] = { st: "done", ts: Date.now(), link: rec.hl.link };
     if (OUTPLAY_INBOX && typeof sendMail === "function") { try { await sendMail({ to: OUTPLAY_INBOX, subject: "OUTPLAY - סרטון ההיילייטס של הסשן מוכן", html: "<div dir=\"rtl\">הסרטון: <a href=\"" + escH(rec.hl.link) + "\">" + escH(rec.hl.link) + "</a><br>ההקלטה המלאה: <a href=\"" + escH(rec.link) + "\">" + escH(rec.link) + "</a></div>" }); } catch {} }
   } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} }
+}
+/* ---------- automatic summary e-mail ----------
+   Each student gets his own 2 key hands (videos rendered by the coach's tab). The full recording and the
+   highlights (all players) go to OUTPLAY's Drive only. The mail leaves once the student's videos are in (or after a timeout). */
+const AUTO_MAIL = String(process.env.AUTO_SUMMARY_MAIL || "1") !== "0";
+const mailTimers = {};
+function playerByTok(tok) { for (const pl of Object.values(PLAYERS)) if ((pl.summaries || []).some((x) => x.tok === tok)) return pl; return null; }
+async function sendSummaryMails(toks, base, force) {
+  const out = [];
+  if (!MAIL_ON) return out;
+  for (const tok of toks || []) {
+    const pl = playerByTok(tok); if (!pl || !pl.google) { out.push({ tok, ok: false, error: "אין מייל לחשבון" }); continue; }
+    const raw = await rGet("outplay_sum:" + tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
+    if (!d) { out.push({ tok, ok: false, error: "הסיכום לא נמצא" }); continue; }
+    if (d.mailed && !force) { out.push({ tok, ok: true, skipped: true }); continue; }
+    const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, base + "/s/" + tok) });
+    if (r.ok) { d.mailed = Date.now(); await rSet("outplay_sum:" + tok, JSON.stringify(d)); }
+    else console.error("summary mail failed", pl.user, r.error);
+    out.push({ tok, user: pl.user, name: pl.name, ok: r.ok, error: r.error || null });
+  }
+  return out;
+}
+function scheduleMail(key, toks, base, ms) {
+  if (!AUTO_MAIL || !MAIL_ON || !toks || !toks.length) return;
+  if (mailTimers[key]) clearTimeout(mailTimers[key]);
+  mailTimers[key] = setTimeout(() => { delete mailTimers[key]; sendSummaryMails(toks, base).then((r) => console.log("auto summary mail", key, r.filter((x) => x.ok && !x.skipped).length + "/" + r.length)).catch((e) => console.error("auto mail", e.message)); }, ms);
 }
 const safeName = (x) => String(x || "").replace(/[^\w.\-\u0590-\u05FF ]+/g, "_").slice(0, 120) || "file";
 const MAIL_ON = !!(MAIL_FROM && (process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)));
@@ -584,11 +616,11 @@ function lessonBlock(d) {
   const L = LESSONS[d.lesson]; if (!L) return "";
   const S = (d.style && d.style.S) || {}, f = (v) => (v == null ? "-" : v + "%");
   const chips = L.st.map((k) => `<span>${STAT_LABELS[k]}: <b>${f(S[k])}</b></span>`).join("");
-  return `<div class="card lsn"><span class="tg">שיעור ${d.lesson} מתוך 6</span><h2 style="margin-bottom:2px">${escH(L.t)}</h2><p style="margin:0;color:#5C6B64">${escH(L.sub)}</p>
+  return `<div class="card lsn"><span class="tg">שיעור ${d.lesson} מתוך 6</span><h2 style="margin-bottom:2px">${escH(L.t)}</h2><p style="margin:0;color:#A3AFA9">${escH(L.sub)}</p>
 <div class="kp"><b>מדד ההצלחה של השיעור</b>${escH(L.kpi)}</div><div class="chips">${chips}</div>
-<div class="kp"><b>התרגול בפלטפורמה</b>${escH(L.drill)}</div></div></div>`;
+<div class="kp"><b>התרגול בפלטפורמה</b>${escH(L.drill)}</div></div>`;
 }
-function hwBlock(d) {
+function hwList(d) {
   const I = (t) => "\u2066" + t + "\u2069";
   const L = LESSONS[d.lesson], st = d.st || {}, S = (d.style && d.style.S) || {}, h = d.hands || 0;
   const T = [];
@@ -612,45 +644,179 @@ function hwBlock(d) {
   P.sort((x, y) => y[0] - x[0]).slice(0, 2).forEach((x) => T.push(["לפי הנתונים שלך", x[1]]));
   if (h < 15 || !P.length) T.push(["לסשן הבא", h < 15 ? "שחקו לפחות 30 ידיים כדי שנוכל להתאים לכם משימות לפי הנתונים." : "סמנו ★ שלוש ידיים שהרגשתם בהן לא בטוחים, ותביאו אותן לשיעור."]);
   if (L) T.push(["יעד לסשן הבא", L.kpi]);
-  return `<div class="card" style="border-color:#F0D58A"><h2>שיעורי הבית שלך</h2><p style="margin:0 0 6px;color:#5C6B64;font-size:14px">נבנו מהנתונים והידיים שלך באימון הזה.</p><ol class="hw">${T.map((x) => `<li><b>${escH(x[0])}</b>${escH(x[1])}</li>`).join("")}</ol></div>`;
+  return T;
+}
+function hwBlock(d) {
+  const T = hwList(d);
+  return `<div class="card" style="border-right:4px solid #F0B43C"><h2>שיעורי הבית שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">נבנו מהנתונים והידיים שלך באימון הזה.</p><ol class="hw">${T.map((x) => `<li><b>${escH(x[0])}</b>${escH(x[1])}</li>`).join("")}</ol></div>`;
+}
+/* ---------- deep lesson summary: decision score, mistakes, stats vs targets, positions, curve, luck, progress ----------
+   Shared by the e-mail and the /s/ page. Brand: bg #060807, surface #101513, border #222C28, text #F3F6F4, muted #A3AFA9, green #22D160. */
+const BR = { bg: "#060807", sf: "#101513", sf2: "#161D1A", bd: "#222C28", tx: "#F3F6F4", mu: "#A3AFA9", gr: "#22D160", on: "#03140A", rd: "#FF5A5F", am: "#F0B43C" };
+const FONT = "Heebo,Arial,Helvetica,sans-serif";
+const TARGETS = [
+  ["vpip", "VPIP", "כניסה לקופה מרצון", 20, 28, "hands", 15],
+  ["pfr", "PFR", "העלאה לפני הפלופ", 15, 22, "hands", 15],
+  ["b3", "3-bet", "העלאה מעל העלאה", 6, 11, "opp3", 6],
+  ["ats", "גניבה", "פתיחה מ-CO/BTN/SB כשכולם קיפלו", 30, 45, "oppAts", 5],
+  ["f3", "פולד ל-3-bet", "קיפול אחרי שפתחת וקיבלת 3-bet", 45, 62, "oppF3", 4],
+  ["cb", "c-bet", "הימור המשך בפלופ", 50, 70, "oppCb", 4],
+  ["wtsd", "WTSD", "הגעה לשואודאון מתוך פלופים", 24, 33, "sawFlop", 6],
+  ["wsd", "W$SD", "ניצחון בשואודאון", 48, 58, "wtsd", 4]
+];
+function cleanExt(x) {
+  if (!x || typeof x !== "object") return null;
+  const num = (v, a, b) => (typeof v === "number" && isFinite(v) ? Math.max(a, Math.min(b, Math.round(v * 100) / 100)) : null);
+  const str = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f<>]/g, " ").slice(0, n);
+  const o = {}, g = x.g;
+  if (g && typeof g === "object" && num(g.n, 0, 1e5) > 0) {
+    const pair = (a) => (Array.isArray(a) ? [num(a[0], 0, 1e5) || 0, num(a[1], 0, 1e5) || 0] : [0, 0]);
+    o.g = { score: num(g.score, 0, 100), n: num(g.n, 0, 1e5), good: num(g.good, 0, 1e5) || 0, inacc: num(g.inacc, 0, 1e5) || 0, mist: num(g.mist, 0, 1e5) || 0, loss: num(g.loss, -1e4, 1e4) || 0, pre: pair(g.pre), post: pair(g.post),
+      top: (Array.isArray(g.top) ? g.top : []).slice(0, 6).map((t) => ({ h: num(t && t.h, 0, 1e7), st: str(t.st, 10), k: str(t.k, 4), hole: (Array.isArray(t.hole) ? t.hole : []).slice(0, 2).map((c) => str(c, 2)).filter((c) => /^[2-9TJQKA][shdc]$/.test(c)), pos: str(t.pos, 6), lab: str(t.lab, 12), best: str(t.best, 40), txt: str(t.txt, 420), loss: num(t.loss, 0, 1000) || 0, g: t.g === "m" ? "m" : "i" })) };
+  }
+  if (x.pos && typeof x.pos === "object") { o.pos = {}; Object.entries(x.pos).slice(0, 10).forEach(([k, v]) => { if (/^[A-Z0-9+]{1,6}$/.test(k) && v && typeof v === "object") o.pos[k] = { h: num(v.h, 0, 1e5) || 0, vp: num(v.vp, 0, 1e5) || 0, pr: num(v.pr, 0, 1e5) || 0, net: num(v.net, -1e5, 1e5) || 0 }; }); }
+  if (Array.isArray(x.curve)) o.curve = x.curve.slice(0, 60).map((v) => num(v, -1e5, 1e5) || 0);
+  if (x.ev && typeof x.ev === "object") { const a = num(x.ev.a, -1e5, 1e5), e = num(x.ev.e, -1e5, 1e5); if (a != null && e != null) o.ev = { a, e }; }
+  for (const k of ["best", "worst"]) if (x[k] && typeof x[k] === "object" && num(x[k].h, 0, 1e7) != null) o[k] = { h: num(x[k].h, 0, 1e7), net: num(x[k].net, -1e5, 1e5) || 0 };
+  return o;
+}
+const sg = (v, d = 1) => (v == null ? "-" : (v > 0 ? "+" : "") + (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)));
+const LTR = (t) => `<span dir="ltr" style="unicode-bidi:embed">${t}</span>`;
+const POS_ORDER = ["UTG", "EP", "MP", "LJ", "HJ", "CO", "BTN", "SB", "BB"];
+function statRows(d) {
+  const S = (d.style && d.style.S) || {}, st = d.st || {};
+  return TARGETS.map(([k, lab, sub, lo, hi, ok, min]) => {
+    const v = S[k], n = k === "vpip" || k === "pfr" ? d.hands || 0 : st[ok] || 0;
+    const few = v == null || n < min, stat = v == null ? "na" : v < lo ? "low" : v > hi ? "high" : "ok";
+    return { k, lab, sub, lo, hi, v, n, few, stat };
+  });
+}
+function insights(d) {
+  const x = d.x || {}, g = x.g, good = [], fix = [], note = [];
+  if (g && g.n >= 5) {
+    if (g.score >= 75) good.push(`${g.score}% מההחלטות שנבדקו היו נכונות או קרובות לנכון.`);
+    else if (g.score < 60) fix.push(`רק ${g.score}% מההחלטות שנבדקו היו נכונות. עברו על הטעויות למטה, כל אחת עם ההסבר.`);
+    const pa = g.pre[0] >= 4 ? Math.round(100 * g.pre[1] / g.pre[0]) : null, qa = g.post[0] >= 4 ? Math.round(100 * g.post[1] / g.post[0]) : null;
+    if (pa != null && qa != null && pa - qa >= 15) fix.push(`לפני הפלופ ${pa}% החלטות נכונות, אחרי הפלופ רק ${qa}%. השיפור הבא נמצא במשחק אחרי הפלופ.`);
+    else if (pa != null && qa != null && qa - pa >= 15) fix.push(`אחרי הפלופ ${qa}% החלטות נכונות, לפני הפלופ רק ${pa}%. חזרו על טבלאות הפתיחה וההגנה.`);
+    else if (pa != null && pa >= 80) good.push(`משחק חזק לפני הפלופ: ${pa}% החלטות נכונות.`);
+    if (g.loss >= 3) fix.push(`הטעויות עלו לך בערך ${LTR(g.loss + " BB")} בסשן הזה.`);
+  }
+  const rows = statRows(d).filter((r) => !r.few);
+  rows.filter((r) => r.stat === "ok").slice(0, 2).forEach((r) => good.push(`${LTR(r.lab)} של ${r.v}% - בטווח המומלץ (${r.lo}-${r.hi}%).`));
+  rows.filter((r) => r.stat !== "ok").slice(0, 2).forEach((r) => fix.push(`${LTR(r.lab)} של ${r.v}% ${r.stat === "high" ? "גבוה" : "נמוך"} מהטווח המומלץ (${r.lo}-${r.hi}%).`));
+  const P = Object.entries(x.pos || {}).filter(([, v]) => v.h >= 3);
+  if (P.length >= 2) {
+    const best = P.slice().sort((a, b) => b[1].net - a[1].net)[0], worst = P.slice().sort((a, b) => a[1].net - b[1].net)[0];
+    if (best[1].net > 3) good.push(`העמדה הרווחית ביותר: ${LTR(best[0])} (${LTR(sg(best[1].net) + " BB")}).`);
+    if (worst[1].net < -5) fix.push(`רוב ההפסד הגיע מ-${LTR(worst[0])} (${LTR(sg(worst[1].net) + " BB")} ב-${worst[1].h} ידיים).`);
+  }
+  if (x.ev && Math.abs(x.ev.a - x.ev.e) >= 5) {
+    const l = x.ev.a - x.ev.e;
+    note.push(`<b>מזל באול-אינים:</b> לפי האקוויטי בזמן האול-אינים, התוצאה הצפויה שלך הייתה ${LTR(sg(x.ev.e) + " BB")}, ובפועל יצאה ${LTR(sg(x.ev.a) + " BB")}. ` + (l < 0 ? "כלומר, התוצאה נמוכה מאיכות המשחק בגלל חוסר מזל." : "כלומר, המזל עזר לך הפעם - אל תתנו לתוצאה לבלבל."));
+  }
+  const pv = d.prev;
+  if (pv && g && pv.score != null) { const dl = g.score - pv.score; if (dl >= 5) good.push(`שיפור של ${dl} נקודות בציון ההחלטות לעומת הסשן הקודם.`); else if (dl <= -5) fix.push(`ציון ההחלטות ירד ב-${-dl} נקודות לעומת הסשן הקודם.`); }
+  if (!good.length) good.push("השלמת סשן מלא - כל סשן מוסיף נתונים שמחדדים את התמונה.");
+  return { good: good.slice(0, 3), fix: fix.slice(0, 3), note };
+}
+function cardHtml(c, w) {
+  const r = c[0] === "T" ? "10" : c[0], su = { s: "♠", h: "♥", d: "♦", c: "♣" }[c[1]], red = c[1] === "h" || c[1] === "d";
+  return `<span style="display:inline-block;width:${w}px;padding:2px 0;margin:0 1px;background:#fff;border-radius:4px;color:${red ? "#D0222C" : "#14181B"};font-weight:800;font-size:${Math.round(w * 0.55)}px;line-height:1.1;text-align:center;direction:ltr">${r}${su}</span>`;
+}
+/* the deep blocks, inline-styled so they work in mail clients and on the page */
+function deepBlocks(d, opt) {
+  const o = opt || {}, x = d.x || {}, g = x.g, S = (d.style && d.style.S) || {};
+  const box = (inner, extra) => `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px;${extra || ""}">${inner}</div>`;
+  const h2 = (t, sub) => `<div style="font-size:17px;font-weight:800;color:${BR.tx};margin:0 0 ${sub ? 2 : 10}px">${t}</div>${sub ? `<div style="font-size:13px;color:${BR.mu};margin:0 0 10px">${sub}</div>` : ""}`;
+  const out = {};
+  // score + tiles
+  const net = d.net, tile = (v, l, col) => `<td style="width:25%;padding:4px"><div style="background:${BR.sf2};border:1px solid ${BR.bd};border-radius:12px;padding:10px 4px;text-align:center"><div style="font-size:20px;font-weight:800;color:${col || BR.tx};direction:ltr">${v}</div><div style="font-size:11px;color:${BR.mu};margin-top:2px">${l}</div></div></td>`;
+  let sc = "";
+  if (g && g.n) {
+    const col = g.score >= 75 ? BR.gr : g.score >= 60 ? BR.am : BR.rd;
+    const pv = d.prev && d.prev.score != null ? g.score - d.prev.score : null;
+    sc = `<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="width:96px;vertical-align:middle"><div style="width:84px;height:84px;border-radius:50%;border:6px solid ${col};text-align:center;line-height:84px;font-size:30px;font-weight:900;color:${BR.tx};box-sizing:border-box;line-height:72px">${g.score}</div></td>
+<td style="vertical-align:middle;padding-right:10px"><div style="font-size:17px;font-weight:800;color:${BR.tx}">ציון ההחלטות שלך</div><div style="font-size:13px;color:${BR.mu};line-height:1.5">${g.n} החלטות נבדקו מול טבלאות נאש, טבלאות הטווחים ומחיר הקופה: <b style="color:${BR.gr}">${g.good} נכונות</b> · <b style="color:${BR.am}">${g.inacc} לא מדויקות</b> · <b style="color:${BR.rd}">${g.mist} טעויות</b>${pv != null ? `<br>לעומת הסשן הקודם: <b style="color:${pv >= 0 ? BR.gr : BR.rd}">${LTR((pv >= 0 ? "▲ +" : "▼ ") + pv)}</b>` : ""}</div></td></tr></table>
+<div style="height:8px;border-radius:6px;background:${BR.bd};overflow:hidden;margin:12px 0 4px;direction:ltr"><div style="height:8px;width:${Math.max(2, g.score)}%;background:${col}"></div></div>`;
+  }
+  const luck = x.ev ? x.ev.a - x.ev.e : null;
+  out.score = box(sc + `<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:${sc ? 8 : 0}px"><tr>${tile(d.hands || 0, "ידיים")}${tile(net == null ? "-" : sg(net), "תוצאה (BB)", net > 0 ? BR.gr : net < 0 ? BR.rd : BR.tx)}${tile(g ? sg(-g.loss) : "-", "BB בטעויות", g && g.loss > 0 ? BR.rd : BR.tx)}${tile(luck == null ? "-" : sg(luck), "מזל באול-אינים", luck > 0 ? BR.gr : luck < 0 ? BR.rd : BR.tx)}</tr></table>`);
+  // insights
+  const I = insights(d), li = (t, c, m) => `<tr><td style="width:22px;vertical-align:top;color:${c};font-weight:900;padding:4px 0">${m}</td><td style="color:${BR.tx};font-size:14px;line-height:1.55;padding:4px 0">${t}</td></tr>`;
+  out.insights = box(h2("השורה התחתונה") + `<div style="font-size:13px;font-weight:800;color:${BR.gr};margin:0 0 2px">מה עבד טוב</div><table role="presentation" style="width:100%;border-collapse:collapse">${I.good.map((t) => li(t, BR.gr, "✓")).join("")}</table>` + (I.fix.length ? `<div style="font-size:13px;font-weight:800;color:${BR.am};margin:10px 0 2px">מה לשפר</div><table role="presentation" style="width:100%;border-collapse:collapse">${I.fix.map((t) => li(t, BR.am, "!")).join("")}</table>` : "") + (I.note.length ? `<div style="margin-top:10px;background:${BR.sf2};border-radius:10px;padding:8px 12px;font-size:13px;color:${BR.mu};line-height:1.5">${I.note.join("<br>")}</div>` : ""));
+  // mistakes
+  const top = g ? g.top.slice(0, o.mistakes || 3) : [];
+  out.mistakes = top.length ? box(h2("ההחלטות לתיקון", "מסודר מהטעות היקרה ביותר. כל הסבר מחושב מהמצב המדויק ביד.") + top.map((t) => `<div style="border-top:1px solid ${BR.bd};padding:10px 0 4px">
+<div style="font-size:14px;color:${BR.tx};margin-bottom:4px"><b>יד #${t.h}</b> · ${LTR(escH(t.pos))} · ${escH(t.st === "PREFLOP" ? "לפני הפלופ" : t.st === "FLOP" ? "פלופ" : t.st === "TURN" ? "טרן" : t.st === "RIVER" ? "ריבר" : t.st)} ${t.hole.length ? t.hole.map((c) => cardHtml(c, 24)).join("") : LTR(escH(t.k))} <span style="display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:800;background:${t.g === "m" ? BR.rd : BR.am};color:${BR.on}">${t.g === "m" ? "טעות" : "לא מדויק"}</span></div>
+<div style="font-size:14px;color:${BR.tx}">עשית: <b>${escH(t.lab)}</b>${t.best ? ` · עדיף: <b style="color:${BR.gr}">${escH(t.best)}</b>` : ""}${t.loss > 0.05 ? ` · עלות: <b style="color:${BR.rd}">${LTR("-" + t.loss + " BB")}</b>` : ""}</div>
+<div style="font-size:13px;color:${BR.mu};line-height:1.55;margin-top:3px">${escH(t.txt)}</div></div>`).join("")) : "";
+  // stats vs targets
+  const rows = statRows(d);
+  out.stats = box(h2("הנתונים שלך מול הטווח המומלץ", "הפס הירוק הבהיר הוא הטווח המומלץ לשולחן של 6-9 שחקנים. ערך באפור - מעט מדי מקרים כדי לשפוט.") + rows.map((r) => {
+    const col = r.few ? BR.mu : r.stat === "ok" ? BR.gr : BR.am, v = r.v == null ? 0 : Math.min(100, r.v);
+    const pill = r.few ? "מעט נתונים" : r.stat === "ok" ? "בטווח" : r.stat === "high" ? "גבוה" : "נמוך";
+    return `<div style="margin:0 0 10px"><table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="color:${BR.tx};font-size:14px"><b>${LTR(r.lab)}</b> <span style="color:${BR.mu};font-size:12px">${r.sub}</span></td><td style="text-align:left;white-space:nowrap"><b style="color:${col};font-size:15px">${r.v == null ? "-" : r.v + "%"}</b> <span style="font-size:11px;color:${BR.on};background:${col};border-radius:99px;padding:1px 7px;font-weight:800">${pill}</span></td></tr></table>
+<div style="position:relative;height:8px;border-radius:6px;background:${BR.bd};margin-top:4px;direction:ltr;overflow:hidden"><div style="position:absolute;left:${r.lo}%;width:${r.hi - r.lo}%;top:0;bottom:0;background:rgba(34,209,96,.28)"></div><div style="position:absolute;left:0;top:0;bottom:0;width:${v}%;background:${col};opacity:.9"></div></div><div style="font-size:11px;color:${BR.mu};margin-top:2px">מומלץ: ${r.lo}-${r.hi}%${r.n ? ` · מתוך ${r.n} מקרים` : ""}</div></div>`;
+  }).join(""));
+  // positions
+  const P = Object.entries(x.pos || {}).sort((a, b) => (POS_ORDER.indexOf(a[0]) + 99 * (POS_ORDER.indexOf(a[0]) < 0)) - (POS_ORDER.indexOf(b[0]) + 99 * (POS_ORDER.indexOf(b[0]) < 0)));
+  const td = (t, s) => `<td style="padding:7px 6px;border-top:1px solid ${BR.bd};font-size:14px;color:${BR.tx};text-align:center;${s || ""}">${t}</td>`;
+  out.positions = P.length ? box(h2("לפי עמדה", "איפה הרווחת ואיפה הפסדת. VPIP לפי עמדה: מוקדם צר, מאוחר רחב.") + `<table role="presentation" style="width:100%;border-collapse:collapse"><tr>${["עמדה", "ידיים", "VPIP", "PFR", "תוצאה (BB)"].map((h) => `<td style="padding:4px 6px;font-size:12px;color:${BR.mu};text-align:center">${h}</td>`).join("")}</tr>${P.map(([k, v]) => `<tr>${td(LTR("<b>" + escH(k) + "</b>"))}${td(v.h)}${td(v.h ? Math.round(100 * v.vp / v.h) + "%" : "-")}${td(v.h ? Math.round(100 * v.pr / v.h) + "%" : "-")}${td(LTR(sg(v.net)), `font-weight:800;color:${v.net > 0 ? BR.gr : v.net < 0 ? BR.rd : BR.tx}`)}</tr>`).join("")}</table>`) : "";
+  // progress vs previous session
+  const pv = d.prev;
+  if (pv) {
+    const ch = (lab, a, b, suf, goodUp) => { if (a == null || b == null) return ""; const dl = Math.round((a - b) * 10) / 10, c = dl === 0 ? BR.mu : (goodUp == null ? BR.tx : (dl > 0) === goodUp ? BR.gr : BR.am); return `<tr>${td(lab, "text-align:right")}${td(LTR(b + suf), `color:${BR.mu}`)}${td(LTR(a + suf), "font-weight:800")}${td(LTR((dl > 0 ? "+" : "") + dl), `color:${c};font-weight:800`)}</tr>`; };
+    const rowsP = [ch("ציון החלטות", g && g.score, pv.score, "", true), ch("VPIP", S.vpip, pv.vpip, "%", null), ch("PFR", S.pfr, pv.pfr, "%", null), ch("תוצאה (BB)", d.net, pv.net, "", true)].join("");
+    out.progress = rowsP ? box(h2("לעומת הסשן הקודם", "הסשן הקודם: " + new Date(pv.ts).toLocaleDateString("he-IL") + (pv.hands ? ` · ${pv.hands} ידיים` : "")) + `<table role="presentation" style="width:100%;border-collapse:collapse"><tr>${["", "קודם", "עכשיו", "שינוי"].map((h) => `<td style="padding:4px 6px;font-size:12px;color:${BR.mu};text-align:center">${h}</td>`).join("")}</tr>${rowsP}</table>`) : "";
+  } else out.progress = "";
+  // session curve (SVG: page only - mail clients strip SVG)
+  const c = x.curve || [];
+  if (o.svg && c.length >= 3) {
+    const W = 640, Hh = 170, pd = 26, mn = Math.min(0, ...c), mx = Math.max(0, ...c), rg = mx - mn || 1;
+    const X = (i) => pd + (W - 2 * pd) * i / (c.length - 1), Y = (v) => pd / 2 + (Hh - pd) * (mx - v) / rg;
+    const pts = c.map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).join(" "), last = c[c.length - 1];
+    out.curve = box(h2("מהלך הסשן", "התוצאה המצטברת שלך ב-BB לאורך הידיים") + `<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block;direction:ltr"><line x1="${pd}" x2="${W - pd}" y1="${Y(0)}" y2="${Y(0)}" stroke="${BR.bd}" stroke-dasharray="4 4"/><polygon points="${X(0)},${Y(0)} ${pts} ${X(c.length - 1)},${Y(0)}" fill="${last >= 0 ? "rgba(34,209,96,.14)" : "rgba(255,90,95,.12)"}"/><polyline points="${pts}" fill="none" stroke="${last >= 0 ? BR.gr : BR.rd}" stroke-width="3" stroke-linejoin="round"/><text x="${W - pd}" y="${Math.max(14, Y(last) - 8)}" fill="${BR.tx}" font-size="14" font-weight="800" text-anchor="end">${sg(last)} BB</text><text x="${pd}" y="${Hh - 2}" fill="${BR.mu}" font-size="11">יד 1</text><text x="${W - pd}" y="${Hh - 2}" fill="${BR.mu}" font-size="11" text-anchor="end">יד ${x.hands || d.hands || ""}</text></svg>` + (x.best || x.worst ? `<div style="font-size:13px;color:${BR.mu};margin-top:6px">${x.best ? `היד הרווחית ביותר: <b style="color:${BR.gr}">#${x.best.h} (${LTR(sg(x.best.net) + " BB")})</b>` : ""}${x.best && x.worst ? " · " : ""}${x.worst ? `היד היקרה ביותר: <b style="color:${BR.rd}">#${x.worst.h} (${LTR(sg(x.worst.net) + " BB")})</b>` : ""}</div>` : ""));
+  } else out.curve = "";
+  return out;
 }
 function summaryPage(d) {
   const S = (d.style && d.style.S) || {}, f = (v) => (v == null ? "-" : v + "%");
   const bar = (lab, v, hint) => `<div class="bar"><div class="bl"><span>${lab}</span><b>${f(v)}</b></div><div class="bt"><i style="width:${Math.min(100, v || 0)}%"></i></div><div class="bh">${hint}</div></div>`;
   const net = d.net == null ? null : d.net, nt = net == null ? "-" : (net > 0 ? "+" : "") + net + " BB";
   const date = new Date(d.ts || Date.now()).toLocaleDateString("he-IL");
-  const json = JSON.stringify(d.key || []).replace(/</g, "\\u003c");
+  const json = JSON.stringify(d.key || []).replace(/</g, "\\u003c"), B = deepBlocks(d, { mistakes: 6, svg: true });
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>סיכום אימון - ${escH(d.name)}</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#EEF3F0;color:#13201A;font-family:Heebo,system-ui,Arial,sans-serif;line-height:1.5}.w{max-width:720px;margin:0 auto;padding:18px 14px 50px}
-.hd{background:#0B1410;color:#F3F6F4;border-radius:18px;padding:22px 20px;margin-bottom:14px}.hd small{color:#7ee0a3;letter-spacing:.2em;font-weight:800;font-size:11px}.hd h1{margin:6px 0 2px;font-size:26px}.hd p{margin:0;color:#A3AFA9;font-size:14px}
-.card{background:#fff;border:1px solid #D9E3DD;border-radius:16px;padding:16px;margin-bottom:14px}.card h2{margin:0 0 10px;font-size:18px}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.tile{background:#fff;border:1px solid #D9E3DD;border-radius:14px;padding:12px;text-align:center}.tile b{display:block;font-size:22px}.tile span{font-size:12px;color:#5C6B64}
-.pos{color:#0E8F44}.neg{color:#C23B3B}.style{font-size:20px;font-weight:800;color:#0E8F44;margin:0 0 4px}.tips{margin:10px 0 0;padding:0 18px}.tips li{margin:4px 0}
-.bar{margin:10px 0}.bl{display:flex;justify-content:space-between;font-size:14px}.bt{height:8px;background:#E4ECE7;border-radius:6px;overflow:hidden;margin:3px 0}.bt i{display:block;height:100%;background:#22D160}.bh{font-size:12px;color:#6F7C76}
+<style>*{box-sizing:border-box}body{margin:0;background:#060807;color:#F3F6F4;font-family:Heebo,system-ui,Arial,sans-serif;line-height:1.5}.w{max-width:720px;margin:0 auto;padding:18px 14px 50px}
+.hd{background:#101513;border:1px solid #222C28;border-top:4px solid #22D160;color:#F3F6F4;border-radius:18px;padding:22px 20px;margin-bottom:14px}.lg{direction:ltr;text-align:right}.lg i{font-family:Montserrat,Heebo,sans-serif;font-weight:900;font-size:22px;color:#22D160}.lg span{font-weight:800;font-size:13px;letter-spacing:2px}.hd small{color:#7ee0a3;letter-spacing:.2em;font-weight:800;font-size:11px}.hd h1{margin:6px 0 2px;font-size:26px}.hd p{margin:0;color:#A3AFA9;font-size:14px}
+.card{background:#101513;border:1px solid #222C28;border-radius:16px;padding:16px;margin-bottom:14px}.card h2{margin:0 0 10px;font-size:18px}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.tile{background:#101513;border:1px solid #222C28;border-radius:14px;padding:12px;text-align:center}.tile b{display:block;font-size:22px}.tile span{font-size:12px;color:#A3AFA9}
+.pos{color:#22D160}.neg{color:#FF5A5F}.style{font-size:20px;font-weight:800;color:#22D160;margin:0 0 4px}.tips{margin:10px 0 0;padding:0 18px}.tips li{margin:4px 0}
+.bar{margin:10px 0}.bl{display:flex;justify-content:space-between;font-size:14px}.bt{height:8px;background:#222C28;border-radius:6px;overflow:hidden;margin:3px 0}.bt i{display:block;height:100%;background:#22D160}.bh{font-size:12px;color:#A3AFA9}
 .rp{background:#0F5A3A;border-radius:18px;position:relative;aspect-ratio:1.02;margin:8px 0;overflow:hidden;direction:ltr}.rp .ov{position:absolute;inset:7%;border-radius:50%;background:radial-gradient(70% 80% at 50% 38%,#1c8a57,#0e5636 60%,#093a26);box-shadow:inset 0 0 0 3px rgba(0,0,0,.35)}
 .bd{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);display:flex;gap:3px}.pot{position:absolute;left:50%;top:56%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;border-radius:99px;padding:2px 10px;font-size:12px;white-space:nowrap}
 .cd{width:24px;height:33px;border-radius:4px;background:#fff;color:#111;font-weight:800;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)}.cd.r{color:#D0222C}.cd.bk{background:repeating-linear-gradient(45deg,#8a2a35,#8a2a35 4px,#a63a46 4px,#a63a46 8px);color:transparent}
 .st{position:absolute;transform:translate(-50%,-50%);text-align:center;width:74px;font-size:11px;color:#fff}.st .av{width:34px;height:34px;border-radius:50%;margin:0 auto 2px;background:#2b6a4c;border:2px solid #0b2c1e;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}.st.me .av{border-color:#22D160;box-shadow:0 0 0 2px #22D160}.st.fold{opacity:.4}.st.win .av{border-color:#f0b43c;box-shadow:0 0 0 3px #f0b43c}
 .st .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st .sk{color:#cfe9d9}.st .hc{display:flex;gap:2px;justify-content:center;margin-bottom:2px}.st .hc .cd{width:18px;height:25px;font-size:10px}
 .bt2{position:absolute;transform:translate(-50%,-50%);background:#f0b43c;color:#2b1d00;border-radius:99px;font-size:10px;font-weight:800;padding:1px 6px;white-space:nowrap}
-.cap{background:#0B1410;color:#F3F6F4;border-radius:10px;padding:8px 12px;font-size:14px;min-height:38px;text-align:center}.ctl{display:flex;gap:8px;justify-content:center;margin-top:8px}.ctl button{background:#13201A;color:#fff;border:0;border-radius:10px;padding:9px 16px;font-size:15px;font-weight:700;cursor:pointer}.ctl button.g{background:#22D160;color:#03140A}
-.hh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px}.hh b{font-size:16px}.badge{font-size:13px;font-weight:800;border-radius:99px;padding:2px 10px;background:#E4ECE7}.ft{text-align:center;color:#6F7C76;font-size:12px;margin-top:18px}ol.hw{margin:0;padding:0;list-style:none;counter-reset:h}ol.hw li{counter-increment:h;background:#FFF8E6;border:1px solid #F0D58A;border-radius:12px;padding:10px 12px 10px 12px;margin:8px 0;font-size:14px}ol.hw li b{display:block;color:#9A6A12;font-size:13px;margin-bottom:2px}ol.hw li:before{content:counter(h);float:right;margin-left:10px;background:#F0B43C;color:#2b1d00;width:24px;height:24px;border-radius:50%;text-align:center;font-weight:800;line-height:24px;font-size:13px}.lsn{border-color:#22D160;box-shadow:0 0 0 1px #22D160}.lsn .tg{display:inline-block;background:#22D160;color:#03140A;font-weight:800;font-size:12px;border-radius:99px;padding:2px 10px;margin-bottom:6px}.kp{background:#F3F8F5;border:1px solid #D9E3DD;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}.kp b{display:block;font-size:13px;color:#0E8F44;margin-bottom:2px}p.q{background:#FFF8E6;border:1px solid #F0D58A;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:14px}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.chips span{background:#E4ECE7;border-radius:99px;padding:3px 12px;font-size:13px}.chips b{color:#0E8F44}.lv{display:inline-block;border-radius:99px;padding:2px 12px;font-weight:800;font-size:13px;background:#E4ECE7}.lv.adv{background:#22D160;color:#03140A}.pm{margin:8px 0;padding:0;list-style:none}.pm li{display:flex;gap:8px;margin:6px 0;font-size:14px}.pm i{font-style:normal;font-weight:800;color:#6F7C76}</style></head><body><div class="w">
-<div class="hd"><small>OUTPLAY POKER LAB</small><h1>סיכום אימון - ${escH(d.name)}</h1><p>${date}${d.coach ? " · מאמן: <bdi>" + escH(d.coach) + "</bdi>" : ""}</p></div>
-<div class="tiles"><div class="tile"><b>${d.hands || 0}</b><span>ידיים בסשן</span></div><div class="tile"><b class="${net > 0 ? "pos" : net < 0 ? "neg" : ""}"><bdi>${nt}</bdi></b><span>תוצאה (ב-BB)</span></div><div class="tile"><b>${f(S.vpip)}</b><span>VPIP</span></div></div>
+.cap{background:#060807;border:1px solid #222C28;color:#F3F6F4;border-radius:10px;padding:8px 12px;font-size:14px;min-height:38px;text-align:center}.ctl{display:flex;gap:8px;justify-content:center;margin-top:8px}.ctl button{background:#1a221f;color:#fff;border:0;border-radius:10px;padding:9px 16px;font-size:15px;font-weight:700;cursor:pointer}.ctl button.g{background:#22D160;color:#03140A}
+.hh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px}.hh b{font-size:16px}.badge{font-size:13px;font-weight:800;border-radius:99px;padding:2px 10px;background:#1a221f}.ft{text-align:center;color:#A3AFA9;font-size:12px;margin-top:18px}ol.hw{margin:0;padding:0;list-style:none;counter-reset:h}ol.hw li{counter-increment:h;background:#161D1A;border:1px solid #222C28;border-right:3px solid #F0B43C;border-radius:12px;padding:10px 12px 10px 12px;margin:8px 0;font-size:14px}ol.hw li b{display:block;color:#F0B43C;font-size:13px;margin-bottom:2px}ol.hw li:before{content:counter(h);float:right;margin-left:10px;background:#F0B43C;color:#2b1d00;width:24px;height:24px;border-radius:50%;text-align:center;font-weight:800;line-height:24px;font-size:13px}.lsn{border-color:#22D160;box-shadow:0 0 0 1px #22D160}.lsn .tg{display:inline-block;background:#22D160;color:#03140A;font-weight:800;font-size:12px;border-radius:99px;padding:2px 10px;margin-bottom:6px}.kp{background:#161D1A;border:1px solid #222C28;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}.kp b{display:block;font-size:13px;color:#22D160;margin-bottom:2px}p.q{background:#161D1A;border:1px solid #F0B43C;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:14px}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.chips span{background:#1a221f;border-radius:99px;padding:3px 12px;font-size:13px}.chips b{color:#22D160}.lv{display:inline-block;border-radius:99px;padding:2px 12px;font-weight:800;font-size:13px;background:#E4ECE7}.lv.adv{background:#22D160;color:#03140A}.pm{margin:8px 0;padding:0;list-style:none}.pm li{display:flex;gap:8px;margin:6px 0;font-size:14px}.pm i{font-style:normal;font-weight:800;color:#A3AFA9}</style></head><body><div class="w">
+<div class="hd"><div class="lg"><i>OUTPLAY</i> <span>POKER LAB</span></div><h1>סיכום אימון - ${escH(d.name)}</h1><p>${date}${d.coach ? " · מאמן: <bdi>" + escH(d.coach) + "</bdi>" : ""}</p></div>
+${B.score}${B.insights}${B.curve}${B.mistakes}
 ${lessonBlock(d)}<div class="card"><h2>סגנון המשחק שלך</h2><p class="style">${escH(d.style.label)}</p><p style="margin:0">${escH(d.style.desc)}</p>${d.style.tips.length ? "<ul class=tips>" + d.style.tips.map((t) => "<li>" + escH(t) + "</li>").join("") + "</ul>" : ""}</div>
-<div class="card"><h2>הנתונים שלך</h2>${bar("VPIP - כניסה לקופה", S.vpip, "באיזה אחוז מהידיים הכנסת כסף מרצון")}${bar("PFR - העלאה לפני הפלופ", S.pfr, "באיזה אחוז מהידיים העלית לפני הפלופ")}${bar("3-בט", S.b3, "העלאה מעל העלאה לפני הפלופ")}${bar("c-bet", S.cb, "המשך הימור בפלופ אחרי שהעלית לפני")}${bar("הגעה לשואודאון (WTSD)", S.wtsd, "מתוך הידיים שראית פלופ")}${bar("ניצחון בשואודאון (W$SD)", S.wsd, "מתוך הידיים שהגעת בהן לשואודאון")}</div>
-<div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#5C6B64;font-size:14px">הידיים עם התנודה הגדולה ביותר בסשן. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[d.lesson] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[d.lesson].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}
+${B.stats}${B.positions}${B.progress}
+<div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">הידיים עם התנודה הגדולה ביותר בסשן. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[d.lesson] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[d.lesson].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}
 <div class="ft">OUTPLAY POKER LAB · הסיכום נוצר אוטומטית בסיום האימון</div></div>
 <script>const KEY=${json};const VID=${JSON.stringify((d.vid || []).map((v, i) => (v && d.tok ? "/v/" + d.tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") : null)))};const SU={s:"♠",h:"♥",d:"♦",c:"♣"};
 function cd(c,back){if(back||!c)return'<div class="cd bk">.</div>';const r=c[0]==='T'?'10':c[0];return'<div class="cd '+((c[1]==='h'||c[1]==='d')?'r':'')+'"><span>'+r+'</span><span>'+SU[c[1]]+'</span></div>'}
 function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
-function mount(h,idx){const root=document.createElement('div');root.style.marginTop=idx?'22px':'0';let k=0,timer=null;
+function mount(h,idx){const root=document.createElement('div');if(!h||!h.fr||!h.fr.length){root.innerHTML='<div class="hh"><b>יד #'+esc(h&&h.h)+'</b></div>'+(VID[idx]?'<video controls playsinline preload="metadata" src="'+VID[idx]+'#t=0.1" style="width:100%;max-height:72vh;border-radius:14px;background:#000;display:block;margin:8px 0"></video>':'');return root}root.style.marginTop=idx?'22px':'0';let k=0,timer=null;
  root.innerHTML='<div class="hh"><b>יד #'+esc(h.h)+' · '+esc(h.head||'')+'</b><span class="badge '+(h.net>0?'pos':h.net<0?'neg':'')+'" style="direction:ltr;unicode-bidi:isolate">'+(h.net>0?'+':'')+h.net+' BB</span></div>'+(VID[idx]?'<video controls playsinline preload="metadata" src="'+VID[idx]+'#t=0.1" style="width:100%;max-height:72vh;border-radius:14px;background:#000;display:block;margin:8px 0"></video><p style="margin:4px 0 8px;color:#5C6B64;font-size:13px">או עברו על היד צעד אחר צעד:</p>':'')+'<div class="rp"><div class="ov"></div><div class="bd"></div><div class="pot"></div></div><div class="cap"></div><div class="ctl"><button data-a="p">▶</button><button class="g" data-a="b">‹ אחורה</button><button class="g" data-a="n">קדימה ›</button></div>';
  const rp=root.querySelector('.rp'),bd=root.querySelector('.bd'),pot=root.querySelector('.pot'),cap=root.querySelector('.cap'),n=h.names.length;
  const seats=h.names.map((nm,i)=>{const d=(i-h.hero+n)%n,th=Math.PI/2+d*2*Math.PI/n,x=50+39*Math.cos(th),y=46+33*Math.sin(th);const e=document.createElement('div');e.className='st';e.style.left=x+'%';e.style.top=y+'%';rp.appendChild(e);const b=document.createElement('div');b.className='bt2';b.style.left=(50+(x-50)*.55)+'%';b.style.top=(50+(y-50)*.55)+'%';rp.appendChild(b);return{e,b,x,y}});
  function draw(){const f=h.fr[k];bd.innerHTML=f.b.map(c=>cd(c)).join('');pot.textContent='Pot '+f.pot+' BB';cap.textContent=f.c;
   h.names.forEach((nm,i)=>{const s=f.s[i],o=seats[i],isMe=i===h.hero,ho=h.ho[i],showC=ho&&(isMe||(f.d&&h.sh[i]));
    o.e.className='st'+(isMe?' me':'')+(s[2]?' fold':'')+(s[3]?' win':'');
-   o.e.innerHTML=(ho&&!s[2]?'<div class="hc">'+(showC?ho.map(c=>cd(c)).join(''):cd(null,1)+cd(null,1))+'</div>':'')+'<div class="av">'+esc(nm.slice(0,1).toUpperCase())+'</div><div class="nm">'+esc(nm)+(h.pos[i]?' · '+esc(h.pos[i]):'')+'</div><div class="sk">'+(s[3]?'+'+s[3]:s[0])+' BB</div>';
+   o.e.innerHTML=(ho&&(!s[2]||isMe)?'<div class="hc">'+(showC?ho.map(c=>cd(c)).join(''):cd(null,1)+cd(null,1))+'</div>':'')+'<div class="av">'+esc(nm.slice(0,1).toUpperCase())+'</div><div class="nm">'+esc(nm)+(h.pos[i]?' · '+esc(h.pos[i]):'')+'</div><div class="sk">'+(s[3]?'+'+s[3]:s[0])+' BB</div>';
    o.b.style.display=s[1]>0?'block':'none';o.b.textContent=s[1]+' BB'})}
  function go(d){k=Math.max(0,Math.min(h.fr.length-1,k+d));draw()}
  root.querySelector('[data-a=b]').onclick=()=>{stop();go(-1)};root.querySelector('[data-a=n]').onclick=()=>{stop();go(1)};
@@ -668,13 +834,13 @@ function smtpSend({ to, subject, html }) {
     const read = () => new Promise((r) => { waiter = r; });
     const send = async (line, expect) => { sock.write(line + "\r\n"); const r = await read(); const code = r[r.length - 1].slice(0, 3); if (expect && !expect.includes(code)) throw new Error("SMTP " + r.join(" ").slice(0, 120)); return r; };
     const b64 = (s) => Buffer.from(s, "utf8").toString("base64");
-    const msg = ["From: " + from, "To: " + to, "Subject: =?UTF-8?B?" + b64(subject) + "?=", "MIME-Version: 1.0", "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", (b64(html).match(/.{1,76}/g) || []).join("\r\n")].join("\r\n");
+    const msg = ["From: =?UTF-8?B?" + b64(MAIL_NAME) + "?= <" + MAIL_ADDR + ">", "Reply-To: " + MAIL_REPLY, "To: " + to, "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomBytes(12).toString("hex") + "@" + (MAIL_ADDR.split("@")[1] || "outplay") + ">", "Subject: =?UTF-8?B?" + b64(subject) + "?=", "MIME-Version: 1.0", "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", (b64(html).match(/.{1,76}/g) || []).join("\r\n")].join("\r\n");
     const run = async () => {
       let r = await read(); if (!r[r.length - 1].startsWith("220")) throw new Error("SMTP greeting");
       let ehlo = await send("EHLO outplay", ["250"]);
       if (port !== 465 && ehlo.some((l) => /STARTTLS/i.test(l))) { await send("STARTTLS", ["220"]); sock.removeListener("data", onData); sock = tlsMod.connect({ socket: sock, servername: host }); sock.on("data", onData); sock.on("error", (e) => finish(false, e.message)); await new Promise((ok) => sock.once("secureConnect", ok)); ehlo = await send("EHLO outplay", ["250"]); }
       await send("AUTH LOGIN", ["334"]); await send(b64(user), ["334"]); await send(b64(pass), ["235"]);
-      const addr = (from.match(/<([^>]+)>/) || [null, from])[1];
+      const addr = MAIL_ADDR;
       await send("MAIL FROM:<" + addr + ">", ["250"]); await send("RCPT TO:<" + to + ">", ["250", "251"]); await send("DATA", ["354"]);
       await send(msg + "\r\n.", ["250"]); try { sock.write("QUIT\r\n"); } catch {}
       finish(true);
@@ -688,19 +854,39 @@ async function sendMail({ to, subject, html }) {
   if (!MAIL_ON) return { ok: false, error: "שליחת מייל לא מוגדרת בשרת" };
   try {
     if (process.env.RESEND_API_KEY) {
-      const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: MAIL_FROM, to: [to], subject, html }) });
+      const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${MAIL_NAME} <${MAIL_ADDR}>`, reply_to: MAIL_REPLY, to: [to], subject, html }) });
       return r.ok ? { ok: true } : { ok: false, error: "Resend " + r.status };
     }
     return await smtpSend({ to, subject, html });
   } catch (e) { return { ok: false, error: e.message }; }
 }
+// keep Latin/number runs (4-bet, AK, 3x) readable inside Hebrew text in mail clients
+const ltrRuns = (t) => escH(t).replace(/[A-Za-z0-9][A-Za-z0-9+\-.%/]*(?: [A-Za-z0-9][A-Za-z0-9+\-.%/]*)*/g, (m) => `<span dir="ltr" style="unicode-bidi:embed">${m}</span>`);
+function keyVidBlock(d, url) {
+  const key = (d.key || []).slice(0, 2); if (!key.length) return "";
+  const tok = (String(url).match(/\/s\/([a-f0-9]+)/) || [])[1] || "", base = String(url).replace(/\/s\/[a-f0-9]+\/?$/, "");
+  const rows = key.map((h, i) => {
+    const v = d.vid && d.vid[i], href = v && tok ? base + "/v/" + tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") : url;
+    const net = h && h.net != null ? (h.net > 0 ? "+" : "") + h.net : "";
+    return `<a href="${escH(href)}" style="display:block;text-decoration:none;border-radius:10px;padding:11px 14px;margin:8px 0;background:${i ? BR.sf2 : BR.gr};color:${i ? BR.tx : BR.on};border:1px solid ${i ? BR.bd : BR.gr}"><b>▶ יד ${i + 1}${h && h.h ? " (#" + escH(h.h) + ")" : ""}</b>${h && h.head ? " - " + ltrRuns(h.head) : ""}<span style="display:block;font-size:12px;opacity:.85">${v ? "סרטון של היד" : "צפייה ביד צעד אחר צעד"}${net ? ` · תוצאה: <span dir="ltr" style="unicode-bidi:embed">${escH(net)} BB</span>` : ""}</span></a>`;
+  }).join("");
+  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים עם התנודה הגדולה ביותר שלך בסשן.${LESSONS[d.lesson] ? " שאלה לכל יד: " + escH(LESSONS[d.lesson].ask) : ""}</div>${rows}</div>`;
+}
 function summaryEmail(d, url) {
-  const S = (d.style && d.style.S) || {}, net = d.net == null ? "-" : (d.net > 0 ? "+" : "") + d.net + " BB";
-  return `<div dir="rtl" style="font-family:Arial,Helvetica,sans-serif;background:#EEF3F0;padding:20px"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #D9E3DD">
-<div style="background:#0B1410;color:#F3F6F4;padding:20px"><div style="color:#7ee0a3;font-size:11px;letter-spacing:3px;font-weight:bold">OUTPLAY POKER LAB</div><div style="font-size:22px;font-weight:bold;margin-top:6px">היי ${escH(d.name)}, הסיכום שלך מוכן</div></div>
-<div style="padding:20px;color:#13201A;font-size:15px;line-height:1.6"><p style="margin:0 0 12px">שיחקת היום <b>${d.hands || 0}</b> ידיים, ותוצאה של <b><bdi>${net}</bdi></b>.</p>${LESSONS[d.lesson] ? `<p style="margin:0 0 4px">השיעור: <b>${d.lesson}. ${escH(LESSONS[d.lesson].t)}</b></p>` : ""}<p style="margin:0 0 4px">סגנון המשחק שלך: <b style="color:#0E8F44">${escH(d.style.label)}</b></p><p style="margin:0 0 16px">VPIP ${S.vpip == null ? "-" : S.vpip + "%"} · PFR ${S.pfr == null ? "-" : S.pfr + "%"}</p>
-<p style="margin:0 0 16px">בעמוד האישי תמצא את הנתונים, את מדד ההצלחה של השיעור, שיעורי הבית, ואת שתי הידיים המרכזיות שלך כמצגת צעד אחר צעד.</p>
-<p style="text-align:center;margin:20px 0"><a href="${url}" style="background:#22D160;color:#03140A;text-decoration:none;font-weight:bold;padding:12px 26px;border-radius:10px;display:inline-block">לצפייה בסיכום</a></p></div></div></div>`;
+  const B = deepBlocks(d, { mistakes: 3 }), L = LESSONS[d.lesson];
+  const date = new Date(d.ts || Date.now()).toLocaleDateString("he-IL");
+  const hw = hwList(d).map((x, i) => `<tr><td style="width:26px;vertical-align:top;padding:6px 0"><span style="display:inline-block;width:22px;height:22px;border-radius:50%;background:${BR.am};color:${BR.on};font-weight:800;font-size:12px;line-height:22px;text-align:center">${i + 1}</span></td><td style="padding:6px 0;font-size:14px;line-height:1.55;color:${BR.tx}"><b style="color:${BR.am}">${escH(x[0])}:</b> ${escH(x[1])}</td></tr>`).join("");
+  return `<div dir="rtl" style="margin:0;padding:18px 10px;background:${BR.bg};font-family:${FONT};color:${BR.tx}"><div style="max-width:600px;margin:0 auto">
+<div style="background:${BR.sf};border:1px solid ${BR.bd};border-top:4px solid ${BR.gr};border-radius:16px;padding:20px;margin:0 0 14px">
+<div style="direction:ltr;text-align:right"><span style="font-family:Montserrat,${FONT};font-style:italic;font-weight:900;font-size:22px;color:${BR.gr}">OUTPLAY</span> <span style="font-weight:800;font-size:13px;letter-spacing:2px;color:${BR.tx}">POKER LAB</span></div>
+<div style="font-size:24px;font-weight:800;margin:10px 0 2px;color:${BR.tx}">היי ${escH(d.name)}, זה הסיכום שלך</div>
+<div style="font-size:13px;color:${BR.mu}">${date}${d.coach ? " · מאמן: " + escH(d.coach) : ""}${L ? ` · שיעור ${d.lesson}: ${escH(L.t)}` : ""}</div>
+<div style="font-size:14px;color:${BR.tx};margin-top:10px">סגנון המשחק שלך: <b style="color:${BR.gr}">${escH(d.style.label)}</b></div></div>
+${B.score}${B.insights}${B.mistakes}${keyVidBlock(d, url)}${B.stats}${B.positions}${B.progress}
+<div style="background:${BR.sf};border:1px solid ${BR.bd};border-right:4px solid ${BR.am};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;margin:0 0 2px;color:${BR.tx}">שיעורי הבית שלך</div><div style="font-size:13px;color:${BR.mu};margin:0 0 6px">נבנו מהנתונים והידיים שלך באימון הזה.</div><table role="presentation" style="width:100%;border-collapse:collapse">${hw}</table></div>
+<div style="text-align:center;margin:20px 0 8px"><a href="${url}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:16px;padding:13px 30px;border-radius:12px;display:inline-block">לסיכום המלא וגרף הסשן</a></div>
+<div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB · הסיכום נוצר אוטומטית בסיום האימון.<br>אפשר להשיב למייל הזה עם שאלות למאמן.</div>
+</div></div>`;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -1022,20 +1208,30 @@ const server = http.createServer(async (req, res) => {
         const clean = {}; for (const [k, v] of Object.entries(st)) if (typeof v === "number" && isFinite(v) && /^[a-zA-Z0-9]{1,16}$/.test(k)) clean[k] = v;
         const net = b.net && typeof b.net[nm] === "number" && isFinite(b.net[nm]) ? Math.round(b.net[nm] * 100) / 100 : null;
         const rid = String(b.sid).slice(0, 40) + ":" + pl.user, prev = (pl.summaries || []).find((x) => x.id === rid), tok = (prev && prev.tok) || crypto.randomBytes(12).toString("hex");
-        const rec = { id: rid, tok, ck: room.coach || "", ts, room: code, coach: room.coach ? coachName(room.coach) : "", hands, netBB: net, stats: clean };
+        const xx = !b.partial || b.ext ? cleanExt(b.ext && b.ext[nm]) : null;
+        const ps = (pl.summaries || []).filter((x) => x.id !== rid).slice(-1)[0];
+        const prevInfo = ps ? (() => { const S0 = styleOf(Object.assign({ hands: ps.hands || 0 }, ps.stats || {})).S; return { ts: ps.ts, hands: ps.hands || 0, net: ps.netBB == null ? null : ps.netBB, vpip: S0.vpip, pfr: S0.pfr, score: ps.score == null ? null : ps.score }; })() : null;
+        const rec = { id: rid, tok, ck: room.coach || "", ts, room: code, coach: room.coach ? coachName(room.coach) : "", hands, netBB: net, stats: clean, score: xx && xx.g ? xx.g.score : (prev && prev.score != null ? prev.score : null) };
         pl.summaries = (pl.summaries || []).filter((x) => x.id !== rec.id); pl.summaries.push(rec); if (pl.summaries.length > 60) pl.summaries.shift();
         const kh = b.keyHands && Array.isArray(b.keyHands[nm]) ? b.keyHands[nm].slice(0, 2) : [];
         const lesson = Math.max(0, Math.min(6, +b.lesson || 0));
         let prevD = null; try { const pr = await rGet("outplay_sum:" + tok); prevD = pr ? JSON.parse(pr) : null; } catch {}
-        const pageData = { v: 1, ck: room.coach || "", vid: (prevD && prevD.vid) || undefined, name: pl.name, coach: rec.coach, ts, room: code, hands, net, st: clean, style: styleOf(Object.assign({ hands }, clean)), key: kh, lesson, level: pl.level || null, quiz: pl.quiz == null ? null : pl.quiz, sessions: (pl.summaries || []).length };
+        const pageData = { v: 1, ck: room.coach || "", vid: (prevD && prevD.vid) || undefined, name: pl.name, coach: rec.coach, ts, room: code, hands, net, st: clean, style: styleOf(Object.assign({ hands }, clean)), key: kh, x: xx || (prevD && prevD.x) || null, prev: prevInfo, lesson, level: pl.level || null, quiz: pl.quiz == null ? null : pl.quiz, sessions: (pl.summaries || []).length };
         try { await rSet("outplay_sum:" + tok, JSON.stringify(pageData)); } catch (e) { console.error("summary page save failed", e.message); }
         players.push({ user: pl.user, name: pl.name, google: pl.google || "", email: !!pl.google, netBB: net, hands, stats: clean, url: baseUrl(req) + "/s/" + tok });
       }
       if (players.length) playersSaveSoon();
+      const toks = players.map((x) => x.url.split("/s/")[1]).filter(Boolean);
+      if (toks.length) {
+        if (!b.partial) {
+          // the coach's tab renders each student's 2 key-hand videos; the mail leaves as soon as a student's videos are in (fallback 25 min)
+          for (const t of toks) { let wait = 25 * 60000; try { const x = await rGet("outplay_sum:" + t), dd = x ? JSON.parse(x) : null; if (dd) { if (!(dd.key || []).length) wait = 2 * 60000; dd.base = baseUrl(req); await rSet("outplay_sum:" + t, JSON.stringify(dd)); } } catch {} scheduleMail("sum:" + t, [t], baseUrl(req), wait); }
+        }
+      }
       const payload = { event: "session.ended", sessionId: String(b.sid), room: code, coach: room.coach ? coachName(room.coach) : "", endedAt: new Date(ts).toISOString(), hands, durationMin: Math.round((+b.durationMin || 0) * 10) / 10, players };
       if (b.partial) {
         // checkpoint: records are saved, webhook waits for the final summary; if the coach vanishes, send it after 20 idle minutes
-        if (players.length) { room.pending = Object.assign({}, payload, { partial: true }); if (room.pendT) clearTimeout(room.pendT); room.pendT = setTimeout(() => { const pl = room.pending; room.pending = null; room.pendT = null; if (pl) postWebhook(pl).then((ok) => { if (!ok) console.log("webhook failed for", code); }); }, 20 * 60 * 1000); }
+        if (players.length) { room.pending = Object.assign({}, payload, { partial: true }); if (room.pendT) clearTimeout(room.pendT); const pbase = baseUrl(req), ptoks = players.map((x) => x.url.split("/s/")[1]).filter(Boolean); room.pendT = setTimeout(() => { const pl = room.pending; room.pending = null; room.pendT = null; if (pl) { postWebhook(pl).then((ok) => { if (!ok) console.log("webhook failed for", code); }); scheduleMail("pend:" + code, ptoks, pbase, 1000); } }, 20 * 60 * 1000); }
         return sendJSON(res, 200, { ok: true, partial: true, players: players.length });
       }
       if (players.length) postWebhook(payload).then((ok) => { if (!ok) console.log("webhook failed for", code); });
@@ -1043,6 +1239,14 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 200, { ok: true, players: players.length, list: players.map((x) => ({ user: x.user, name: x.name, email: x.email, url: x.url })), webhook: !!SUMMARY_WEBHOOK_URL, mail: MAIL_ON });
     }
 
+    /* ---- mail check (admin): which address the mails leave from, and a test mail ---- */
+    if (p === "/admin/mail" && (req.method === "GET" || req.method === "POST")) {
+      if (!isAdmin(req)) { res.writeHead(302, { Location: "/admin" }); res.end(); return; }
+      let msg = "";
+      if (req.method === "POST") { const to = MAIL_REPLY || MAIL_ADDR; const r = MAIL_ON ? await sendMail({ to, subject: "בדיקת מייל - OUTPLAY POKER LAB", html: `<div dir="rtl" style="font-family:Arial">מייל בדיקה. המיילים לתלמידים יוצאים מ-<b>${escH(MAIL_NAME)} &lt;${escH(MAIL_ADDR)}&gt;</b>.</div>` }) : { ok: false, error: "not configured" }; msg = r.ok ? "נשלח מייל בדיקה ל-" + escH(to) : "השליחה נכשלה: " + escH(r.error || ""); }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(`<meta charset="utf-8"><body dir="rtl" style="font-family:Heebo,Arial;background:#060807;color:#F3F6F4;padding:30px;line-height:1.8"><h2>מייל של OUTPLAY</h2>${MAIL_ON ? `<p>המיילים לתלמידים יוצאים מ: <b dir="ltr">${escH(MAIL_NAME)} &lt;${escH(MAIL_ADDR)}&gt;</b><br>תשובות של תלמידים מגיעות ל: <b dir="ltr">${escH(MAIL_REPLY)}</b><br>שירות השליחה: ${process.env.RESEND_API_KEY ? "Resend" : "SMTP (" + escH(process.env.SMTP_HOST) + ")"}</p><form method="post"><button style="background:#22D160;color:#03140A;border:0;border-radius:10px;padding:10px 18px;font-weight:800;cursor:pointer">שליחת מייל בדיקה</button></form>` : `<p>שליחת מייל לא מוגדרת. צריך MAIL_FROM עם כתובת של OUTPLAY, ו-RESEND_API_KEY או SMTP_HOST, SMTP_USER, SMTP_PASS.</p>`}<p style="color:#22D160">${msg}</p><p><a style="color:#A3AFA9" href="/admin">חזרה לניהול</a></p>`); return;
+    }
     /* ---- v60: OUTPLAY Drive: connect (admin), start an upload session (coach), register a finished recording ---- */
     if (p === "/admin/drive" && req.method === "GET") {
       if (!isAdmin(req)) { res.writeHead(302, { Location: "/admin" }); res.end(); return; }
@@ -1084,9 +1288,12 @@ const server = http.createServer(async (req, res) => {
       const sid = String(b.sid || "").replace(/[^\w-]/g, "").slice(0, 40); if (!sid) return sendJSON(res, 400, { ok: false, error: "sid" });
       const marks = (Array.isArray(b.marks) ? b.marks : []).slice(0, 600).map((m) => ({ h: Math.round(+m.h) || 0, s: Math.max(0, +m.s || 0), e: Math.max(0, +m.e || 0), pot: Math.round((+m.pot || 0) * 10) / 10, n: String(m.n || "").slice(0, 80), star: !!m.star })).filter((m) => m.e > m.s);
       const rec = { sid, owner, coach: coachName(owner) || "", fileId: String(b.fileId || "").replace(/[^\w-]/g, "").slice(0, 80), link: String(b.link || "").slice(0, 300), name: safeName(b.name), type: /mp4/.test(b.type || "") ? "video/mp4" : "video/webm", size: Math.round(+b.size) || 0, dur: +b.dur || 0, marks, ts: Date.now(), room: String(b.room || "").slice(0, 12) };
+      rec.base = baseUrl(req);
+      const willHl = !!(rec.fileId && marks.length);
+      // the full recording and the highlights stay in OUTPLAY's Drive only - they are never shared with students
       await rSet("outplay_rec:" + sid, JSON.stringify(rec));
-      if (rec.fileId && marks.length) queueHighlights(sid);
-      return sendJSON(res, 200, { ok: true, queued: !!(rec.fileId && marks.length) });
+      if (willHl) queueHighlights(sid);
+      return sendJSON(res, 200, { ok: true, queued: willHl });
     }
     if (p === "/api/drive/highlights" && req.method === "POST") {
       const owner = LICENSED ? coachFromReq(req) : (isAdmin(req) ? "_open" : "_open");
@@ -1115,6 +1322,8 @@ const server = http.createServer(async (req, res) => {
       if (i === cnt - 1) {
         d.vid = Array.isArray(d.vid) ? d.vid : []; d.vid[n] = { cnt, type: b.type === "video/webm" ? "video/webm" : "video/mp4", size: Math.round(+b.size) || 0, ts: Date.now() };
         await rSet("outplay_sum:" + tok, JSON.stringify(d));
+        const need = Math.min(2, (d.key || []).length || 2);
+        if (!d.mailed && d.vid.filter(Boolean).length >= need) scheduleMail("sum:" + tok, [tok], d.base || baseUrl(req), 5000);
       }
       return sendJSON(res, 200, { ok: true });
     }
@@ -1153,6 +1362,7 @@ const server = http.createServer(async (req, res) => {
         const raw = await rGet("outplay_sum:" + rec.tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
         if (!d) { results.push({ user: pl.user, ok: false, error: "הסיכום לא נמצא" }); continue; }
         const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, baseUrl(req) + "/s/" + rec.tok) });
+        if (r.ok) { d.mailed = Date.now(); await rSet("outplay_sum:" + rec.tok, JSON.stringify(d)); }
         results.push({ user: pl.user, name: pl.name, ok: r.ok, error: r.error || null });
       }
       return sendJSON(res, 200, { ok: true, results });
@@ -1405,4 +1615,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log("OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)")));
+server.listen(PORT, () => console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)")));
