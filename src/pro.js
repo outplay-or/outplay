@@ -965,9 +965,9 @@ const PC = (s) => ISO(s.replace(/([2-9TJQKA])([shdc])/g, (m, r, x) => (r === "T"
 const PRO_SEEN = [];
 // level 1 hands ship with the page; level 2-3 hands come from the server (/api/content/pro) by subscription tier
 const PROH = [
-  { lv: 1, src: "טורניר", cards: ["As", "8c"], board: ["6h", "7c", "Ah", "Ts"], ctx: `פתחת מ-CO ל-2BB וה-BB שילם. פלופ ${PC("6h 7c Ah")} (קופה 5.7BB): הימרת 28% וה-BB שילם. טרן ${PC("Ts")} (קופה 8.9BB) וה-BB עשה צ'ק.`, q: "מה עושים עם זוג A וקיקר חלש?", opts: [["check", "צ'ק"], ["b50", "הימור 50%"], ["b100", "הימור 100%"]], right: "check",
-    exp: `זוג עליון עם קיקר חלש הוא יד של <b>שליטה בקופה</b>. אם תהמר שוב, ידיים חלשות יותר (6x, 7x, דרואים) יקפלו, וידיים חזקות יותר (A עם קיקר טוב, שני זוגות) ישלמו או יעשו רייז. צ'ק משאיר בטווח שלו את הבלופים ומביא את היד לשואודאון בזול.`, res: `בריבר ${PC("2c")} ה-BB עשה צ'ק שוב, המקצוען הימר 53% (ואליו דק אחרי שהיריב הראה חולשה פעמיים) וה-BB קיפל.` },
-  { lv: 1, src: "קאש", cards: ["Ac", "Qc"], board: ["Ts", "8c", "As"], ctx: `קאש עם סטראדל (2BB). פתחה מ-HJ ל-8.9BB, ה-SB שילם, ואתה בסטראדל עשית ${ISO("3-bet")} ל-31.7BB. ה-SB קיפל וה-HJ שילם. פלופ ${PC("Ts 8c As")} (קופה 74.7BB): עשית צ'ק, וה-HJ הלך אול-אין ב-56.9BB.`, q: "זוג A עם קיקר Q מול אול-אין. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"]], right: "call",
+  { lv: 1, src: "טורניר", cards: ["As", "8c"], board: ["6h", "7c", "Ah", "Ts"], ctx: `פתחת מ-CO ל-2BB וה-BB שילם. פלופ ${PC("6h 7c Ah")} (קופה 5.7BB): הימרת 28% וה-BB שילם. טרן ${PC("Ts")} (קופה 8.9BB) וה-BB עשה צ'ק.`, q: "מה עושים עם טופ פייר וקיקר חלש?", opts: [["check", "צ'ק"], ["b50", "הימור 50%"], ["b100", "הימור 100%"]], right: "check",
+    exp: `טופ פייר עם קיקר חלש הוא יד של <b>שליטה בקופה</b>. אם תהמר שוב, ידיים חלשות יותר (6x, 7x, דרואים) יקפלו, וידיים חזקות יותר (A עם קיקר טוב, שני זוגות) ישלמו או יעשו רייז. צ'ק משאיר בטווח שלו את הבלופים ומביא את היד לשואודאון בזול.`, res: `בריבר ${PC("2c")} ה-BB עשה צ'ק שוב, המקצוען הימר 53% (ואליו דק אחרי שהיריב הראה חולשה פעמיים) וה-BB קיפל.` },
+  { lv: 1, src: "קאש", cards: ["Ac", "Qc"], board: ["Ts", "8c", "As"], ctx: `קאש עם סטראדל (2BB). פתחה מ-HJ ל-8.9BB, ה-SB שילם, ואתה בסטראדל עשית ${ISO("3-bet")} ל-31.7BB. ה-SB קיפל וה-HJ שילם. פלופ ${PC("Ts 8c As")} (קופה 74.7BB): עשית צ'ק, וה-HJ הלך אול-אין ב-56.9BB.`, q: "טופ פייר עם קיקר Q מול אול-אין. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"]], right: "call",
     exp: `אתה משלם 56.9BB כדי לזכות בקופה של 188.5BB, צריך רק כ-<b>30%</b> אקוויטי. מול טווח שמשלם ${ISO("3-bet")} ומכניס הכל (AK, AJ, AT, דרואים לצבע ולסטרייט, זוגות שמנסים להגן) יש ל-AQ הרבה יותר מזה. זה קול קל.`, res: `ה-HJ הראה AK והמקצוען הפסיד. <b>ההחלטה נכונה גם כשהתוצאה רעה</b>: בטווח הארוך הקול הזה מרוויח.` },
 ];
 // server hands use {{c:..}} for cards and {{i:..}} for isolated LTR text
@@ -981,6 +981,7 @@ OPRO.loadContent = async () => {
     if (d.tier) OPRO.setTier(d.tier);
     OPRO.setAccess(d.access, d.plan, d.site);
     const have = new Set(PROH.map((h) => h.ctx));
+    try { if (window.hqAddServer) window.hqAddServer(d.hq || []); } catch (e) {}
     for (const h of d.hands || []) { const x = Object.assign({}, h, { ctx: hyd(h.ctx), q: hyd(h.q), exp: hyd(h.exp), res: hyd(h.res) }); if (!have.has(x.ctx)) { PROH.push(x); have.add(x.ctx); } }
   } catch (e) {}
 };
