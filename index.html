@@ -738,7 +738,7 @@ h2{font-weight:800;letter-spacing:-.01em}
             <div class="field"><label>שחקנים</label><select id="num" onchange="renderPlayers()"><option>9</option><option>8</option><option selected>6</option><option>4</option><option>2</option></select></div>
             <div class="field"><label>עליית בליינדים</label><select id="levelMin"><option value="0">כבוי - בליינד קבוע</option><option value="5">כל 5 דקות (טורבו)</option><option value="8">כל 8 דקות (מהיר)</option><option value="10" selected>כל 10 דקות (רגיל)</option><option value="15">כל 15 דקות (עמוק)</option></select></div>
             <div class="field"><label>אנטה על ה-BB</label><select id="ante"><option value="1" selected>פועל</option><option value="0">כבוי</option></select></div>
-            <div class="field"><label>שעון החלטה</label><select id="clock"><option value="0">כבוי</option><option value="20">20 שניות</option><option value="30" selected>30 שניות</option><option value="p15">15 שנ׳ פרפלופ · 30 שנ׳ אחרי הפלופ</option></select></div>
+            <div class="field"><label>שעון החלטה</label><select id="clock"><option value="0">כבוי</option><option value="20">20 שניות</option><option value="30" selected>30 שניות</option><option value="p15">15 שנ׳ פריפלופ · 30 שנ׳ אחרי הפלופ</option></select></div>
             <div class="field"><label>בנק זמן</label><select id="timeBankChips"><option value="0">כבוי</option><option value="2">2 × 30 שניות</option><option value="3" selected>3 × 30 שניות</option><option value="5">5 × 30 שניות</option></select></div>
             <div class="field"><label>יד הבאה אוטומטית</label><select id="auto"><option value="1" selected>פועל</option><option value="0">כבוי</option></select></div>
             <div class="field"><label>זמן צפייה בתוצאה</label><select id="reviewMs"><option value="1500">1.5 שניות</option><option value="2500" selected>2.5 שניות</option><option value="4000">4 שניות</option><option value="6000">6 שניות</option><option value="9000">9 שניות</option></select></div>
@@ -772,7 +772,7 @@ h2{font-weight:800;letter-spacing:-.01em}
             <div class="field"><label>שחקנים</label><select id="rNum"><option>9</option><option>8</option><option selected>6</option><option>4</option><option>2</option></select></div>
             <div class="field"><label>עומק פתיחה</label><select id="rMode" onchange="sel=this.value;toggleRemoteCustom()"></select></div>
             <div class="field"><label>עליית רמות</label><select id="rLevelMin"><option value="0">כבוי</option><option value="5">כל 5 דקות</option><option value="8">כל 8 דקות</option><option value="10" selected>כל 10 דקות</option><option value="15">כל 15 דקות</option></select></div>
-            <div class="field"><label>שעון החלטה</label><select id="rClock"><option value="0">כבוי</option><option value="20">20 שניות</option><option value="30" selected>30 שניות</option><option value="p15">15 שנ׳ פרפלופ · 30 שנ׳ אחרי הפלופ</option></select></div>
+            <div class="field"><label>שעון החלטה</label><select id="rClock"><option value="0">כבוי</option><option value="20">20 שניות</option><option value="30" selected>30 שניות</option><option value="p15">15 שנ׳ פריפלופ · 30 שנ׳ אחרי הפלופ</option></select></div>
             <div class="field"><label>בנק זמן</label><select id="rTimeBankChips"><option value="0">כבוי</option><option value="2">2 × 30</option><option value="3" selected>3 × 30</option><option value="5">5 × 30</option></select></div>
             <div class="field"><label>אנטה על ה-BB</label><select id="rAnte"><option value="1" selected>פועל</option><option value="0">כבוי</option></select></div>
             <div class="field"><label>מושבים פנויים</label><select id="rBots"><option value="0" selected>ללא בוטים</option><option value="1">השלם בבוטים</option></select></div>
@@ -1466,60 +1466,60 @@ const DIFFS={beginner:'מתחילים',intermediate:'בינוני',advanced:'מ�
 let libCatFilter='all', libDiffFilter='all', customSpots=[], editingSpotId=null;
 
 const SPOT_LIBRARY=[
-{id:'pf-co-10bb',title:'פתיחת שאב מ-CO ב-10BB',category:'pushfold',difficulty:'beginner',n:6,sb:500,bb:1000,bba:0,button:0,
+{id:'pf-co-10bb',title:'אול-אין ראשון מ-CO ב-10BB',category:'pushfold',difficulty:'beginner',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[25000,30000,22000,18000,20000,10000],street:'PREFLOP',preFolded:[3,4],heroSeat:5,
  setupText:'אתם ב-CO עם 10BB אפקטיביים. UTG ו-HJ עשו פולד. אין עדיין רייז - התור עליכם.',
- note:'ב-10BB אפקטיביים מ-CO טווח שאב סטנדרטי הוא רחב מאוד - רוב הידיים החזקות-בינוניות שאבות ישירות, בלי לפתוח בקטן. ההיגיון: ב-10BB אין מספיק עומק כדי לשחק פוסט-פלופ בצורה שמנצלת יתרון, וקול-דאון בפתיחה קטנה חושף אתכם ל-3-בט שאב מאחור. זו נקודת התחלה - התאימו לפי טווח השאב שאתם מלמדים בפועל.'},
-{id:'pf-sb-8bb-vs-open',title:'שאב-מעל מ-SB ב-8BB מול פתיחה',category:'pushfold',difficulty:'intermediate',n:6,sb:500,bb:1000,bba:0,button:0,
+ note:'ב-10BB מ-CO טווח הפוש רחב מאוד, ורוב הידיים הטובות והבינוניות הולכות אול-אין ישר במקום לפתוח קטן. ב-10BB אין מספיק עומק לשחק אחרי הפלופ, ופתיחה קטנה רק נותנת למי שמאחור לעשות לך 3-bet אול-אין. זו נקודת פתיחה - תתאימו לטבלת הפוש שאתם מלמדים.'},
+{id:'pf-sb-8bb-vs-open',title:'אול-אין מעל פתיחה מ-SB ב-8BB',category:'pushfold',difficulty:'intermediate',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[25000,8000,22000,18000,10000,20000],street:'PREFLOP',preFolded:[3,5],facingRaise:{seat:4,to:2200},heroSeat:1,
  setupText:'אתם ב-SB עם 8BB. HJ פתח ל-2,200 (2.2BB). CO ו-BTN עשו פולד. התור עליכם - BB עדיין מאחור.',
- note:'ב-8BB אפקטיביים אין באמת "קול" - זו החלטה בין שאב-מעל (3-בט שאב) לפולד. פלטים שטוחים ב-8BB משאירים SPR נמוך מדי לשחק היטב פוסט-פלופ, ובנוסף BB עדיין מאחוריכם עלול להשלים את הסטאק. שווה להראות לתלמידים את ההבדל בין "יד שמשלמים איתה ב-20BB" ל"יד ששוקלים שאב איתה ב-8BB".'},
+ note:'ב-8BB אין באמת קול - זה אול-אין או פולד. קול ב-8BB משאיר אותך עם SPR קטן מדי לשחק אחרי הפלופ, וה-BB שעוד מאחוריך יכול להיכנס לקופה. כדאי להראות לתלמידים את ההבדל בין "יד שמשלמים איתה ב-20BB" ל"יד שהולכים איתה אול-אין ב-8BB".'},
 {id:'pf-hu-12bb',title:'פתיחה בהד-אפ ב-12BB',category:'pushfold',difficulty:'beginner',n:2,sb:500,bb:1000,bba:0,button:0,
  stacks:[12000,25000],street:'PREFLOP',preFolded:[],heroSeat:0,
  setupText:'הד-אפ, אתם על הבאטן/SB עם 12BB. התור הראשון של היד עליכם.',
- note:'הד-אפ ב-12BB אפקטיביים הוא כמעט תמיד שולחן push/fold - טווח הפתיחה מהבאטן רחב מאוד, לרוב יותר מ-70% מהידיים. זה מקום טוב להראות לתלמידים כמה שונה הד-אפ מ-6-מקס באותו עומק סטאק.'},
+ note:'הד-אפ ב-12BB זה כמעט תמיד פוש/פולד, ומהבאטן נכנסים ליותר מ-70% מהידיים. מקום טוב להראות לתלמידים כמה הד-אפ שונה מ-6-מקס באותו עומק.'},
 
-{id:'tb-aq-vs-3bet',title:'AQ מול 3-בט',category:'threebet',difficulty:'intermediate',n:6,sb:500,bb:1000,bba:0,button:0,
+{id:'tb-aq-vs-3bet',title:'AQ מול 3-bet',category:'threebet',difficulty:'intermediate',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[45000,40000,38000,50000,42000,38000],street:'PREFLOP',preFolded:[1,2],
  facingRaise:{seat:0,to:6600},heroSeat:3,heroHole:['Ad','Qs'],
- setupText:'פתחתם UTG ל-2,200. הבאטן עשה 3-בט ל-6,600. SB ו-BB עשו פולד. יש לכם AQ offsuit, כ-42BB אפקטיביים.',
- note:'AQ מול 3-בט מכיסא מאוחר היא קלאסיקת "call vs 4-bet vs fold" - תלוי בטווח ה-3-בט של הווילן ובעומק. ברוב טבלאות ה-cash/MTT הסטנדרטיות זו קול קרוב, לפעמים 4-בט כבלוף/value מעורב. זו הזדמנות טובה להראות שהתשובה משתנה לפי טווח, לא רק לפי היד עצמה.'},
-{id:'tb-postflop-k72',title:'פוסט-פלופ אחרי 3-בט על K72',category:'threebet',difficulty:'advanced',n:6,sb:500,bb:1000,bba:0,button:0,
+ setupText:'פתחתם UTG ל-2,200. הבאטן עשה 3-bet ל-6,600. SB ו-BB עשו פולד. יש לכם AQ offsuit, כ-42BB אפקטיביים.',
+ note:'AQ מול 3-bet מעמדה מאוחרת זה ספוט קלאסי של קול, 4-bet או פולד, וזה תלוי בטווח ה-3-bet של היריב ובעומק. ברוב הטבלאות, בקאש ובטורנירים, זה קול צמוד, ולפעמים 4-bet במיקס. הזדמנות טובה להראות שהתשובה תלויה בטווח של היריב ולא רק ביד שלך.'},
+{id:'tb-postflop-k72',title:'פוסט-פלופ אחרי 3-bet על K72',category:'threebet',difficulty:'advanced',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[44000,20200,38000,50000,42000,38000],street:'FLOP',board:['Kc','7d','2h'],
  preFolded:[1,2,4,5],preBets:[6600,0,0,2200,0,0],heroSeat:0,actorSeat:3,
- setupText:'עשיתם 3-בט מהבאטן ל-6,600, UTG (הפותח) שילם. הפלופ: K-7-2 קשת. UTG בתור לפעול ראשון (Out of Position).',
- note:'K72 הוא בורד יבש שמעדיף מאוד את הטווח של ה-3-בטור (הרבה שילובים של קינגים ומצמדים גבוהים). כשאתם מלמדים את הצד של ה-OOP caller - שימו לב שהם צריכים check הרבה, וכשה-3-בטור מבצע c-bet קטן, הפעולה הסטנדרטית היא לרוב קול רחב עם פולד/רייז בקצוות.'},
-{id:'tb-4bet-aa',title:'AA מול 3-בט - 4-בט או שאב',category:'threebet',difficulty:'advanced',n:6,sb:500,bb:1000,bba:0,button:0,
+ setupText:'עשיתם 3-bet מהבאטן ל-6,600, UTG (הפותח) שילם. הפלופ: K-7-2 קשת. UTG מדבר ראשון, בלי עמדה.',
+ note:'K72 קשת הוא בורד יבש שטוב מאוד לטווח של מי שעשה 3-bet (הרבה AK, KQ וזוגות גבוהים). כשמלמדים את הצד של מי ששילם בלי עמדה: הוא עושה צ׳ק כמעט תמיד, ומול c-bet קטן הוא משלם רחב, עם פולד או רייז רק בקצוות של הטווח.'},
+{id:'tb-4bet-aa',title:'AA מול 3-bet - 4-bet או אול-אין',category:'threebet',difficulty:'advanced',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[38000,42000,48000,42000,44000,20200],street:'PREFLOP',preFolded:[5,1,2],
  heroSeat:3,heroHole:['As','Ac'],heroPriorBet:2200,facingRaise:{seat:4,to:6600},actorSeat:3,
- setupText:'פתחתם UTG ל-2,200. HJ עשה 3-בט ל-6,600. CO, הבאטן, SB ו-BB עשו פולד. יש לכם AA, כ-42BB אפקטיביים.',
- note:'AA מול 3-בט הוא כמעט תמיד 4-בט (או קול מתוכנן עם כוונת שאב פוסט-פלופ בעומק נמוך יותר) - אבל הערך הפדגוגי האמיתי כאן הוא בגודל ה-4-בט וביחס בינו לבין שאב מלא. עם 42BB, שאב מלא הוא לרוב עדיף על 4-בט קטן שמשאיר SPR מביך פוסט-פלופ. שווה להראות לתלמידים את חשבון ה-SPR, לא רק את זהות היד.'},
+ setupText:'פתחתם UTG ל-2,200. HJ עשה 3-bet ל-6,600. CO, הבאטן, SB ו-BB עשו פולד. יש לכם AA, כ-42BB אפקטיביים.',
+ note:'AA מול 3-bet זה כמעט תמיד 4-bet (או קול, ואז להכניס הכל אחרי הפלופ כשהעומק קטן יותר). מה שבאמת שווה ללמד כאן הוא גודל ה-4-bet מול אול-אין. ב-42BB אול-אין עדיף בדרך כלל על 4-bet קטן שמשאיר SPR לא נוח אחרי הפלופ. כדאי לעשות עם התלמידים את חשבון ה-SPR, לא רק להגיד "AA, מכניסים".'},
 
 {id:'icm-bubble-fold',title:'החלטת פתיחה על הבועה',category:'icm',difficulty:'intermediate',n:6,sb:1000,bb:2000,bba:2000,button:0,
  stacks:[62000,18000,44000,26000,30000,20000],street:'PREFLOP',preFolded:[3,4],heroSeat:5,
- setupText:'שלב בועה, 6 שחקנים בשולחן. אתם ב-CO עם 15BB, סטאק ממוצע. UTG ו-HJ עשו פולד. אין עדיין רייז.',
- note:'על הבועה, שווי הצ׳יפים לא לינארי - הישרדות שווה יותר מכפי שהערך הכספי הנקוב מרמז, בעיקר לסטאקים הקצרים בשולחן (BTN עם 9BB כאן). כשאתם מלמדים ICM, שימו דגש: מול שחקן שעלול להתחסל, אפשר "לסחוט" אותו עם טווח שאב צר יותר משגרתי, כי הסיכון שלו לצאת מהטורניר גדול מהערך המיידי של הצ׳יפים.'},
-{id:'icm-shove-over-shortstack',title:'קול מול שאב של הסטאק הקצר',category:'icm',difficulty:'advanced',n:6,sb:1000,bb:2000,bba:2000,button:0,
+ setupText:'שלב בועה, 6 שחקנים בשולחן. אתם ב-CO עם 10BB. UTG ו-HJ קיפלו, אין עדיין רייז. אחריכם הבאטן עם 31BB, ה-SB עם 9BB וה-BB עם 22BB.',
+ note:'על הבועה צ׳יפים לא שווים כסף באופן ישר - להישאר בטורניר שווה יותר, בעיקר לסטאקים הקצרים (כאן ה-SB עם 9BB). כשמלמדים ICM, זו הנקודה: מול שחקן שמפחד לצאת אפשר ללחוץ, כי לו מסוכן לשלם הרבה יותר ממה שהצ׳יפים שווים.'},
+{id:'icm-shove-over-shortstack',title:'קול מול אול-אין של הסטאק הקצר',category:'icm',difficulty:'advanced',n:6,sb:1000,bb:2000,bba:2000,button:0,
  stacks:[62000,44000,26000,30000,9000,20000],street:'PREFLOP',preFolded:[1,2,3],
  facingRaise:{seat:4,to:9000},heroSeat:5,
- setupText:'שלב בועה. HJ (9BB, הסטאק הכי קצר בשולחן) שאב את כל הצ׳יפים. אתם ב-CO עם 10BB. UTG/HJ עמדה קודמת ו-BTN עשו פולד לפניכם - רק אתם ו-BB עדיין מאחור.',
- note:'זו בדיוק הנקודה ללמד ICM בפועל: קול נגד שאב של הסטאק הכי קצר בשולחן, על הבועה, דורש יד חזקה משמעותית יותר מקול "רגיל" ב-cEV, כי אם אתם מפסידים אתם עלולים להיות הבאים שמתחסלים. הראו לתלמידים את הפער בין "מה שהיד הזו שווה ב-cEV" ל"מה שהיא שווה ב-ICM".'},
+ setupText:'שלב בועה. UTG קיפל, ו-HJ (4.5BB, הסטאק הכי קצר בשולחן) הלך אול-אין. אתם ב-CO עם 10BB. בתרגיל הזה הבליינדים כבר בחוץ, ואחריכם נשאר רק הבאטן.',
+ note:'זה ICM על השולחן: קול מול אול-אין של הסטאק הכי קצר, על הבועה, צריך יד הרבה יותר חזקה מקול רגיל ב-cEV, כי אם תפסיד אתה עלול להיות הבא שיוצא. תראו לתלמידים את הפער בין "כמה היד שווה ב-cEV" ל"כמה היא שווה ב-ICM".'},
 
 {id:'bb-defend-vs-minraise',title:'הגנת BB מול מין-רייז',category:'bbdefense',difficulty:'beginner',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[40000,38000,42000,44000,40000,38000],street:'PREFLOP',preFolded:[3,4,5],
  facingRaise:{seat:0,to:2000},heroSeat:2,
- setupText:'הכל עשו פולד עד הבאטן, שפתח מין-רייז ל-2BB. אתם ב-BB עם ~40BB. SB עשה פולד.',
- note:'מול מין-רייז מהבאטן, ה-BB מקבל פוט-אודס מצוינים ותאורטית צריך להגן על טווח רחב מאוד - הרבה יותר רחב ממה שאינטואיטיבית מרגיש נכון לתלמידים מתחילים. זה מקום טוב להראות בפועל כמה ידיים "שוליות" הופכות לקול נכון כשהמחיר כל כך זול.'},
+ setupText:'כולם קיפלו עד הבאטן, שפתח מין-רייז ל-2BB. אתם ב-BB עם ~40BB. SB עשה פולד.',
+ note:'מול מין-רייז מהבאטן ה-BB מקבל מחיר מעולה וצריך להגן רחב מאוד - הרבה יותר רחב ממה שנראה נכון לשחקן מתחיל. מקום טוב להראות כמה ידיים חלשות נהיות קול נכון כשהמחיר כל כך זול.'},
 {id:'bb-defend-vs-3x-btn',title:'הגנת BB מול פתיחת 3BB',category:'bbdefense',difficulty:'intermediate',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[40000,38000,42000,44000,40000,38000],street:'PREFLOP',preFolded:[3,4,5],
  facingRaise:{seat:0,to:3000},heroSeat:2,
  setupText:'הבאטן פתח ל-3BB (פתיחה סטנדרטית, לא מין-רייז). SB עשה פולד. אתם ב-BB עם ~40BB.',
- note:'בהשוואה למין-רייז, פתיחה סטנדרטית ל-3BB מצמצמת את הפוט-אודס וגם את טווח ה-BB. שימושי להריץ את שני התרגילים (מול מין-רייז ומול 3BB) ברצף ולשאול את התלמידים אילו ידיים "נופלות" מהטווח כשהמחיר עולה.'},
-{id:'bb-checked-to',title:'Lead-bet כשה-BB פותח פעולה',category:'bbdefense',difficulty:'beginner',n:6,sb:500,bb:1000,bba:0,button:0,
+ note:'פתיחה ל-3BB נותנת ל-BB מחיר פחות טוב ממין-רייז, אז הטווח שלו מצטמצם. כדאי להריץ את שני התרגילים ברצף (מול מין-רייז ומול 3BB) ולשאול את התלמידים אילו ידיים יוצאות מהטווח כשהמחיר עולה.'},
+{id:'bb-checked-to',title:'דונק-בט מה-BB בקופה עם לימפ',category:'bbdefense',difficulty:'beginner',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[40000,38000,42000,44000,40000,38000],street:'FLOP',board:['9h','5c','2d'],
  preFolded:[3,4,5],preBets:[0,0,0,0,0,0],heroSeat:2,actorSeat:2,
- setupText:'SB עשה פולד פרה-פלופ, אתם ב-BB לימפ-צ׳ק. הפלופ: 9-5-2 קשת. אתם ראשונים לפעול.',
- note:'בורד יבש כמו 9-5-2 מעדיף קצת את ה-BB (הטווח שלו רחב יותר מהאטאקר במצב לימפ-צ׳ק). זה מקום טוב ללמד lead-betting מבחירה כשהבורד לא מעדיף את היריב - אין כאן תשובה "נכונה" יחידה, אבל שווה לדון בתדירות ה-check מול lead.'}
+ setupText:'הבאטן עשה לימפ, ה-SB קיפל, ואתם ב-BB עשיתם צ׳ק. הפלופ: 9-5-2 קשת. אתם ראשונים לפעול.',
+ note:'בורד יבש כמו 9-5-2 טוב קצת יותר ל-BB, כי בקופה עם לימפ הטווח שלו רחב יותר. מקום טוב ללמד מתי מהמרים ראשונים כשהבורד לא טוב ליריב. אין כאן תשובה אחת נכונה, אבל שווה לדבר על כמה פעמים עושים צ׳ק וכמה פעמים מהמרים.'}
 ];
 // remove the placeholder tb-4bet-aa spot above (kept minimal deliberately - see note)
 SPOT_LIBRARY.splice(SPOT_LIBRARY.findIndex(s=>s.id==='tb-4bet-aa'),1);
@@ -2781,70 +2781,70 @@ function botDecide(seat){
 }
 const HQ_HANDS=[
 {id:'h01',t:'3-bet מהבאטן מול פתיחה מה-CO',cat:'pre',lvl:1,pos:'BTN',vs:'CO פותח 2.5',stack:'100bb',hero:['Ah','5h'],
- setup:'טורניר, 100bb אפקטיבי. ה-CO פותח ל-2.5bb, מתקפל אליך בבאטן.',
+ setup:'טורניר, 100bb אפקטיבי. ה-CO פותח ל-2.5bb וכולם מקפלים אליך בבאטן.',
  steps:[{board:[],pot:'4bb',q:'מה עושים עם A♥5♥ בבאטן?',
-  opts:[['3-bet ל-8bb',2,'אס סייטד נמוך הוא בלוף 3-bet קלאסי: חוסם AA/AK/A5, יש לו אקוויטי טוב כשמוכרים לו קול, ובפוזיציה אפשר להרוויח גם בקול.'],['קול',2,'גם קול טוב: מקבלים פוזיציה ואקוויטי. סולברים מערבבים 3-bet וקול עם היד הזו.'],['פולד',0,'פולד זו טעות. היד חלק קבוע מטווח ההגנה בבאטן.']]}],
- lesson:'ידי A2s-A5s הן המועמדות הטובות ביותר ל-3-bet כבלוף כי הן חוסמות את הידיים החזקות של היריב ושומרות אקוויטי כשמקבלים קול.'},
+  opts:[['3-bet ל-8bb',2,'Ax סוטד נמוך הוא בלוף 3-bet קלאסי: ה-A מוריד ליריב קומבינציות של AA ו-AK, יש לו אקוויטי טוב כשמשלמים לו, ובעמדה הוא מרוויח גם בקול.'],['קול',2,'גם קול טוב: יש לך עמדה ואקוויטי. סולברים מערבבים 3-bet וקול עם היד הזו.'],['פולד',0,'פולד זו טעות. היד חלק קבוע מטווח ההגנה בבאטן.']]}],
+ lesson:'A2s-A5s הן הידיים הכי טובות ל-3-bet בלוף: הן חוסמות ליריב ידיים חזקות ונשאר להן אקוויטי כשמשלמים להן.'},
 {id:'h02',t:'הגנה ב-BB מול פתיחה קטנה',cat:'pre',lvl:1,pos:'BB',vs:'BTN פותח 2.2',stack:'40bb',hero:['Kd','Ts'],
- setup:'40bb, כולם מתקפלים עד הבאטן שפותח ל-2.2bb. ה-SB מתקפל.',
+ setup:'40bb. כולם מקפלים עד הבאטן, שפותח ל-2.2bb, וה-SB מקפל.',
  steps:[{board:[],pot:'3.7bb',q:'מה עושים עם K♦T♠ ב-BB?',
-  opts:[['קול',2,'מול פתיחה קטנה מהבאטן ה-BB מקבל מחיר טוב (יחס 2.4 ל-1). KTo היא יד הגנה סטנדרטית.'],['3-bet',1,'3-bet בלוף נוח יותר עם סייטד. KTo אופסוט עדיף כקול כי היא נשלטת מול טווח ה-3-bet-קול של הבאטן.'],['פולד',0,'פולד נותן לבאטן לגנוב בלי מחיר. מול 2.2x צריך להגן רחב.']]}],
- lesson:'ב-BB מגנים רחב כי המחיר זול ויש פוזיציה נגדית רק בפוסטפלופ. ככל שהפתיחה גדולה יותר, הטווח מצטמצם.'},
+  opts:[['קול',2,'מול פתיחה קטנה מהבאטן ה-BB מקבל מחיר טוב (יחס 2.4 ל-1). KTo היא יד הגנה סטנדרטית.'],['3-bet',1,'ל-3-bet בלוף עדיפות ידיים סוטד. KTo עדיפה כקול, כי מול 3-bet הבאטן ימשיך בעיקר עם ידיים שמנצחות אותה.'],['פולד',0,'פולד נותן לבאטן לגנוב בחינם. מול 2.2x מגנים רחב.']]}],
+ lesson:'ב-BB מגנים רחב כי המחיר זול, גם אם אחרי הפלופ משחקים בלי עמדה. ככל שהפתיחה גדולה יותר, הטווח מצטמצם.'},
 {id:'h03',t:'פוש/פולד ב-SB עם 10bb',cat:'mtt',lvl:1,pos:'SB',vs:'BB',stack:'10bb',hero:['Ac','5d'],
- setup:'10bb אפקטיבי, כולם מתקפלים אליך ב-SB.',
+ setup:'10bb אפקטיבי, כולם מקפלים אליך ב-SB.',
  steps:[{board:[],pot:'1.5bb',q:'מה עושים עם A♣5♦?',
-  opts:[['אול-אין',2,'ב-10bb מה-SB פושים טווח רחב מאוד (בערך 60%). A5o חוסם את האסים של ה-BB ומנצח הרבה ידיים שלו.'],['לימפ',1,'לימפ נותן ל-BB עלייה בחינם ולא מנצל את ה-fold equity.'],['פולד',0,'פולד כאן מוותר על הרווח הגדול של הגנבה מול BB שחייב להגן מול אול-אין.']]}],
- lesson:'בעומק קצר ה-SB שולח טווח רחב כי ה-BB חייב לשלם רק חלק מהידיים שלו.'},
+  opts:[['אול-אין',2,'ב-10bb מה-SB פושים טווח רחב מאוד (בערך 60%). A5o חוסם את האסים של ה-BB ומנצח הרבה ידיים שלו.'],['לימפ',1,'לימפ נותן ל-BB לראות פלופ בזול ומוותר על הפולד אקוויטי.'],['פולד',0,'פולד מוותר על סטיל רווחי מאוד מול BB שיכול לשלם רק עם חלק קטן מהידיים.']]}],
+ lesson:'בעומק קצר ה-SB שולח טווח רחב, כי ה-BB יכול לשלם רק עם חלק מהידיים שלו.'},
 {id:'h04',t:'קול נגד אול-אין של SB',cat:'mtt',lvl:2,pos:'BB',vs:'SB אול-אין 10bb',stack:'10bb',hero:['Kc','9d'],
- setup:'10bb אפקטיבי. ה-SB שם all-in. אתה ב-BB עם K♣9♦ ומחיר של בערך 2:1 לקול.',
+ setup:'10bb אפקטיבי. ה-SB הולך אול-אין. אתה ב-BB עם K♣9♦ ומקבל מחיר של בערך 2:1.',
  steps:[{board:[],pot:'11bb',q:'קול או פולד?',
-  opts:[['קול',2,'ה-SB שולח טווח רחב. K9o מנצחת ליותר מדי ממנו ובמחיר הזה זה קול ברור.'],['פולד',0,'פולד מוותר על אקוויטי של בערך 50%+ מול הטווח הרחב של SB ועל מחיר טוב.']]}],
- lesson:'מול טווח אול-אין רחב צריך לשלם רחב. בדוק קודם את מחיר הקול לפני שמתקפלים מתוך "פחד".'},
+  opts:[['קול',2,'ה-SB שולח טווח רחב. K9o מנצחת חלק גדול ממנו, ובמחיר הזה זה קול ברור.'],['פולד',0,'פולד מוותר על 50% אקוויטי ויותר מול הטווח הרחב של ה-SB, ובמחיר טוב.']]}],
+ lesson:'מול טווח אול-אין רחב משלמים רחב. קודם בודקים את המחיר, ורק אז מחליטים - לא מקפלים מתוך "פחד".'},
 {id:'h05',t:'C-bet על לוח יבש',cat:'flop',lvl:1,pos:'BTN',vs:'BB קול',stack:'100bb',hero:['Ah','Qd'],
- setup:'פתחת מהבאטן, ה-BB שילם. הפלופ: K♠ 7♦ 2♣. ה-BB בודק.',
+ setup:'פתחת מהבאטן, ה-BB שילם. הפלופ: K♠ 7♦ 2♣. ה-BB עושה צ׳ק.',
  steps:[{board:['Ks','7d','2c'],pot:'5.5bb',q:'איך משחקים A♥Q♦?',
-  opts:[['הימור קטן (33%)',2,'על לוח יבש עם קינג גבוה לבאטן יש יתרון טווח ויתרון נאטס. הימור קטן בתדירות גבוהה עם כל הטווח כמעט.'],['הימור גדול (75%)',1,'לא טעות גדולה, אבל על לוח יבש הימור קטן מרוויח אותו דבר ושומר על טווח הבלופים.'],['צ׳ק',1,'צ׳ק עובד, אבל מוותר על תדירות c-bet שהסולבר בוחר כאן.']]}],
- lesson:'על לוחות יבשים עם קלף גבוה, מהמר קטן בתדירות גבוהה. בלי צורך לגדול כי אין דרואים לחייב.'},
+  opts:[['הימור קטן (33%)',2,'על לוח יבש עם K לבאטן יש יתרון בטווח ובידיים החזקות. מהמרים קטן עם כמעט כל הטווח.'],['הימור גדול (75%)',1,'לא טעות גדולה, אבל על לוח יבש הימור קטן מרוויח אותו דבר ושומר על טווח הבלופים.'],['צ׳ק',1,'צ׳ק אפשרי, אבל כאן הסולבר עושה c-bet כמעט תמיד.']]}],
+ lesson:'על לוח יבש עם קלף גבוה מהמרים קטן והרבה. אין דרואים שצריך לגבות מהם מחיר, אז אין סיבה להמר גדול.'},
 {id:'h06',t:'סמי-בלוף על לוח רטוב',cat:'flop',lvl:2,pos:'CO',vs:'BB קול',stack:'100bb',hero:['Ad','Kd'],
- setup:'פתחת מה-CO, ה-BB שילם. הפלופ: J♠ T♠ 8♦. ה-BB בודק.',
+ setup:'פתחת מה-CO, ה-BB שילם. הפלופ: J♠ T♠ 8♦. ה-BB עושה צ׳ק.',
  steps:[{board:['Js','Ts','8d'],pot:'5.5bb',q:'מה עושים עם A♦K♦ (גאטשוט לסטרייט, שני אוברקארדס)?',
-  opts:[['הימור גדול (66%)',2,'לוח רטוב: ל-BB יש יתרון בסטרייטים ודרואים. AK עם גאטשוט היא סמי-בלוף טובה, והימור גדול גובה מחיר מדרואים.'],['הימור קטן',1,'קטן מדי על לוח רטוב נותן דרואים מחיר טוב.'],['צ׳ק',1,'צ׳ק אפשרי ושומר מנעילה, אבל מוותר על אקוויטי ופולד אקוויטי.']]}],
- lesson:'על לוחות מחוברים הטווח של המגן חזק יותר. המר פחות ידיים, בגודל גדול יותר, ובחר סמי-בלוף עם אקוויטי.'},
+  opts:[['הימור גדול (66%)',2,'לוח רטוב: ל-BB יש יותר סטרייטים ודרואים. AK עם גאטשוט זה סמי-בלוף טוב, והימור גדול גובה מחיר מהדרואים.'],['הימור קטן',1,'הימור קטן על לוח רטוב נותן לדרואים מחיר טוב.'],['צ׳ק',1,'צ׳ק אפשרי, אבל מוותר על הפולד אקוויטי ועל הלחץ שהיד הזו יכולה להפעיל.']]}],
+ lesson:'על לוח מחובר הטווח של ה-BB חזק יותר. מהמרים עם פחות ידיים, בגודל גדול יותר, ובוחרים סמי-בלופים עם אקוויטי.'},
 {id:'h07',t:'דרואו צבע מול הימור טרן',cat:'turn',lvl:2,pos:'BB',vs:'BTN',stack:'100bb',hero:['Qh','9h'],
- setup:'הגנת ב-BB. הפלופ K♥ 8♥ 3♣, הבאטן הימר 33% ואתה שילמת. טרן: 2♦, הבאטן מהמר 66% מהקופה.',
- steps:[{board:['Kh','8h','3c','2d'],pot:'~12bb',q:'מה עושים עם Q♥9♥ (דרואו צבע, שתי אוברקארדס חלקיות)?',
-  opts:[['קול',2,'9 אאוטים לצבע + אקוויטי נוסף. מחיר של 4:1 מתאים ונשאר לך ריבר.'],['רייז',1,'רייז כסמי-בלוף אפשרי עם דרואים חזקים יותר, בעיקר עם A♥. עם Q♥9♥ עדיף קול.'],['פולד',0,'פולד מוותר על אקוויטי של בערך 35% מול הימור שמצריך 28% אקוויטי.']]}],
- lesson:'משווים את האקוויטי לקופה אודס. דרואו צבע עם אקוויטי נוסף כמעט תמיד ממשיך מול הימור 66%.'},
+ setup:'הגנת מה-BB. פלופ K♥ 8♥ 3♣: הבאטן הימר 33% ושילמת. טרן 2♦: הבאטן מהמר 66% מהקופה.',
+ steps:[{board:['Kh','8h','3c','2d'],pot:'~12bb',q:'מה עושים עם Q♥9♥ (דרואו צבע)?',
+  opts:[['קול',2,'9 אאוטים לצבע ועוד קצת אקוויטי. צריך 28% ויש לך בערך 35%, וגם אם תפגע תרוויח עוד בריבר.'],['רייז',1,'רייז כסמי-בלוף אפשרי עם דרואים חזקים יותר, בעיקר עם A♥. עם Q♥9♥ עדיף קול.'],['פולד',0,'פולד מוותר על אקוויטי של בערך 35% מול הימור שמצריך 28% אקוויטי.']]}],
+ lesson:'משווים את האקוויטי למחיר הקופה. דרואו צבע עם עוד קצת אקוויטי כמעט תמיד ממשיך מול הימור של 66%.'},
 {id:'h08',t:'ואליו דק בריבר',cat:'river',lvl:2,pos:'BTN',vs:'BB',stack:'60bb',hero:['Ac','9c'],
- setup:'לוח: A♠ 9♦ 4♣ 6♥ 2♦. הימרת פלופ וקיבלת קול, טרן צ׳ק-צ׳ק. הריבר 2♦ ו-BB בודק.',
+ setup:'לוח: A♠ 9♦ 4♣ 6♥ 2♦. הימרת בפלופ ושילמו לך, בטרן צ׳ק-צ׳ק. ריבר 2♦ וה-BB עושה צ׳ק.',
  steps:[{board:['As','9d','4c','6h','2d'],pot:'~14bb',q:'יש לך שני זוגות (אס ותשע). מה עושים?',
-  opts:[['הימור 66%',2,'שני זוגות עם אס הם ואליו ברור. BB מגיע עם אס חלש, 9 ופוקטס זוגות שישלמו.'],['צ׳ק',0,'צ׳ק מוותר על ואליו כשיש לך את כל הטווח המקומי מדרגה גבוהה.'],['אול-אין',1,'אול-אין גדול מדי ומפיל את הידיים החלשות שמשלמות.']]}],
- lesson:'ידיים חזקות בריבר מהמרים בגודל שמשאיר ידיים חלשות יותר בטווח הקול.'},
+  opts:[['הימור 66%',2,'שני זוגות עם A זה ואליו ברור. ל-BB יש Ax חלש, 9x וזוגות ביד שישלמו.'],['צ׳ק',0,'צ׳ק מוותר על ואליו מכל הידיים החלשות יותר שישלמו.'],['אול-אין',1,'אול-אין גדול מדי ומקפל בדיוק את הידיים החלשות שהיו משלמות.']]}],
+ lesson:'עם יד חזקה בריבר מהמרים בגודל שידיים חלשות יותר עדיין משלמות.'},
 {id:'h09',t:'בלוף בריבר עם חוסם',cat:'river',lvl:3,pos:'BTN',vs:'BB',stack:'80bb',hero:['As','Js'],
- setup:'פתחת מהבאטן, BB שילם. פלופ Q♠ 8♠ 3♦ (הימרת 33%, קול). טרן 5♣ צ׳ק-צ׳ק. ריבר 2♥, BB בודק.',
+ setup:'פתחת מהבאטן, BB שילם. פלופ Q♠ 8♠ 3♦: הימרת 33% ושילמו לך. טרן 5♣ צ׳ק-צ׳ק. ריבר 2♥, ה-BB עושה צ׳ק.',
  steps:[{board:['Qs','8s','3d','5c','2h'],pot:'~12bb',q:'פספסת את הצבע. מה עושים עם A♠J♠?',
-  opts:[['בלוף 66%',2,'אתה מייצג מאוד את הצבע והקווינס. ל-A♠ יש חסימה לצבע הגבוה ביותר, ואין ל-A♠J♠ ערך בשואודאון. זו בלוף בסיסית.'],['צ׳ק',1,'יש לה לפעמים שואודאון מול הרבה בלופים, אבל זו יד נמוכה שלא מנצחת הרבה ידיים שישלמו.'],['הימור קטן',1,'קטן מדי: BB ישלם עם פחות קווינס. בלוף צריך גודל עקבי עם ואליו.']]}],
- lesson:'בלוף בריבר: בחר ידיים בלי ערך בשואודאון שגם חוסמות את ידי הנאטס של היריב, ובגודל זהה לזה של הואליו.'},
-{id:'h10',t:'קול מול צ׳ק-ריייז',cat:'flop',lvl:2,pos:'BTN',vs:'BB צ׳ק-ריייז',stack:'100bb',hero:['Ac','Kh'],
+  opts:[['בלוף 66%',2,'הקו שלך מייצג טוב Q וצבע. ה-A♠ חוסם ליריב את הצבע הכי חזק, ול-A♠J♠ אין ערך בשואודאון. זה בלוף בסיסי.'],['צ׳ק',1,'לפעמים A גבוה מנצח בשואודאון, אבל הוא כמעט לא מנצח ידיים שהיו משלמות. עדיף להפוך אותו לבלוף.'],['הימור קטן',1,'קטן מדי: ה-BB ישלם בקלות עם כל Q ועם זוגות. הבלוף צריך להיות באותו גודל כמו הואליו.']]}],
+ lesson:'בלוף בריבר: בוחרים ידיים בלי ערך בשואודאון שחוסמות ליריב ידיים חזקות, ומהמרים באותו גודל כמו עם ואליו.'},
+{id:'h10',t:'קול מול צ׳ק-רייז',cat:'flop',lvl:2,pos:'BTN',vs:'BB צ׳ק-רייז',stack:'100bb',hero:['Ac','Kh'],
  setup:'פתחת מהבאטן, BB שילם. פלופ K♣ 7♦ 2♠. BB עושה צ׳ק, אתה מהמר 33%, ו-BB עושה רייז ל-3x.',
  steps:[{board:['Kc','7d','2s'],pot:'~14bb',q:'יש לך TPTK (A♣K♥). מה עושים?',
   opts:[['קול',2,'רייז קטן מגיע עם טווח רחב (סטים, KQ, K7, סמי-בלופים). קול משאיר את הטווח שלך חזק ובונה קופה.'],['3-bet / אול-אין',1,'אפשרי כחלק ממיקס, אבל מכניס אותך לקופה גדולה מול טווח שמכיל סטים ושני זוגות.'],['פולד',0,'פולד מוותר על יד שמנצחת הרבה מהטווח של היריב.']]}],
  lesson:'מול רייז קטן על לוח יבש, TPTK בעיקר משלם. 3-bet שמור לידיים חזקות מאוד ולבלופים נבחרים.'},
 {id:'h11',t:'זוג קטן, UTG ב-20bb',cat:'mtt',lvl:2,pos:'UTG+1',vs:'שולחן 9',stack:'20bb',hero:['3h','3d'],
- setup:'טורניר, 9 שחקנים, 20bb אפקטיבי. כולם מתקפלים אליך ב-UTG+1.',
+ setup:'טורניר, 9 שחקנים, 20bb אפקטיבי. UTG קיפל ואתה ב-UTG+1.',
  steps:[{board:[],pot:'2.5bb',q:'מה עושים עם 3♥3♦?',
-  opts:[['רייז ל-2.2bb',2,'בעומק 20bb פתיחה קטנה נכונה. אם תקבל 3-bet, תחליט לפי המחיר וגודל הסטאק.'],['אול-אין',1,'אול-אין ב-20bb ממיקום מוקדם מוותר על הערך של זוג קטן שמשחק טוב בסט ובקול.'],['פולד',1,'פולד לא נורא אבל מוותר על יד שהסולברים פותחים ב-20bb כמעט תמיד.']]}],
- lesson:'זוגות נמוכים מרוויחים מפתיחה קטנה בעומק בינוני, עם תכנית ברורה מול 3-bet.'},
+  opts:[['רייז ל-2.2bb',2,'ב-20bb פותחים קטן. אם תקבל 3-bet, תחליט לפי המחיר והעומק.'],['אול-אין',1,'אול-אין ב-20bb מעמדה מוקדמת זורק את הערך של זוג קטן, שמרוויח כשהוא פוגע סט.'],['פולד',1,'פולד לא נורא, אבל הסולבר פותח את היד הזו ב-20bb כמעט תמיד.']]}],
+ lesson:'זוגות נמוכים בעומק בינוני: פותחים קטן, ויודעים מראש מה עושים מול 3-bet.'},
 {id:'h12',t:'4-bet או קול? AQo מול 3-bet',cat:'pre',lvl:3,pos:'CO',vs:'BTN 3-bet ל-8',stack:'100bb',hero:['Ad','Qc'],
- setup:'פתחת מה-CO ל-2.5bb. הבאטן עושה 3-bet ל-8bb, הבליינדס מתקפלים.',
+ setup:'פתחת מה-CO ל-2.5bb. הבאטן עושה 3-bet ל-8bb והבליינדים מקפלים.',
  steps:[{board:[],pot:'11.5bb',q:'מה עושים עם A♦Q♣?',
-  opts:[['קול',2,'AQo הוא קול בסיסי מול 3-bet של באטן. 4-bet שמור ל-QQ+ ול-AK ולבלופים כמו A5s.'],['פולד',1,'פולד לא טעות גדולה אם היריב אגרסיבי במיוחד, אבל הסולבר משלם כאן ברוב הפעמים.'],['4-bet אול-אין',0,'4-bet ב-100bb עם AQo מגדיל את הקופה כשהטווח שהיריב ממשיך איתו (5-bet או קול) שולט עליך.']]}],
- lesson:'בפוזיציה מול 3-bet: קול עם ידי ערך בינוניים, 4-bet עם האיכות העליונה ועם בלופים נבחרים.'}
+  opts:[['קול',2,'AQo זה קול בסיסי מול 3-bet של הבאטן. 4-bet עושים עם QQ+, AK ובלופים כמו A5s.'],['פולד',1,'פולד לא טעות גדולה אם היריב אגרסיבי במיוחד, אבל הסולבר משלם כאן ברוב הפעמים.'],['4-bet אול-אין',0,'4-bet ב-100bb עם AQo מגדיל את הקופה כשהטווח שהיריב ממשיך איתו (5-bet או קול) שולט עליך.']]}],
+ lesson:'מול 3-bet: קול עם ידיים טובות שהן לא הכי חזקות, 4-bet עם הידיים הכי חזקות ועם כמה בלופים.'}
 ];
 
 /* ===== OUTPLAY practice library: selected hands + scored questionnaire ===== */
 let HQ_CUSTOM=[];try{HQ_CUSTOM=JSON.parse(localStorage.getItem('op_hq_custom')||'[]')}catch(e){}
-const HQ_CATS={all:'הכל',pre:'פרפלופ',flop:'פלופ',turn:'טרן',river:'ריבר',mtt:'טורניר'};
+const HQ_CATS={all:'הכל',pre:'פריפלופ',flop:'פלופ',turn:'טרן',river:'ריבר',mtt:'טורניר'};
 const HQ={cat:'all',cur:null,step:0,picks:[],answered:false,view:'list'};
 function hqAll(){return HQ_HANDS.concat(HQ_CUSTOM)}
 function hqProg(){try{return JSON.parse(localStorage.getItem('op_hq_prog')||'{}')}catch(e){return {}}}
@@ -3060,24 +3060,24 @@ function turnClockSecs(){if(G.clockPre!=null&&G.clockPost!=null)return G.street=
 function parseClockOpt(v){v=String(v||'0');if(v==='p15')return{base:30,pre:15,post:30};return{base:+v||0,pre:null,post:null}}
 function potCollected(){let t=potTotalDisplay();if(G.street==='SHOWDOWN'||G.pendingReveal||G.handResult)return t;return Math.max(0,t-G.p.reduce((a,q)=>a+(q.bet||0),0))}
 function potTotalDisplay(){if(G.street==='SHOWDOWN')return G.p.reduce((a,q)=>a+(q.total||0),0);return G.pot}
-function potBreakdown(){if(!G||G.street!=='SHOWDOWN')return'';let levels=[...new Set(G.p.map(q=>q.total).filter(x=>x>0))].sort((a,b)=>a-b);if(levels.length<=1)return'';let prev=0,parts=[];levels.forEach((lev,idx)=>{let contributors=G.p.filter(q=>q.total>=lev).length,amt=(lev-prev)*contributors;parts.push(`${idx===0?'קופה ראשית':'קופת side #'+idx} ${fmt(amt)}`);prev=lev});return parts.join(' · ')}
+function potBreakdown(){if(!G||G.street!=='SHOWDOWN')return'';let levels=[...new Set(G.p.map(q=>q.total).filter(x=>x>0))].sort((a,b)=>a-b);if(levels.length<=1)return'';let prev=0,parts=[];levels.forEach((lev,idx)=>{let contributors=G.p.filter(q=>q.total>=lev).length,amt=(lev-prev)*contributors;parts.push(`${idx===0?'קופה ראשית':'סייד פוט #'+idx} ${fmt(amt)}`);prev=lev});return parts.join(' · ')}
 
 /* ---- history review ---- */
 function openHistory(){renderHistoryList();$('historyModal').classList.add('open')}
-const HAND_CAT_NAMES_HE=['קלף גבוה','זוג','שני זוגות','שלישייה','סטרייט','פלאש','פול האוס','פוקר','סטרייט פלאש'];
-const RANK_NAME_HE={14:'אסים',13:'מלכים',12:'מלכות',11:"ג'קים",10:'עשרות',9:'תשיעיות',8:'שמיניות',7:'שביעיות',6:'שישיות',5:'חמישיות',4:'רביעיות',3:'שלישיות',2:'שתיים'};
-const RANK_NAME_SG_HE={14:'אס',13:'מלך',12:'מלכה',11:"ג'ק",10:'עשר',9:'תשע',8:'שמונה',7:'שבע',6:'שש',5:'חמש',4:'ארבע',3:'שלוש',2:'שתיים'};
+const HAND_CAT_NAMES_HE=['קלף גבוה','זוג','שני זוגות','שלישייה','סטרייט','צבע','פול האוס','פוקר','סטרייט פלאש'];
 function describeHandCategory(r){
+ // the way players say it at the table: "זוג A", "שני זוגות, K ו-7", "צבע", "פול האוס, Q על 5"
+ const L=v=>v===14?'A':v===13?'K':v===12?'Q':v===11?'J':String(v);
  let cat=r[0];
- if(cat===1)return`זוג ${RANK_NAME_HE[r[1]]}`;
- if(cat===2)return`שני זוגות, ${RANK_NAME_HE[r[1]]} ו${RANK_NAME_HE[r[2]]}`;
- if(cat===3)return`שלישיית ${RANK_NAME_HE[r[1]]}`;
- if(cat===4)return`סטרייט עד ה${RANK_NAME_SG_HE[r[1]]}`;
- if(cat===5)return'פלאש';
- if(cat===6)return`פול האוס, ${RANK_NAME_HE[r[1]]} על ${RANK_NAME_HE[r[2]]}`;
- if(cat===7)return`פוקר ${RANK_NAME_HE[r[1]]}`;
- if(cat===8)return`סטרייט פלאש עד ה${RANK_NAME_SG_HE[r[1]]}`;
- return`${RANK_NAME_SG_HE[r[1]]} גבוה`;
+ if(cat===1)return`זוג ${L(r[1])}`;
+ if(cat===2)return`שני זוגות, ${L(r[1])} ו-${L(r[2])}`;
+ if(cat===3)return`שלישיית ${L(r[1])}`;
+ if(cat===4)return`סטרייט עד ה-${L(r[1])}`;
+ if(cat===5)return'צבע';
+ if(cat===6)return`פול האוס, ${L(r[1])} על ${L(r[2])}`;
+ if(cat===7)return`פוקר ${L(r[1])}`;
+ if(cat===8)return`סטרייט פלאש עד ה-${L(r[1])}`;
+ return`${L(r[1])} גבוה`;
 }
 function handHeadline(h){
  let foldedNames=new Set(h.log.filter(l=>/ folds$/.test(l)).map(l=>l.replace(/ folds$/,'')));
@@ -6134,9 +6134,9 @@ tryResumeSession();
  const dirty=()=>D&&Object.keys(D).some(k=>String(D[k])!==String(OPS[k]));
  function panel(){const p=document.getElementById('opsPanel');if(!D)D=Object.assign({},OPS);const ch=dirty();p.innerHTML=`<h4>הגדרות תצוגה ומשחק</h4>
  <div class="r"><span>הצגת סכומים</span><span><button class="t ${D.unit!=='CH'?'on':''}" onclick="opsSet('unit','BB')">BB</button> <button class="t ${D.unit==='CH'?'on':''}" onclick="opsSet('unit','CH')">צ'יפים</button></span></div>
- <div class="r"><span>גדלי הימור פרה-פלופ (x)</span><input class="t" id="opsPre" dir="ltr" inputmode="decimal" style="width:120px" value="${D.pre}" oninput="opsSet('pre',this.value,1)"></div>
+ <div class="r"><span>גדלי הימור פריפלופ (x)</span><input class="t" id="opsPre" dir="ltr" inputmode="decimal" style="width:120px" value="${D.pre}" oninput="opsSet('pre',this.value,1)"></div>
  <div class="r"><span>גדלי הימור פוסט-פלופ (%)</span><input class="t" id="opsPost" dir="ltr" inputmode="decimal" style="width:120px" value="${D.post}" oninput="opsSet('post',this.value,1)"></div>
- <div class="hint" id="opsHint">עד 5 גדלים מופרדים בפסיק. פרה-פלופ: פי ה-BB (למשל 2.2,2.5,3). פוסט-פלופ: אחוז מהקופה (למשל 33,50,75).</div>
+ <div class="hint" id="opsHint">עד 5 גדלים מופרדים בפסיק. פריפלופ: פי ה-BB (למשל 2.2,2.5,3). פוסט-פלופ: אחוז מהקופה (למשל 33,50,75).</div>
  <div class="r"><span>הימור בלחיצה אחת</span><button class="t ${D.qb?'on':''}" onclick="opsSet('qb',${!D.qb})">${D.qb?'פעיל':'כבוי'}</button></div>
  <div class="r"><span>חיווי עוצמת יד</span><button class="t ${D.hs?'on':''}" onclick="opsSet('hs',${!D.hs})">${D.hs?'פעיל':'כבוי'}</button></div>
  <div class="r"><span>חפיסה</span><span><button class="t ${D.deck==='4'?'on':''}" onclick="opsSet('deck','4')">4 צבעים</button> <button class="t ${D.deck==='2'?'on':''}" onclick="opsSet('deck','2')">קלאסית</button></span></div>
@@ -6150,7 +6150,7 @@ tryResumeSession();
  window.opsCancel=function(){D=null;document.getElementById('opsPanel').classList.remove('open')};
  window.opsCommit=function(){
   if(!D)return;const pre=normSizes(D.pre,'pre'),post=normSizes(D.post,'post');
-  if(!pre||!post){const h=document.getElementById('opsHint');if(h){h.classList.add('err');h.textContent=!pre?'גדלי פרה-פלופ לא תקינים - מספרים בין 1 ל-20, מופרדים בפסיק':'גדלי פוסט-פלופ לא תקינים - אחוזים בין 5 ל-300, מופרדים בפסיק'}return}
+  if(!pre||!post){const h=document.getElementById('opsHint');if(h){h.classList.add('err');h.textContent=!pre?'גדלי פריפלופ לא תקינים - מספרים בין 1 ל-20, מופרדים בפסיק':'גדלי פוסט-פלופ לא תקינים - אחוזים בין 5 ל-300, מופרדים בפסיק'}return}
   D.pre=pre;D.post=post;const unitCh=D.unit!==OPS.unit;Object.assign(OPS,D);D=null;save();
   try{if(unitCh)setSizeUnit(OPS.unit)}catch(e){}
   try{lastPresetClicked=null;lastDockKey=null;if(G)render()}catch(e){}
@@ -6847,7 +6847,7 @@ function renderCoach() {
   let body = "";
   if (C.cfg.open) {
     body = `<div class="opc-sum"><div><b>${ss.hands}</b><span>ידיים</span></div><div><b>${ss.mistakes}</b><span>טעויות</span></div><div><b>${ss.loss.toFixed(1)}</b><span>BB שהפסדת בטעויות</span></div></div>` +
-      (rec ? `<div class="opc-last" onclick="OPRO.closeModal();OPRO.openReview()"><div class="opc-lh">יד #${rec.hand} <span class="ltr">${rec.hole && rec.hole.length ? rec.hole.map(cardHTML).join("") : ""}</span></div><div>${handSummary(rec)}</div>${rec.decisions.slice(0, 3).map((d) => `<div class="opc-d">${gradeBadge(d.grade)} <span>${d.street === "PREFLOP" ? "פרה-פלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}: ${esc(d.label)}</span>${d.loss ? ` <em>${ISO("-" + d.loss.toFixed(2) + "BB")}</em>` : ""}</div>`).join("")}<div class="opc-more">לניתוח המלא</div></div>` : '<div class="opc-empty">אחרי כל יד יופיע כאן ניתוח של ההחלטות שלך.</div>') +
+      (rec ? `<div class="opc-last" onclick="OPRO.closeModal();OPRO.openReview()"><div class="opc-lh">יד #${rec.hand} <span class="ltr">${rec.hole && rec.hole.length ? rec.hole.map(cardHTML).join("") : ""}</span></div><div>${handSummary(rec)}</div>${rec.decisions.slice(0, 3).map((d) => `<div class="opc-d">${gradeBadge(d.grade)} <span>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}: ${esc(d.label)}</span>${d.loss ? ` <em>${ISO("-" + d.loss.toFixed(2) + "BB")}</em>` : ""}</div>`).join("")}<div class="opc-more">לניתוח המלא</div></div>` : '<div class="opc-empty">אחרי כל יד יופיע כאן ניתוח של ההחלטות שלך.</div>') +
       (G.botLevel === "pro" ? `<div class="opc-leaks"><div class="opc-t">מה הבוטים למדו עליך</div>${leaks.length ? leaks.map((l) => `<div class="opc-leak">${esc(l.he)} <em>${pct(l.rate)} מ-${l.n}</em></div>`).join("") : '<div class="opc-empty">עדיין אין מספיק ידיים. הבוטים עוקבים אחרי הדפוסים שלך.</div>'}</div>` : "") +
       `<label class="opc-tg"><input type="checkbox" ${C.cfg.pauseOnMistake ? "checked" : ""} onchange="OPRO.coach.cfg.pauseOnMistake=this.checked;OPRO.coach.save()"> לעצור את המשחק אחרי טעות</label>`;
   }
@@ -6867,7 +6867,7 @@ OPRO.toggleCoach = () => {
 };
 
 function decisionBlock(d) {
-  let h = `<div class="opr-d ${d.grade}"><div class="opr-dh">${gradeBadge(d.grade)} <b>${d.street === "PREFLOP" ? "פרה-פלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}</b> <span>${esc(d.pos)} · ${esc(d.label)}${d.c ? ` (${(d.c / G.bb).toFixed(1)}BB לקול)` : ""}</span>${d.loss ? `<em>${ISO("-" + d.loss.toFixed(2) + "BB")}</em>` : ""}</div>`;
+  let h = `<div class="opr-d ${d.grade}"><div class="opr-dh">${gradeBadge(d.grade)} <b>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}</b> <span>${esc(d.pos)} · ${esc(d.label)}${d.c ? ` (${(d.c / G.bb).toFixed(1)}BB לקול)` : ""}</span>${d.loss ? `<em>${ISO("-" + d.loss.toFixed(2) + "BB")}</em>` : ""}</div>`;
   if (d.board && d.board.length) h += `<div class="opr-board ltr">${d.board.map(cardHTML).join("")}</div>`;
   h += `<p>${esc(d.text || "")}</p>`;
   if (d.best && d.grade !== "good") h += `<p class="opr-best">הפעולה הטובה יותר: <b>${esc(d.best)}</b></p>`;
