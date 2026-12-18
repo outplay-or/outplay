@@ -158,3 +158,18 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .card.ghostc{filter:grayscale(.35);opacity:.85}
 
 .gym-board{direction:ltr;display:inline-flex;gap:4px;padding:6px 8px;border-radius:12px;background:#101513;border:1px solid #222C28}
+
+.gym-sec{margin:6px 0 10px}
+.gym-path{background:#101513;border:1px solid #222C28;border-radius:16px;padding:16px;margin-bottom:16px}
+.gym-path-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}.gym-path-h b{font-size:16px;color:#F3F6F4}.gym-path-h span{font-size:12.5px;color:#A3AFA9}
+.gym-path-bar{height:6px;background:#222C28;border-radius:6px;overflow:hidden;margin-bottom:12px}.gym-path-bar i{display:block;height:100%;background:#22D160}
+.gym-units{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.gym-unit{position:relative;text-align:right;background:#060807;border:1px solid #222C28;border-radius:14px;padding:12px 12px 10px;color:#F3F6F4;cursor:pointer;display:flex;flex-direction:column;gap:3px;font-family:inherit;transition:border-color .15s,transform .15s}
+.gym-unit:hover:not([disabled]){border-color:#22D160;transform:translateY(-1px)}
+.gym-unit b{font-size:14px}.gym-unit span{font-size:12px;color:#A3AFA9;line-height:1.4}.gym-unit em{font-style:normal;font-size:11.5px;color:#22D160;margin-top:3px}
+.gym-unit-n{position:absolute;left:10px;top:10px;width:24px;height:24px;border-radius:50%;background:#222C28;color:#F3F6F4 !important;font-weight:800;font-size:12px !important;display:flex;align-items:center;justify-content:center}
+.gym-unit.done{border-color:#22D160}.gym-unit.done .gym-unit-n{background:#22D160;color:#03140A !important}
+.gym-unit.exam{background:linear-gradient(180deg,#0d1a12,#060807)}
+.gym-unit.locked{opacity:.5;cursor:not-allowed}.gym-unit.locked em{color:#A3AFA9}
+.gym-seg button.locked{opacity:.6}
+.gym-unit-msg{background:#101513;border:1px solid #222C28;border-radius:12px;padding:10px 12px;font-size:14px}.gym-unit-msg.ok{border-color:#22D160;color:#22D160}
