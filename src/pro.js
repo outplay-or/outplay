@@ -771,6 +771,109 @@ function deepPost(seat, d) {
   return d;
 }
 
+/* ---- hand reading: narrow each opponent's range from the line they took this hand ---- */
+const RD = { key: "", cache: {} };
+const RFW = { EP9: 0.13, EP: 0.17, HJ: 0.23, CO: 0.31, BTN: 0.46, SB: 0.40, BB: 0.40 };
+function preW(i, p) {
+  const acts = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "PREFLOP");
+  const mine = acts.filter((a) => a.i === i && a.t !== "fold"), pos = GTO.pos(i).cat;
+  const raises = mine.filter((a) => a.t === "raise" || a.t === "bet").length;
+  const firstMine = acts.findIndex((a) => a.i === i && a.t !== "fold");
+  const raisesBefore = acts.slice(0, firstMine < 0 ? 0 : firstMine).filter((a) => a.t === "raise" || a.t === "bet").length;
+  const lastR = [...mine].reverse().find((a) => a.t === "raise" || a.t === "bet");
+  if (lastR && lastR.ai && lastR.to / G.bb <= 25) { const w = 0.35 + 0.012 * (lastR.to / G.bb); return p <= w ? 1 : 0.03; } // short jam: wide
+  if (raises >= 2 || (raises === 1 && raisesBefore >= 2)) return p <= 0.05 ? 1 : p <= 0.09 ? 0.35 : 0.01; // 4-bet+
+  if (raises === 1 && raisesBefore === 1) return p <= 0.09 ? 1 : p <= 0.16 ? 0.4 : p <= 0.3 ? 0.08 : 0.01; // 3-bet (value + some bluffs)
+  if (raises === 1) { const w = (RFW[pos] || 0.3) + (anteOn() ? 0.04 : 0); return p <= w ? 1 : p <= w + 0.08 ? 0.3 : 0.02; }
+  if (mine.some((a) => a.t === "call")) {
+    if (raisesBefore >= 2) return p <= 0.04 ? 0.5 : p <= 0.14 ? 1 : 0.03;        // called a 3-bet
+    if (raisesBefore === 1) { const cw = pos === "BB" ? 0.62 : pos === "SB" ? 0.3 : 0.28; return p <= 0.035 ? 0.35 : p <= cw ? 1 : p <= cw + 0.1 ? 0.25 : 0.02; } // called an open
+    return p <= 0.06 ? 0.4 : p <= 0.55 ? 1 : 0.35;                                  // limp
+  }
+  return p <= 0.07 ? 0.35 : 1;                                                       // checked option in BB
+}
+function postW(i, cb) {
+  let w = 1;
+  const acts = ((G.hs && G.hs.acts) || []).filter((a) => a.st !== "PREFLOP");
+  let st = "", nb = 0;
+  for (const a of acts) {
+    if (a.st !== st) { st = a.st; nb = 0; }
+    if (a.t === "raise" || a.t === "bet") nb++;
+    if (a.i !== i) continue;
+    const bd = G.board.slice(0, st === "FLOP" ? 3 : st === "TURN" ? 4 : 5);
+    const key = st;
+    if (!cb[key]) { const h = [cb.a, cb.b]; cb[key] = { sc: GTO.made(h, bd), dr: st === "RIVER" ? 0 : drawStrength(h, bd) }; }
+    const { sc, dr } = cb[key];
+    if (a.t === "bet" || a.t === "raise") {
+      if (nb >= 2) w *= sc >= 0.78 ? 1 : sc >= 0.62 ? 0.55 : sc >= 0.55 ? 0.22 : dr > 0.45 ? 0.35 : 0.05; // raise / re-raise
+      else w *= Math.max(GTO.betWeight(sc, st, 0.6), dr > 0.45 ? 0.75 : dr > 0.3 ? 0.45 : 0);
+    } else if (a.t === "check") w *= sc >= 0.86 ? 0.4 : sc >= 0.62 ? 0.75 : 1;
+    else if (a.t === "call") w *= sc >= 0.9 ? 0.55 : sc >= 0.4 ? 1 : dr > 0.35 ? 0.85 : sc >= 0.26 ? 0.5 : st === "RIVER" ? 0.06 : 0.15;
+    if (w < 1e-4) return 0;
+  }
+  return w;
+}
+function rangeOf(i, known) {
+  const acts = (G.hs && G.hs.acts) || [];
+  const k = G.hand + "|" + i + "|" + acts.length + "|" + G.board.length;
+  if (RD.key !== G.hand + "") { RD.key = G.hand + ""; RD.cache = {}; }
+  let r = RD.cache[k];
+  if (!r) {
+    const list = [], cum = []; let tot = 0;
+    for (const c of GTO.combos) {
+      if (known.has(c.a) || known.has(c.b)) continue;
+      const cb = { a: c.a, b: c.b };
+      const w = preW(i, c.p) * postW(i, cb);
+      if (w <= 0) continue; tot += w; list.push(c); cum.push(tot);
+    }
+    r = RD.cache[k] = { list, cum, tot };
+  }
+  return r;
+}
+function sampleR(r, used) {
+  for (let t = 0; t < 30; t++) {
+    const x = Math.random() * r.tot; let lo = 0, hi = r.cum.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (r.cum[m] < x) lo = m + 1; else hi = m; }
+    const c = r.list[lo]; if (!used.has(c.a) && !used.has(c.b)) return c;
+  }
+  return null;
+}
+// equity vs the opponents' read ranges (heads-up only; multiway keeps the engine's own model)
+function readEquity(seat, N) {
+  const q = G.p[seat], board = G.board;
+  const opp = G.p.map((p, i) => i).filter((i) => i !== seat && !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
+  if (opp.length !== 1 || board.length < 3) return null;
+  const known = new Set([...q.hole, ...board]);
+  const r = rangeOf(opp[0], known);
+  if (!r.list.length || r.tot < 0.5) return null;
+  const rest = []; for (const s of "shdc") for (const k of GTO.RK) { const c = k + s; if (!known.has(c)) rest.push(c); }
+  const need = 5 - board.length; let win = 0, tot = 0;
+  for (let it = 0; it < N; it++) {
+    const used = new Set(), cb = sampleR(r, used); if (!cb) continue;
+    used.add(cb.a); used.add(cb.b);
+    const run = []; while (run.length < need) { const c = rest[(Math.random() * rest.length) | 0]; if (!used.has(c)) { used.add(c); run.push(c); } }
+    const full = board.concat(run), d = cmp(best7(q.hole.concat(full)), best7([cb.a, cb.b].concat(full)));
+    win += d > 0 ? 1 : d === 0 ? 0.5 : 0; tot++;
+  }
+  return tot ? win / tot : null;
+}
+function hookReading() {
+  if (typeof GTO === "undefined" || !GTO.equity || GTO._readHooked) return;
+  const base = GTO.equity; GTO._readHooked = true;
+  GTO.equity = function (seat, opps, N) {
+    const e0 = base.apply(this, arguments);
+    if (proOn() && !OPRO.noRead) {
+      try {
+        const e = readEquity(seat, N || 150);
+        // blend the read with the balanced baseline: facing a bet keep more of the baseline so a bluffing opponent can't overfold us
+        if (e != null) return callAmt(seat) > 0 ? 0.6 * e + 0.4 * e0 : 0.75 * e + 0.25 * e0;
+      } catch (e) { console.warn("read", e); }
+    }
+    return e0;
+  };
+}
+OPRO._read = { rangeOf, readEquity };
+
 function proDecide(seat, base) {
   let d = base;
   try { if (G.street === "PREFLOP") d = nashPre(seat, d); } catch (e) { console.warn("nash", e); }
@@ -782,6 +885,7 @@ function proDecide(seat, base) {
 function wrap() {
   if (typeof act !== "function" || typeof botDecide !== "function" || typeof finishHand !== "function" || typeof newHand !== "function") { setTimeout(wrap, 200); return; }
   const _act = act, _bot = botDecide, _fin = finishHand, _new = newHand;
+  try { hookReading(); } catch (e) { console.warn("read hook", e); }
   window.act = act = function (type, target) { if (!OPRO.off) { try { capture(type, target); } catch (e) { console.warn(e); } try { captureStudent(type, target); } catch (e) { console.warn(e); } } return _act.apply(this, arguments); };
   window.botDecide = botDecide = function (seat) {
     let d = _bot.apply(this, arguments);
