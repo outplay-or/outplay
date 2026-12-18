@@ -177,8 +177,46 @@ const rooms = new Map(); // code -> { hostToken, coach, seatTokens:[], reqs:{}, 
 setInterval(() => {
   const cutoff = Date.now() - 26 * 60 * 60 * 1000;
   for (const [k, t] of createdAt) if (t < cutoff) { store.delete(k); createdAt.delete(k); }
-  for (const [c, r] of rooms) { const idle = Date.now() - (r.touched || r.created); let ended = false; try { ended = !!JSON.parse(store.get(`room_${c}_meta`) || "{}").ended; } catch {} if (idle > 24 * 3600 * 1000 || (ended && idle > 2 * 3600 * 1000)) rooms.delete(c); }
+  for (const [c, r] of rooms) { const idle = Date.now() - (r.touched || r.created); let ended = false; try { ended = !!JSON.parse(store.get(`room_${c}_meta`) || "{}").ended; } catch {} if (idle > 24 * 3600 * 1000 || (ended && idle > 2 * 3600 * 1000)) { rooms.delete(c); snapDirty.add(c); } }
 }, 30 * 60 * 1000);
+
+
+/* ---------- live rooms survive a restart: per-room snapshot to the archive store (Upstash or file) ---------- */
+const snapDirty = new Set();
+function snapMark(key) { const m = /^room_([A-Z0-9]{4,8})_/.exec(String(key)); if (m) snapDirty.add(m[1]); }
+function roomSnap(code) {
+  const r = rooms.get(code); if (!r) return null;
+  const pre = `room_${code}_`, kv = {};
+  for (const [k, v] of store) if (k.startsWith(pre)) kv[k] = [v, createdAt.get(k) || Date.now()];
+  return JSON.stringify({ v: 1, ts: Date.now(), room: r, kv });
+}
+async function snapFlush() {
+  if (!snapDirty.size) return;
+  const codes = [...snapDirty]; snapDirty.clear();
+  for (const c of codes) {
+    try { const v = roomSnap(c); if (v) await rSet("outplay_room_snap:" + c, v); else await rDel("outplay_room_snap:" + c); }
+    catch (e) { snapDirty.add(c); console.error("room snapshot failed:", e.message); }
+  }
+  try { await rSet("outplay_room_snap_idx", JSON.stringify([...rooms.keys()])); } catch (e) { console.error("room snapshot index failed:", e.message); }
+}
+async function snapRestore() {
+  try {
+    const idx = JSON.parse((await rGet("outplay_room_snap_idx")) || "[]"); let n = 0;
+    for (const c of Array.isArray(idx) ? idx : []) {
+      if (!/^[A-Z0-9]{4,8}$/.test(c) || rooms.has(c)) continue;
+      const raw = await rGet("outplay_room_snap:" + c); if (!raw) continue;
+      let d; try { d = JSON.parse(raw); } catch { continue; }
+      if (!d || !d.room || Date.now() - (d.ts || 0) > 24 * 3600 * 1000) continue;
+      rooms.set(c, d.room);
+      for (const [k, [v, t]] of Object.entries(d.kv || {})) if (!store.has(k)) { store.set(k, v); createdAt.set(k, t); }
+      n++;
+    }
+    if (n) console.log("restored " + n + " live room(s) after restart");
+  } catch (e) { console.error("room restore failed:", e.message); }
+}
+setInterval(() => { snapFlush().catch(() => {}); }, 15 * 1000);
+let snapExiting = false;
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { if (snapExiting) return; snapExiting = true; for (const c of rooms.keys()) snapDirty.add(c); const t = setTimeout(() => process.exit(0), 8000); snapFlush().finally(() => { clearTimeout(t); process.exit(0); }); });
 
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, "index.html"));
 
@@ -211,7 +249,7 @@ const clientIp = (req) => String(req.headers["x-forwarded-for"] || req.socket.re
 
 /* long-poll support: per-key version counter + waiters */
 const kvVer = new Map(), kvWait = new Map();
-function kvBump(key) { kvVer.set(key, (kvVer.get(key) || 0) + 1); const w = kvWait.get(key); if (w) { kvWait.delete(key); for (const f of w) f(); } }
+function kvBump(key) { snapMark(key); kvVer.set(key, (kvVer.get(key) || 0) + 1); const w = kvWait.get(key); if (w) { kvWait.delete(key); for (const f of w) f(); } }
 function kvWaitFor(key, ms) {
   return new Promise((resolve) => {
     let t; const f = () => { clearTimeout(t); const w = kvWait.get(key); if (w) w.delete(f); resolve(); };
@@ -415,7 +453,7 @@ async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('
  +'<div class="chips">'+pc('host','אירוח')+pc('library','ספרייה')+pc('spotlab','Spot Lab')+pc('review','סקירה')+pc('export','ייצוא')+'</div>'
  +'<div class="act"><button class="b g" onclick="ext(\\''+U+'\\',30)">+30 יום</button><button class="b" onclick="tog(\\''+U+'\\')">'+(a.disabled?'הפעל':'עצור')+'</button><details><summary class="b">עוד ▾</summary><div class="menu"><button onclick="setexp(\\''+U+'\\')">קביעת תאריך סיום</button><button onclick="pw(\\''+U+'\\')">סיסמה חדשה</button><button onclick="rooms(\\''+U+'\\','+a.maxRooms+')">מגבלת חדרים</button><button onclick="rc(\\''+U+'\\',\\''+A(a.roomCode)+'\\')">שינוי קוד קבוע</button><button onclick="rn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button class="r" onclick="del(\\''+U+'\\')">מחיקה</button></div></details></div></div>'}).join('')||'<div class="sm">עדיין אין מאמנים</div>'}
 async function loadPlayers(){const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
- $('prow').innerHTML=d.list.map(a=>'<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b" onclick="ptog(\\''+A(a.user)+'\\')">'+(a.disabled?'שחרר':'חסום')+'</button><button class="b" onclick="ppw(\\''+A(a.user)+'\\')">סיסמה</button><button class="b" onclick="prn(\\''+A(a.user)+'\\',\\''+A(a.name)+'\\')">שם</button><button class="b g" onclick="ppromo(\\''+A(a.user)+'\\')">הפוך למאמן</button><button class="b r" onclick="pdel(\\''+A(a.user)+'\\')">מחיקה</button></td></tr>').join('')||'<tr><td colspan="6" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
+ $('prow').innerHTML=d.list.map(a=>'<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b" onclick="ptog(\\''+A(a.user)+'\\')">'+(a.disabled?'שחרר':'חסום')+'</button><button class="b" onclick="ppw(\\''+A(a.user)+'\\')">סיסמה</button><button class="b" onclick="prn(\\''+A(a.user)+'\\',\\''+A(a.name)+'\\')">שם</button><button class="b" onclick="ptier(\\''+A(a.user)+'\\','+(+a.tier||1)+')">מנוי '+(+a.tier||1)+'</button><button class="b g" onclick="ppromo(\\''+A(a.user)+'\\')">הפוך למאמן</button><button class="b r" onclick="pdel(\\''+A(a.user)+'\\')">מחיקה</button></td></tr>').join('')||'<tr><td colspan="6" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
 async function loadRooms(){const d=await aget('/api/admin/rooms');if(!d.ok)return;$('s3').textContent=d.list.filter(r=>!r.ended).length;
  $('rrow').innerHTML=d.list.map(r=>'<tr><td><span class="code">'+esc(r.code)+'</span></td><td>'+esc(r.coach)+'</td><td>'+r.players+' / '+r.n+'</td><td>'+(r.ended?'נסגר':r.started?'משחקים':'ממתין')+'</td><td>'+r.ageMin+' / '+r.idleMin+' דק׳</td><td><button class="b r" onclick="closeRoom(\\''+A(r.code)+'\\')">סגירה</button></td></tr>').join('')||'<tr><td colspan="6" class="sm">אין חדרים פעילים כרגע</td></tr>'}
 async function run(u,b,box){const d=await api(u,b);$(box||'te').textContent=d.ok?'':(d.error||'שגיאה');loadAll();return d}
@@ -430,6 +468,7 @@ function perm(u,k,v){api('/api/admin/perms',{user:u,[k]:v}).then(d=>{if(!d.ok)$(
 function del(u){if(confirm('למחוק את '+u+' לצמיתות?'))run('/api/admin/delete',{user:u})}
 const ptog=u=>run('/api/admin/player/toggle',{user:u},'pe');
 function ppw(u){const p=prompt('סיסמה חדשה ל-'+u+' (לפחות 6 תווים)');if(p)run('/api/admin/player/password',{user:u,password:p},'pe')}
+function ptier(u,t){const v=prompt('מנוי ל-'+u+': 1 בסיס, 2 מתקדמים, 3 טופ',t||1);if(v)run('/api/admin/player/tier',{user:u,tier:+v},'pe')}
 function prn(u,n){const p=prompt('שם להצגה',n);if(p)run('/api/admin/player/rename',{user:u,name:p},'pe')}
 function ppromo(u){if(confirm('להפוך את '+u+' למאמן (ללא הגבלת חדרים)?'))run('/api/admin/player/promote',{user:u,days:0},'pe')}
 function pdel(u){if(confirm('למחוק את התלמיד '+u+' ואת הנתונים שלו?'))run('/api/admin/player/delete',{user:u},'pe')}
@@ -568,8 +607,8 @@ async function sendSummaryMails(toks, base, force) {
     if (!d) { out.push({ tok, ok: false, error: "הסיכום לא נמצא" }); continue; }
     if (d.mailed && !force) { out.push({ tok, ok: true, skipped: true }); continue; }
     const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, base + "/s/" + tok) });
-    if (r.ok) { d.mailed = Date.now(); await rSet("outplay_sum:" + tok, JSON.stringify(d)); }
-    else console.error("summary mail failed", pl.user, r.error);
+    if (r.ok) { d.mailed = Date.now(); delete d.mailErr; await rSet("outplay_sum:" + tok, JSON.stringify(d)); }
+    else { console.error("summary mail failed", pl.user, r.error); d.mailErr = { ts: Date.now(), error: String(r.error || "שגיאה").slice(0, 200) }; try { await rSet("outplay_sum:" + tok, JSON.stringify(d)); } catch {} }
     out.push({ tok, user: pl.user, name: pl.name, ok: r.ok, error: r.error || null });
   }
   return out;
@@ -579,6 +618,13 @@ function scheduleMail(key, toks, base, ms) {
   if (mailTimers[key]) clearTimeout(mailTimers[key]);
   mailTimers[key] = setTimeout(() => { delete mailTimers[key]; sendSummaryMails(toks, base).then((r) => console.log("auto summary mail", key, r.filter((x) => x.ok && !x.skipped).length + "/" + r.length)).catch((e) => console.error("auto mail", e.message)); }, ms);
 }
+// subscriptions: tier 1 basic, 2 advanced, 3 top (players carry rec.tier, set by the admin)
+const SUBS_ON = String(process.env.SUBS_ON || "0") === "1";
+const tierOf = (id) => { if (!SUBS_ON) return 3; if (!id) return 1; if (id.kind === "coach") return 3; return Math.max(1, Math.min(3, +id.rec.tier || 1)); };
+let PRO_HANDS = [];
+try { PRO_HANDS = JSON.parse(fs.readFileSync(path.join(__dirname, "content", "pro-hands.json"), "utf8")).filter((h) => h && h.lv >= 1 && h.lv <= 3); } catch (e) { console.error("content/pro-hands.json not loaded:", e.message); }
+// display names: no markup characters, no control characters
+const cleanName = (x) => String(x == null ? "" : x).replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
 const safeName = (x) => String(x || "").replace(/[^\w.\-\u0590-\u05FF ]+/g, "_").slice(0, 120) || "file";
 const MAIL_ON = !!(MAIL_FROM && (process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)));
 const LESSONS = [null,
@@ -932,7 +978,7 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { ok: true, list, persistent: !!UP_URL, players: Object.keys(PLAYERS).length, google: !!GOOGLE_CLIENT_ID });
       }
       if (p === "/api/admin/players") {
-        const list = Object.values(PLAYERS).map((a) => ({ user: a.user, name: a.name, google: a.google || "", disabled: !!a.disabled, created: a.created || 0, last: a.last || 0, hasAv: !!a.avV, hands: (statsPersonal(a).h || statsPersonal(a).hands || 0) }));
+        const list = Object.values(PLAYERS).map((a) => ({ user: a.user, name: a.name, google: a.google || "", disabled: !!a.disabled, created: a.created || 0, last: a.last || 0, hasAv: !!a.avV, tier: a.tier || 1, hands: (statsPersonal(a).h || statsPersonal(a).hands || 0) }));
         list.sort((x, y) => (y.last || 0) - (x.last || 0));
         return sendJSON(res, 200, { ok: true, list });
       }
@@ -948,13 +994,14 @@ const server = http.createServer(async (req, res) => {
       if (p === "/api/admin/closeroom") {
         const code = String(b.code || "").toUpperCase(), r = rooms.get(code); if (!r) return sendJSON(res, 404, { ok: false, error: "החדר לא נמצא" });
         const key = `room_${code}_meta`; try { const m = JSON.parse(store.get(key)); m.ended = true; store.set(key, JSON.stringify(m)); kvBump(key); } catch {}
-        rooms.delete(code); return sendJSON(res, 200, { ok: true });
+        rooms.delete(code); snapDirty.add(code); return sendJSON(res, 200, { ok: true });
       }
       if (p.startsWith("/api/admin/player/")) {
         const u = normUser(b.user), a = PLAYERS[u]; if (!a) return sendJSON(res, 404, { ok: false, error: "תלמיד לא נמצא" });
         if (p === "/api/admin/player/toggle") a.disabled = !a.disabled;
         else if (p === "/api/admin/player/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt); }
-        else if (p === "/api/admin/player/rename") a.name = String(b.name || a.name).trim().slice(0, 30) || a.name;
+        else if (p === "/api/admin/player/tier") { const t = Math.round(+b.tier); if (!(t >= 1 && t <= 3)) return sendJSON(res, 400, { ok: false, error: "מנוי: 1, 2 או 3" }); a.tier = t; }
+        else if (p === "/api/admin/player/rename") a.name = cleanName(b.name || a.name).slice(0, 30) || a.name;
         else if (p === "/api/admin/player/delete") { delete PLAYERS[u]; await rDel("outplay_avatar:p:" + u); }
         else if (p === "/api/admin/player/promote") {
           if (ACCTS[u]) return sendJSON(res, 409, { ok: false, error: "קיים מאמן בשם הזה" });
@@ -975,7 +1022,7 @@ const server = http.createServer(async (req, res) => {
         if (ACCTS[user] || PLAYERS[user]) return sendJSON(res, 409, { ok: false, error: "שם המשתמש תפוס" });
         const days = Math.max(0, Math.round(+b.days || 0)), salt = crypto.randomBytes(12).toString("base64url");
         const mr = b.maxRooms === "" || b.maxRooms === undefined || +b.maxRooms <= 0 ? 0 : Math.min(5000, Math.round(+b.maxRooms));
-        ACCTS[user] = { user, name: String(b.name || user).slice(0, 60), salt, hash: hashPw(pw, salt), expires: days ? Date.now() + days * 86400000 : 0, maxRooms: mr, disabled: false, created: Date.now(), perms: {} };
+        ACCTS[user] = { user, name: cleanName(b.name || user).slice(0, 60) || user, salt, hash: hashPw(pw, salt), expires: days ? Date.now() + days * 86400000 : 0, maxRooms: mr, disabled: false, created: Date.now(), perms: {} };
         ensureRoomCode(ACCTS[user]);
       } else {
         const a = ACCTS[user]; if (!a) return sendJSON(res, 404, { ok: false, error: "משתמש לא נמצא" });
@@ -984,7 +1031,7 @@ const server = http.createServer(async (req, res) => {
         else if (p === "/api/admin/toggle") a.disabled = !a.disabled;
         else if (p === "/api/admin/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt); }
         else if (p === "/api/admin/rooms-limit") a.maxRooms = (+b.maxRooms > 0) ? Math.min(5000, Math.round(+b.maxRooms)) : 0;
-        else if (p === "/api/admin/rename") a.name = String(b.name || a.name).slice(0, 60);
+        else if (p === "/api/admin/rename") a.name = cleanName(b.name || a.name).slice(0, 60) || a.name;
         else if (p === "/api/admin/roomcode") {
           const c = normCode(b.code) || ""; if (c.length < 4) return sendJSON(res, 400, { ok: false, error: "קוד: 4 עד 8 אותיות/ספרות" });
           if (Object.values(ACCTS).some((x) => x.roomCode === c && x.user !== a.user) || (rooms.has(c) && rooms.get(c).coach !== "u:" + a.user)) return sendJSON(res, 409, { ok: false, error: "הקוד תפוס" });
@@ -1048,7 +1095,7 @@ const server = http.createServer(async (req, res) => {
       if (limited(req, "register", 6, 600000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב מאוחר יותר" });
       const b = await jsonBody(req, res, 4000); if (!b) return;
       if (!joinCodeValid(b.code)) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה רק דרך הקישור שקיבלת מהמאמן" });
-      const user = normUser(b.user), pw = String(b.password || ""), name = String(b.name || "").trim().slice(0, 30);
+      const user = normUser(b.user), pw = String(b.password || ""), name = cleanName(b.name).slice(0, 30);
       if (user.length < 3) return sendJSON(res, 400, { ok: false, error: "שם משתמש: לפחות 3 תווים באנגלית/ספרות" });
       if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" });
       if (name.length < 2) return sendJSON(res, 400, { ok: false, error: "נא להזין שם להצגה (לפחות 2 תווים)" });
@@ -1078,7 +1125,7 @@ const server = http.createServer(async (req, res) => {
       const user = "g" + String(info.sub).replace(/[^0-9a-z]/gi, "").slice(0, 28).toLowerCase();
       let a = PLAYERS[user], isNew = false;
       if (!a && !joinCodeValid(b.code)) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה רק דרך הקישור שקיבלת מהמאמן" });
-      if (!a) { isNew = true; a = PLAYERS[user] = { user, name: String(info.given_name || info.name || "Player").slice(0, 30), google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; }
+      if (!a) { isNew = true; a = PLAYERS[user] = { user, name: cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; }
       a.last = Date.now(); if (a.disabled) return sendJSON(res, 403, { ok: false, error: "החשבון הושהה" });
       if (isNew && info.picture) { try { const pr = await fetch(String(info.picture).replace(/=s\d+(-c)?$/, "") + "=s160-c"); const buf = Buffer.from(await pr.arrayBuffer()); if (buf.length > 800 && buf.length < 90000) { await rSet("outplay_avatar:p:" + user, "image/jpeg|" + buf.toString("base64")); a.avV = 1; } } catch {} }
       try { await playersSaveNow(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
@@ -1090,6 +1137,13 @@ const server = http.createServer(async (req, res) => {
       const v = await rGet("outplay_avatar:" + idq); if (!v) { res.writeHead(404); res.end(); return; }
       const i = v.indexOf("|"), mime = v.slice(0, i), buf = Buffer.from(v.slice(i + 1), "base64");
       res.writeHead(200, { "Content-Type": mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" }); res.end(buf); return;
+    }
+    /* ---- paid content by tier: level 2-3 pro hands leave the server only for accounts with that tier.
+       SUBS_ON=1 turns the check on; until then everyone gets tier 3 (as today). Coaches always get 3. ---- */
+    if (p === "/api/content/pro" && req.method === "GET") {
+      const id = identOf(req), tier = tierOf(id);
+      res.setHeader("Cache-Control", "private, no-store");
+      return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, hands: PRO_HANDS.filter((h) => h.lv <= tier) });
     }
     if (p.startsWith("/api/me")) {
       const id = identOf(req); if (!id) return sendJSON(res, 401, { ok: false, error: "לא מחובר" });
@@ -1110,11 +1164,11 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === "/api/me" && req.method === "GET") {
         const st = id.kind === "player" ? statsPersonal(rec) : null;
-        return sendJSON(res, 200, { ok: true, uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), stats: st, google: !!rec.google, roomCode: rec.roomCode || null, since: rec.created || 0 });
+        return sendJSON(res, 200, { ok: true, uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), stats: st, google: !!rec.google, roomCode: rec.roomCode || null, since: rec.created || 0, tier: tierOf(id) });
       }
       const b = await jsonBody(req, res, 200000); if (!b) return;
       if (p === "/api/me/profile") {
-        if (b.name !== undefined) { const nm = String(b.name).trim().slice(0, 30); if (nm.length < 2) return sendJSON(res, 400, { ok: false, error: "שם קצר מדי" }); rec.name = nm; }
+        if (b.name !== undefined) { const nm = cleanName(b.name).slice(0, 30); if (nm.length < 2) return sendJSON(res, 400, { ok: false, error: "שם קצר מדי" }); rec.name = nm; }
         if (b.avatar === null) { rec.avV = 0; await rDel("outplay_avatar:" + id.uid); }
         else if (typeof b.avatar === "string") {
           const mm = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/=]+)$/.exec(b.avatar);
@@ -1198,10 +1252,10 @@ const server = http.createServer(async (req, res) => {
       const b = await jsonBody(req, res, 700000); if (!b) return;
       const code = normCode(b.room), room = rooms.get(code);
       if (!room || !tokEq(String(req.headers["x-host-token"] || ""), room.hostToken)) return sendJSON(res, 403, { ok: false, error: "no host" });
-      if (!b.partial && room.summarized && room.summarized === String(b.sid)) return sendJSON(res, 200, { ok: true, dup: true });
+      if (!b.partial && room.summarized && room.summarized === String(b.sid) && room.sumRes) return sendJSON(res, 200, Object.assign({}, room.sumRes, { dup: true }));
       if (!b.partial) { room.summarized = String(b.sid || ""); room.pending = null; if (room.pendT) { clearTimeout(room.pendT); room.pendT = null; } }
       let meta = {}; try { meta = JSON.parse(store.get(`room_${code}_meta`) || "{}"); } catch {}
-      const ts = Date.now(), players = [], hands = Math.max(0, Math.min(100000, +b.hands || 0));
+      const ts = Date.now(), players = [], failed = [], hands = Math.max(0, Math.min(100000, +b.hands || 0));
       for (const [nm, uid] of Object.entries(b.uids && typeof b.uids === "object" ? b.uids : {})) {
         const m2 = /^p:(.+)$/.exec(String(uid)), pl = m2 && PLAYERS[m2[1]], st = b.stats && b.stats[nm];
         if (!pl || !st) continue;
@@ -1217,7 +1271,7 @@ const server = http.createServer(async (req, res) => {
         const lesson = Math.max(0, Math.min(6, +b.lesson || 0));
         let prevD = null; try { const pr = await rGet("outplay_sum:" + tok); prevD = pr ? JSON.parse(pr) : null; } catch {}
         const pageData = { v: 1, ck: room.coach || "", vid: (prevD && prevD.vid) || undefined, name: pl.name, coach: rec.coach, ts, room: code, hands, net, st: clean, style: styleOf(Object.assign({ hands }, clean)), key: kh, x: xx || (prevD && prevD.x) || null, prev: prevInfo, lesson, level: pl.level || null, quiz: pl.quiz == null ? null : pl.quiz, sessions: (pl.summaries || []).length };
-        try { await rSet("outplay_sum:" + tok, JSON.stringify(pageData)); } catch (e) { console.error("summary page save failed", e.message); }
+        try { await rSet("outplay_sum:" + tok, JSON.stringify(pageData)); } catch (e) { console.error("summary page save failed", e.message); failed.push(pl.name); continue; }
         players.push({ user: pl.user, name: pl.name, google: pl.google || "", email: !!pl.google, netBB: net, hands, stats: clean, url: baseUrl(req) + "/s/" + tok });
       }
       if (players.length) playersSaveSoon();
@@ -1236,7 +1290,20 @@ const server = http.createServer(async (req, res) => {
       }
       if (players.length) postWebhook(payload).then((ok) => { if (!ok) console.log("webhook failed for", code); });
       if (players.length && OUTPLAY_INBOX && MAIL_ON) { const rows = players.map((x) => `<li><b>${escH(x.name)}</b> - ${x.hands} ידיים, ${x.netBB == null ? "-" : (x.netBB > 0 ? "+" : "") + x.netBB + " BB"} - <a href="${escH(x.url)}">${escH(x.url)}</a></li>`).join(""); sendMail({ to: OUTPLAY_INBOX, subject: `סשן חדש - ${payload.coach || code} - ${new Date(ts).toLocaleDateString("he-IL")}`, html: `<div dir="rtl" style="font-family:Arial,sans-serif"><h2>סשן הסתיים</h2><p>מאמן: ${escH(payload.coach || "-")} · חדר ${escH(code)} · ${hands} ידיים · ${payload.durationMin} דקות</p><ul>${rows}</ul><p style="color:#666">סרטוני הידיים מתווספים לעמודי הסיכום אחרי שהמאמן מפיק אותם.</p></div>` }).catch(() => {}); }
-      return sendJSON(res, 200, { ok: true, players: players.length, list: players.map((x) => ({ user: x.user, name: x.name, email: x.email, url: x.url })), webhook: !!SUMMARY_WEBHOOK_URL, mail: MAIL_ON });
+      room.sumRes = { ok: true, players: players.length, failed, list: players.map((x) => ({ user: x.user, name: x.name, email: x.email, url: x.url })), webhook: !!SUMMARY_WEBHOOK_URL, mail: MAIL_ON };
+      return sendJSON(res, 200, room.sumRes);
+    }
+    /* ---- summary mail status: the coach sees per student whether the mail left, is waiting, or failed (auth: the summary tokens the coach got) ---- */
+    if (p === "/api/session/mailstatus" && req.method === "POST") {
+      const b = await jsonBody(req, res, 20000); if (!b) return;
+      const out = [];
+      for (const t of (Array.isArray(b.toks) ? b.toks : []).slice(0, 40)) {
+        const tok = String(t || ""); if (!/^[a-f0-9]{24}$/.test(tok)) continue;
+        let d = null; try { const x = await rGet("outplay_sum:" + tok); d = x ? JSON.parse(x) : null; } catch {}
+        if (!d) { out.push({ tok, state: "missing" }); continue; }
+        out.push({ tok, state: d.mailed ? "sent" : d.mailErr ? "failed" : mailTimers["sum:" + tok] ? "waiting" : "none", at: d.mailed || (d.mailErr && d.mailErr.ts) || null, error: d.mailErr ? d.mailErr.error : null });
+      }
+      return sendJSON(res, 200, { ok: true, mail: MAIL_ON, auto: !!AUTO_MAIL, list: out });
     }
 
     /* ---- mail check (admin): which address the mails leave from, and a test mail ---- */
@@ -1484,7 +1551,8 @@ const server = http.createServer(async (req, res) => {
       if (!m) return sendJSON(res, 400, { ok: false, error: "bad key" });
       const id = identOf(req);
       if ((typeof name !== "string" || !name.trim()) && id) name = id.name;
-      if (typeof name !== "string" || !name.trim() || name.length > 40) return sendJSON(res, 400, { ok: false, error: "bad name" });
+      if (typeof name === "string") name = cleanName(name);
+      if (typeof name !== "string" || !name || name.length > 40) return sendJSON(res, 400, { ok: false, error: "bad name" });
       const room = rooms.get(m[1]), raw = store.get(key);
       if (!room || !raw) return sendJSON(res, 404, { ok: false, error: "room not found" });
       let meta; try { meta = JSON.parse(raw); } catch { return sendJSON(res, 500, { ok: false, error: "corrupt room state" }); }
@@ -1615,4 +1683,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)")));
+snapRestore().finally(() => server.listen(PORT, () => console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)"))));

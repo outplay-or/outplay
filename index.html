@@ -728,7 +728,7 @@ h2{font-weight:800;letter-spacing:-.01em}
           <div class="sect-h"><h3>השולחן</h3></div>
           <div class="form">
             <div class="field"><label>שחקנים</label><select id="num" onchange="renderPlayers()"><option>9</option><option>8</option><option selected>6</option><option>4</option><option>2</option></select></div>
-            <div class="field"><label>עליית בליינדים</label><select id="levelMin"><option value="0">כבוי — בליינד קבוע</option><option value="5">כל 5 דקות (טורבו)</option><option value="8">כל 8 דקות (מהיר)</option><option value="10" selected>כל 10 דקות (רגיל)</option><option value="15">כל 15 דקות (עמוק)</option></select></div>
+            <div class="field"><label>עליית בליינדים</label><select id="levelMin"><option value="0">כבוי - בליינד קבוע</option><option value="5">כל 5 דקות (טורבו)</option><option value="8">כל 8 דקות (מהיר)</option><option value="10" selected>כל 10 דקות (רגיל)</option><option value="15">כל 15 דקות (עמוק)</option></select></div>
             <div class="field"><label>אנטה על ה-BB</label><select id="ante"><option value="1" selected>פועל</option><option value="0">כבוי</option></select></div>
             <div class="field"><label>שעון החלטה</label><select id="clock"><option value="0">כבוי</option><option value="20">20 שניות</option><option value="30" selected>30 שניות</option><option value="p15">15 שנ׳ פרפלופ · 30 שנ׳ אחרי הפלופ</option></select></div>
             <div class="field"><label>בנק זמן</label><select id="timeBankChips"><option value="0">כבוי</option><option value="2">2 × 30 שניות</option><option value="3" selected>3 × 30 שניות</option><option value="5">5 × 30 שניות</option></select></div>
@@ -746,7 +746,7 @@ h2{font-weight:800;letter-spacing:-.01em}
             <div class="field"><label>מצב תרגול</label><select id="soloBots" onchange="renderPlayers()"><option value="1" selected>מול בוטים</option><option value="0">ידני (כל המושבים בשליטתכם)</option></select></div>
             <div class="field" id="soloSeatField" style="display:none"><label>איזה מושב אתם</label><select id="soloSeat"></select></div>
           </div>
-          <div class="notice" id="botNote" style="display:none">הבוטים משחקים לפי היגיון בסיסי — לא פתרון GTO. טובים לחימום ותרגול קצב.</div>
+          <div class="notice" id="botNote" style="display:none">הבוטים משחקים לפי היגיון בסיסי - לא פתרון GTO. טובים לחימום ותרגול קצב.</div>
         </div>
         <div class="startbar"><button type="button" class="btn gold" onclick="startSession()">התחלת סשן אימון</button></div>
       </div>
@@ -1408,7 +1408,7 @@ function renderModes(){$('modes').innerHTML=Object.entries(MODES).map(([k,v])=>`
   bf.value=suggested;
  }
 }
-function renderPlayers(){let n=+$('num').value,names=['COACH','Daniel','Noam','Amit','Yoni','Tal','Roi','Maya'];$('players').innerHTML=Array.from({length:n},(_,i)=>`<div class="pedit"><span class="seatno">${i+1}</span><input id="nm${i}" value="${names[i]||'Player '+(i+1)}"></div>`).join('');
+function renderPlayers(){let n=+$('num').value,names=['COACH','Daniel','Noam','Amit','Yoni','Tal','Roi','Maya'];$('players').innerHTML=Array.from({length:n},(_,i)=>`<div class="pedit"><span class="seatno">${i+1}</span><input id="nm${i}" value="${esc(names[i]||'Player '+(i+1))}"></div>`).join('');
  let botsOn=$('soloBots')&&$('soloBots').value==='1';
  if($('soloSeatField'))$('soloSeatField').style.display=botsOn?'':'none';
  if($('botNote'))$('botNote').style.display=botsOn?'':'none';
@@ -1456,48 +1456,48 @@ let libCatFilter='all', libDiffFilter='all', customSpots=[], editingSpotId=null;
 const SPOT_LIBRARY=[
 {id:'pf-co-10bb',title:'פתיחת שאב מ-CO ב-10BB',category:'pushfold',difficulty:'beginner',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[25000,30000,22000,18000,20000,10000],street:'PREFLOP',preFolded:[3,4],heroSeat:5,
- setupText:'אתם ב-CO עם 10BB אפקטיביים. UTG ו-HJ עשו פולד. אין עדיין רייז — התור עליכם.',
- note:'ב-10BB אפקטיביים מ-CO טווח שאב סטנדרטי הוא רחב מאוד — רוב הידיים החזקות-בינוניות שאבות ישירות, בלי לפתוח בקטן. ההיגיון: ב-10BB אין מספיק עומק כדי לשחק פוסט-פלופ בצורה שמנצלת יתרון, וקול-דאון בפתיחה קטנה חושף אתכם ל-3-בט שאב מאחור. זו נקודת התחלה — התאימו לפי טווח השאב שאתם מלמדים בפועל.'},
+ setupText:'אתם ב-CO עם 10BB אפקטיביים. UTG ו-HJ עשו פולד. אין עדיין רייז - התור עליכם.',
+ note:'ב-10BB אפקטיביים מ-CO טווח שאב סטנדרטי הוא רחב מאוד - רוב הידיים החזקות-בינוניות שאבות ישירות, בלי לפתוח בקטן. ההיגיון: ב-10BB אין מספיק עומק כדי לשחק פוסט-פלופ בצורה שמנצלת יתרון, וקול-דאון בפתיחה קטנה חושף אתכם ל-3-בט שאב מאחור. זו נקודת התחלה - התאימו לפי טווח השאב שאתם מלמדים בפועל.'},
 {id:'pf-sb-8bb-vs-open',title:'שאב-מעל מ-SB ב-8BB מול פתיחה',category:'pushfold',difficulty:'intermediate',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[25000,8000,22000,18000,10000,20000],street:'PREFLOP',preFolded:[3,5],facingRaise:{seat:4,to:2200},heroSeat:1,
- setupText:'אתם ב-SB עם 8BB. HJ פתח ל-2,200 (2.2BB). CO ו-BTN עשו פולד. התור עליכם — BB עדיין מאחור.',
- note:'ב-8BB אפקטיביים אין באמת "קול" — זו החלטה בין שאב-מעל (3-בט שאב) לפולד. פלטים שטוחים ב-8BB משאירים SPR נמוך מדי לשחק היטב פוסט-פלופ, ובנוסף BB עדיין מאחוריכם עלול להשלים את הסטאק. שווה להראות לתלמידים את ההבדל בין "יד שקוראים ב-20BB" ל"יד ששוקלים שאב איתה ב-8BB".'},
+ setupText:'אתם ב-SB עם 8BB. HJ פתח ל-2,200 (2.2BB). CO ו-BTN עשו פולד. התור עליכם - BB עדיין מאחור.',
+ note:'ב-8BB אפקטיביים אין באמת "קול" - זו החלטה בין שאב-מעל (3-בט שאב) לפולד. פלטים שטוחים ב-8BB משאירים SPR נמוך מדי לשחק היטב פוסט-פלופ, ובנוסף BB עדיין מאחוריכם עלול להשלים את הסטאק. שווה להראות לתלמידים את ההבדל בין "יד שקוראים ב-20BB" ל"יד ששוקלים שאב איתה ב-8BB".'},
 {id:'pf-hu-12bb',title:'פתיחה בהד-אפ ב-12BB',category:'pushfold',difficulty:'beginner',n:2,sb:500,bb:1000,bba:0,button:0,
  stacks:[12000,25000],street:'PREFLOP',preFolded:[],heroSeat:0,
  setupText:'הד-אפ, אתם על הבאטן/SB עם 12BB. התור הראשון של היד עליכם.',
- note:'הד-אפ ב-12BB אפקטיביים הוא כמעט תמיד שולחן push/fold — טווח הפתיחה מהבאטן רחב מאוד, לרוב יותר מ-70% מהידיים. זה מקום טוב להראות לתלמידים כמה שונה הד-אפ מ-6-מקס באותו עומק סטאק.'},
+ note:'הד-אפ ב-12BB אפקטיביים הוא כמעט תמיד שולחן push/fold - טווח הפתיחה מהבאטן רחב מאוד, לרוב יותר מ-70% מהידיים. זה מקום טוב להראות לתלמידים כמה שונה הד-אפ מ-6-מקס באותו עומק סטאק.'},
 
 {id:'tb-aq-vs-3bet',title:'AQ מול 3-בט',category:'threebet',difficulty:'intermediate',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[45000,40000,38000,50000,42000,38000],street:'PREFLOP',preFolded:[1,2],
  facingRaise:{seat:0,to:6600},heroSeat:3,heroHole:['Ad','Qs'],
  setupText:'פתחתם UTG ל-2,200. הבאטן עשה 3-בט ל-6,600. SB ו-BB עשו פולד. יש לכם AQ offsuit, כ-42BB אפקטיביים.',
- note:'AQ מול 3-בט מכיסא מאוחר היא קלאסיקת "call vs 4-bet vs fold" — תלוי בטווח ה-3-בט של הווילן ובעומק. ברוב טבלאות ה-cash/MTT הסטנדרטיות זו קול קרוב, לפעמים 4-בט כבלוף/value מעורב. זו הזדמנות טובה להראות שהתשובה משתנה לפי טווח, לא רק לפי היד עצמה.'},
+ note:'AQ מול 3-בט מכיסא מאוחר היא קלאסיקת "call vs 4-bet vs fold" - תלוי בטווח ה-3-בט של הווילן ובעומק. ברוב טבלאות ה-cash/MTT הסטנדרטיות זו קול קרוב, לפעמים 4-בט כבלוף/value מעורב. זו הזדמנות טובה להראות שהתשובה משתנה לפי טווח, לא רק לפי היד עצמה.'},
 {id:'tb-postflop-k72',title:'פוסט-פלופ אחרי 3-בט על K72',category:'threebet',difficulty:'advanced',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[44000,20200,38000,50000,42000,38000],street:'FLOP',board:['Kc','7d','2h'],
  preFolded:[1,2,4,5],preBets:[6600,0,0,2200,0,0],heroSeat:0,actorSeat:3,
  setupText:'עשיתם 3-בט מהבאטן ל-6,600, UTG (הפותח) שילם. הפלופ: K-7-2 קשת. UTG בתור לפעול ראשון (Out of Position).',
- note:'K72 הוא בורד יבש שמעדיף מאוד את הטווח של ה-3-בטור (הרבה שילובים של קינגים ומצמדים גבוהים). כשאתם מלמדים את הצד של ה-OOP caller — שימו לב שהם צריכים check הרבה, וכשה-3-בטור מבצע c-bet קטן, הפעולה הסטנדרטית היא לרוב קול רחב עם פולד/רייז בקצוות.'},
-{id:'tb-4bet-aa',title:'AA מול 3-בט — 4-בט או שאב',category:'threebet',difficulty:'advanced',n:6,sb:500,bb:1000,bba:0,button:0,
+ note:'K72 הוא בורד יבש שמעדיף מאוד את הטווח של ה-3-בטור (הרבה שילובים של קינגים ומצמדים גבוהים). כשאתם מלמדים את הצד של ה-OOP caller - שימו לב שהם צריכים check הרבה, וכשה-3-בטור מבצע c-bet קטן, הפעולה הסטנדרטית היא לרוב קול רחב עם פולד/רייז בקצוות.'},
+{id:'tb-4bet-aa',title:'AA מול 3-בט - 4-בט או שאב',category:'threebet',difficulty:'advanced',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[38000,42000,48000,42000,44000,20200],street:'PREFLOP',preFolded:[5,1,2],
  heroSeat:3,heroHole:['As','Ac'],heroPriorBet:2200,facingRaise:{seat:4,to:6600},actorSeat:3,
  setupText:'פתחתם UTG ל-2,200. HJ עשה 3-בט ל-6,600. CO, הבאטן, SB ו-BB עשו פולד. יש לכם AA, כ-42BB אפקטיביים.',
- note:'AA מול 3-בט הוא כמעט תמיד 4-בט (או קול מתוכנן עם כוונת שאב פוסט-פלופ בעומק נמוך יותר) — אבל הערך הפדגוגי האמיתי כאן הוא בגודל ה-4-בט וביחס בינו לבין שאב מלא. עם 42BB, שאב מלא הוא לרוב עדיף על 4-בט קטן שמשאיר SPR מביך פוסט-פלופ. שווה להראות לתלמידים את חשבון ה-SPR, לא רק את זהות היד.'},
+ note:'AA מול 3-בט הוא כמעט תמיד 4-בט (או קול מתוכנן עם כוונת שאב פוסט-פלופ בעומק נמוך יותר) - אבל הערך הפדגוגי האמיתי כאן הוא בגודל ה-4-בט וביחס בינו לבין שאב מלא. עם 42BB, שאב מלא הוא לרוב עדיף על 4-בט קטן שמשאיר SPR מביך פוסט-פלופ. שווה להראות לתלמידים את חשבון ה-SPR, לא רק את זהות היד.'},
 
 {id:'icm-bubble-fold',title:'החלטת פתיחה על הבועה',category:'icm',difficulty:'intermediate',n:6,sb:1000,bb:2000,bba:2000,button:0,
  stacks:[62000,18000,44000,26000,30000,20000],street:'PREFLOP',preFolded:[3,4],heroSeat:5,
  setupText:'שלב בועה, 6 שחקנים בשולחן. אתם ב-CO עם 15BB, סטאק ממוצע. UTG ו-HJ עשו פולד. אין עדיין רייז.',
- note:'על הבועה, שווי הצ׳יפים לא לינארי — הישרדות שווה יותר מכפי שהערך הכספי הנקוב מרמז, בעיקר לסטאקים הקצרים בשולחן (BTN עם 9BB כאן). כשאתם מלמדים ICM, שימו דגש: מול שחקן שעלול להתחסל, אפשר "לסחוט" אותו עם טווח שאב צר יותר משגרתי, כי הסיכון שלו לצאת מהטורניר גדול מהערך המיידי של הצ׳יפים.'},
+ note:'על הבועה, שווי הצ׳יפים לא לינארי - הישרדות שווה יותר מכפי שהערך הכספי הנקוב מרמז, בעיקר לסטאקים הקצרים בשולחן (BTN עם 9BB כאן). כשאתם מלמדים ICM, שימו דגש: מול שחקן שעלול להתחסל, אפשר "לסחוט" אותו עם טווח שאב צר יותר משגרתי, כי הסיכון שלו לצאת מהטורניר גדול מהערך המיידי של הצ׳יפים.'},
 {id:'icm-shove-over-shortstack',title:'קול מול שאב של הסטאק הקצר',category:'icm',difficulty:'advanced',n:6,sb:1000,bb:2000,bba:2000,button:0,
  stacks:[62000,44000,26000,30000,9000,20000],street:'PREFLOP',preFolded:[1,2,3],
  facingRaise:{seat:4,to:9000},heroSeat:5,
- setupText:'שלב בועה. HJ (9BB, הסטאק הכי קצר בשולחן) שאב את כל הצ׳יפים. אתם ב-CO עם 10BB. UTG/HJ עמדה קודמת ו-BTN עשו פולד לפניכם — רק אתם ו-BB עדיין מאחור.',
+ setupText:'שלב בועה. HJ (9BB, הסטאק הכי קצר בשולחן) שאב את כל הצ׳יפים. אתם ב-CO עם 10BB. UTG/HJ עמדה קודמת ו-BTN עשו פולד לפניכם - רק אתם ו-BB עדיין מאחור.',
  note:'זו בדיוק הנקודה ללמד ICM בפועל: קול נגד שאב של הסטאק הכי קצר בשולחן, על הבועה, דורש יד חזקה משמעותית יותר מקול "רגיל" ב-cEV, כי אם אתם מפסידים אתם עלולים להיות הבאים שמתחסלים. הראו לתלמידים את הפער בין "מה שהיד הזו שווה ב-cEV" ל"מה שהיא שווה ב-ICM".'},
 
 {id:'bb-defend-vs-minraise',title:'הגנת BB מול מין-רייז',category:'bbdefense',difficulty:'beginner',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[40000,38000,42000,44000,40000,38000],street:'PREFLOP',preFolded:[3,4,5],
  facingRaise:{seat:0,to:2000},heroSeat:2,
  setupText:'הכל עשו פולד עד הבאטן, שפתח מין-רייז ל-2BB. אתם ב-BB עם ~40BB. SB עשה פולד.',
- note:'מול מין-רייז מהבאטן, ה-BB מקבל פוט-אודס מצוינים ותאורטית צריך להגן על טווח רחב מאוד — הרבה יותר רחב ממה שאינטואיטיבית מרגיש נכון לתלמידים מתחילים. זה מקום טוב להראות בפועל כמה ידיים "שוליות" הופכות לקול נכון כשהמחיר כל כך זול.'},
+ note:'מול מין-רייז מהבאטן, ה-BB מקבל פוט-אודס מצוינים ותאורטית צריך להגן על טווח רחב מאוד - הרבה יותר רחב ממה שאינטואיטיבית מרגיש נכון לתלמידים מתחילים. זה מקום טוב להראות בפועל כמה ידיים "שוליות" הופכות לקול נכון כשהמחיר כל כך זול.'},
 {id:'bb-defend-vs-3x-btn',title:'הגנת BB מול פתיחת 3BB',category:'bbdefense',difficulty:'intermediate',n:6,sb:500,bb:1000,bba:0,button:0,
  stacks:[40000,38000,42000,44000,40000,38000],street:'PREFLOP',preFolded:[3,4,5],
  facingRaise:{seat:0,to:3000},heroSeat:2,
@@ -1507,9 +1507,9 @@ const SPOT_LIBRARY=[
  stacks:[40000,38000,42000,44000,40000,38000],street:'FLOP',board:['9h','5c','2d'],
  preFolded:[3,4,5],preBets:[0,0,0,0,0,0],heroSeat:2,actorSeat:2,
  setupText:'SB עשה פולד פרה-פלופ, אתם ב-BB לימפ-צ׳ק. הפלופ: 9-5-2 קשת. אתם ראשונים לפעול.',
- note:'בורד יבש כמו 9-5-2 מעדיף באופן קל את ה-BB (הטווח שלו רחב יותר מהאטאקר במצב לימפ-צ׳ק). זה מקום טוב ללמד lead-betting מבחירה כשהבורד לא מעדיף את היריב — אין כאן תשובה "נכונה" יחידה, אבל שווה לדון בתדירות ה-check מול lead.'}
+ note:'בורד יבש כמו 9-5-2 מעדיף באופן קל את ה-BB (הטווח שלו רחב יותר מהאטאקר במצב לימפ-צ׳ק). זה מקום טוב ללמד lead-betting מבחירה כשהבורד לא מעדיף את היריב - אין כאן תשובה "נכונה" יחידה, אבל שווה לדון בתדירות ה-check מול lead.'}
 ];
-// remove the placeholder tb-4bet-aa spot above (kept minimal deliberately — see note)
+// remove the placeholder tb-4bet-aa spot above (kept minimal deliberately - see note)
 SPOT_LIBRARY.splice(SPOT_LIBRARY.findIndex(s=>s.id==='tb-4bet-aa'),1);
 
 function switchTab(name){
@@ -1642,18 +1642,18 @@ function openSpotBuilder(editId){
    <div class="full builder-section">מצב היד</div>
    <div><label>רחוב פתיחה</label><select id="bStreet" onchange="renderBuilderStacks()"><option value="PREFLOP" ${!s||s.street==='PREFLOP'?'selected':''}>Preflop</option><option value="FLOP" ${s&&s.street==='FLOP'?'selected':''}>Flop</option><option value="TURN" ${s&&s.street==='TURN'?'selected':''}>Turn</option><option value="RIVER" ${s&&s.street==='RIVER'?'selected':''}>River</option></select></div>
    <div><label>שחקן ה-Hero (Seat #)</label><input id="bHero" type="number" min="0" value="${s&&s.heroSeat!=null?s.heroSeat:''}"></div>
-   <div class="full"><label>בורד (לא רלוונטי ב-Preflop) — למשל: Kc 7d 2h</label><input id="bBoard" value="${s&&s.board?s.board.join(' '):''}"></div>
-   <div><label>קלפי Hero (אופציונלי) — למשל: As Kd</label><input id="bHeroCards" value="${s&&s.heroHole?s.heroHole.join(' '):''}"></div>
+   <div class="full"><label>בורד (לא רלוונטי ב-Preflop) - למשל: Kc 7d 2h</label><input id="bBoard" value="${s&&s.board?s.board.join(' '):''}"></div>
+   <div><label>קלפי Hero (אופציונלי) - למשל: As Kd</label><input id="bHeroCards" value="${s&&s.heroHole?s.heroHole.join(' '):''}"></div>
    <div><label>מי פועל ראשון (Seat #, ריק=Hero)</label><input id="bActor" value="${s&&s.actorSeat!=null?s.actorSeat:''}"></div>
    <div class="full"><label>מי כבר עשה פולד (Seats, מופרד בפסיקים)</label><input id="bFolded" value="${s&&s.preFolded?s.preFolded.join(','):''}"></div>
-   <div class="full"><label>מצב מולו (רייז שכבר קרה ברחוב הזה — אופציונלי)</label>
+   <div class="full"><label>מצב מולו (רייז שכבר קרה ברחוב הזה - אופציונלי)</label>
      <div style="display:flex;gap:8px"><input id="bFrSeat" placeholder="Seat של הרייזר" type="number" style="flex:1"><input id="bFrTo" placeholder="Raise to (צ׳יפים)" type="number" style="flex:1"></div>
    </div>
    <div class="full"><label>הימור קודם של ה-Hero ברחוב הזה (אופציונלי, למשל אם הוא זה שפתח)</label><input id="bHeroPrior" type="number" value="${s&&s.heroPriorBet?s.heroPriorBet:''}"></div>
 
    <div class="full builder-section">תיאור לתלמידים</div>
    <div class="full"><label>תיאור המצב לתלמידים</label><textarea id="bSetup">${s?s.setupText:''}</textarea></div>
-   <div class="full"><label>הערת מאמן (מוצגת בסיכום אחרי היד — זו הדעה שלכם)</label><textarea id="bNote">${s?s.note:''}</textarea></div>
+   <div class="full"><label>הערת מאמן (מוצגת בסיכום אחרי היד - זו הדעה שלכם)</label><textarea id="bNote">${s?s.note:''}</textarea></div>
   </div>
   <div style="display:flex;gap:8px;margin-top:16px">
    <button class="btn gold" onclick="saveSpot()">שמירה</button>
@@ -1906,7 +1906,7 @@ function calcEquity(contenders,board){
  }
  return contenders.map((c,i)=>({seat:c.seat,pct:total?100*wins[i]/total:0}));
 }
-function showdown(){while(G.board.length<5)dealBoard(G.board.length===0?3:1);let liveTot=G.p.map(q=>q.total-(q.ante||0)),antePool=G.p.reduce((a,q)=>a+(q.ante||0),0),levels=[...new Set(liveTot.filter(x=>x>0))].sort((a,b)=>a-b),prev=0,pay=Array(G.n).fill(0);
+function showdown(){while(G.board.length<5)dealBoard(G.board.length===0?3:1);G.sdLogN=G.log.length;let liveTot=G.p.map(q=>q.total-(q.ante||0)),antePool=G.p.reduce((a,q)=>a+(q.ante||0),0),levels=[...new Set(liveTot.filter(x=>x>0))].sort((a,b)=>a-b),prev=0,pay=Array(G.n).fill(0);
  const RUNS=(G.runs&&G.runs.length>1)?G.runs:null;G.runRes=RUNS?RUNS.map(()=>null):null;
  for(let lev of levels){let contributors=G.p.map((q,i)=>({q,i})).filter((x,ix)=>liveTot[ix]>=lev),amt=(lev-prev)*contributors.length+(prev===0?antePool:0),eligible=contributors.filter(x=>!x.q.fold);
   const resolve=(bd,amtR,ri)=>{let br=null,w=[];for(let x of eligible){let r=best7([...x.q.hole,...bd]);if(!br||cmp(r,br)>0){br=r;w=[x.i]}else if(cmp(r,br)===0)w.push(x.i)}if(w.length){w.sort((a,b)=>((a-G.button-1+G.n)%G.n)-((b-G.button-1+G.n)%G.n));let each=Math.floor(amtR/w.length),rem=amtR-each*w.length;w.forEach((i,k)=>pay[i]+=each+(k===0?rem:0));if(ri!=null&&!G.runRes[ri]){let hn='';try{hn=describeHandCategory(br)}catch(e){}G.runRes[ri]={w:w.slice(),h:hn}}}};
@@ -2365,7 +2365,7 @@ function botDecideOld(seat){
  if(strength<contThresh&&r<0.9)return{type:'fold'};
  return{type:'call'};
 }
-/* ===== OUTPLAY BOT ENGINE v2 — GTO-approximation =====
+/* ===== OUTPLAY BOT ENGINE v2 - GTO-approximation =====
    Not a live solver. Preflop: position/stack range charts (open / 3-bet / 4-bet / defend, Nash-style push-fold under ~15bb).
    Postflop: equity vs a plausible range (Monte-Carlo), mixed frequencies by texture & sizing, MDF defence,
    bluff:value ratio from bet size. Spots from a real solver can be plugged in through window.SOLVER_DB.            */
@@ -2434,7 +2434,7 @@ GTO.openPct=function(cat,m){
  const t={EP:full?0.125:0.16,HJ:full?0.185:0.20,CO:0.27,BTN:0.44,SB:0.36,BB:1};
  return t[cat];
 };
-// push/fold (first-in jam) percentage by position and stack in bb — Nash-style, smoothed
+// push/fold (first-in jam) percentage by position and stack in bb - Nash-style, smoothed
 GTO.pushPct=function(cat,bb){
  const A={EP:[[4,.55],[6,.36],[8,.27],[10,.21],[12,.17],[15,.13]],HJ:[[4,.6],[6,.42],[8,.31],[10,.25],[12,.2],[15,.16]],
   CO:[[4,.68],[6,.5],[8,.38],[10,.31],[12,.26],[15,.21]],BTN:[[4,.85],[6,.7],[8,.55],[10,.46],[12,.38],[15,.31]],
@@ -2772,7 +2772,7 @@ const HQ_HANDS=[
  setup:'טורניר, 100bb אפקטיבי. ה-CO פותח ל-2.5bb, מתקפל אליך בבאטן.',
  steps:[{board:[],pot:'4bb',q:'מה עושים עם A♥5♥ בבאטן?',
   opts:[['3-bet ל-8bb',2,'אס סייטד נמוך הוא בלוף 3-bet קלאסי: חוסם AA/AK/A5, יש לו אקוויטי טוב כשמוכרים לו קול, ובפוזיציה אפשר להרוויח גם בקול.'],['קול',2,'גם קול טוב: מקבלים פוזיציה ואקוויטי. סולברים מערבבים 3-bet וקול עם היד הזו.'],['פולד',0,'פולד זו טעות. היד חלק קבוע מטווח ההגנה בבאטן.']]}],
- lesson:'ידי A2s–A5s הן המועמדות הטובות ביותר ל-3-bet כבלוף כי הן חוסמות את הידיים החזקות של היריב ושומרות אקוויטי כשמקבלים קול.'},
+ lesson:'ידי A2s-A5s הן המועמדות הטובות ביותר ל-3-bet כבלוף כי הן חוסמות את הידיים החזקות של היריב ושומרות אקוויטי כשמקבלים קול.'},
 {id:'h02',t:'הגנה ב-BB מול פתיחה קטנה',cat:'pre',lvl:1,pos:'BB',vs:'BTN פותח 2.2',stack:'40bb',hero:['Kd','Ts'],
  setup:'40bb, כולם מתקפלים עד הבאטן שפותח ל-2.2bb. ה-SB מתקפל.',
  steps:[{board:[],pot:'3.7bb',q:'מה עושים עם K♦T♠ ב-BB?',
@@ -2888,7 +2888,7 @@ function hqEnd(){
  ${hqMissed(h).length?`<button type="button" class="btn gold" onclick="hqRetry()">חזרה על הטעויות (${hqMissed(h).length})</button>`:''}
  <button type="button" class="btn ghost" onclick="hqShare()">שתף ציון</button></div></div>`;
 }
-function hqShare(){const h=HQ.cur,r=hqScore();const t=`OUTPLAY — ${h.t}\nציון: ${r.pct}% (${r.pts} נקודות)`;if(navigator.share)navigator.share({text:t}).catch(()=>{});else{try{navigator.clipboard.writeText(t);toast('הועתק')}catch(e){}}}
+function hqShare(){const h=HQ.cur,r=hqScore();const t=`OUTPLAY - ${h.t}\nציון: ${r.pct}% (${r.pts} נקודות)`;if(navigator.share)navigator.share({text:t}).catch(()=>{});else{try{navigator.clipboard.writeText(t);toast('הועתק')}catch(e){}}}
 function hqExport(){const b=new Blob([JSON.stringify(hqAll(),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='outplay_hands.json';a.click()}
 function hqImport(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const a=JSON.parse(r.result);if(!Array.isArray(a))throw 0;const ids=new Set(hqAll().map(h=>h.id));let n=0;a.forEach(h=>{if(h&&h.id&&h.steps&&h.hero&&!ids.has(h.id)){HQ_CUSTOM.push(h);n++}});localStorage.setItem('op_hq_custom',JSON.stringify(HQ_CUSTOM));toast('נוספו '+n+' ידיים');hqRender()}catch(e){toast('קובץ לא תקין')}};r.readAsText(f)}
 function hqReset(){if(confirm('לאפס את כל ההתקדמות?')){localStorage.removeItem('op_hq_prog');hqRender()}}
@@ -2963,7 +2963,7 @@ function levelTick(){
  }
  render();
 }
-function toast(msg){let t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
+function toast(msg,ms){let t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms||1800)}
 function onRaiseInput(source){
  let v=+source.value;
  raiseCurrentVal=liveShowBB?Math.round(v*unitSz()):Math.round(v);
@@ -3036,7 +3036,7 @@ function renderHistoryList(){
    let winners=h.p.map((p,i)=>h.pay[i]>0?{p,i,amt:h.pay[i]}:null).filter(Boolean);
    let topWinner=winners.sort((a,b)=>b.amt-a.amt)[0];
    let winnerCards=topWinner&&topWinner.p.hole&&topWinner.p.hole.length===2?topWinner.p.hole.map(c=>card(c,true)).join(''):'';
-   let winnerNames=winners.map(w=>w.p.name).join(', ')||'—';
+   let winnerNames=winners.map(w=>esc(w.p.name)).join(', ')||'-';
    return`<div class="histrow" onclick="showHand(${h.hand})">
      <div class="histrow-main">
        <div class="histrow-top"><b>יד #${h.hand}</b><span class="histrow-headline">${handHeadline(h)}</span></div>
@@ -3178,7 +3178,7 @@ function importHandHistory(ev){
  reader.onload=()=>{
   try{
    let parsed=parseHandHistoryText(String(reader.result));
-   if(!parsed.length){toast('לא זוהו ידיים בקובץ — ודאו שזה קובץ hand history טקסט מ-GGPoker/PokerStars');return}
+   if(!parsed.length){toast('לא זוהו ידיים בקובץ - ודאו שזה קובץ hand history טקסט מ-GGPoker/PokerStars');return}
    let added=0;
    parsed.forEach(h=>{
     if(!history.find(x=>x.hand===h.hand&&JSON.stringify(x.log)===JSON.stringify(h.log))){history.push(h);added++}
@@ -3208,7 +3208,7 @@ function importSessionHistory(ev){
    renderHistoryList();
    if($('libHistCount'))$('libHistCount').textContent=history.length?`(${history.length})`:'';
    toast(added?`יובאו ${added} ידיים`:'לא נמצאו ידיים תקינות בקובץ');
-  }catch(e){toast('קובץ לא תקין — צריך להיות ייצוא סשן של OUTPLAY')}
+  }catch(e){toast('קובץ לא תקין - צריך להיות ייצוא סשן של OUTPLAY')}
  };
  reader.readAsText(file);ev.target.value='';
 }
@@ -3236,7 +3236,7 @@ function potAtEndOfSection(h,items){
  }
  return h.pay?h.pay.reduce((a,b)=>a+b,0):null;
 }
-function fmtUnit(n,bb){if(n==null)return'—';return replayShowBB&&bb?(n/bb).toFixed(1)+' BB':fmt(n)}
+function fmtUnit(n,bb){if(n==null)return'-';return replayShowBB&&bb?(n/bb).toFixed(1)+' BB':fmt(n)}
 function convertLineToBB(line,bb){
  if(!replayShowBB||!bb)return line;
  return line.replace(/[\d,]+/g,m=>{let v=parseInt(m.replace(/,/g,''),10);return isNaN(v)?m:(v/bb).toFixed(1)+'bb'});
@@ -3301,7 +3301,7 @@ function renderReplayTable(h,stepIdx){
    let betAmt=seatState.bets[p.name];
    let betHtml=betAmt?`<div class="bet"><span class="betline ${isAllin?'allin-bet':''}">${chipIcon(betAmt)}${fmtUnit(betAmt,h.bb)}${isAllin?' ALL-IN':''}</span></div>`:'';
    let foldTag=isFolded?'<div class="fold-stamp">FOLD</div>':'';
-   return`<div class="seat replay-seat ${won?'winner':''}" style="${ps};opacity:${isFolded?.4:1}"><div class="cards">${cardsHtml}</div><div class="avatar" style="background:${avatarBg(AVATAR_COLORS[i%AVATAR_COLORS.length])}">${(p.name||'?').charAt(0).toUpperCase()}</div><div class="nameplate"><div class="name">${p.name}${tags}</div>${won?`<div class="win-amt">+${fmtUnit(h.pay[i],h.bb)}</div>`:''}</div>${betHtml}${foldTag}</div>`;
+   return`<div class="seat replay-seat ${won?'winner':''}" style="${ps};opacity:${isFolded?.4:1}"><div class="cards">${cardsHtml}</div><div class="avatar" style="background:${avatarBg(AVATAR_COLORS[i%AVATAR_COLORS.length])}">${esc((p.name||'?').charAt(0).toUpperCase())}</div><div class="nameplate"><div class="name">${esc(p.name)}${tags}</div>${won?`<div class="win-amt">+${fmtUnit(h.pay[i],h.bb)}</div>`:''}</div>${betHtml}${foldTag}</div>`;
  }).join('');
  return`<div class="replay-tablewrap"><div class="replay-rail"><div class="replay-table"><div class="board">${h.board.slice(0,boardCount).map(c=>card(c,true)).join('')}</div><div class="replay-pot">${chipIcon(potNow)}${fmtUnit(potNow,h.bb)}</div>${seats}</div></div></div>`;
 }
@@ -3321,7 +3321,7 @@ function renderStreetColumns(h,currentIdx){
  if(!cols.length)return'<p class="muted" style="font-size:12.5px">אין נתוני פעולות עבור היד הזו.</p>';
  return`<div class="street-grid">${cols.map(k=>{
    let pot=potAtEndOfSection(h,sec[k]);
-   return`<div class="street-col"><div class="street-head"><div class="street-head-top"><span>${labels[k]}</span>${pot!=null?`<span class="street-pot">קופה: ${fmtUnit(pot,h.bb)}</span>`:''}</div>${boardAt[k].length?`<div class="street-board">${boardAt[k].map(c=>card(c,true)).join('')}</div>`:''}</div>${sec[k].map(x=>`<div class="street-line ${classifyLogLine(x.line)} ${currentIdx!=null&&x.idx===currentIdx?'now-playing':''}" id="${currentIdx!=null&&x.idx===currentIdx?'replayNowPlaying':''}">${currentIdx!=null&&x.idx===currentIdx?'▶ ':''}${convertLineToBB(x.line,h.bb)}</div>`).join('')||'<div class="street-line muted">—</div>'}</div>`;
+   return`<div class="street-col"><div class="street-head"><div class="street-head-top"><span>${labels[k]}</span>${pot!=null?`<span class="street-pot">קופה: ${fmtUnit(pot,h.bb)}</span>`:''}</div>${boardAt[k].length?`<div class="street-board">${boardAt[k].map(c=>card(c,true)).join('')}</div>`:''}</div>${sec[k].map(x=>`<div class="street-line ${classifyLogLine(x.line)} ${currentIdx!=null&&x.idx===currentIdx?'now-playing':''}" id="${currentIdx!=null&&x.idx===currentIdx?'replayNowPlaying':''}">${currentIdx!=null&&x.idx===currentIdx?'▶ ':''}${convertLineToBB(x.line,h.bb)}</div>`).join('')||'<div class="street-line muted">-</div>'}</div>`;
  }).join('')}</div>`;
 }
 let replayEverStepped=false;
@@ -3359,9 +3359,9 @@ function renderShowdownReveal(h){
  let rows=contenders.map(({p,i})=>{
    let desc=boardFull?describeHandCategory(best7([...p.hole,...h.board])):'';
    let won=h.pay&&h.pay[i]>0;
-   return`<div class="showdown-row ${won?'won':''}">${won?'<span class="showdown-trophy">🏆</span>':''}<span class="showdown-name">${p.name}</span><span class="showdown-cards">${p.hole.map(c=>card(c,true)).join('')}</span><span class="showdown-desc">${desc}</span>${won?`<span class="showdown-amt">+${fmtUnit(h.pay[i],h.bb)}</span>`:''}</div>`;
+   return`<div class="showdown-row ${won?'won':''}">${won?'<span class="showdown-trophy">🏆</span>':''}<span class="showdown-name">${esc(p.name)}</span><span class="showdown-cards">${p.hole.map(c=>card(c,true)).join('')}</span><span class="showdown-desc">${desc}</span>${won?`<span class="showdown-amt">+${fmtUnit(h.pay[i],h.bb)}</span>`:''}</div>`;
  }).join('');
- return`<div class="showdown-reveal"><div class="dl-title" style="margin-top:0">שואודאון — מי הראה מה</div>${rows}</div>`;
+ return`<div class="showdown-reveal"><div class="dl-title" style="margin-top:0">שואודאון - מי הראה מה</div>${rows}</div>`;
 }
 function showHand(handNo){
  let h=history.find(x=>x.hand===handNo);if(!h)return;
@@ -3377,7 +3377,7 @@ function showHand(handNo){
  <div class="replay-progress"><div class="replay-progress-fill" style="width:${totalSteps?Math.round(100*curStep/totalSteps):0}%"></div></div>`;
  let activeIdx=replayEverStepped?replayStepIdx:null;
  $('historyBox').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">יד #${h.hand}</h2><button class="btn ghost" style="font-size:11px;padding:6px 12px" onclick="toggleReplayUnit(${h.hand})">${replayShowBB?'✓ מציג ב-BB':'הצג ב-BB'}</button></div>
-   <div class="libnote" style="margin:6px 0 2px">לחצו ▶ כדי לצפות ביד מתקדמת שלב-שלב על גבי השולחן. הרישום המלא למטה תמיד גלוי — השורה המסומנת מראה איפה נמצאים.</div>
+   <div class="libnote" style="margin:6px 0 2px">לחצו ▶ כדי לצפות ביד מתקדמת שלב-שלב על גבי השולחן. הרישום המלא למטה תמיד גלוי - השורה המסומנת מראה איפה נמצאים.</div>
    ${renderReplayTable(h,replayEverStepped?replayStepIdx:undefined)}
    ${stepControls}
    ${renderShowdownReveal(h)}
@@ -3406,7 +3406,7 @@ function render(){
  catch(e){
    console.error('render() failed:',e&&e.message,e&&e.stack);
    let ab=document.getElementById('actionbar');
-   if(ab&&!ab.dataset.errShown){ab.dataset.errShown='1';toast('קרתה תקלה בעדכון המסך — נסו ללחוץ שוב או לרענן')}
+   if(ab&&!ab.dataset.errShown){ab.dataset.errShown='1';toast('קרתה תקלה בעדכון המסך - נסו ללחוץ שוב או לרענן')}
  }
 }
 function seatsOverlapOrOverflow(seats,topLimit,botLimit){
@@ -3446,7 +3446,7 @@ function _renderImpl(){if(!G)return;let m=MODES[G.mode]||[G.spotTitle||'תרגי
  while(handPotTrail.length<G.log.length)handPotTrail.push(G.pot);
  if(G.hand)potTrailByHand[G.hand]=handPotTrail.slice();
  $('sideRail').innerHTML=`
-  ${(remoteMode&&isHost)?`<button title="הצגת הקלפים של כל השחקנים (רק אצלך)" onclick="window.COACH_PEEK=!window.COACH_PEEK;render()"><span class="rail-icon">${window.COACH_PEEK?'🙈':'👁'}</span><span class="rail-label">${window.COACH_PEEK?'הסתר קלפים':'הצג קלפים'}</span></button>`:''}
+  ${(remoteMode&&isHost)?`<button title="הצגת הקלפים של כל השחקנים (רק אצלך)" onclick="coachPeekToggle()"><span class="rail-icon">${window.COACH_PEEK?'🙈':'👁'}</span><span class="rail-label">${window.COACH_PEEK?'הסתר קלפים':'הצג קלפים'}</span></button>`:''}
   ${((!remoteMode||isHost)&&isCashMode())?`<button title="Run it twice - הרצת הקלפים כמה פעמים כשיש all-in" onclick="cycleRIT()"><span class="rail-icon">🔁</span><span class="rail-label">${window.RIT?('RIT ×'+window.RIT):'RIT כבוי'}</span></button>`:''}
   ${(!remoteMode||isHost)?`<button title="סימון היד לדיון" onclick="toggleCurMark()"><span class="rail-icon">${((G.street==='SHOWDOWN'&&history.length&&history[history.length-1].mark)||(G.street!=='SHOWDOWN'&&G.mark))?'★':'☆'}</span><span class="rail-label">סמן יד</span></button>`:''}
   <button title="השהה / המשך" onclick="togglePause()"><span class="rail-icon">${G.paused?'▶':'⏸'}</span><span class="rail-label">${G.paused?'המשך':'השהה'}</span></button>
@@ -3477,7 +3477,7 @@ function _renderImpl(){if(!G)return;let m=MODES[G.mode]||[G.spotTitle||'תרגי
  applyMobileAspect(G.n);
  let seats=G.p.map((q,i)=>{let pos=posFor(G.n)[i],show=G.street==='SHOWDOWN'||(remoteMode?i===mySeat:(heroSeat()!=null?i===heroSeat():i===revealSeat)),turn=i===G.current;let justRevealed=show&&!wasShown[i];wasShown[i]=show;
    let tags='';if(i===G.button)tags+='<span class="tag dealer">D</span>';if(i===sb)tags+='<span class="tag blind">SB</span>';if(i===bb)tags+='<span class="tag blind">BB</span>';
-   let bounty=G.bountyOn?`<span class="tag bounty" title="באונטי על הראש של ${q.name}">🎯$${G.bounty[i]||0}</span>${G.bountiesWon[i]?`<span class="tag bounty-won" title="באונטי שנאסף">+$${G.bountiesWon[i]}</span>`:''}`:'';
+   let bounty=G.bountyOn?`<span class="tag bounty" title="באונטי על הראש של ${esc(q.name)}">🎯$${G.bounty[i]||0}</span>${G.bountiesWon[i]?`<span class="tag bounty-won" title="באונטי שנאסף">+$${G.bountiesWon[i]}</span>`:''}`:'';
    let bet=q.bet?`<span class="betline">${chipIcon(q.bet)}${fmtChip(q.bet)}</span>`:'';
    let actLabel=G.actionLabel&&G.actionLabel[i];
    let actBadge=actLabel?`<div class="action-badge ${actLabel==='FOLD'?'act-fold':actLabel==='ALL-IN'?'act-allin':(actLabel==='RAISE'||actLabel==='BET')?'act-raise':'act-neutral'}">${actLabel}</div>`:'';
@@ -3488,11 +3488,11 @@ function _renderImpl(){if(!G)return;let m=MODES[G.mode]||[G.spotTitle||'תרגי
    let stackDisplay=liveShowBB?`${(q.stack/G.bb).toFixed(1)} BB`:fmt(q.stack);
    let st=playerStats[i]||{hands:0,vpip:0,pfr:0,threeBetOpp:0,threeBet:0},vpipPct=st.hands?Math.round(100*st.vpip/st.hands):0,pfrPct=st.hands?Math.round(100*st.pfr/st.hands):0,threeBetPct=st.threeBetOpp?Math.round(100*st.threeBet/st.threeBetOpp):0;
    let hudLine=`<div class="hudstat ${st.hands<3?'dim':''}" title="VPIP/PFR/3-Bet מתוך ${st.hands} ידיים בסשן זה">${vpipPct}/${pfrPct}/${threeBetPct} <span style="opacity:.7">(${st.hands})</span></div>`;
-   return`<div class="seat ${turn?'turn':''}" style="left:${pos[0]}%;top:${pos[1]}%;opacity:${q.fold?.45:q.busted?.3:1}"><div class="cards">${cardsHtml}</div>${equityBadge}${turn&&G.decision?`<div class="turnclock ${G.turnLeft<=5?'urgent':''}">${G.turnLeft}</div>`:''}${G.timeBankChips&&G.timeBankChips[i]>0?`<div class="timebank-count" title="בנק זמן שנותר">⏱${G.timeBankChips[i]}</div>`:''}<div class="avatar" style="background:${avatarBg(AVATAR_COLORS[i%AVATAR_COLORS.length])};border-color:${AVATAR_COLORS[i%AVATAR_COLORS.length]}66">${initial}<span class="seatnum">${i+1}</span></div><div class="nameplate" onclick="toggleLiveUnit()" title="לחיצה מחליפה תצוגת ערימה בין צ'יפים ל-BB"><div class="name">${q.name}${tags}${bounty}</div><div class="chips">${stackDisplay}</div>${hudLine}</div>${turn&&G.decision?`<div class="decision-bar"><div class="decision-bar-fill ${G.turnLeft<=5?'urgent':''}" style="width:${Math.max(0,Math.min(100,100*G.turnLeft/G.decision))}%"></div></div>`:''}${actBadge}<div class="bet">${bet}</div></div>`
+   return`<div class="seat ${turn?'turn':''}" style="left:${pos[0]}%;top:${pos[1]}%;opacity:${q.fold?.45:q.busted?.3:1}"><div class="cards">${cardsHtml}</div>${equityBadge}${turn&&G.decision?`<div class="turnclock ${G.turnLeft<=5?'urgent':''}">${G.turnLeft}</div>`:''}${G.timeBankChips&&G.timeBankChips[i]>0?`<div class="timebank-count" title="בנק זמן שנותר">⏱${G.timeBankChips[i]}</div>`:''}<div class="avatar" style="background:${avatarBg(AVATAR_COLORS[i%AVATAR_COLORS.length])};border-color:${AVATAR_COLORS[i%AVATAR_COLORS.length]}66">${initial}<span class="seatnum">${i+1}</span></div><div class="nameplate" onclick="toggleLiveUnit()" title="לחיצה מחליפה תצוגת ערימה בין צ'יפים ל-BB"><div class="name">${esc(q.name)}${tags}${bounty}</div><div class="chips">${stackDisplay}</div>${hudLine}</div>${turn&&G.decision?`<div class="decision-bar"><div class="decision-bar-fill ${G.turnLeft<=5?'urgent':''}" style="width:${Math.max(0,Math.min(100,100*G.turnLeft/G.decision))}%"></div></div>`:''}${actBadge}<div class="bet">${bet}</div></div>`
  }).join('');
  let pb=potBreakdown();
  let isMobile=isCompactLayout();
- let turnInfo=G.current!=null?`<div class="row"><span>תור</span><b class="accent">${G.p[G.current].name}${G.decision?` (${G.turnLeft}s)`:''}</b></div>`:'';
+ let turnInfo=G.current!=null?`<div class="row"><span>תור</span><b class="accent">${esc(G.p[G.current].name)}${G.decision?` (${G.turnLeft}s)`:''}</b></div>`:'';
  $('hudmini').innerHTML=`${turnInfo}${G.levels?`<div class="row"><span>Level</span><b class="accent">${G.levelIdx+1}${G.levelIdx>=G.levels.length-1?' (MAX)':''}</b></div><div class="row"><span>Clock</span><b>${fmtClock(G.levelSeconds)}</b></div>`:''}<div class="row"><span>Hand</span><b>#${G.hand}</b></div>
    <div class="row"><span>Blinds</span><b class="accent">${fmt(G.sb)}/${fmt(G.bb)}</b></div>
    ${(G.bba&&!isMobile)?`<div class="row"><span>Ante</span><b>${fmt(G.bba)}</b></div>`:''}
@@ -3702,7 +3702,7 @@ function statValue(s,def){
  let den=s[def.den],num=s[def.num];
  return{v:den?100*num/den:null,num,den};
 }
-function statText(s,def){let r=statValue(s,def);if(r.v==null)return'–';return def.special==='af'?(r.v>=99?'∞':r.v.toFixed(1)):String(Math.round(r.v))}
+function statText(s,def){let r=statValue(s,def);if(r.v==null)return'-';return def.special==='af'?(r.v>=99?'∞':r.v.toFixed(1)):String(Math.round(r.v))}
 function statTone(key,v,den){
  // PokerTracker-style colouring: cold -> hot. Small samples stay neutral.
  if(v==null||den<4)return'n';
@@ -3894,7 +3894,7 @@ function initRemoteTab(){
  // so picking different stakes elsewhere left this select silently stuck on
  // whatever was selected the very first time this tab was opened.
  let alreadyChecked=$('rMode').options.length>0;
- {const og=(lbl,cash)=>`<optgroup label="${lbl}">`+Object.entries(MODES).filter(([k])=>k!=='ccustom'&&((k[0]==='c')===cash)).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${v[0]} — ${fmt(v[1])}/${fmt(v[2])}</option>`).join('')+(cash?`<option value="ccustom" ${sel==='ccustom'?'selected':''}>Custom קאש (עומק ובליינד ידני)</option>`:`<option value="custom" ${sel==='custom'?'selected':''}>Custom טורניר (ידני)</option>`)+'</optgroup>';$('rMode').innerHTML=og('טורנירים',false)+og('קאש',true)}
+ {const og=(lbl,cash)=>`<optgroup label="${lbl}">`+Object.entries(MODES).filter(([k])=>k!=='ccustom'&&((k[0]==='c')===cash)).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${v[0]} - ${fmt(v[1])}/${fmt(v[2])}</option>`).join('')+(cash?`<option value="ccustom" ${sel==='ccustom'?'selected':''}>Custom קאש (עומק ובליינד ידני)</option>`:`<option value="custom" ${sel==='custom'?'selected':''}>Custom טורניר (ידני)</option>`)+'</optgroup>';$('rMode').innerHTML=og('טורנירים',false)+og('קאש',true)}
  toggleRemoteCustom();
  if(alreadyChecked)return;
  runStorageDiag();
@@ -4083,6 +4083,15 @@ function stateForSeat(k){
  const sd=G.street==='SHOWDOWN';
  pub.p=G.p.map((q,j)=>(j===k||(sd&&G.realSD&&!q.fold&&q.hole&&q.hole.length===2))?q:Object.assign({},q,{hole:(q.hole&&q.hole.length)?q.hole.map((c,ix)=>(q.shown&&(q.shown&(1<<ix)))?c:'Xx'):[]}));
  pub.histN=history.length;
+ // all-in runout: players get only the cards already turned, and no result (stacks, log, winners) until the reveal ends
+ if(G.pendingReveal&&G.revealCount!=null){
+  const rc=G.revealCount,ri=G.runIdx||0;
+  if(G.runs){pub.runs=G.runs.map((b,j)=>j<ri?b.slice():j===ri?b.slice(0,rc):b.slice(0,G.runStart||0));pub.board=pub.runs[0].slice()}
+  else pub.board=G.board.slice(0,rc);
+  pub.runRes=null;delete pub.lastPay;delete pub.pendingRevealPay;delete pub.handResult;delete pub.evInfo;
+  if(G.preStacks)pub.p=pub.p.map((q,j)=>Object.assign({},q,{stack:G.preStacks[j]}));
+  if(G.sdLogN!=null)pub.log=G.log.slice(0,G.sdLogN);
+ }
  if(G.perms&&G.perms.hud)pub.__stats=statsStore;
  if(G.perms&&G.perms.report)pub.__report=reportFor(k);
  return pub;
@@ -4365,13 +4374,31 @@ async function sendSessionSummary(partial){
   if(!Object.keys(uids).length)return;
   const keyHands={},keyIdx={};if(!partial){for(const n of Object.keys(uids)){try{const fr=[],ks=[];keyHandIdx(history,n).forEach(k=>{try{const f=handFrames(history[k],n);if(f){fr.push(f);ks.push(k)}}catch(e){}});if(fr.length){keyHands[n]=fr;keyIdx[n]=ks}}catch(e){}}}
   let ext={};if(!partial){try{ext=summaryExt(Object.keys(uids))}catch(e){console.warn('summary ext',e)}}
-  const r=await fetch('/api/session/summary',{method:'POST',headers:authHdr(),body:JSON.stringify({room:myRoom,sid:G.sessionId,hands:G.hand,durationMin:G.t0?(Date.now()-G.t0)/60000:0,uids,stats,net,partial:!!partial,lesson:G.lesson||0,keyHands,ext})});
-  if(!partial){const d=await r.json().catch(()=>null);if(d&&d.ok&&d.list&&d.list.length){window._sumHist=history.slice();window._lastSum={sid:String(G.sessionId),lesson:G.lesson||0,list:d.list,mail:!!d.mail,ts:Date.now(),keys:keyIdx};try{localStorage.setItem('op_lastsum',JSON.stringify(window._lastSum))}catch(e){}}}
- }catch(e){}
+  const body=JSON.stringify({room:myRoom,sid:G.sessionId,hands:G.hand,durationMin:G.t0?(Date.now()-G.t0)/60000:0,uids,stats,net,partial:!!partial,lesson:G.lesson||0,keyHands,ext});
+  // the final summary is retried (3 tries) and the coach is told if it still fails; a checkpoint fails quietly and is sent again later
+  let d=null,err='';
+  for(let a=0;a<(partial?1:3);a++){
+   if(a)await new Promise(z=>setTimeout(z,1500*a*a));
+   try{const r=await fetch('/api/session/summary',{method:'POST',headers:authHdr(),body});d=await r.json().catch(()=>null);
+    if(r.ok&&d&&d.ok)break;err=(d&&d.error)||('HTTP '+r.status);d=null;if(r.status===403||r.status===413)break}
+   catch(e){err=e&&e.message||'network';d=null}
+  }
+  if(partial)return;
+  if(!d){G.summarySent=false;console.warn('summary failed',err);window._sumErr=err;return false}
+  if(d.failed&&d.failed.length)toast('הסיכום לא נשמר עבור: '+d.failed.join(', '),7000);
+  if(d.list&&d.list.length){window._sumHist=history.slice();window._lastSum={sid:String(G.sessionId),lesson:G.lesson||0,list:d.list,mail:!!d.mail,ts:Date.now(),keys:keyIdx};try{localStorage.setItem('op_lastsum',JSON.stringify(window._lastSum))}catch(e){}
+   toast('סיכום האימון נשמר ל-'+d.list.length+' תלמידים'+(d.mail?'. המיילים יישלחו אוטומטית':''),3500)}
+  return true;
+ }catch(e){console.warn('summary',e);if(!partial&&G){G.summarySent=false;window._sumErr=e&&e.message||'error';return false}}
 }
 async function leaveRoom(silent){
  try{if(screenRec.rec)await stopScreenRec()}catch(e){}
- if(isHost)await sendSessionSummary();
+ if(isHost){
+  // the coach is told when the summary did not reach the server, and can retry before the room closes
+  while(await sendSessionSummary()===false){
+   if(!confirm('שליחת סיכום האימון לשרת נכשלה ('+(window._sumErr||'שגיאה')+').\nבלי זה התלמידים לא יקבלו סיכום ומייל.\n\nאישור - לנסות שוב\nביטול - לצאת בלי סיכום'))break;
+  }
+ }
  if(remoteMode&&!isHost&&mySeat!=null&&myRoom){try{await fetch('/api/kv/append',{method:'POST',headers:authHdr(),body:JSON.stringify({key:`room_${myRoom}_queue`,item:{seat:mySeat,type:'leave',id:Date.now()+'_'+Math.random()}})})}catch(e){}}
  clearInterval(waitPollTimer);clearInterval(hostLoopTimer);clearInterval(clientPollTimer);clearInterval(timer);clearInterval(levelTimer);
  if(isHost&&myRoom){try{let raw=await storeGet(`room_${myRoom}_meta`,true);if(raw){let meta=JSON.parse(raw);meta.ended=true;await storeSet(`room_${myRoom}_meta`,JSON.stringify(meta),true)}}catch(e){}}
@@ -4674,7 +4701,7 @@ function levelTick(){
 /* ----- main render ----- */
 function render(){
  try{_renderImpl();soloSaveSoon();const ab=$('actionbar');if(ab&&ab.dataset.errShown)delete ab.dataset.errShown}
- catch(e){console.error('render() failed:',e&&e.message,e&&e.stack);const ab=$('actionbar');if(ab&&!ab.dataset.errShown){ab.dataset.errShown='1';toast('קרתה תקלה בעדכון המסך — נסו שוב או רעננו')}}
+ catch(e){console.error('render() failed:',e&&e.message,e&&e.stack);const ab=$('actionbar');if(ab&&!ab.dataset.errShown){ab.dataset.errShown='1';toast('קרתה תקלה בעדכון המסך - נסו שוב או רעננו')}}
 }
 function _renderImpl(){
  if(!G)return;
@@ -4742,7 +4769,7 @@ function _renderImpl(){
   let lab='',al=G.actionLabel&&G.actionLabel[k];
   if(won)lab=`<div class="alabel win">WIN ${amtText(payNow[k])}</div>`;
   else if(al&&!sdAll)lab=`<div class="alabel ${ACT_CLS[al]||''}">${ACT_TXT[al]||al}</div>`;
-  const stkv=(G.pendingReveal&&G.preStacks)?G.preStacks[k]:q.stack,stk=q.busted?'—':((q.allin&&stkv<=0&&!q.fold&&(!sdAll||G.pendingReveal))?'<span style="color:#ff7b80">All-In</span>':stackText(stkv));
+  const stkv=(G.pendingReveal&&G.preStacks)?G.preStacks[k]:q.stack,stk=q.busted?'-':((q.allin&&stkv<=0&&!q.fold&&(!sdAll||G.pendingReveal))?'<span style="color:#ff7b80">All-In</span>':stackText(stkv));
   const bnty=G.bountyOn?` <span class="bounty">$${G.bounty[k]||0}</span>`:'';
   seatsHTML+=seatMarkup({x,y,cls,cards,eq,label:lab,av:avatarSVG(q.name,q.av||((!remoteMode&&k===heroSeat()&&window.CFG&&CFG.me&&CFG.me.av)?CFG.me.av:null)),ringc:won?'#4fe08a':(tagc||'#2a3b4b'),ring:(turn&&G.decision)?ringSVG(G.turnLeft,G.decision):'',secs:(turn&&G.decision)?`<div class="secs${G.turnLeft<=5?' urgent':''}">${G.turnLeft}s</div>`:'',dbtn:k===G.button&&!out,pos:pos[k]&&!out?pos[k]:'',tagc,name:q.name,stack:stk+bnty,k,hud:out?'':hudHTML(q.name),click:(can('hud')||can('tags'))?`openPlayer(${k})`:'',
    tb:(turn&&G.decision&&G.timeBankChips&&G.timeBankChips[k]>0)?`<div class="tbcount">⏱${G.timeBankChips[k]}</div>`:''});
@@ -4763,7 +4790,7 @@ function _renderImpl(){
  }
  if(sdAll&&G.rabbitShown&&G.rabbit&&G.rabbit.length){boardHTML+=`<span class="rabbitwrap"><span class="rabbitlab">🐇</span>${G.rabbit.map(cc=>card(cc,true,'rabbit')).join('')}</span>`}
  const potHTML=(pot>0&&(!sdAll||G.pendingReveal))?`<div class="potwrap">${chipStack(pot,G.bb,1.15)}<div class="potpill">Total Pot<b class="num">${amtText(pot)}</b></div>${pb?`<div class="potbreak">${esc(pb)}</div>`:''}</div>`:(sdAll&&G.handResult?'':'');
- const resHTML=(sdAll&&G.handResult&&!G.pendingReveal)?`<div class="resultbar">${esc(G.handResult)}${Object.keys(handNameBy).length?' — <b>'+esc([...new Set(Object.values(handNameBy))].join(' · '))+'</b>':''}</div>`:(G.paused?'<div class="resultbar pausebar">⏸ המשחק מושהה</div>':((G.street==='WAITING'&&G.lastPay)?(()=>{const pay=G.lastPay,w=pay.map((v,i)=>v>0&&G.p[i]?`${esc(G.p[i].name)} +${fmtChip(v)}`:'').filter(Boolean);return w.length?`<div class="resultbar">🏆 היד האחרונה: ${w.join(' · ')}</div>`:''})():''));
+ const resHTML=(sdAll&&G.handResult&&!G.pendingReveal)?`<div class="resultbar">${esc(G.handResult)}${Object.keys(handNameBy).length?' - <b>'+esc([...new Set(Object.values(handNameBy))].join(' · '))+'</b>':''}</div>`:(G.paused?'<div class="resultbar pausebar">⏸ המשחק מושהה</div>':((G.street==='WAITING'&&G.lastPay)?(()=>{const pay=G.lastPay,w=pay.map((v,i)=>v>0&&G.p[i]?`${esc(G.p[i].name)} +${fmtChip(v)}`:'').filter(Boolean);return w.length?`<div class="resultbar">🏆 היד האחרונה: ${w.join(' · ')}</div>`:''})():''));
  $('table').innerHTML=`<div class="felt-mark"><svg><use href="#op-chip"/></svg><small>OUTPLAY · POKER LAB</small></div><div class="${boardCls}">${boardHTML}</div>${potHTML}${resHTML}${betsHTML}${seatsHTML}`;
  fitSeats();
  if(payNow)sweepToWinners(payNow);
@@ -4828,7 +4855,7 @@ function openReport(name){
  if(!rep||!rep.hands){toast('עוד אין מספיק ידיים לדוח');return}
  window._rep=rep;rp.rname=rep.name;
  const fx=v=>(v>=0?'+':'')+v.toFixed(1),col=v=>v>=0?'#5fdc95':'#ff7b80';
- const rows=rep.stats.map(x=>{const val=x.v==null?'–':(x.k==='af'?(x.v>=99?'∞':x.v.toFixed(1)):Math.round(x.v)+'%');return `<tr><td>${x.label}</td><td class="num"><b class="${x.tone}">${val}</b></td><td class="num muted">${x.k==='af'?`${x.num}/${x.den}`:`${x.num}/${x.den}`}</td><td class="num muted">${REF_RANGE[x.k]}${x.k==='af'?'':'%'}</td></tr>`}).join('');
+ const rows=rep.stats.map(x=>{const val=x.v==null?'-':(x.k==='af'?(x.v>=99?'∞':x.v.toFixed(1)):Math.round(x.v)+'%');return `<tr><td>${x.label}</td><td class="num"><b class="${x.tone}">${val}</b></td><td class="num muted">${x.k==='af'?`${x.num}/${x.den}`:`${x.num}/${x.den}`}</td><td class="num muted">${REF_RANGE[x.k]}${x.k==='af'?'':'%'}</td></tr>`}).join('');
  const hands=rep.top.map((t,i)=>`<div class="reqcard" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(t.label)} · יד #${esc(t.hand)}</b><b class="num" style="color:${col(t.n)}">${fx(t.n)} BB</b></div>
    <div class="repcards" style="display:flex;gap:10px;align-items:center;margin:8px 0;direction:ltr;flex-wrap:wrap"><span style="display:flex;gap:3px">${t.hole.map(c=>card(c,true)).join('')}</span><span style="display:flex;gap:3px">${t.board.map(c=>card(c,true)).join('')}</span></div>
    <div class="muted" style="font-size:12.5px">פוט ${t.pot.toFixed(1)} BB${t.desc?' · '+esc(t.desc):''}</div>
@@ -4885,7 +4912,7 @@ function renderModes(){
 }
 function renderPlayers(){
  const n=+$('num').value,names=['COACH','Daniel','Noam','Amit','Yoni','Tal','Roi','Maya','Eli'];
- $('players').innerHTML=Array.from({length:n},(_,i)=>`<div class="pedit"><span class="sw" style="background:${TAG_COLORS[i%TAG_COLORS.length]}">${i+1}</span><input id="nm${i}" value="${names[i]||'Player '+(i+1)}" maxlength="18"></div>`).join('');
+ $('players').innerHTML=Array.from({length:n},(_,i)=>`<div class="pedit"><span class="sw" style="background:${TAG_COLORS[i%TAG_COLORS.length]}">${i+1}</span><input id="nm${i}" value="${esc(names[i]||'Player '+(i+1))}" maxlength="18"></div>`).join('');
  const botsOn=$('soloBots')&&$('soloBots').value==='1';
  if($('soloSeatField'))$('soloSeatField').style.display=botsOn?'':'none';
  if($('botNote'))$('botNote').style.display=botsOn?'':'none';
@@ -4937,7 +4964,7 @@ function renderHistoryList(){
   const net=hi>=0&&H.inHand[hi]?netOf(H,hi):0,pos=hi>=0?H.pos[hi]:'';
   const winners=H.names.filter((nm,i)=>H.collect[i]>0).join(', ');
   const res=hi>=0&&H.inHand[hi]?`<div class="hr-res ${net>0?'win':net<0?'lose':''} num">${net>0?'+':''}${unitText(net,H.bb)}</div>`:'<div class="hr-res"></div>';
-  rows+=`<div class="histrow" onclick="showHandAt(${k})"><div class="hr-no num">#${esc(h.hand)}${coachView()?`<div class="starbtn ${h.mark?'on':''}" onclick="event.stopPropagation();toggleMark(${k})" title="סימון יד לדיון">${h.mark?'★':'☆'}</div>`:(h.mark?'<div class="starbtn on">★</div>':'')}</div><div class="hr-main"><div class="hr-line">${pos?`<span class="pos-badge">${pos}</span>`:''}<div class="hr-cards">${cards}</div></div><div class="hr-sub">${esc(handHeadline(h))} · זוכה: ${esc(winners||'—')}</div></div><div style="text-align:left">${res}<div class="hr-pot num">קופה ${unitText(H.totalPot,H.bb)}</div>${can('export')?`<div class="hr-dl"><button type="button" class="btn gold sm" onclick="event.stopPropagation();downloadHandImage(${k})">תמונה</button><button type="button" class="btn gold sm" onclick="event.stopPropagation();recordHandVideo([${k}])">סרטון</button></div>`:''}</div></div>`;
+  rows+=`<div class="histrow" onclick="showHandAt(${k})"><div class="hr-no num">#${esc(h.hand)}${coachView()?`<div class="starbtn ${h.mark?'on':''}" onclick="event.stopPropagation();toggleMark(${k})" title="סימון יד לדיון">${h.mark?'★':'☆'}</div>`:(h.mark?'<div class="starbtn on">★</div>':'')}</div><div class="hr-main"><div class="hr-line">${pos?`<span class="pos-badge">${pos}</span>`:''}<div class="hr-cards">${cards}</div></div><div class="hr-sub">${esc(handHeadline(h))} · זוכה: ${esc(winners||'-')}</div></div><div style="text-align:left">${res}<div class="hr-pot num">קופה ${unitText(H.totalPot,H.bb)}</div>${can('export')?`<div class="hr-dl"><button type="button" class="btn gold sm" onclick="event.stopPropagation();downloadHandImage(${k})">תמונה</button><button type="button" class="btn gold sm" onclick="event.stopPropagation();recordHandVideo([${k}])">סרטון</button></div>`:''}</div></div>`;
  }
  $('historyBox').className='modalbox';
  $('historyBox').innerHTML=`<div class="mhead"><h2>ידיים <span class="muted" style="font-size:15px">(${history.length})</span></h2><button type="button" class="iconbtn" onclick="closeModal('historyModal')">✕</button></div>
@@ -5043,6 +5070,17 @@ function showEmailSummary(){
   ${vidGenJobs().length?`<div style="border:1px solid #222C28;border-radius:12px;padding:10px;margin-top:12px"><div style="font-weight:700">סרטוני הידיים של התלמידים</div><div class="muted" style="font-size:13px;line-height:1.5;margin:4px 0 6px">הסרטונים (2 ידיים מרכזיות לכל תלמיד) מופקים אוטומטית ומתווספים לעמוד הסיכום של כל תלמיד. אם תלחצו על שליחה לפני שהם מוכנים, המייל יישלח מיד אחרי שהם יסתיימו. יש להשאיר את הלשונית פתוחה.</div><div id="vidGenSt" class="muted" style="font-size:13px">${vidGenBusy?'מפיק סרטונים...':(window._vidDone?'הסרטונים מוכנים ('+window._vidDone.ok+')':'ממתין להתחלה...')}</div><div class="toolbar" style="margin-top:6px"><button type="button" class="btn ghost sm" id="vidGenBtn" onclick="genStudentVideos()" ${vidGenBusy?'disabled':''}>הפקה מחדש</button><button type="button" class="btn ghost sm" id="vidGenCancel" style="display:${vidGenBusy?'':'none'}" onclick="vidGenCancel=true">ביטול</button></div></div>`:''}
   ${L.mail?'':'<p class="muted" style="font-size:13px">שליחת מייל עדיין לא הוגדרה בשרת. אפשר להעתיק את הקישור לכל תלמיד ולשלוח ידנית.</p>'}`;
  $('dlgModal').classList.add('open');
+ if(L.mail)refreshMailStatus(L);
+}
+// auto-mail status per student: sent / waiting / failed (with the reason), so a failed mail is not silent
+async function refreshMailStatus(L){
+ try{const toks=L.list.map(p=>String(p.url||'').split('/s/')[1]).filter(Boolean);if(!toks.length)return;
+  const r=await fetch('/api/session/mailstatus',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toks})});const d=await r.json();if(!d||!d.ok)return;
+  let bad=0;d.list.forEach(x=>{const p=L.list.find(q=>String(q.url||'').endsWith('/s/'+x.tok));if(!p)return;const el=document.querySelector('#dlgBox [data-r="'+p.user+'"]');if(!el)return;
+   el.textContent=x.state==='sent'?' ✓ המייל נשלח':x.state==='waiting'?' ⏳ המייל ממתין לסרטונים':x.state==='failed'?' ✗ המייל נכשל: '+(x.error||''):x.state==='missing'?' ✗ הסיכום לא נמצא':'';
+   if(x.state==='failed'||x.state==='missing'){bad++;el.style.color='#ff6b6b'}});
+  if(bad)toast(bad+' מיילים לא נשלחו - אפשר לשלוח שוב מכאן',5000);
+ }catch(e){}
 }
 function collectSumForm(){
  const players={};document.querySelectorAll('#dlgBox [data-lv]').forEach(e=>{const u=e.getAttribute('data-lv'),q=document.querySelector('#dlgBox [data-qz="'+u+'"]');players[u]={level:e.value||null,quiz:q&&q.value!==''?+q.value:null}});
@@ -5415,7 +5453,7 @@ function rpTimeline(H,u){
     body+=`<div class="rp-show">`+H.names.map((nm,i)=>H.collect[i]>0?`<div class="row won"><div class="mini" style="width:20px;height:20px;border-radius:50%;overflow:hidden">${avatarSVG(nm)}</div><span class="d">${esc(nm)}</span><span class="w">Wins ${u(H.collect[i])}</span></div>`:'').join('')+'</div>';
    }
   }
-  out+=`<div class="rp-col"><h4>${c.t}<small>${c.k==='BLINDS'?'':u(potS)}</small></h4><div class="bd">${body||'<span class="muted" style="font-size:11px;text-align:center">—</span>'}</div></div>`;
+  out+=`<div class="rp-col"><h4>${c.t}<small>${c.k==='BLINDS'?'':u(potS)}</small></h4><div class="bd">${body||'<span class="muted" style="font-size:11px;text-align:center">-</span>'}</div></div>`;
  });
  return out;
 }
@@ -5488,7 +5526,7 @@ function resumeSolo(){
   clearInterval(timer);timer=setInterval(tick,1000);
   clearInterval(levelTimer);if(G.levelMinutes>0)levelTimer=setInterval(levelTick,1000);
   try{if('wakeLock' in navigator)navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
-  render();toast('הסשן שוחזר במצב השהיה — לחצו המשך');
+  render();toast('הסשן שוחזר במצב השהיה - לחצו המשך');
  }catch(e){console.error('resume failed',e);soloClear();try{backToLobby()}catch(_){}toast('לא ניתן היה לשחזר את הסשן')}
 }
 function showResumeBar(){
@@ -5649,7 +5687,7 @@ async function recordHandVideo(idxList,opts){
  if(vidBusy)return;
  if(!can('export')){toast('המאמן לא אפשר הורדה בחדר הזה');return}
  const mime=vidMime();
- if(mime===null||typeof HTMLCanvasElement.prototype.captureStream!=='function'){toast('הדפדפן לא תומך בהקלטת וידאו — נסו Chrome/Safari עדכני');return}
+ if(mime===null||typeof HTMLCanvasElement.prototype.captureStream!=='function'){toast('הדפדפן לא תומך בהקלטת וידאו - נסו Chrome/Safari עדכני');return}
  const list=(idxList||[]).filter(k=>history[k]);if(!list.length){toast('אין יד להקלטה');return}
  vidBusy=true;vidCancel=false;
  const ov=vidOverlay(),cv=document.getElementById('vidCv'),c=cv.getContext('2d'),txt=document.getElementById('vidTxt'),bar=document.getElementById('vidBar');
@@ -5812,6 +5850,11 @@ async function recChooseFile(){
   recPick.fh=fh;recPick.name=fh.name;const w=$('recWhere');if(w)w.textContent='יישמר ב: '+fh.name;
  }catch(e){}
 }
+// the coach's "see all cards" view: turned off when a recording starts, and asks before turning on during one
+function coachPeekToggle(){
+ if(!window.COACH_PEEK&&screenRec&&screenRec.rec&&!confirm('ההקלטה פעילה - הקלפים של כל השחקנים ייכנסו לסרטון. להציג בכל זאת?'))return;
+ window.COACH_PEEK=!window.COACH_PEEK;render();
+}
 async function startScreenRec(){
  const mic=$('recMic')&&$('recMic').checked,tab=$('recTab')&&$('recTab').checked,q=$('recQ')?$('recQ').value:'sd';
  try{localStorage.setItem('op_rec_mic',mic?'1':'0');localStorage.setItem('op_rec_tab',tab?'1':'0');localStorage.setItem('op_rec_q',q)}catch(e){}
@@ -5834,6 +5877,7 @@ async function startScreenRec(){
  const mime=vidMime(),mbps=q==='hd'?3000000:1800000;
  let rec;try{rec=new MediaRecorder(out,Object.assign({videoBitsPerSecond:mbps},mime?{mimeType:mime}:{}))}catch(e){try{stream.getTracks().forEach(t=>t.stop())}catch(_){}toast('ההקלטה לא התחילה');return}
  const type=(rec.mimeType||mime||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm';
+ if(window.COACH_PEEK){window.COACH_PEEK=false;try{render()}catch(e){}toast('הצגת הקלפים של כולם כובתה כדי שלא תיכנס להקלטה',4000)}
  Object.assign(screenRec,{stream,chunks:[],bytes:0,werr:null,q:Promise.resolve(),writer:null,t0:Date.now(),disk:false,name:recBase()+'.'+ext});
  if(recPick.fh){try{screenRec.writer=await recPick.fh.createWritable();screenRec.disk=true;screenRec.name=recPick.name||screenRec.name}catch(e){screenRec.writer=null}}
  screenRec.drv=(window.CFG&&CFG.drive)?Object.assign(driveNew(screenRec.name,type),{srv:true}):(driveReady()?driveNew(screenRec.name,type):null);screenRec.marks=[];screenRec.cur=null;
@@ -5943,7 +5987,7 @@ tryResumeSession();
 </script>
 
 <script>
-/* V51b: UX upgrades — settings panel, one-tap sizing, hand-strength pill, deck style, library retry + RNG */
+/* V51b: UX upgrades - settings panel, one-tap sizing, hand-strength pill, deck style, library retry + RNG */
 (function(){
  const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}};
  const SS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -7244,54 +7288,26 @@ const MODS = {
 // pro hands: real hands played by strong players (anonymized, positions only). Each stops at the key decision.
 const PC = (s) => ISO(s.replace(/([2-9TJQKA])([shdc])/g, (m, r, x) => (r === "T" ? "10" : r) + SUITS[x]));
 const PRO_SEEN = [];
+// level 1 hands ship with the page; level 2-3 hands come from the server (/api/content/pro) by subscription tier
 const PROH = [
-  { lv: 1, src: "טורניר", cards: ["As", "8c"], board: ["6h", "7c", "Ah", "Ts"], ctx: `פתחת מ-CO ל-2BB וה-BB שילם. פלופ ${PC("6h 7c Ah")} (קופה 5.7BB): הימרת 28% וה-BB שילם. טרן ${PC("Ts")} (קופה 8.9BB) וה-BB עשה צ'ק.`, q: "מה עושים עם זוג אסים וקיקר חלש?", opts: [["check", "צ'ק"], ["b50", "הימור 50%"], ["b100", "הימור 100%"]], right: "check",
+  { lv: 1, src: "טורניר", cards: ["As", "8c"], board: ["6h", "7c", "Ah", "Ts"], ctx: `פתחת מ-CO ל-2BB וה-BB שילם. פלופ ${PC("6h 7c Ah")} (קופה 5.7BB): הימרת 28% וה-BB שילם. טרן ${PC("Ts")} (קופה 8.9BB) וה-BB עשה צ'ק.`, q: "מה עושים עם זוג A וקיקר חלש?", opts: [["check", "צ'ק"], ["b50", "הימור 50%"], ["b100", "הימור 100%"]], right: "check",
     exp: `זוג עליון עם קיקר חלש הוא יד של <b>שליטה בקופה</b>. אם תהמר שוב, ידיים חלשות יותר (6x, 7x, דרואים) יקפלו, וידיים חזקות יותר (A עם קיקר טוב, שתי זוגות) ישלמו או יעשו רייז. צ'ק משאיר בטווח שלו את הבלופים ומביא את היד לשואודאון בזול.`, res: `בריבר ${PC("2c")} ה-BB עשה צ'ק שוב, המקצוען הימר 53% (ואליו דק אחרי שהיריב הראה חולשה פעמיים) וה-BB קיפל.` },
-  { lv: 1, src: "קאש", cards: ["Ac", "Qc"], board: ["Ts", "8c", "As"], ctx: `קאש עם סטראדל (2BB). פתחה מ-HJ ל-8.9BB, ה-SB שילם, ואתה בסטראדל עשית ${ISO("3-bet")} ל-31.7BB. ה-SB קיפל וה-HJ שילם. פלופ ${PC("Ts 8c As")} (קופה 74.7BB): עשית צ'ק, וה-HJ הלך אול-אין ב-56.9BB.`, q: "זוג אסים עם קיקר מלכה מול אול-אין. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"]], right: "call",
+  { lv: 1, src: "קאש", cards: ["Ac", "Qc"], board: ["Ts", "8c", "As"], ctx: `קאש עם סטראדל (2BB). פתחה מ-HJ ל-8.9BB, ה-SB שילם, ואתה בסטראדל עשית ${ISO("3-bet")} ל-31.7BB. ה-SB קיפל וה-HJ שילם. פלופ ${PC("Ts 8c As")} (קופה 74.7BB): עשית צ'ק, וה-HJ הלך אול-אין ב-56.9BB.`, q: "זוג A עם קיקר Q מול אול-אין. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"]], right: "call",
     exp: `אתה משלם 56.9BB כדי לזכות בקופה של 188.5BB, צריך רק כ-<b>30%</b> אקוויטי. מול טווח שמשלם ${ISO("3-bet")} ומכניס הכל (AK, AJ, AT, דרואים לצבע ולסטרייט, זוגות שמנסים להגן) יש ל-AQ הרבה יותר מזה. זה קול קל.`, res: `ה-HJ הראה AK והמקצוען הפסיד. <b>ההחלטה נכונה גם כשהתוצאה רעה</b>: בטווח הארוך הקול הזה מרוויח.` },
-  { lv: 2, src: "טורניר", cards: ["Ks", "Kh"], board: ["Jc", "3c", "4d", "Tc"], ctx: `טורניר עם אנטה, עומק כ-190BB. פתחת מ-UTG+1 ל-2.5BB עם ${PC("Ks Kh")} ו-CO שילם. פלופ ${PC("Jc 3c 4d")} (קופה 7.6BB): הימרת 25% ו-CO שילם. טרן ${PC("Tc")} (קופה 11.4BB): עשית צ'ק ו-CO הימר 8.5BB (75%).`, q: "הצבע השלישי נפל. מה עושים עם KK?", opts: [["fold", "פולד"], ["call", "קול"], ["raise", "רייז"]], right: "call",
-    exp: `צריך כ-<b>30%</b> אקוויטי לקול. KK עדיין מוביל על Jx, על דרואים לסטרייט ועל ידיים כמו TT ו-99. רייז מקפל את כל הידיים שאתה מנצח ומקבל קול רק מצבע וסטים, אז הוא מיותר. פולד קל מדי מול יריב שמהמר גם עם דרואים וזוגות.`, res: `בריבר ${PC("3d")} שניהם עשו צ'ק, ו-KK ניצח את K10 של היריב.` },
-  { lv: 2, src: "טורניר", cards: ["Ts", "Th"], board: ["Tc", "Ad", "8d", "5c", "6h"], ctx: `פתחת מ-UTG+1 ל-2BB, CO וה-BB שילמו. פלופ ${PC("Tc Ad 8d")}: הימרת 2.5BB, CO קיפל וה-BB שילם. טרן ${PC("5c")}: הימרת בגודל הקופה (12.5BB) וה-BB שילם. ריבר ${PC("6h")} (קופה 37.4BB): ה-BB עשה צ'ק. נשארו לך 49.7BB.`, q: "יש לך סט. כמה מהמרים?", opts: [["check", "צ'ק"], ["b50", "50%"], ["b75", "75%"], ["jam", "אול-אין"]], right: "jam", ok: ["b75"],
-    exp: `ה-BB שילם פלופ וטרן גדול: יש לו הרבה Ax ודרואים שהשלימו (79, 97). עם A הוא לא יודע לקפל, ואם 79 השלים סטרייט הוא ישלם הכל ממילא. ההימור הגדול מוציא את המקסימום מכל הידיים האלה. 75% גם טוב, צ'ק מפסיד את הכסף שהוא מוכן לשים.`, res: `המקצוען הלך אול-אין וה-BB שילם עם A10.` },
-  { lv: 2, src: "טורניר", cards: ["Ad", "6h"], board: null, ctx: `טורניר עם אנטה. אתה ב-SB עם 40.7BB. שחקן ב-MP עם <b>15.8BB</b> פתח ל-2BB, וכולם קיפלו אליך.`, q: "מה עושים עם A6 בלי צבע?", opts: [["fold", "פולד"], ["call", "קול"], ["jam", "אול-אין"]], right: "jam",
-    exp: `העומק האפקטיבי הוא 15.8BB, כי היריב לא יכול להפסיד יותר. בעומק כזה ${ISO("3-bet")} קטן או קול מה-SB בלי עמדה הם החלטות גרועות. אול-אין (resteal) לוקח את הקופה עם האנטות בהרבה מקרים, וכשמשלמים לך יש ל-A6 אקוויטי סביר. פולד מוותר על spot רווחי.`, res: `המקצוען הלך אול-אין וה-MP קיפל.` },
-  { lv: 2, src: "טורניר", cards: ["6h", "2d"], board: ["Kd", "5d", "Js"], ctx: `טורניר עם אנטה. ה-SB עשה לימפ, ואתה ב-BB עשית רייז ל-3BB עם ${PC("6h 2d")}. ה-SB שילם. פלופ ${PC("Kd 5d Js")} (קופה 7BB), ה-SB עשה צ'ק.`, q: "מה גודל ההימור?", opts: [["check", "צ'ק"], ["b25", "25%"], ["b75", "75%"]], right: "b25",
-    exp: `אחרי לימפ מה-SB, לטווח שלך יש הרבה יותר ידיים חזקות (K, J, זוגות גדולים). כשהיתרון הזה כל כך גדול, מהמרים <b>קטן ועם כל הטווח</b>: זה זול כבלוף, ויריב עם יד חלשה עדיין יקפל הרבה. 75% מסכן הרבה בשביל אותה תוצאה.`, res: `המקצוען הימר 25% וזכה בקופה.` },
-  { lv: 2, src: "קאש", cards: ["Js", "Jh"], board: ["2d", "5d", "4c"], ctx: `קאש עם סטראדל. CO פתח ל-11BB אחרי קולר, ואתה ב-BTN עשית ${ISO("3-bet")} ל-34.5BB. CO שילם. פלופ ${PC("2d 5d 4c")} (קופה 76.1BB), CO עשה צ'ק. נשארו לך כ-169BB.`, q: "זוג עליון על לוח נמוך, יחס סטאק לקופה בערך 2. מה עושים?", opts: [["check", "צ'ק"], ["b33", "33%"], ["jam", "אול-אין"]], right: "jam", ok: ["b33"],
-    exp: `כשהסטאק בערך פי 2 מהקופה (SPR נמוך), עם זוג עליון חזק פשוט מכניסים את הכסף. הלוח נמוך ורטוב: לטווח של CO יש זוגות 66-TT, A עם דרואים ודרואים לצבע, וכולם ישלמו או ימצאו קלף. אול-אין לוקח מהם את האקוויטי עכשיו. גם 33% טוב (ותגיע לאול-אין בטרן).`, res: `המקצוען הלך אול-אין ו-CO שילם עם 88.` },
-  { lv: 2, src: "קאש", cards: ["4c", "4h"], board: ["7c", "4s", "9c"], ctx: `קאש. אתה בסטראדל (2BB) עם ${PC("4c 4h")}. BTN וה-SB שילמו ועשית צ'ק. פלופ ${PC("7c 4s 9c")} (קופה 8.4BB): ה-SB עשה צ'ק, עשית צ'ק, וה-BTN הימר בגודל הקופה. ה-SB קיפל.`, q: "יש לך סט על לוח רטוב. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"], ["raise", "צ'ק-רייז"]], right: "raise",
-    exp: `על לוח עם שני קלפי קלאב ורצף 7-9, הרבה קלפים בטרן יהרסו לך את היד (קלאב, 8, 6, 10). <b>צ'ק-רייז</b> בונה קופה עכשיו, כשאתה הכי חזק, ומחייב את הדרואים לשלם ביוקר. גם זוגות עליונים וטופ פייר ישלמו. קול נותן לו לראות קלף בזול.`, res: `המקצוען עשה צ'ק-רייז ל-30BB, ה-BTN הלך אול-אין עם K10 (גאטשוט), והסט ניצח.` },
-  { lv: 2, src: "קאש", cards: ["Qc", "Qh"], board: ["8h", "6h", "5d", "7d"], ctx: `קאש. ה-SB פתח ל-7.3BB, ה-BB שילם, ואתה בסטראדל עשית ${ISO("4-bet")} ל-32BB. ה-BB שילם. פלופ ${PC("8h 6h 5d")} (קופה 73BB): הימרת 50% ושילמו לך. טרן ${PC("7d")} (קופה 147BB), ה-BB עשה צ'ק.`, q: "ארבעה קלפים ברצף על הלוח. מה עושים עם QQ?", opts: [["check", "צ'ק"], ["b33", "33%"], ["b75", "75%"]], right: "check",
-    exp: `ה-BB שילם ${ISO("4-bet")} ואז פלופ ${PC("8h 6h 5d")}: יש בטווח שלו 9x, 44, 99, A9 בצבע ודרואים לצבע. הטרן ${PC("7d")} משלים הרבה מהן. אם תהמר, ידיים חלשות יקפלו וחזקות יעשו רייז. צ'ק <b>שולט בקופה</b> ומשאיר אותך עם יד שיכולה לשלם הימור קטן בריבר.`, res: `בריבר ${PC("Jh")} שניהם עשו צ'ק, וה-BB ניצח עם A9 בצבע. הצ'ק בטרן חסך הרבה כסף.` },
-  { lv: 2, src: "קאש", cards: ["Ac", "Jc"], board: ["5s", "8d", "Js", "9d", "3c"], ctx: `קאש. BTN פתח ל-6.7BB ואתה ב-SB עשית ${ISO("3-bet")} ל-24.2BB. BTN שילם. פלופ ${PC("5s 8d Js")}: הימרת 34% ו-BTN שילם. טרן ${PC("9d")}: שניכם עשיתם צ'ק. ריבר ${PC("3c")} (קופה 88.8BB): עשית צ'ק ו-BTN הימר <b>89BB</b>, בגודל הקופה.`, q: "זוג עליון וקיקר עליון מול הימור בגודל הקופה. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"]], right: "call",
-    exp: `צריך <b>33%</b> אקוויטי. היריב עשה צ'ק בטרן, אז הוא כנראה לא מחזיק סט או סטרייט (איתם הוא היה מהמר). הדרואים בלוח הזה רבים: 10x, Q10, KQ, דרואים לצבע שהחטיאו. עם AJ אתה מנצח את כל הבלופים ואת רוב הידיים עם J. פולד כאן מזמין יריבים לבלף אותך.`, res: `המקצוען שילם, ו-BTN הראה K10 שהחטיא.` },
-  { lv: 2, src: "קאש", cards: ["5c", "4c"], board: ["Td", "2c", "9d", "Kc"], ctx: `קאש. קופה עם לימפים, השלמת מה-SB ל-2BB עם ${PC("5c 4c")}. פלופ ${PC("Td 2c 9d")}: כולם עשו צ'ק. טרן ${PC("Kc")} (קופה 12.5BB), אתה ראשון לדבר מול שלושה יריבים.`, q: "יש לך דרו לצבע. מה עושים?", opts: [["check", "צ'ק"], ["bet", "הימור 75%"]], right: "bet",
-    exp: `זה <b>בלוף למחצה</b>: כולם עשו צ'ק בפלופ, אז לאף אחד אין יד חזקה במיוחד. הימור יכול לקחת את הקופה עכשיו, וגם כשמשלמים לך יש לך כ-9 אאוטים לצבע. בצ'ק אתה מוותר על הסיכוי לנצח בלי להשלים.`, res: `המקצוען הימר, שחקן אחד שילם, הצבע השלים בריבר ${PC("3c")}, והמקצוען הימר שוב ושילמו לו.` },
-  { lv: 2, src: "קאש", cards: ["Jd", "9c"], board: ["Jc", "4c", "4s", "9d", "2h"], ctx: `קאש. קופה עם לימפים, השלמת מה-SB עם ${PC("Jd 9c")}. פלופ ${PC("Jc 4c 4s")}: HJ הימר 5.4BB, שילמת ו-MP שילם. טרן ${PC("9d")}: כולם עשו צ'ק. ריבר ${PC("2h")} (קופה 26.8BB), אתה ראשון.`, q: "שיפרת לשתי זוגות. מה עושים?", opts: [["check", "צ'ק"], ["b50", "50%"], ["b110", "110%"]], right: "b110", ok: ["b50"],
-    exp: `כולם עשו צ'ק בטרן, אז כנראה לאף אחד אין 4 (טריפס). לך יש JJ99 וקשה ליריבים להחזיק יד שמנצחת אותך. מהמרים לוואליו נגד Jx, זוגות כמו QQ ו-TT ו-Ax. מקצוענים בוחרים כאן לפעמים הימור גדול מהקופה, כי הוא נראה כמו בלוף ומוציא קול מזוגות טובים.`, res: `המקצוען הימר 29BB (כ-110%) ושני היריבים קיפלו (QQ ו-A5).` },
-  { lv: 3, src: "טורניר", cards: ["As", "7s"], board: ["3s", "3c", "7d", "Td", "Jh"], ctx: `טורניר. UTG פתח ל-2BB, MP שילם ואתה שילמת מה-BB עם ${PC("As 7s")}. פלופ ${PC("3s 3c 7d")}: UTG הימר 1.8BB ושניכם שילמתם. טרן ${PC("Td")}: UTG הימר 8.4BB, MP קיפל ושילמת. ריבר ${PC("Jh")} (קופה 29.6BB): UTG הלך אול-אין ב-<b>30.4BB</b>.`, q: "שתי זוגות (7 ו-3) מול אול-אין בגודל הקופה. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"]], right: "call",
-    exp: `צריך כ-<b>34%</b> אקוויטי. הימור קטן בפלופ ואז גדול בטרן ואול-אין בריבר: הקו הזה מקוטב, ו-UTG מגיע אליו הרבה עם AK, AQ ו-KQ שהחטיאו. ה-A שלך חוסם חלק מהבלופים, אבל ידיים כמו TT ו-JJ נשארות בקול. מספיק שהוא מבלף שליש מהפעמים.`, res: `המקצוען שילם ו-UTG הראה AK.` },
-  { lv: 3, src: "קאש", cards: ["Qs", "8h"], board: ["Qc", "Ts", "5c", "8d", "6h"], ctx: `100BB. CO פתח ל-2BB ושילמת מה-BB עם ${PC("Qs 8h")}. פלופ ${PC("Qc Ts 5c")}: CO הימר 1.83BB ושילמת. טרן ${PC("8d")}: CO הימר 6.9BB ושילמת. ריבר ${PC("6h")} (קופה 23BB): CO הימר 12.5BB.`, q: "שיפרת לשתי זוגות בטרן. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"], ["raise", "רייז"]], right: "raise", ok: ["call"],
-    exp: `Q8 נראה ליריב כמו יד שמשלמת: זוג Q. CO ממשיך להמר עם הרבה Qx (KQ, AQ, QJ) שמשלמים רייז, ושתי זוגות מנצחות את כולן. רייז לכ-36BB מוציא מהן עוד כסף. קול גם בסדר, אבל משאיר כסף על השולחן. שים לב: צבע (A-K קלאב) ו-J9 כן מנצחים אותך.`, res: `המקצוען עשה רייז ל-36.5BB, CO שילם ולא הראה.` },
-  { lv: 3, src: "קאש", cards: ["Kd", "Qd"], board: ["8c", "5h", "2s", "Ac", "As"], ctx: `CO פתח ל-2BB ושילמת מה-BTN עם ${PC("Kd Qd")}. פלופ ${PC("8c 5h 2s")}: צ'ק-צ'ק. טרן ${PC("Ac")}: צ'ק-צ'ק. ריבר ${PC("As")} (קופה 6.55BB): CO הימר 3.6BB.`, q: "יש לך רק K גבוה. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"], ["raise", "רייז"]], right: "call",
-    exp: `צריך רק כ-<b>26%</b>. CO עשה צ'ק פעמיים, כולל על A בטרן: עם A הוא היה מהמר בטרן. זה טווח של ידיים חלשות שמנסות לגנוב: QJ, JT, דרואים שהחטיאו. K גבוה מנצח את רובן. זה <b>bluff catcher</b> קלאסי.`, res: `המקצוען שילם ו-CO הראה QJ.` },
-  { lv: 3, src: "טורניר", cards: ["As", "Kh"], board: ["Ks", "2s", "Jh", "6s", "Ad"], ctx: `טורניר, 4-bet pot. CO פתח ל-3BB, עשית ${ISO("3-bet")} מה-BTN עם ${PC("As Kh")} ל-10BB, CO עשה ${ISO("4-bet")} ל-31BB ושילמת. פלופ ${PC("Ks 2s Jh")}: CO הימר 20% ושילמת. טרן ${PC("6s")}: CO הימר 50% ושילמת. ריבר ${PC("Ad")} (קופה 180.7BB): CO עשה צ'ק. נשארו לך כ-81BB.`, q: `יש לך צבע עם ${PC("As")}, הצבע הכי חזק האפשרי. כמה מהמרים?`, opts: [["check", "צ'ק"], ["b33", "33%"], ["jam", "אול-אין"]], right: "jam", ok: ["b33"],
-    exp: `ב-${ISO("4-bet pot")} הטווח של CO מלא ב-AA, KK, QQ, AK ו-AQ. עם ${PC("As")} ושלושה ספיידים על הלוח יש לך את <b>הצבע הכי חזק</b>, אז השאלה רק איך להוציא הכי הרבה. הצ'ק שלו מראה יד שמחפשת שואודאון: סטים (KK, JJ), שתי זוגות וצבעים קטנים יותר (KQ, QJ בספייד) ישלמו גם אול-אין, כי ב-4-bet pot קשה להם לקפל. הימור של 33% מוציא קול מיותר ידיים, אבל משאיר הרבה כסף מאחור.`, res: `המקצוען הלך אול-אין ו-CO קיפל.` },
-  { lv: 3, src: "קאש", cards: ["Kc", "Ks"], board: ["5c", "4c", "Qc"], ctx: `קאש. שלושה שחקנים עשו לימפ לסטראדל, ועשית רייז ל-13BB עם ${PC("Kc Ks")}. UTG+1 ו-HJ שילמו. פלופ ${PC("5c 4c Qc")} (קופה 44BB): עשית צ'ק, UTG+1 עשה צ'ק, ו-HJ הימר <b>53BB</b> (120% מהקופה).`, q: `לוח של שלושה קלאבים, ויש לך ${PC("Kc")}. מה עושים?`, opts: [["fold", "פולד"], ["call", "קול"], ["jam", "אול-אין"]], right: "jam", ok: ["call"],
-    exp: `ה-${PC("Kc")} חוסם הרבה צבעים עליונים (K קלאב), ונותן לך דרו לצבע השני בגובהו. הימור-יתר של HJ מקוטב: צבעים קטנים, סטים, אבל גם הרבה ידיים עם קלאב אחד שרוצות לקחת את הקופה עכשיו. מול זה KK + דרו חזק מספיק לאול-אין, שמוציא אותו מהקופה עם הדרואים ומשאיר אותך בחזקה. קול לגיטימי, אבל בטרן קלאב רביעי יקשה עליך מאוד.`, res: `המקצוען הלך אול-אין, UTG+1 קיפל, HJ שילם עם A9 (קלאב אחד), ו-KK ניצח.` },
-  { lv: 3, src: "קאש", cards: ["Kd", "Kc"], board: ["Qc", "2d", "Th", "3d", "2c"], ctx: `קאש, עומק כ-350BB. פתחת מה-BTN ל-6.5BB, ה-BB עשה ${ISO("3-bet")} ל-25.5BB, עשית ${ISO("4-bet")} ל-61BB וה-BB שילם. פלופ ${PC("Qc 2d Th")}: צ'ק-צ'ק. טרן ${PC("3d")}: ה-BB הימר 64BB (50%) ושילמת. ריבר ${PC("2c")} (קופה 256BB): ה-BB הימר 128BB.`, q: "זוג KK מול הימור שני של חצי קופה. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"], ["raise", "אול-אין"]], right: "call", ok: ["raise"],
-    exp: `ה-BB שילם ${ISO("4-bet")} ועשה צ'ק בפלופ: אין לו הרבה AA (איתו הוא היה עושה ${ISO("5-bet")}). הוא מהמר טרן וריבר עם AQ, KQ, QJ ודרואים שהחטיאו. KK מנצח את כל אלה, אז <b>קול</b> ברור. רייז מקפל את הבלופים ומקבל קול רק מידיים כמו AQ שמתקשות לקפל. זה רייז אגרסיבי שעובד מול יריבים שלא מקפלים.`, res: `המקצוען עשה אול-אין וה-BB שילם עם AQ (זוג Q). רייז שעבד כי היריב לא ידע לקפל.` },
-  { lv: 3, src: "קאש", cards: ["Ks", "Ts"], board: ["Kh", "Qd", "8h", "8c", "3c"], ctx: `קאש. פתחת מה-BTN ל-5.5BB, והסטראדל עשה ${ISO("3-bet")} ל-22BB. שילמת. פלופ ${PC("Kh Qd 8h")}: צ'ק-צ'ק. טרן ${PC("8c")}: צ'ק-צ'ק. ריבר ${PC("3c")} (קופה 47BB): היריב עשה צ'ק שוב. נשארו לו כ-83BB.`, q: "יש לך זוג K. מה עושים?", opts: [["check", "צ'ק"], ["b50", "50%"], ["over", "הימור כפול מהקופה"]], right: "over", ok: ["b50"],
-    exp: `מי שעשה ${ISO("3-bet")} ועשה צ'ק שלוש פעמים, כמעט אף פעם לא מחזיק AA, KK או AK (איתן הוא מהמר). הטווח שלו <b>מוגבל</b>: QQ-77, AQ, JJ, TT. זוג K מנצח את כולן. כשהיריב מוגבל, הימור גדול מאוד (overbet) מוציא את המקסימום: ידיים כמו JJ ו-TT יראו בו בלוף וישלמו.`, res: `המקצוען הימר 96BB (אול-אין של היריב) והיריב שילם עם 77.` },
-  { lv: 3, src: "קאש", cards: ["9h", "8h"], board: ["Ac", "2h", "4d", "4h", "8c"], ctx: `קאש. CO פתח ל-8BB, שילמת מה-BTN עם ${PC("9h 8h")} וה-BB שילם. פלופ ${PC("Ac 2h 4d")}: כולם עשו צ'ק. טרן ${PC("4h")}: הימרת 9.9BB, ה-BB עשה צ'ק-רייז ל-27BB, CO קיפל ושילמת עם דרו לצבע. ריבר ${PC("8c")} (קופה 84BB): ה-BB הימר 36BB.`, q: "פגעת זוג 8. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"]], right: "call",
-    exp: `צריך רק כ-<b>23%</b>. ה-BB עשה צ'ק בפלופ עם A על הלוח ואז צ'ק-רייז בטרן: זה מתאים לבלוף למחצה עם גאטשוטים (73, 63, 65) ופחות ל-A חזק. הדרואים שלו החטיאו, וזוג 8 מנצח אותם. מול טווח כזה עם הרבה בלופים, זה קול.`, res: `המקצוען שילם וה-BB הראה 73 בקלאב (בלוף).` },
-  { lv: 3, src: "קאש", cards: ["As", "3s"], board: ["Ks", "3d", "9d", "Ad", "5c"], ctx: `קאש. פתחת מה-BTN ל-5.4BB, ה-SB שילם, והסטראדל עשה ${ISO("3-bet")} ל-24BB. ה-SB קיפל ושילמת. פלופ ${PC("Ks 3d 9d")}: הוא הימר 19BB ושילמת. טרן ${PC("Ad")}: הוא עשה צ'ק, הימרת 18BB (20%) והוא שילם. ריבר ${PC("5c")} (קופה 130BB): הוא הלך אול-אין ב-<b>88.8BB</b>.`, q: "שתי זוגות (A ו-3). מה עושים?", opts: [["fold", "פולד"], ["call", "קול"]], right: "call",
-    exp: `צריך כ-<b>29%</b>. היריב עשה צ'ק בטרן ושילם הימור קטן: זה לא נראה כמו צבע או סט שהיו מהמרים. אחרי צ'ק-קול, אול-אין בריבר הוא לעיתים קרובות דרו שהחטיא או יד שהפכה לבלוף. ה-A שלך חוסם AK ו-AA. שתי זוגות כאן הן bluff catcher חזק.`, res: `המקצוען שילם, והיריב הראה 9-4 (בלוף).` },
-  { lv: 3, src: "קאש", cards: ["Kc", "Jc"], board: ["Js", "2d", "8d", "3h", "Th"], ctx: `קאש. פתחת מ-UTG+1 ל-6.5BB, והסטראדל עשה ${ISO("3-bet")} ל-28BB. שילמת. פלופ ${PC("Js 2d 8d")}: הוא הימר 20BB ושילמת. טרן ${PC("3h")}: הוא הימר 34BB ושילמת. ריבר ${PC("Th")} (קופה 169BB): הוא עשה צ'ק. נשארו לך כ-230BB.`, q: "זוג J עם קיקר K. מה עושים?", opts: [["check", "צ'ק"], ["b50", "50%"], ["jam", "אול-אין"]], right: "check",
-    exp: `היריב עשה ${ISO("3-bet")} והימר פלופ וטרן: בטווח שלו הרבה QQ, KK, AA, AJ וסטים. רוב הידיים האלה מנצחות אותך או משלמות רק כשהן חזקות. מי יקפל לך? רק דרואים לצבע שהחטיאו, שגם ככה מפסידים לך. מי ישלם? ידיים שמנצחות. <b>אין ואליו בהימור</b>, וגם יש סכנה של צ'ק-רייז. צ'ק ומגיעים לשואודאון.`, res: `המקצוען הימר 84.5BB, היריב עשה צ'ק-רייז אול-אין עם סט 10, והמקצוען שילם והפסיד 314BB. גם מקצוענים טועים, וזו בדיוק הטעות שהמודול מלמד.` },
-  { lv: 3, src: "קאש", cards: ["Ad", "Jd"], board: ["3c", "6c", "2d", "As", "2s"], ctx: `קאש. פתחת מ-HJ ל-5.5BB וה-BB שילם. פלופ ${PC("3c 6c 2d")}: ה-BB הימר 5BB (33%) ושילמת. טרן ${PC("As")}: ה-BB הימר <b>33BB</b> (130% מהקופה!) ושילמת. ריבר ${PC("2s")} (קופה 91BB): ה-BB הימר 75BB.`, q: "זוג A עם קיקר J. מה עושים?", opts: [["fold", "פולד"], ["call", "קול"]], right: "call",
-    exp: `צריך כ-<b>31%</b>. ה-BB הימר קטן מראש בפלופ ואז הימור-יתר על A: עם A חזק הוא בדרך כלל לא היה מקדים להמר בפלופ. ה-A שלך גם חוסם הרבה ידיים חזקות שלו. הקו הזה מלא בדרואים שהחטיאו: צבע בקלאב, גאטשוטים כמו 75, ובלופים כמו T9. מול הימורים גדולים מאוד עם טווח מקוטב, AJ הוא קול.`, res: `המקצוען שילם וה-BB הראה T9 בהארט (בלוף).` },
 ];
+// server hands use {{c:..}} for cards and {{i:..}} for isolated LTR text
+const hyd = (x) => typeof x === "string" ? x.replace(/\{\{c:([^}]+)\}\}/g, (m, c) => PC(c)).replace(/\{\{i:([^}]+)\}\}/g, (m, t) => ISO(t)) : x;
+let proAsk = 0;
+OPRO.loadContent = async () => {
+  if (Date.now() - proAsk < 60000) return; proAsk = Date.now(); // checked again on opening the lab, e.g. after login
+  try {
+    const r = await fetch("/api/content/pro", { credentials: "same-origin" }); if (!r.ok) return;
+    const d = await r.json(); if (!d || !d.ok) return;
+    if (d.tier) OPRO.setTier(d.tier);
+    const have = new Set(PROH.map((h) => h.ctx));
+    for (const h of d.hands || []) { const x = Object.assign({}, h, { ctx: hyd(h.ctx), q: hyd(h.q), exp: hyd(h.exp), res: hyd(h.res) }); if (!have.has(x.ctx)) { PROH.push(x); have.add(x.ctx); } }
+  } catch (e) {}
+};
 // real tournament preflop spots (anonymized: cards, position, depth, players, action taken)
 const REAL = [["KsAs","UTG","EP",7.8,1,8,7,"r"],["3sKd","UTG1","EP",8.0,1,8,6,"f"],["5c6d","MP","EP",8.1,1,8,5,"f"],["4sQd","UTG","EP",13.2,1,8,7,"f"],["Ad2h","MP","EP",13.5,1,8,5,"f"],["9c2h","HJ","HJ",13.6,1,8,4,"f"],["5cQc","BTN","BTN",13.7,1,7,2,"f"],["3c6d","UTG","EP",15.6,1,8,7,"f"],["9c5s","UTG1","EP",15.7,1,8,6,"f"],["8s4c","HJ","HJ",19.1,1,8,4,"f"],["2c9d","CO","CO",19.2,1,8,3,"f"],["AdTh","UTG","EP",8.5,1,8,7,"r"],["7d6c","UTG1","EP",8.7,1,8,6,"f"],["8c2h","HJ","HJ",11.1,1,8,4,"f"],["6dQh","CO","CO",11.2,1,8,3,"f"],["9h4c","UTG","EP",14.2,1,8,7,"f"],["2cTc","UTG1","EP",14.4,1,8,6,"f"],["6hJh","MP","EP",14.5,1,8,5,"f"],["Tc4h","UTG","EP",18.7,1,7,6,"f"],["9h4c","HJ","HJ",18.8,1,7,4,"f"],["Ts4c","CO","CO",18.9,1,8,3,"f"],["4c7h","MP","EP",25.7,1,8,6,"f","UTG1","EP",2.3],["2hQs","HJ","HJ",25.8,1,8,5,"f","MP","EP",2.3],["QsJh","CO","CO",25.9,1,8,5,"f","MP","EP",2.0],["8hAc","BTN","BTN",26.1,1,7,5,"f","MP","EP",2.0],["4sQd","UTG","EP",27.9,1,8,7,"f"],["Th3d","MP","EP",28.1,1,7,5,"f"],["Qd2c","HJ","HJ",28.2,1,8,4,"f"],["AcTc","BTN","BTN",26.2,1,8,6,"c","UTG1","EP",2.0],["3c6s","UTG","EP",28.0,1,8,7,"f"],["5h3h","UTG1","EP",28.1,1,8,6,"f"],["9sAs","MP","EP",25.8,1,8,5,"r"],["3cKs","HJ","HJ",25.9,1,8,4,"f"],["AcTd","CO","CO",26.0,1,8,5,"f","MP","EP",2.0],["8h9h","BB","BB",26.8,1,8,7,"c","UTG","EP",2.0],["AdKc","UTG","EP",24.4,1,8,7,"r"],["QdTs","MP","EP",24.7,1,8,5,"f"],["6s9h","CO","CO",24.9,1,8,3,"f"],["Kd9h","BTN","BTN",25.1,1,8,5,"f","MP","EP",2.1],["2dJs","BB","BB",26.8,1,8,4,"f","HJ","HJ",2.0],["TsTh","UTG","EP",31.1,1,8,7,"r"],["Qc6s","UTG1","EP",35.7,1,8,6,"f"],["8cAh","HJ","HJ",33.4,1,8,4,"r"],["6cKc","CO","CO",33.5,1,8,6,"f","UTG1","EP",2.0],["2hAc","BTN","BTN",33.6,1,8,4,"f","HJ","HJ",2.0],["KcJh","SB","SB",30.4,1,8,1,"c"],["Kc3c","BB","BB",25.6,1,8,3,"c","CO","CO",2.1],["8s9h","UTG","EP",25.7,1,8,7,"f"],["8d7s","MP","EP",25.8,1,7,6,"f","UTG","EP",2.3],["2hJh","HJ","HJ",30.2,1,8,6,"f","UTG1","EP",2.0],["4dJh","CO","CO",30.4,1,8,5,"f","MP","EP",2.0],["Js7d","BTN","BTN",30.5,1,8,7,"f","UTG","EP",2.0],["Qc8s","SB","SB",31.1,1,7,4,"f","HJ","HJ",2.0],["AhJs","UTG","EP",34.3,1,8,7,"r"],["2cKd","UTG","EP",34.4,1,7,6,"f"],["3h3s","BTN","BTN",29.7,1,8,3,"c","CO","CO",2.0],["3s2h","SB","SB",30.3,1,8,1,"f"],["Kh3s","BB","BB",32.4,1,8,2,"c","BTN","BTN",2.0],["2d6s","UTG","EP",32.6,1,8,7,"f"],["9cJd","UTG1","EP",32.7,1,8,6,"f"],["Qc2c","CO","CO",32.9,1,8,7,"f","UTG","EP",2.0],["8d6h","BTN","BTN",33.0,1,8,3,"f","CO","CO",2.0],["9cJd","SB","SB",33.7,1,8,3,"f","CO","CO",2.0],["Jh5c","BB","BB",34.8,1,8,3,"f","CO","CO",2.1],["Jc7s","UTG","EP",43.6,1,8,7,"f"],["Ts3d","UTG1","EP",43.7,1,8,7,"f","UTG","EP",2.0],["TsTh","MP","EP",54.9,1,8,6,"r","UTG1","EP",2.0],["7s8c","HJ","HJ",55.0,1,8,4,"f"],["4c2h","BTN","BTN",47.2,1,8,4,"f","HJ","HJ",2.5],["KsTd","SB","SB",47.8,1,8,5,"f","MP","EP",2.2],["2s4h","UTG","EP",50.1,1,8,7,"f"],["9s8c","UTG1","EP",50.2,1,8,6,"f"],["6dAd","MP","EP",64.9,1,8,5,"r"],["9c6s","HJ","HJ",65.0,1,8,5,"f","MP","EP",2.5],["3c5s","BTN","BTN",65.3,1,8,3,"f","CO","CO",2.5],["Td9h","SB","SB",65.9,1,8,3,"f","CO","CO",2.5],["7h6c","UTG","EP",67.1,1,8,7,"f"],["Ac5h","UTG1","EP",56.3,1,8,6,"r"],["5hKs","MP","EP",56.4,1,8,5,"f"],["2h9h","HJ","HJ",56.5,1,8,4,"f"],["4d4s","CO","CO",80.3,1,8,5,"c","MP","EP",2.5],["ThJh","UTG","EP",5.7,1,8,7,"j"],["9s5s","UTG1","EP",5.9,1,8,6,"f"],["9d8h","MP","EP",6.0,1,8,5,"f"],["8cAs","UTG","EP",15.1,1,7,6,"r"],["Js4h","UTG","EP",19.8,1,8,7,"f"],["9s2c","MP","EP",23.5,1,8,5,"f"],["9sAs","CO","CO",19.1,1,8,3,"c"],["8c3s","SB","SB",19.9,1,7,1,"f"],["7s5c","UTG","EP",21.2,1,7,6,"f"],["5sKs","SB","SB",26.7,1,8,4,"f","HJ","HJ",2.1],["Tc9d","BB","BB",28.8,1,8,2,"c","BTN","BTN",2.0],["TsJh","UTG","EP",29.0,1,8,7,"f"],["2d5h","UTG1","EP",29.1,1,8,6,"f"],["Ts7d","BB","BB",46.1,1,7,6,"c","UTG","EP",2.0],["Kh2s","UTG","EP",46.2,1,7,6,"f"],["7d5c","HJ","HJ",46.4,1,6,4,"f"],["TdAh","MP","EP",46.5,1,8,7,"f","UTG","EP",2.0],["9d6d","HJ","HJ",60.5,1,8,4,"r"],["Kh9s","BTN","BTN",58.2,1,7,2,"r"],["5s3c","SB","SB",58.9,1,7,5,"f","MP","EP",2.0],["9d5h","UTG","EP",60.2,1,7,6,"f"],["2d9c","MP","EP",60.3,1,8,5,"f"],["8sTh","HJ","HJ",57.7,1,8,4,"r"],["QsJs","UTG","EP",68.8,1,7,6,"r"],["3hJh","MP","EP",68.9,1,7,6,"f","UTG","EP",2.0],["7hJd","HJ","HJ",74.7,1,7,4,"r"],["4dAh","BTN","BTN",66.5,1,8,7,"f","UTG","EP",2.0],["QsTc","UTG","EP",66.9,1,7,6,"r"],["Qs5h","MP","EP",67.1,1,7,5,"f"],["2cAc","HJ","HJ",54.8,1,7,4,"r"],["ThAd","CO","CO",55.4,1,8,5,"c","MP","EP",12.5],["Td7s","BTN","BTN",48.0,1,8,6,"f","UTG1","EP",2.0],["7s7h","SB","SB",48.1,1,8,6,"c","UTG1","EP",2.0],["Qs4s","UTG","EP",48.9,1,7,6,"f"],["4h6d","MP","EP",49.0,1,7,5,"f"],["Qc4c","HJ","HJ",49.2,1,7,4,"f"],["Ac7s","HJ","HJ",61.6,1,8,6,"f","UTG1","EP",2.0],["2hJs","CO","CO",61.7,1,8,3,"f"],["4cJh","BTN","BTN",61.9,1,8,4,"f","HJ","HJ",6.5],["Ks2c","SB","SB",62.5,1,8,7,"f","UTG","EP",2.2],["Tc4c","BB","BB",64.6,1,8,3,"c","CO","CO",2.0],["8s3d","UTG","EP",64.8,1,8,7,"f"],["JsKs","UTG1","EP",62.3,1,8,6,"r"],["KsTd","MP","EP",57.5,1,8,5,"r"],["8s9s","HJ","HJ",65.2,1,8,5,"r","MP","EP",2.0],["6h8d","CO","CO",63.2,1,8,3,"f"],["Td8s","SB","SB",55.3,1,8,2,"f","BTN","BTN",2.0],["9c6s","BB","BB",55.4,1,7,4,"c","HJ","HJ",2.0],["6d9d","UTG","EP",61.0,1,7,6,"f"],["TdAd","MP","EP",42.9,1,7,5,"r"],["Ah8d","HJ","HJ",43.0,1,7,4,"r"],["Kh7s","BTN","BTN",43.2,1,7,2,"r"],["QhQc","SB","SB",43.3,1,7,1,"r"],["4h2c","UTG","EP",35.9,1,7,6,"f"],["Qc6h","MP","EP",36.0,1,7,5,"f"],["TcTh","HJ","HJ",36.2,1,7,4,"r"],["9s9h","HJ","HJ",45.1,1,8,4,"r"],["9h8d","CO","CO",43.1,1,8,3,"f"],["2h2d","BTN","BTN",46.6,1,8,2,"r"],["6d3c","UTG","EP",49.0,1,7,6,"f"],["4h5c","HJ","HJ",49.3,1,8,4,"f"],["4sQd","SB","SB",39.4,1,8,7,"f","UTG","EP",2.0],["3dAs","UTG","EP",47.1,1,8,7,"f"],["QsJc","MP","EP",47.3,1,7,5,"r"],["2hKh","HJ","HJ",47.9,1,7,4,"r"],["QhQs","HJ","HJ",58.6,1,8,4,"r"],["QhTd","CO","CO",58.8,1,8,6,"f","UTG1","EP",2.0],["TsAs","BTN","BTN",58.9,1,8,2,"r"],["5cTh","SB","SB",59.1,1,7,6,"f","UTG","EP",2.0],["5hAd","UTG","EP",45.1,1,7,6,"r"],["3s2h","MP","EP",37.9,1,7,5,"f"],["8sQh","HJ","HJ",43.5,1,7,4,"r"],["Ks4c","CO","CO",40.1,1,7,5,"f","MP","EP",2.0],["Ts9d","BTN","BTN",40.2,1,8,3,"f","CO","CO",2.0],["3h5c","SB","SB",40.4,1,8,3,"f","CO","CO",2.0],["9c6s","BB","BB",40.5,1,8,7,"f","UTG","EP",2.1],["Ts5h","UTG","EP",40.7,1,8,7,"r"],["AhJh","UTG1","EP",44.5,1,8,6,"r"],["3cTc","MP","EP",44.6,1,8,5,"f"],["6hQs","HJ","HJ",44.8,1,8,5,"f","MP","EP",2.0],["Ks2c","CO","CO",44.9,1,8,3,"f"],["9s2d","BTN","BTN",51.5,1,8,7,"f","UTG","EP",2.0],["5s5h","SB","SB",47.6,1,7,1,"c"],["4cJh","BB","BB",48.8,1,7,6,"f","UTG","EP",2.1],["3sAc","MP","EP",49.1,1,8,6,"f","UTG1","EP",2.0],["7dAh","HJ","HJ",53.9,1,8,4,"r"],["2sQs","SB","SB",48.4,1,8,3,"f","CO","CO",2.0],["ThQs","UTG","EP",56.8,1,8,7,"r"],["JsAd","UTG1","EP",57.0,1,8,6,"r"],["4c5h","MP","EP",50.9,1,8,6,"f","UTG1","EP",2.0],["7sQh","HJ","HJ",61.8,1,8,4,"f"],["KhKd","UTG","EP",53.9,1,8,7,"r"],["JdAd","UTG1","EP",51.4,1,8,6,"r"],["2s3h","MP","EP",51.5,1,8,5,"f"],["Jh7d","CO","CO",51.8,1,8,7,"f","UTG","EP",2.0],["8s3s","BB","BB",69.7,1,8,6,"c","UTG1","EP",2.0],["2s2h","UTG","EP",73.6,1,8,7,"r"],["Kd5s","UTG1","EP",73.7,1,8,6,"f"],["6d7h","HJ","HJ",73.9,1,7,4,"f"],["8h7s","HJ","HJ",74.0,1,8,4,"f"],["As6d","BTN","BTN",69.8,1,7,4,"r","HJ","HJ",2.0],["9d2c","UTG","EP",72.1,1,8,7,"f"],["6hAc","UTG1","EP",72.2,1,8,6,"f"],["7sKs","MP","EP",90.4,1,8,7,"f","UTG","EP",2.0],["9d8s","HJ","HJ",90.6,1,8,4,"f"],["7h9c","CO","CO",90.7,1,8,7,"f","UTG","EP",2.0],["Ks5c","BTN","BTN",90.9,1,8,6,"f","UTG1","EP",2.0],["3hKd","SB","SB",83.9,1,7,1,"r"],["Ad4d","UTG","EP",37.7,1,8,7,"r"],["Ah7s","UTG1","EP",50.4,1,8,6,"f"],["Kc3c","MP","EP",50.6,1,7,5,"f"],["7d6h","HJ","HJ",50.7,1,8,5,"f","MP","EP",2.0],["6hAs","UTG","EP",42.3,1,8,7,"f"],["9s2c","UTG1","EP",50.9,1,8,6,"f"],["3d2d","HJ","HJ",47.3,1,8,4,"f"],["9c5c","CO","CO",47.4,1,8,4,"f","HJ","HJ",2.0],["2d6d","BB","BB",53.9,1,7,5,"c","MP","EP",2.0],["8c4d","UTG1","EP",54.0,1,8,6,"f"],["5hJs","MP","EP",54.2,1,8,7,"f","UTG","EP",2.0],["Ac8c","CO","CO",78.0,1,8,7,"c","UTG","EP",2.0],["Ac4d","BTN","BTN",78.2,1,8,7,"f","UTG","EP",2.0],["7c6c","SB","SB",73.8,1,8,5,"c","MP","EP",2.3],["Tc3h","UTG","EP",75.1,1,8,7,"f"],["6s7s","UTG1","EP",75.3,1,8,7,"f","UTG","EP",2.0],["6dTc","MP","EP",75.4,1,8,5,"f"],["QdAd","HJ","HJ",98.3,1,8,4,"r"],["TcTd","BB","BB",103.6,1,8,7,"c","UTG","EP",2.2],["Qd4d","UTG","EP",80.7,1,7,6,"f"],["6d3d","UTG1","EP",48.5,1,8,6,"f"],["8cAs","HJ","HJ",65.6,1,8,5,"f","MP","EP",2.2],["6sQh","CO","CO",65.8,1,8,4,"f","HJ","HJ",2.0],["Jc2d","SB","SB",62.8,1,8,5,"f","MP","EP",2.1],["As2c","BB","BB",62.9,1,7,1,"c","SB","SB",2.2],["5s8d","UTG1","EP",63.1,1,8,6,"f"],["Ah5d","MP","EP",63.2,1,7,5,"f"],["Js5s","BTN","BTN",47.7,1,7,4,"f","HJ","HJ",2.0],["4hAs","SB","SB",47.9,1,8,1,"r"],["Kh4d","UTG","EP",48.1,1,8,7,"f"],["3c4h","UTG1","EP",56.3,1,8,6,"f"],["3hQs","MP","EP",58.7,1,8,5,"r"],["ThTc","HJ","HJ",62.4,1,8,4,"r"],["QcAh","CO","CO",30.3,1,8,3,"r"],["2sQh","BTN","BTN",30.4,1,8,3,"f","CO","CO",2.2],["Ac5c","SB","SB",26.2,1,8,4,"j","HJ","HJ",2.2],["4d6c","UTG","EP",27.5,1,8,7,"f"],["6hQd","UTG1","EP",27.6,1,8,6,"f"],["KhQs","MP","EP",39.0,1,8,5,"r"],["3d4d","HJ","HJ",39.1,1,8,4,"f"],["Th5c","CO","CO",39.3,1,8,6,"f","UTG1","EP",2.0],["2sTs","SB","SB",37.4,1,8,1,"r"],["Qd2d","UTG","EP",55.2,1,8,7,"f"],["9s3s","UTG1","EP",66.4,1,8,6,"f"],["3d5s","MP","EP",66.6,1,8,5,"f"],["9hJd","CO","CO",69.1,1,8,3,"r"],["8c5c","BTN","BTN",32.5,1,8,5,"c","MP","EP",2.2],["3cAd","UTG","EP",14.9,1,8,7,"f"],["As4c","UTG1","EP",15.1,1,8,6,"f"],["8dTh","MP","EP",15.2,1,8,5,"f"],["QhTh","CO","CO",50.8,1,8,6,"c","UTG1","EP",2.2],["4cTc","BTN","BTN",63.6,1,8,6,"f","UTG1","EP",2.3],["Ah4h","SB","SB",69.8,1,8,7,"c","UTG","EP",2.0],["4h8c","BB","BB",71.0,1,8,7,"f","UTG","EP",2.0],["2s6h","UTG","EP",71.1,1,8,7,"f"],["JhAh","UTG1","EP",68.6,1,8,6,"r"],["KcAc","MP","EP",59.8,1,8,5,"r"],["3c3h","HJ","HJ",64.1,1,8,6,"c","UTG1","EP",2.0],["3dTc","BB","BB",89.8,1,8,1,"f","SB","SB",2.5],["6cAs","UTG","EP",89.9,1,8,7,"f"],["6sAc","UTG1","EP",90.1,1,8,6,"f"],["4dTh","MP","EP",90.2,1,8,6,"f","UTG1","EP",2.0],["Qc5s","HJ","HJ",90.4,1,8,5,"f","MP","EP",2.2],["KsQh","CO","CO",96.2,1,8,3,"r"],["7hAc","BTN","BTN",96.3,1,8,6,"f","UTG1","EP",2.3],["Qc5h","SB","SB",88.3,1,8,2,"f","BTN","BTN",2.0],["7c9s","BB","BB",58.4,1,8,6,"c","UTG1","EP",2.0],["AhKc","UTG","EP",55.8,1,8,7,"r"],["7dQs","UTG1","EP",56.0,1,8,6,"f"],["8sJc","MP","EP",56.1,1,8,5,"f"],["Jc8d","HJ","HJ",67.5,1,7,6,"f","UTG","EP",2.0],["Js2c","BTN","BTN",59.9,1,8,5,"f","MP","EP",2.0],["Ac8s","SB","SB",60.6,1,6,3,"f","CO","CO",2.3],["3dKc","UTG1","EP",61.9,1,8,6,"f"],["4h5c","MP","EP",62.0,1,8,6,"f","UTG1","EP",2.1],["2h5c","HJ","HJ",62.1,1,8,4,"f"],["4dTd","CO","CO",62.3,1,8,4,"f","HJ","HJ",2.2],["Jd3s","BTN","BTN",62.4,1,8,3,"f","CO","CO",2.3],["2cQh","SB","SB",63.1,1,8,7,"f","UTG","EP",2.0],["4s5h","UTG","EP",66.3,1,8,7,"f"],["Qh9d","UTG1","EP",66.5,1,8,7,"f","UTG","EP",2.3],["AhJc","MP","EP",75.9,1,8,5,"r"],["Jc2s","HJ","HJ",76.1,1,8,6,"f","UTG1","EP",2.0],["5cAs","CO","CO",78.4,1,8,3,"r"],["6d8c","BTN","BTN",78.6,1,8,2,"f"],["2d5s","BB","BB",80.4,1,8,7,"f","UTG","EP",2.0],["6d6h","UTG","EP",77.8,1,8,7,"r"],["4cAd","UTG1","EP",78.0,1,8,6,"f"],["2d7s","MP","EP",78.1,1,8,5,"f"],["9dKs","HJ","HJ",78.3,1,8,6,"f","UTG1","EP",2.0],["Tc3d","CO","CO",78.4,1,8,3,"f"],["JdJh","SB","SB",77.6,1,8,2,"r","BTN","BTN",2.2],["9dTd","BB","BB",85.8,1,8,6,"c","UTG1","EP",2.0],["AhJs","UTG","EP",63.3,1,8,7,"r"],["Kd4d","MP","EP",63.5,1,7,5,"f"],["QdAh","HJ","HJ",61.0,1,7,4,"r"],["3c2d","CO","CO",61.2,1,8,3,"f"],["Tc6c","UTG","EP",74.1,1,8,7,"f"],["9h9c","UTG1","EP",70.0,1,8,6,"r"],["Kc8c","MP","EP",67.5,1,7,5,"r"],["7cKs","HJ","HJ",67.7,1,8,7,"f","UTG","EP",2.0],["AsKs","CO","CO",91.4,1,8,3,"r"],["2h6c","BTN","BTN",91.5,1,8,3,"f","CO","CO",2.3],["8c3d","UTG","EP",120.5,1,8,7,"f"],["Tc7h","UTG1","EP",122.7,1,8,6,"f"],["2h9h","MP","EP",125.5,1,8,7,"f","UTG","EP",2.7],["QhJc","BTN","BTN",121.3,1,8,7,"c","UTG","EP",2.0],["5hQs","SB","SB",121.4,1,8,4,"f","HJ","HJ",2.0],["KcJd","UTG","EP",122.2,1,8,7,"r"],["2d8h","UTG1","EP",102.1,1,8,6,"f"],["4h9s","MP","EP",146.3,1,8,5,"f"],["7s6c","HJ","HJ",154.0,1,8,6,"f","UTG1","EP",2.7],["Tc2h","CO","CO",154.2,1,8,4,"f","HJ","HJ",2.5],["Jd9d","BTN","BTN",154.3,1,8,6,"c","UTG1","EP",2.0],["4s6h","SB","SB",154.5,1,7,2,"f","BTN","BTN",2.7],["4s5s","UTG1","EP",155.3,1,8,7,"f","UTG","EP",2.3],["6cJc","MP","EP",159.3,1,8,5,"f"],["7s8c","CO","CO",159.6,1,8,3,"f"],["8c7c","SB","SB",159.9,1,8,2,"r","BTN","BTN",2.6],["Js3s","UTG","EP",213.5,1,8,7,"f"],["Kd2c","MP","EP",214.2,1,7,5,"f"],["Tc3d","HJ","HJ",210.8,1,7,4,"f"],["Ad4s","CO","CO",216.6,1,8,6,"f","UTG1","EP",2.5],["4s7h","BTN","BTN",216.8,1,8,4,"f","HJ","HJ",2.7],["QsAc","SB","SB",216.9,1,8,2,"r","BTN","BTN",2.6],["7c5c","UTG","EP",217.2,1,8,7,"f"],["AhKh","UTG1","EP",192.6,1,8,6,"r"],["TdJh","MP","EP",192.7,1,8,5,"f"],["Qc4c","HJ","HJ",192.9,1,8,6,"f","UTG1","EP",2.7],["AsQh","CO","CO",226.8,1,8,6,"r","UTG1","EP",2.1],["Ks9s","SB","SB",221.4,1,8,3,"r","CO","CO",2.7],["7sQc","UTG","EP",215.3,1,8,7,"f"],["4sTh","UTG1","EP",216.0,1,8,6,"f"],["QdKh","MP","EP",199.6,1,8,6,"r","UTG1","EP",2.3],["2c3h","HJ","HJ",199.7,1,8,4,"f"],["2d8h","CO","CO",199.8,1,8,6,"f","UTG1","EP",2.5],["9hQs","UTG","EP",200.0,1,7,6,"f"],["ThAd","HJ","HJ",10.7,1,5,4,"j"],["9s6h","CO","CO",10.8,1,5,3,"f"],["9c3d","BTN","BTN",10.9,1,5,2,"f"],["KcJc","HJ","HJ",12.6,1,5,4,"r"],["Ad9s","CO","CO",10.5,1,5,3,"j"],["6hAc","BTN","BTN",10.6,1,5,2,"f"],["Td6c","HJ","HJ",12.6,1,5,4,"f"],["QsJh","CO","CO",12.7,1,5,3,"f"],["6c4c","BTN","BTN",12.9,1,5,2,"f"],["2c9c","UTG","EP",14.8,1,7,6,"f"],["JdJh","MP","EP",6.3,1,7,5,"r"],["3s7s","HJ","HJ",6.4,1,7,4,"f"],["7d8h","CO","CO",6.6,1,7,3,"f"],["5d9s","UTG","EP",8.8,1,8,7,"f"],["3dKc","UTG1","EP",9.0,1,8,6,"f"],["2c2h","MP","EP",9.1,1,9,6,"f"],["4d3s","LJ","EP",9.3,1,9,5,"f"],["8c7s","HJ","HJ",9.4,1,9,4,"f"],["3d5s","BTN","BTN",9.7,1,9,2,"f"],["4cKc","UTG","EP9",12.7,1,9,8,"f"],["9c9h","UTG1","EP",10.0,1,9,7,"j"],["8dJd","MP","EP",10.1,1,9,6,"f"],["Jh4s","UTG","EP9",15.3,1,9,8,"f"],["Jc2c","UTG1","EP",15.4,1,9,7,"f"],["3hQc","MP","EP",15.6,1,9,6,"f"],["Th4d","UTG","EP9",8.0,1,9,8,"f"],["4sQd","BTN","BTN",5.5,1,5,2,"f"],["Qh8d","HJ","HJ",7.4,1,5,4,"f"],["9sJh","CO","CO",7.6,1,5,3,"f"],["8s9c","BTN","BTN",7.7,1,5,2,"f"],["JsKs","HJ","HJ",9.3,1,5,4,"r"],["9d3h","CO","CO",9.5,1,5,3,"f"],["5s6d","BTN","BTN",9.6,1,5,2,"f"],["9c6d","HJ","HJ",11.6,1,5,4,"f"],["Kc9h","CO","CO",11.7,1,5,3,"f"],["4dTs","HJ","HJ",17.3,1,5,4,"f"],["JhTd","CO","CO",17.4,1,5,3,"f"],["Kd6s","UTG","EP",19.5,1,7,6,"f"],["4c8d","MP","EP",19.7,1,7,5,"f"],["2c3h","HJ","HJ",19.8,1,7,4,"f"],["JhTh","HJ","HJ",17.6,1,5,4,"r"],["2dQd","CO","CO",20.2,1,5,3,"f"],["3sJd","LJ","EP",23.8,1,6,5,"f"],["2s6d","HJ","HJ",23.9,1,6,4,"f"],["3h8d","LJ","EP",20.3,1,6,5,"f"],["Ks5s","HJ","HJ",23.9,1,6,4,"r"],["JcJs","CO","CO",21.6,1,6,3,"r"],["4sKc","BTN","BTN",23.8,1,6,2,"r"],["2h7h","BB","BB",26.6,1,6,3,"c","CO","CO",2.0],["ThJh","LJ","EP",24.3,1,6,5,"r"],["Ah9h","HJ","HJ",24.7,1,7,4,"r"],["9s6c","CO","CO",25.8,1,7,3,"f"],["6c6h","SB","SB",24.9,1,7,1,"j"],["6dQd","UTG","EP",23.6,1,7,6,"r"],["5cAd","MP","EP",23.8,1,7,5,"f"],["Kh2c","HJ","HJ",30.9,1,7,4,"r"],["8h2h","CO","CO",31.0,1,7,3,"f"],["Kh7c","BTN","BTN",31.1,1,7,6,"f","UTG","EP",2.0],["7cJd","SB","SB",31.8,1,7,6,"f","UTG","EP",2.0],["ThAd","BB","BB",35.4,1,7,3,"c","CO","CO",2.0],["Qc9d","UTG","EP",35.6,1,7,6,"f"],["JcJd","MP","EP",17.2,1,7,5,"r"],["8c5d","HJ","HJ",17.3,1,7,4,"f"],["Kc6h","CO","CO",17.5,1,7,3,"f"],["2dJh","UTG","EP",18.8,1,7,6,"f"],["3d8c","MP","EP",18.9,1,7,5,"f"],["Jh9c","HJ","HJ",21.1,1,7,4,"r"],["4d3h","CO","CO",21.2,1,8,3,"f"],["9sQh","BB","BB",28.0,1,8,4,"c","HJ","HJ",2.0],["Qh8s","UTG","EP",28.1,1,7,6,"f"],["Qc7s","CO","CO",35.3,1,5,3,"f"],["Qd6d","CO","CO",35.5,1,6,5,"f","LJ","EP",2.0],["8dQs","BB","BB",39.9,1,8,3,"c","CO","CO",2.0],["9c7h","UTG","EP",40.1,1,8,7,"f"],["4c6d","MP","EP",40.3,1,7,5,"f"],["3sTc","HJ","HJ",40.4,1,7,5,"f","MP","EP",2.0],["TcKh","BTN","BTN",54.2,1,7,6,"f","UTG","EP",2.0],["7c9c","SB","SB",52.3,1,7,1,"r"],["5c5d","BB","BB",47.2,1,7,2,"c","BTN","BTN",2.0],["4s7s","UTG","EP",47.4,1,8,7,"f"],["8dJs","UTG1","EP",47.5,1,8,7,"f","UTG","EP",2.0],["7s2s","MP","EP",47.7,1,8,7,"f","UTG","EP",2.3],["8dTd","CO","CO",54.8,1,8,3,"r"],["5hKc","BTN","BTN",54.9,1,8,3,"f","CO","CO",2.0],["Kd7c","SB","SB",55.6,1,8,6,"f","UTG1","EP",2.0],["2h2d","BB","BB",62.2,1,8,1,"c","SB","SB",3.5],["7hKh","UTG","EP",67.6,1,8,7,"r"],["8hTh","SB","SB",48.2,1,6,1,"r"],["4s5d","UTG","EP",30.3,1,8,7,"f"],["Ac6s","MP","EP",20.8,1,8,5,"c"],["2s4h","HJ","HJ",21.0,1,8,4,"f"],["TcQc","SB","SB",21.4,1,7,1,"r"],["JcQs","UTG","EP",25.3,1,7,6,"r"],["As4c","MP","EP",26.4,1,7,6,"f","UTG","EP",2.0],["6cJs","CO","CO",23.4,1,8,3,"r"],["3c4d","BTN","BTN",24.5,1,8,2,"r"],["ThAs","SB","SB",28.7,1,8,1,"j"],["9c8d","UTG","EP",29.0,1,8,7,"f"],["4s5c","MP","EP",27.0,1,7,5,"f"],["5dQs","HJ","HJ",27.1,1,7,4,"r"],["2cJh","CO","CO",27.3,1,7,5,"f","MP","EP",2.5],["Qc6h","BTN","BTN",33.4,1,7,4,"f","HJ","HJ",2.5],["6s3h","UTG","EP",34.8,1,7,6,"f"],["Jh8s","UTG1","EP",30.0,1,8,6,"f"],["2s9d","MP","EP",30.2,1,8,5,"f"],["3h3d","HJ","HJ",30.3,1,8,6,"f","UTG1","EP",2.0],["6h9d","CO","CO",28.4,1,8,3,"r"],["3dTc","SB","SB",34.2,1,8,2,"f","BTN","BTN",2.0],["2cTs","UTG","EP",34.9,1,8,7,"f"],["7dAc","UTG1","EP",35.0,1,8,6,"r"],["3hTh","MP","EP",35.2,1,8,5,"r"],["JdKc","HJ","HJ",35.3,1,8,4,"r"],["As9h","BTN","BTN",42.7,1,8,3,"c","CO","CO",2.0],["4h9h","SB","SB",42.8,1,8,5,"f","MP","EP",2.3],["Kh6c","BB","BB",43.5,1,8,5,"f","MP","EP",2.0],["As6s","UTG","EP",44.6,1,8,7,"r"],["Kd4s","UTG1","EP",44.8,1,8,6,"f"],["Qd7d","MP","EP",44.9,1,8,7,"f","UTG","EP",2.0],["7s5d","CO","CO",47.2,1,8,4,"f","HJ","HJ",2.0],["QdKd","CO","CO",84.2,1,7,4,"c","HJ","HJ",2.0],["5cQc","BTN","BTN",98.4,1,7,4,"f","HJ","HJ",2.1],["4h6d","SB","SB",99.0,1,7,5,"f","MP","EP",2.0],["4c4s","UTG","EP",101.4,1,8,7,"r"],["4h9s","MP","EP",101.5,1,7,6,"f","UTG","EP",2.0],["Th9h","HJ","HJ",103.7,1,7,6,"c","UTG","EP",2.0],["4cTd","BTN","BTN",104.0,1,7,2,"f"],["2cJd","SB","SB",104.6,1,7,1,"f"],["2d9c","UTG","EP",103.4,1,7,6,"f"],["8dAc","MP","EP",124.2,1,7,5,"f"],["QdTd","MP","EP",126.9,1,8,5,"r"],["Tc8c","HJ","HJ",127.0,1,8,6,"f","UTG1","EP",2.0],["9d9h","UTG","EP",126.6,1,8,7,"r"],["Kc8c","UTG1","EP",122.9,1,8,6,"r"],["Qh5h","MP","EP",123.1,1,8,5,"f"],["4dKh","HJ","HJ",154.0,1,8,4,"f"],["2d6c","CO","CO",154.1,1,8,3,"f"],["3s5d","BTN","BTN",154.3,1,8,7,"f","UTG","EP",2.0],["Qd4s","BB","BB",156.1,1,7,3,"f","CO","CO",2.0],["9hKd","UTG","EP",122.7,1,8,7,"f"],["4h6d","HJ","HJ",124.5,1,7,4,"f"],["TdJd","CO","CO",124.7,1,7,5,"c","MP","EP",2.0],["QsKh","BTN","BTN",124.8,1,7,2,"r"],["Jc7s","UTG","EP",156.5,1,8,7,"f"],["5c4h","UTG1","EP",157.2,1,8,6,"f"],["Jh7c","MP","EP",158.3,1,8,5,"f"],["9d4c","HJ","HJ",158.5,1,8,4,"f"],["8dKd","CO","CO",158.6,1,8,3,"r"],["8h3h","UTG","EP",151.8,1,8,7,"f"],["7h3h","UTG1","EP",152.4,1,8,6,"f"],["Jh5h","HJ","HJ",147.0,1,8,4,"f"],["2s6h","CO","CO",147.1,1,8,3,"f"],["Ks8s","BTN","BTN",147.3,1,8,7,"f","UTG","EP",2.1],["8dTh","SB","SB",144.7,1,8,4,"f","HJ","HJ",2.1],["4sQd","UTG","EP",117.1,1,7,6,"f"],["Ks6h","MP","EP",117.3,1,8,5,"f"],["QsJd","HJ","HJ",134.2,1,8,4,"r"],["9sAh","BTN","BTN",65.5,1,8,4,"c","HJ","HJ",2.0],["5hQd","SB","SB",65.7,1,8,1,"c"],["6hQc","BB","BB",66.3,1,8,5,"f","MP","EP",2.0],["5s8h","UTG","EP",67.4,1,8,7,"f"],["JdJs","UTG1","EP",67.6,1,8,6,"r"],["7cQd","MP","EP",67.7,1,8,5,"f"],["TdAs","HJ","HJ",67.9,1,8,4,"r"],["Jh6h","CO","CO",68.0,1,8,5,"f","MP","EP",2.0],["Jh4c","BTN","BTN",68.2,1,8,6,"f","UTG1","EP",2.0],["AhJd","SB","SB",68.3,1,8,1,"r"],["4c7c","BB","BB",68.9,1,7,2,"c","BTN","BTN",2.0],["8s4c","UTG","EP",81.6,1,7,6,"f"],["QhTc","MP","EP",81.7,1,7,5,"r"],["Ts3h","HJ","HJ",81.9,1,7,4,"f"],["Jc2c","CO","CO",82.0,1,8,3,"r"],["5c3s","BTN","BTN",82.2,1,8,4,"f","HJ","HJ",2.0],["8d7s","SB","SB",82.3,1,8,3,"f","CO","CO",2.0],["2d5d","UTG","EP",85.1,1,8,7,"f"],["5c7h","UTG1","EP",85.3,1,8,6,"f"],["9sJs","MP","EP",85.4,1,8,5,"r"],["AdKd","HJ","HJ",85.6,1,8,4,"r"],["Ks5c","CO","CO",85.7,1,8,3,"f"],["7s7c","BTN","BTN",75.3,1,8,3,"c","CO","CO",4.0],["JhKs","SB","SB",75.5,1,8,4,"c","HJ","HJ",2.0],["3s4d","UTG","EP",81.2,1,8,7,"f"],["Qd2s","UTG1","EP",81.3,1,8,6,"f"],["Qd9d","MP","EP",81.5,1,8,7,"f","UTG","EP",2.0],["Qc4d","HJ","HJ",97.9,1,8,4,"f"],["7d9d","CO","CO",98.0,1,8,5,"f","MP","EP",2.0],["Jd6s","BTN","BTN",98.2,1,8,4,"f","HJ","HJ",2.0],["4c2s","UTG","EP",102.2,1,8,7,"f"],["7sAh","UTG1","EP",102.3,1,8,6,"f"],["9d5d","MP","EP",103.0,1,8,6,"f","UTG1","EP",2.0],["9c6c","HJ","HJ",104.1,1,8,4,"r"],["Ad7d","UTG","EP",89.6,1,8,7,"r"],["Ks7d","UTG1","EP",89.8,1,8,6,"f"],["2c9c","HJ","HJ",108.1,1,8,4,"f"],["Kc9c","CO","CO",135.3,1,8,3,"r"],["9c9s","BTN","BTN",139.5,1,8,3,"r","CO","CO",4.0],["2c3s","SB","SB",139.6,1,7,1,"f"],["Tc5s","UTG","EP",141.4,1,8,7,"f"],["8hTc","UTG1","EP",141.6,1,8,6,"f"],["3h6c","HJ","HJ",141.9,1,8,4,"f"],["3sAs","CO","CO",142.0,1,7,3,"r"],["Th9h","BTN","BTN",142.2,1,7,6,"c","UTG","EP",2.0],["Jc2h","SB","SB",142.3,1,7,4,"f","HJ","HJ",2.2],["5h7d","UTG","EP",108.8,1,8,7,"f"],["Ad9s","UTG1","EP",108.9,1,8,6,"r"],["2hTh","MP","EP",111.2,1,8,5,"f"],["QcKd","BTN","BTN",101.9,1,8,2,"r"],["Qc2d","UTG","EP",106.9,1,7,6,"f"],["Ts2d","MP","EP",109.3,1,7,5,"f"],["Tc4d","HJ","HJ",109.9,1,7,4,"f"],["7cQs","CO","CO",111.1,1,7,3,"f"],["6c2c","UTG","EP",111.8,1,8,7,"f"],["Td2d","UTG","EP",116.1,1,7,6,"f"],["7dQh","HJ","HJ",118.4,1,8,4,"f"],["KdJd","MP","EP",170.4,1,7,5,"r"],["3h7c","UTG","EP",251.9,1,7,6,"f"],["5d8d","MP","EP",252.1,1,7,5,"r"],["3s7s","HJ","HJ",252.2,1,7,6,"f","UTG","EP",4.55],["Jh6c","BTN","BTN",121.0,1,8,3,"f","CO","CO",2.0],["TcAs","SB","SB",122.2,1,7,6,"r","UTG","EP",2.2],["Js2h","UTG","EP",122.5,1,8,7,"f"],["QdJd","UTG1","EP",122.6,1,8,6,"r"],["AcQd","CO","CO",131.8,1,6,3,"r"],["6cQd","UTG","EP",160.4,1,7,6,"f"],["Ad5s","MP","EP",160.5,1,8,6,"f","UTG1","EP",2.0],["AsQc","HJ","HJ",160.7,1,8,5,"r","MP","EP",2.0],["4sQd","CO","CO",160.8,1,8,3,"f"],["9hAc","SB","SB",165.8,1,8,1,"r"],["8d4h","UTG","EP",166.1,1,8,7,"f"],["Qs6s","UTG1","EP",166.3,1,8,6,"f"],["JdQc","MP","EP",166.4,1,8,5,"r"],["2sQc","SB","SB",150.8,1,8,1,"j"],["JdAh","UTG","EP",151.6,1,8,7,"r"],["7hAd","UTG1","EP",152.7,1,8,6,"f"],["8d2h","MP","EP",152.9,1,8,5,"f"],["Th6c","CO","CO",153.2,1,8,7,"f","UTG","EP",2.0],["AdKc","MP","EP",158.3,1,8,5,"r"],["6s5c","HJ","HJ",211.2,1,8,4,"f"],["8d5h","CO","CO",211.3,1,7,3,"f"],["6c4d","SB","SB",101.3,1,8,6,"f","UTG1","EP",2.2],["5dQs","UTG","EP",102.6,1,8,7,"f"],["QcQd","UTG1","EP",86.0,1,8,6,"r"],["5c9s","MP","EP",86.2,1,8,5,"f"],["2dQs","HJ","HJ",86.3,1,8,7,"f","UTG","EP",2.5],["Ts5c","BB","BB",105.7,1,8,7,"f","UTG","EP",2.0],["Ks6d","UTG","EP",105.9,1,8,7,"f"],["2s3s","UTG1","EP",106.0,1,8,6,"f"],["2cKd","MP","EP",106.2,1,8,5,"f"],["3s5d","CO","CO",106.3,1,7,6,"f","UTG","EP",2.5],["Qs6s","SB","SB",107.1,1,8,2,"f","BTN","BTN",2.0],["As8s","UTG","EP",115.4,1,8,7,"r"],["TcKh","UTG1","EP",112.9,1,8,6,"r"],["4hTd","MP","EP",141.2,1,8,5,"f"],["Kh3h","HJ","HJ",141.4,1,8,4,"f"],["9d4c","CO","CO",141.6,1,8,7,"f","UTG","EP",2.0],["2c8s","SB","SB",141.9,1,7,3,"f","CO","CO",2.5],["Jc7c","BB","BB",136.8,1,7,4,"c","HJ","HJ",2.2],["6sJc","UTG1","EP",136.9,1,8,6,"f"],["3hJc","MP","EP",137.1,1,8,5,"f"],["4d2c","HJ","HJ",137.2,1,8,5,"f","MP","EP",2.0],["8h4d","CO","CO",137.3,1,8,3,"f"],["7dTs","BTN","BTN",137.5,1,8,4,"f","HJ","HJ",2.2]];
 
@@ -7841,12 +7857,13 @@ function unitOf(id) { for (const l of [1, 2, 3]) { const u = PATH[l].find((x) =>
 function unitOpen(l, i) { if (i === 0) return true; const prev = PATH[l][i - 1]; return ((GYM.state.units || {})[prev.id] || 0) >= PASS; }
 
 /* ---- subscription access: tier 1 = basic, 2 = advanced, 3 = top. A tier opens its level and the ones below it.
-   Until subscriptions go live everything is open (tier 3). Later the server sets window.OUTPLAY_TIER per user. ---- */
+   The server decides the tier (/api/content/pro, SUBS_ON on the server) and sends level 2-3 content only to those tiers.
+   The lock here is only the UI side of that check. ---- */
 const ACCESS = { tier: 3 };
-OPRO.setTier = (t) => { ACCESS.tier = Math.max(1, Math.min(3, +t || 1)); try { GYM.render(); } catch (e) {} };
+OPRO.setTier = (t) => { const n = Math.max(1, Math.min(3, +t || 1)); if (n === ACCESS.tier) return; ACCESS.tier = n; try { GYM.render(); } catch (e) {} };
 const canLevel = (l) => l <= ACCESS.tier;
 OPRO.canLevel = canLevel;
-try { if (window.OUTPLAY_TIER) ACCESS.tier = +window.OUTPLAY_TIER; } catch (e) {}
+setTimeout(() => OPRO.loadContent(), 0);
 
 function modStats(m) { const s = GYM.state.mods[m] || { n: 0, ok: 0, loss: 0 }; return s; }
 function pathHTML(l) {
@@ -7862,6 +7879,7 @@ function pathHTML(l) {
 }
 GYM.render = function () {
   const root = document.getElementById("gymRoot"); if (!root) return;
+  OPRO.loadContent();
   if (!canLevel(GYM.state.level)) GYM.state.level = ACCESS.tier; // a subscription below the saved level
   const st = GYM.state, d = st.days[today()] || { n: 0, ok: 0 }, due = GYM.dueReviews().length;
   const car = LS.get("op_leaks", newProfile()), leaks = OPRO.leaks(car);
