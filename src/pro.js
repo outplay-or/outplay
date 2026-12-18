@@ -1566,6 +1566,38 @@ OPRO.setAccess = (acc, plan, site) => {
   const root = document.getElementById("gymRoot"); // redraw only the gym home, never a running exercise
   if (root && (!root.firstElementChild || root.querySelector(".gym-top"))) try { GYM.render(); } catch (e) {}
 };
+/* ---- league: answers go to the server in small batches; the gym home shows the student's division ---- */
+const LGQ = [], LGS = { d: null, at: 0, key: "" };
+const lgHash = (x) => { let h = 5381; for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const isStudent = () => !!(window.CFG && CFG.me && CFG.me.kind === "player");
+let lgT = null;
+function lgPush(k, ok, d) {
+  if (!isStudent() || (PLAN.acc && PLAN.acc.locked)) return;
+  LGQ.push({ k, ok: !!ok, d }); clearTimeout(lgT); lgT = setTimeout(lgFlush, LGQ.length >= 10 ? 0 : 2500);
+}
+OPRO.lgPush = lgPush;
+async function lgFlush() {
+  const items = LGQ.splice(0, 30); if (!items.length) return;
+  try { const r = await fetch("/api/me/league", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }) }); if (r.ok) LGS.at = 0; } catch (e) { LGQ.unshift(...items); }
+  if (LGQ.length) lgT = setTimeout(lgFlush, 3000);
+}
+window.addEventListener("pagehide", () => { if (LGQ.length && navigator.sendBeacon) navigator.sendBeacon("/api/me/league", new Blob([JSON.stringify({ items: LGQ.splice(0, 30) })], { type: "application/json" })); });
+OPRO.loadLeague = async () => {
+  if (!isStudent() || Date.now() - LGS.at < 30000) return; LGS.at = Date.now();
+  try { const r = await fetch("/api/me/league", { credentials: "same-origin" }); const d = r.ok ? await r.json() : null; if (!d || !d.ok || d.none) return;
+    const key = JSON.stringify(d); if (key === LGS.key) return; LGS.key = key; LGS.d = d;
+    const root = document.getElementById("gymRoot"); if (root && root.querySelector(".gym-top")) GYM.render();
+  } catch (e) {}
+};
+function leagueHTML() {
+  const d = LGS.d; if (!d || !isStudent() || (PLAN.acc && PLAN.acc.locked)) return "";
+  const moved = d.moved === "up" ? `<div class="gym-lg-note">עלית למחלקת ${esc(d.divHe)} בסוף החודש הקודם. כל הכבוד.</div>` : d.moved === "down" ? `<div class="gym-lg-note">ירדת למחלקת ${esc(d.divHe)}. חודש חדש, הזדמנות לעלות.</div>` : "";
+  return `<div class="gym-lg"><div class="gym-lg-h"><b>ליגת ${esc(d.levelHe)} · מחלקת ${esc(d.divHe)}</b><span>${d.daysLeft === 1 ? "היום האחרון בחודש" : `עוד ${d.daysLeft} ימים לסוף החודש`}</span></div>
+  ${moved}<div class="gym-lg-kpi"><div><b>${d.rank ? d.rank + "/" + d.of : "-"}</b><span>מקום במחלקה</span></div><div><b>${d.pts}</b><span>נקודות</span></div><div><b>${d.acc == null ? "-" : d.acc + "%"}</b><span>דיוק</span></div><div><b>${d.streak || 0}</b><span>ימים ברצף</span></div></div>
+  ${d.top.length ? `<ol class="gym-lg-top">${d.top.map((x) => `<li class="${x.me ? "me" : ""}"><span>${esc(x.name)}${x.me ? " (אתה)" : ""}</span><b>${x.pts}</b></li>`).join("")}</ol>` : `<div class="gym-lg-note">עוד אין נקודות במחלקה החודש. התשובה הנכונה הראשונה שלך פותחת את הטבלה.</div>`}
+  ${d.improve ? `<div class="gym-lg-note">השיפור הגדול של החודש: <b>${esc(d.improve.name)}</b> (+${d.improve.delta}% דיוק)</div>` : ""}
+  <div class="gym-lg-rule">נקודות רק על תשובות נכונות, לפי הקושי והרצף, עד ${d.cap} ביום${d.today ? ` (היום: ${d.today})` : ""}. תרגיל שחוזר לא נותן נקודות שוב. בסוף החודש 2 הראשונים עולים מחלקה ו-2 האחרונים יורדים.</div></div>`;
+}
 function planHTML() {
   const a = PLAN.acc, p = PLAN.plan, now = Date.now(); let h = "";
   const join = `<a href="${esc(PLAN.site)}" target="_blank" rel="noopener">`;
@@ -1600,7 +1632,8 @@ GYM.render = function () {
   const st = GYM.state, d = st.days[today()] || { n: 0, ok: 0 }, due = GYM.dueReviews().length;
   const car = LS.get("op_leaks", newProfile()), leaks = OPRO.leaks(car);
   const goalPct = Math.min(100, Math.round((d.n / st.goal) * 100));
-  root.innerHTML = `${planHTML()}
+  OPRO.loadLeague();
+  root.innerHTML = `${planHTML()}${leagueHTML()}
   <div class="gym-top">
     <div class="gym-goal"><div class="gym-ring" style="--p:${goalPct}"><b>${d.n}</b><span>/${st.goal}</span></div><div><b>היעד היומי</b><span>${goalPct >= 100 ? "הושלם. כל הכבוד." : `עוד ${st.goal - d.n} תרגילים להיום`}</span></div></div>
     <div class="gym-kpi"><b>${st.streak || 0}</b><span>ימים ברצף</span></div>
@@ -1610,7 +1643,6 @@ GYM.render = function () {
   <div class="gym-cta">
     <button type="button" class="btn gold" onclick="OPRO.gym.start()">התחל אימון יומי (15 תרגילים)</button>
     ${due ? `<button type="button" class="btn" onclick="OPRO.gym.start('review')">חזרה על טעויות (${due})</button>` : ""}
-    <button type="button" class="btn ghost gym-coach" onclick="OPRO.gym.challenge()">אתגר לתלמיד (קישור)</button>
   </div>
   ${pathHTML(st.level)}
   <div class="opc-t gym-sec">כל המודולים ברמה ${lvlName(st.level)}</div>
@@ -1682,6 +1714,8 @@ function record(sp, ok, loss) {
   else if (!ok && sp.mod !== "range") st.review.push({ id, mod: sp.mod, p: sp.p, box: 0, due: Date.now() + 600000, src: "gym" });
   if (st.review.length > 200) st.review.shift();
   RUN.res.push({ mod: sp.mod, ok, loss: loss || 0 });
+  // league: the same exercise counts once a month (challenge-link runs count like any other exercise)
+  lgPush(sp.mod + ":" + lgHash(sp.rid || id), ok, GYM.state.level);
   GYM.save();
 }
 GYM.next = () => { RUN.k++; show(); };

@@ -192,4 +192,10 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .gym-plan{background:#101513;border:1px solid #222C28;border-right:4px solid #22D160;border-radius:16px;padding:16px;margin-bottom:16px}
 .gym-plan-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}.gym-plan-h b{font-size:16px}.gym-plan-h span{color:#A3AFA9;font-size:13px}
 .gym-plan ol{margin:6px 0 12px;padding-inline-start:20px;color:#F3F6F4;line-height:1.8;font-size:14.5px}
-body.student .gym-coach{display:none!important}
+/* league card */
+.gym-lg{background:#101513;border:1px solid #222C28;border-top:3px solid #22D160;border-radius:16px;padding:16px;margin-bottom:16px}
+.gym-lg-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.gym-lg-h b{font-size:16px}.gym-lg-h span{color:#A3AFA9;font-size:13px}
+.gym-lg-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.gym-lg-kpi div{background:#0B0F0D;border:1px solid #1b2420;border-radius:12px;padding:10px;text-align:center}.gym-lg-kpi b{display:block;font-size:20px;color:#22D160;font-weight:900}.gym-lg-kpi span{font-size:12px;color:#A3AFA9}
+.gym-lg-top{margin:0;padding:0;list-style:none;counter-reset:r}.gym-lg-top li{display:flex;justify-content:space-between;padding:7px 10px;border-radius:10px;font-size:14px;counter-increment:r}.gym-lg-top li:before{content:counter(r);color:#6F7C76;width:22px}.gym-lg-top li span{flex:1}.gym-lg-top li.me{background:#0f3a21;color:#4be584}
+.gym-lg-note{font-size:13.5px;color:#F3F6F4;margin:8px 0}.gym-lg-rule{font-size:12px;color:#6F7C76;margin-top:10px;line-height:1.5}
+@media (max-width:560px){.gym-lg-kpi{grid-template-columns:repeat(2,1fr)}}

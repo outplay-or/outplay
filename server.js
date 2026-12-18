@@ -426,13 +426,15 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div id="login" class="card" style="max-width:380px"><label>סיסמת מנהל</label><input id="ap" type="password" dir="ltr"><button class="go" onclick="alogin()">כניסה</button><div class="e" id="le">${on ? "" : "ADMIN_PASSWORD לא הוגדר בשרת. הגדירו אותו בהגדרות Render ופרסו מחדש."}</div></div>
 <div id="main" style="display:none"><div id="warn"></div>
 <div class="stats"><div class="stat"><b id="s1">-</b><span>מאמנים</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div><div class="stat"><b id="s3">-</b><span>חדרים פעילים</span></div></div>
-<div class="tabs"><button id="tb1" class="on" onclick="tab(1)">מאמנים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb4" onclick="tab(4)">סשנים קרובים</button></div>
+<div class="tabs"><button id="tb1" class="on" onclick="tab(1)">מאמנים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb4" onclick="tab(4)">סשנים קרובים</button><button id="tb5" onclick="tab(5)">ליגה</button></div>
 <div class="pane on" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 <div class="note">המאמן מקבל שם משתמש וסיסמה ראשונית, ויכול להחליף סיסמה בעצמו. לכל מאמן נוצר אוטומטית קוד חדר קבוע וקישור קבוע.</div></div>
 <div class="cg" id="rows"></div><div class="e" id="te"></div></div>
 <div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מנוי</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
 <div class="pane" id="pn4"><div class="card"><h2>סשן חדש</h2><div class="row"><div class="f">רמה<select id="slv"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f">מועד<input id="sdt" type="datetime-local"></div><div class="f">כותרת<input id="stt" placeholder="למשל: סשן הגנה מה-BB"></div><div class="f">קישור הרשמה (ריק = האתר)<input id="sur" dir="ltr" placeholder="https://"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="sadd()">הוספה</button></div><div class="e" id="se"></div>
 <div class="note">אחרי כל סשן, התלמיד מקבל במייל הסיכום את הסשן הבא ברמה שלו עם כפתור הרשמה.</div></div><div class="card"><table><thead><tr><th>מועד</th><th>רמה</th><th>כותרת</th><th>הרשמה</th><th></th></tr></thead><tbody id="srow"></tbody></table></div></div>
+<div class="pane" id="pn5"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">ליגה חודשית</h2><div class="f" style="max-width:180px;flex:none">חודש<select id="lgm" onchange="loadLeague()"></select></div></div>
+<div class="note">נקודות רק על תשובות נכונות: 10 x קושי x בונוס רצף, עד תקרה יומית. יד שכבר נספרה החודש לא נותנת נקודות שוב. בסוף החודש 2 הראשונים בכל מחלקה עולים ו-2 האחרונים יורדים. "מומלץ לבדיקה" הוא המלצה בלבד: מעבר לקבוצת תרגול אחרת נשאר החלטה של המאמן.</div></div><div id="lgbox"></div><div class="e" id="lge"></div></div>
 <div class="pane" id="pn3"><div class="card"><h2>חדרים פעילים</h2><table><thead><tr><th>קוד</th><th>מאמן</th><th>שחקנים</th><th>מצב</th><th>גיל / ללא פעילות</th><th></th></tr></thead><tbody id="rrow"></tbody></table><div class="e" id="re"></div></div></div>
 <script>
 const $=id=>document.getElementById(id);let ORIGIN=location.origin;
@@ -440,11 +442,11 @@ async function api(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-T
 async function aget(u){const r=await fetch(u);return r.json().catch(()=>({ok:false,error:'שגיאת רשת'}))}
 async function alogin(){const d=await api('/api/admin/login',{password:$('ap').value});if(d.ok){$('login').style.display='none';$('main').style.display='block';loadAll()}else $('le').textContent=d.error||'שגיאה'}
 $('ap').addEventListener('keydown',e=>{if(e.key==='Enter')alogin()});
-function tab(n){[1,2,3,4].forEach(i=>{$('tb'+i).classList.toggle('on',i===n);$('pn'+i).classList.toggle('on',i===n)});loadAll()}
+function tab(n){[1,2,3,4,5].forEach(i=>{$('tb'+i).classList.toggle('on',i===n);$('pn'+i).classList.toggle('on',i===n)});loadAll()}
 const fd=t=>t?new Date(t).toLocaleDateString('he-IL'):'-';const fdt=t=>t?new Date(t).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'-';
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const A=u=>esc(u).replace(/'/g,'');
-function loadAll(){loadCoaches();loadPlayers();loadRooms();loadSched()}
+function loadAll(){loadCoaches();loadPlayers();loadRooms();loadSched();if($('pn5').classList.contains('on'))loadLeague()}
 async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('te').textContent=d.error;return}
  $('warn').innerHTML=d.persistent?'':'<div class="warn">אין חיבור ל-Upstash: החשבונות נשמרים בקובץ על השרת ועלולים להימחק כשהשרת מתחדש. הגדירו UPSTASH_REDIS_REST_URL ו-UPSTASH_REDIS_REST_TOKEN.</div>';
  $('s1').textContent=d.list.length;
@@ -470,6 +472,13 @@ function pexp(u,t){const v=prompt('תאריך סיום מנוי ל-'+u+' (YYYY-M
 async function loadSched(){const d=await aget('/api/admin/sched');if(!d.ok)return;
  $('srow').innerHTML=d.list.map(x=>'<tr><td>'+fdt(x.ts)+'</td><td>'+(x.lv?LV[x.lv]:'כל הרמות')+'</td><td>'+esc(x.title||'-')+'</td><td dir="ltr" class="sm">'+esc(x.url||'האתר')+'</td><td><button class="b r" onclick="sdel(\\''+A(x.id)+'\\')">מחיקה</button></td></tr>').join('')||'<tr><td colspan="5" class="sm">אין סשנים קרובים. בלי סשן, המייל אחרי הסשן מפנה לאתר.</td></tr>'}
 async function sadd(){const t=$('sdt').value?new Date($('sdt').value).getTime():0;const d=await api('/api/admin/sched/add',{ts:t,lv:+$('slv').value,title:$('stt').value,url:$('sur').value});$('se').textContent=d.ok?'':(d.error||'שגיאה');if(d.ok){$('stt').value=$('sur').value='';loadSched()}}
+const MV={up:'<span class="st a">עולה ↑</span>',down:'<span class="st x">יורד ↓</span>'};
+async function loadLeague(){const sel=$('lgm'),m=sel.value||'';const d=await aget('/api/admin/league'+(m?'?month='+encodeURIComponent(m):''));if(!d.ok){$('lge').textContent=d.error||'שגיאה';return}
+ if(!sel.options.length)sel.innerHTML=d.months.map(x=>'<option value="'+x+'">'+x+(x===d.cur?' (החודש)':'')+'</option>').join('');
+ $('lgbox').innerHTML=d.levels.map(L=>'<div class="card"><h2>ליגת '+esc(L.he)+'</h2>'+(L.improve?'<div class="note">השיפור הגדול של החודש: <b>'+esc(L.improve.name)+'</b> (+'+L.improve.delta+'% דיוק לעומת החודש הקודם)</div>':'')
+  +L.divs.map(D=>'<div style="margin-top:10px"><b>מחלקת '+esc(D.he)+'</b> <span class="sm">('+D.rows.length+')</span>'+(D.rows.length?'<table><thead><tr><th>#</th><th>שם</th><th>נקודות</th><th>דיוק</th><th>תשובות</th><th>ימים פעילים</th><th>'+(d.closed?'תוצאה':'כרגע')+'</th><th>פרס</th></tr></thead><tbody>'
+   +D.rows.map(r=>'<tr><td>'+r.rank+'</td><td>'+esc(r.name)+(r.rec?' <span class="st t">מומלץ לבדיקה לקבוצה גבוהה</span>':'')+'</td><td><b>'+r.pts+'</b></td><td>'+r.acc+'%</td><td>'+r.n+'</td><td>'+r.days+'</td><td>'+(MV[r.move]||'')+'</td><td>'+(r.prize?'<span class="st a">'+esc(r.prize)+'</span> ':'')+'<button class="b" onclick="lgPrize(\\''+A(d.month)+'\\',\\''+A(r.user)+'\\',\\''+A(r.prize)+'\\')">'+(r.prize?'שינוי':'סימון פרס')+'</button></td></tr>').join('')+'</tbody></table>':'<div class="sm">אין עדיין נקודות במחלקה הזו</div>')+'</div>').join('')+'</div>').join('')}
+function lgPrize(m,u,t){const v=prompt('פרס ל-'+u+' (למשל: חודש חינם, סקירת ידיים אישית). ריק = הסרה',t||'');if(v!==null)api('/api/admin/league/prize',{month:m,user:u,text:v}).then(d=>{$('lge').textContent=d.ok?'':(d.error||'שגיאה');loadLeague()})}
 function sdel(id){if(confirm('למחוק את הסשן?'))api('/api/admin/sched/del',{id}).then(loadSched)}
 async function loadRooms(){const d=await aget('/api/admin/rooms');if(!d.ok)return;$('s3').textContent=d.list.filter(r=>!r.ended).length;
  $('rrow').innerHTML=d.list.map(r=>'<tr><td><span class="code">'+esc(r.code)+'</span></td><td>'+esc(r.coach)+'</td><td>'+r.players+' / '+r.n+'</td><td>'+(r.ended?'נסגר':r.started?'משחקים':'ממתין')+'</td><td>'+r.ageMin+' / '+r.idleMin+' דק׳</td><td><button class="b r" onclick="closeRoom(\\''+A(r.code)+'\\')">סגירה</button></td></tr>').join('')||'<tr><td colspan="6" class="sm">אין חדרים פעילים כרגע</td></tr>'}
@@ -743,6 +752,85 @@ async function schedSave() { await rSet("outplay_sched", JSON.stringify(SCHED ||
 const levelOfPlayer = (a) => +a.tier || (a.intake && +a.intake.level) || (a.level === "adv" ? 2 : 1);
 async function nextSession(lv) { const now = Date.now(); return (await schedGet()).filter((s) => s.ts > now && (!s.lv || s.lv === lv)).sort((x, y) => x.ts - y.ts)[0] || null; }
 const whenHe = (ts) => { try { return new Date(ts).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", weekday: "long", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return new Date(ts).toISOString().slice(0, 16).replace("T", " "); } };
+/* ---------- league v1: a monthly league per level, with gold / silver / bronze divisions ----------
+   Points only for right answers: 10 x difficulty (1-3) x streak bonus (+5% a day in a row, up to +50%), capped per day.
+   A hand or exercise that was already counted this month gives no points again. At month end the top 2 of each
+   division move up and the bottom 2 move down. Moving a student to another training group stays the coach's call. */
+const LG_DIVS = ["bronze", "silver", "gold"], LG_HE = { gold: "זהב", silver: "כסף", bronze: "ארד" };
+const LG_CAP = Math.max(50, Math.round(+process.env.LEAGUE_DAY_CAP || 300));
+const ilDay = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+const lgMonthOf = (t) => ilDay(t).slice(0, 7);
+const lgPrevMonth = (m) => { let [y, mo] = m.split("-").map(Number); mo--; if (!mo) { mo = 12; y--; } return y + "-" + String(mo).padStart(2, "0"); };
+const lgDaysLeft = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jerusalem" })); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1; };
+const LGC = {};
+async function lgGet(m) { if (LGC[m]) return LGC[m]; let d = null; try { const r = await rGet("outplay_league:" + m); d = r ? JSON.parse(r) : null; } catch {} return (LGC[m] = d && d.rows ? d : { month: m, rows: {}, prizes: {} }); }
+async function lgSave(m) { await rSet("outplay_league:" + m, JSON.stringify(LGC[m])); }
+const lgTimers = {}; const lgSaveSoon = (m) => { clearTimeout(lgTimers[m]); lgTimers[m] = setTimeout(() => lgSave(m).catch((e) => console.error("league save", e.message)), 1500); };
+function lgDivOf(a) { const lv = levelOfPlayer(a); if (a.lgLv !== lv) { a.lgLv = lv; a.lgDiv = "bronze"; } return LG_DIVS.includes(a.lgDiv) ? a.lgDiv : (a.lgDiv = "bronze"); }
+const lgAcc = (r) => (r && r.n ? r.ok / r.n : 0);
+function lgTables(doc) { // { lv: { div: [rows sorted] } }, rows that scored only
+  const T = {}; for (const [u, r] of Object.entries(doc.rows)) { if (!r.pts) continue; ((T[r.lv] = T[r.lv] || {})[r.div] = T[r.lv][r.div] || []).push(Object.assign({ user: u }, r)); }
+  for (const lv in T) for (const dv in T[lv]) T[lv][dv].sort((x, y) => y.pts - x.pts || lgAcc(y) - lgAcc(x));
+  return T;
+}
+function lgMoves(list, div) { // top 2 up, bottom 2 down (only with enough players in the division)
+  const i = LG_DIVS.indexOf(div), up = i < 2 && list.length >= 3 ? list.slice(0, 2).map((r) => r.user) : [], down = i > 0 && list.length >= 5 ? list.slice(-2).map((r) => r.user) : [];
+  return { up, down };
+}
+let lgRolling = null;
+async function lgRoll() { // apply last month's moves once, the first time anyone touches the league in a new month
+  const prev = lgPrevMonth(lgMonthOf(Date.now()));
+  let done = null; try { done = await rGet("outplay_league_rolled"); } catch {}
+  if (done === prev) return;
+  if (lgRolling) return lgRolling;
+  lgRolling = (async () => {
+    const doc = await lgGet(prev), T = lgTables(doc), moves = {};
+    for (const lv in T) for (const dv in T[lv]) { const mv = lgMoves(T[lv][dv], dv), i = LG_DIVS.indexOf(dv);
+      for (const u of mv.up) { const a = PLAYERS[u]; if (a && a.lgLv === +lv) { a.lgDiv = LG_DIVS[i + 1]; moves[u] = "up"; } }
+      for (const u of mv.down) { const a = PLAYERS[u]; if (a && a.lgLv === +lv) { a.lgDiv = LG_DIVS[i - 1]; moves[u] = "down"; } } }
+    doc.closed = { ts: Date.now(), moves }; LGC[prev] = doc;
+    if (Object.keys(doc.rows).length) await lgSave(prev);
+    await rSet("outplay_league_rolled", prev); playersSaveSoon();
+  })().finally(() => { lgRolling = null; });
+  return lgRolling;
+}
+// biggest improvement per level: accuracy this month against last month, at least 30 answers in both
+async function lgImprove(m) {
+  const doc = await lgGet(m), pd = await lgGet(lgPrevMonth(m)), out = {};
+  for (const [u, r] of Object.entries(doc.rows)) { const p = pd.rows[u]; if (!p || r.n < 30 || p.n < 30) continue;
+    const dlt = lgAcc(r) - lgAcc(p); if (dlt > 0 && (!out[r.lv] || dlt > out[r.lv].delta)) out[r.lv] = { user: u, name: (PLAYERS[u] || {}).name || u, delta: Math.round(dlt * 1000) / 10 }; }
+  return out;
+}
+async function lgAdd(a, items) {
+  await lgRoll();
+  const now = Date.now(), m = lgMonthOf(now), day = ilDay(now), doc = await lgGet(m), lv = levelOfPlayer(a), div = lgDivOf(a);
+  const r = (doc.rows[a.user] = doc.rows[a.user] || { lv, div, pts: 0, n: 0, ok: 0, days: {}, keys: [] });
+  r.lv = lv; r.div = div; r.name = a.name;
+  const st = (a.lgStreak = a.lgStreak || { day: "", n: 0 });
+  if (st.day !== day) { st.n = st.day === ilDay(now - 86400000) ? st.n + 1 : 1; st.day = day; }
+  const mult = 1 + 0.05 * Math.min(10, st.n - 1), keys = new Set(r.keys);
+  let got = 0, rep = 0;
+  for (const it of items) {
+    const k = String(it.k || "").slice(0, 100), d = Math.max(1, Math.min(3, Math.round(+it.d || 1)));
+    if (!k) continue; if (keys.has(k)) { rep++; continue; }
+    keys.add(k); r.n++; if (!it.ok) continue; r.ok++;
+    const room = LG_CAP - (r.days[day] || 0); if (room <= 0) continue;
+    const p = Math.min(room, Math.round(10 * d * mult)); r.days[day] = (r.days[day] || 0) + p; r.pts += p; got += p;
+  }
+  r.keys = [...keys].slice(-5000); lgSaveSoon(m); playersSaveSoon();
+  return { got, rep, cap: (r.days[day] || 0) >= LG_CAP };
+}
+async function lgMe(a) {
+  await lgRoll();
+  const m = lgMonthOf(Date.now()), doc = await lgGet(m), lv = levelOfPlayer(a), div = lgDivOf(a), T = lgTables(doc);
+  const list = ((T[lv] || {})[div]) || [], me = doc.rows[a.user], i = list.findIndex((x) => x.user === a.user);
+  const prev = (await lgGet(lgPrevMonth(m))).closed, mv = prev && prev.moves ? prev.moves[a.user] : null, imp = (await lgImprove(m))[lv];
+  return { month: m, daysLeft: lgDaysLeft(), lv, levelHe: LEVEL_HE[lv], div, divHe: LG_HE[div], pts: me ? me.pts : 0, n: me ? me.n : 0, acc: me && me.n ? Math.round(lgAcc(me) * 100) : null,
+    rank: i >= 0 ? i + 1 : null, of: list.length, streak: (a.lgStreak && a.lgStreak.day === ilDay(Date.now()) || (a.lgStreak && a.lgStreak.day === ilDay(Date.now() - 86400000))) ? a.lgStreak.n : 0,
+    cap: LG_CAP, today: me ? me.days[ilDay(Date.now())] || 0 : 0, moved: mv || null,
+    top: list.slice(0, 5).map((x, k) => ({ rank: k + 1, name: String(x.name || "").split(" ")[0] || "שחקן", pts: x.pts, me: x.user === a.user })),
+    improve: imp ? { name: String(imp.name).split(" ")[0], delta: imp.delta, me: imp.user === a.user } : null };
+}
 // display names: no markup characters, no control characters
 const cleanName = (x) => String(x == null ? "" : x).replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
 const safeName = (x) => String(x || "").replace(/[^\w.\-\u0590-\u05FF ]+/g, "_").slice(0, 120) || "file";
@@ -1160,6 +1248,19 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "script-src 'none'" });
         res.end(`<meta charset="utf-8"><body style="margin:0;background:#060807">${welcomeEmail(a, baseUrl(req))}<div dir="rtl" style="max-width:600px;margin:10px auto;font-family:Heebo,Arial;color:#A3AFA9;font-size:13px;padding:0 10px">כך נראה בלוק הסשן הבא בסוף המייל אחרי סשן:</div><div dir="rtl" style="max-width:600px;margin:0 auto;padding:0 10px;font-family:Heebo,Arial">${await nextBlock(a)}</div></body>`); return;
       }
+      if (p === "/api/admin/league" && req.method === "GET") {
+        await lgRoll();
+        const cur = lgMonthOf(Date.now()), m = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : cur;
+        const months = [cur]; for (let k = 0; k < 5; k++) months.push(lgPrevMonth(months[months.length - 1]));
+        const doc = await lgGet(m), T = lgTables(doc), imp = await lgImprove(m), moves = (doc.closed && doc.closed.moves) || null;
+        const levels = [1, 2, 3].map((lv) => ({ lv, he: LEVEL_HE[lv], improve: imp[lv] || null, divs: LG_DIVS.slice().reverse().map((dv) => {
+          const list = (T[lv] || {})[dv] || [], mv = lgMoves(list, dv);
+          return { div: dv, he: LG_HE[dv], rows: list.map((r, k) => ({ rank: k + 1, user: r.user, name: (PLAYERS[r.user] || {}).name || r.name || r.user, pts: r.pts, n: r.n, acc: Math.round(lgAcc(r) * 100), days: Object.keys(r.days || {}).length,
+            move: moves ? moves[r.user] || "" : mv.up.includes(r.user) ? "up" : mv.down.includes(r.user) ? "down" : "",
+            rec: dv === "gold" && lv < 3 && k < 2 && r.n >= 100 && lgAcc(r) >= 0.75, prize: (doc.prizes || {})[r.user] || "" })) };
+        }) }));
+        return sendJSON(res, 200, { ok: true, month: m, cur, months, closed: !!doc.closed, cap: LG_CAP, levels });
+      }
       if (p === "/api/admin/sched" && req.method === "GET") { const now = Date.now(); return sendJSON(res, 200, { ok: true, list: (await schedGet()).filter((x) => x.ts > now - 86400000).sort((x, y) => x.ts - y.ts) }); }
       const b = await jsonBody(req, res, 6000); if (!b) return;
       if (p === "/api/admin/sched/add") {
@@ -1169,6 +1270,12 @@ const server = http.createServer(async (req, res) => {
         if (su && !/^https?:\/\//i.test(su)) return sendJSON(res, 400, { ok: false, error: "קישור ההרשמה צריך להתחיל ב-https://" });
         await schedGet(); SCHED.push({ id: crypto.randomBytes(5).toString("hex"), ts, lv, title, url: su }); SCHED = SCHED.filter((x) => x.ts > Date.now() - 7 * 86400000).slice(-200);
         await schedSave(); return sendJSON(res, 200, { ok: true });
+      }
+      if (p === "/api/admin/league/prize") {
+        const m = String(b.month || ""), u = normUser(b.user); if (!/^\d{4}-\d{2}$/.test(m)) return sendJSON(res, 400, { ok: false, error: "חודש לא תקין" });
+        const doc = await lgGet(m); if (!doc.rows[u]) return sendJSON(res, 404, { ok: false, error: "השחקן לא בליגה בחודש הזה" });
+        doc.prizes = doc.prizes || {}; const t = cleanName(b.text).slice(0, 80); if (t) doc.prizes[u] = t; else delete doc.prizes[u];
+        await lgSave(m); return sendJSON(res, 200, { ok: true });
       }
       if (p === "/api/admin/sched/del") { await schedGet(); SCHED = SCHED.filter((x) => x.id !== String(b.id || "")); await schedSave(); return sendJSON(res, 200, { ok: true }); }
       if (p === "/api/admin/closeroom") {
@@ -1389,6 +1496,18 @@ const server = http.createServer(async (req, res) => {
         const s = JSON.stringify(g.data); if (s.length > 110000) return sendJSON(res, 413, { ok: false, error: "גדול מדי" });
         await rSet("outplay_gym:" + id.uid, s);
         return sendJSON(res, 200, { ok: true });
+      }
+      if (p === "/api/me/league" && req.method === "GET") {
+        if (id.kind !== "player") return sendJSON(res, 200, { ok: true, none: true });
+        return sendJSON(res, 200, Object.assign({ ok: true }, await lgMe(rec)));
+      }
+      if (p === "/api/me/league" && req.method === "POST") {
+        if (id.kind !== "player") return sendJSON(res, 200, { ok: true, none: true });
+        if (accessOf(id).locked) return sendJSON(res, 403, { ok: false, error: "locked" });
+        if (limited(req, "league", 90, 60000)) return sendJSON(res, 429, { ok: false });
+        const lb = await jsonBody(req, res, 8000); if (!lb) return;
+        const items = (Array.isArray(lb.items) ? lb.items : []).slice(0, 30);
+        return sendJSON(res, 200, Object.assign({ ok: true }, await lgAdd(rec, items)));
       }
       if (p === "/api/me" && req.method === "GET") {
         const st = id.kind === "player" ? statsPersonal(rec) : null;
