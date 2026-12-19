@@ -5322,7 +5322,7 @@ function handToCanvas(H,opts){
  c.fillStyle='#101513';c.fillRect(0,0,W,96);c.fillStyle='#222C28';c.fillRect(0,95,W,1);c.fillStyle='#22D160';c.fillRect(0,0,W,4);
  c.textAlign='left';c.font=`900 italic 34px Montserrat,${F}`;c.fillStyle='#22D160';c.fillText('OUTPLAY',36,50);const lw=c.measureText('OUTPLAY').width;
  c.font=`800 15px ${F}`;c.fillStyle='#F3F6F4';c.fillText('POKER LAB  ·  סקירת יד',36+lw+14,49);
- c.fillStyle='#A3AFA9';c.font=`600 19px ${F}`;const dts=H.ts?new Date(H.ts).toLocaleDateString('en-GB'):'';c.fillText(`יד #${H.hand}  ·  בליינדים ${fmt(H.sb)}/${fmt(H.bb)}${H.bba?' ('+fmt(H.bba)+')':''}  ·  ${players.length} שחקנים${dts?'  ·  '+dts:''}`,36,80);
+ c.fillStyle='#A3AFA9';c.font=`600 19px ${F}`;const dts=H.ts?new Date(H.ts).toLocaleDateString('en-GB'):'';c.fillText(`יד ${H.hand}  ·  בליינדים ${fmt(H.sb)}/${fmt(H.bb)}${H.bba?' ('+fmt(H.bba)+')':''}  ·  ${players.length} שחקנים${dts?'  ·  '+dts:''}`,36,80);
  c.textAlign='right';c.fillStyle='#A3AFA9';c.font=`700 14px ${F}`;c.fillText('סה"כ קופה',W-36,40);c.fillStyle='#F3F6F4';c.font=`900 30px ${F}`;c.fillText(u(H.totalPot),W-36,74);
  // ---- hero strip: your hand, how it ended, net result ----
  if(hasHero){
@@ -5707,10 +5707,10 @@ function drawVideoFrame(c,H,step,t,opts){
  const W=opts.W||VID_W,Hh=opts.H||VID_H,land=W>Hh,F='Heebo,system-ui,-apple-system,Segoe UI,Arial,sans-serif';
  const S=replayStateAt(H,step.k),hero=opts.hero,all=opts.all,u=v=>opts.bb&&H.bb?(v/H.bb).toFixed(1).replace(/\.0$/,'')+' BB':fmt(v);
  const rr=(x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
- const g=c.createLinearGradient(0,0,0,Hh);g.addColorStop(0,'#0d1511');g.addColorStop(1,'#060807');c.fillStyle=g;c.fillRect(0,0,W,Hh);
+ const g=c.createRadialGradient(W/2,Hh*.46,0,W/2,Hh*.46,Math.max(W,Hh)*.75);g.addColorStop(0,'#1c2a24');g.addColorStop(.45,'#111a16');g.addColorStop(.8,'#080b0a');g.addColorStop(1,'#050706');c.fillStyle=g;c.fillRect(0,0,W,Hh);
  // header
  if(!opts.noHead){c.textAlign='center';c.font=`900 italic 32px Montserrat,${F}`;const lw=c.measureText('OUTPLAY').width;c.font=`800 18px ${F}`;const pw=c.measureText('POKER LAB').width,lx=W/2-(lw+12+pw)/2;c.textAlign='left';c.font=`900 italic 32px Montserrat,${F}`;c.fillStyle='#22D160';c.fillText('OUTPLAY',lx,54);c.fillStyle='#F3F6F4';c.font=`800 18px ${F}`;c.fillText('POKER LAB',lx+lw+12,54);c.textAlign='center';
- c.fillStyle='#A3AFA9';c.font=`600 22px ${F}`;c.save();c.direction='rtl';c.fillText(`יד #${H.hand}  ·  ${fmt(H.sb)}/${fmt(H.bb)}${H.bba?' ('+fmt(H.bba)+')':''}`,W/2,88);c.restore();}
+ c.fillStyle='#A3AFA9';c.font=`600 22px ${F}`;c.save();c.direction='rtl';c.fillText(`יד ${H.hand}  ·  ${fmt(H.sb)}/${fmt(H.bb)}${H.bba?' ('+fmt(H.bba)+')':''}`,W/2,88);c.restore();}
  // felt
  const cx=W/2,cy=land?Hh/2+6:650,rx=land?W/2-120:300,ry=land?Hh/2-92:470;
  c.save();c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);const fg=c.createRadialGradient(cx,cy-ry*.15,40,cx,cy,Math.max(rx,ry));fg.addColorStop(0,'#23794F');fg.addColorStop(.55,'#17603D');fg.addColorStop(1,'#0C3E27');c.fillStyle=fg;c.fill();c.lineWidth=22;c.strokeStyle='#161A19';c.stroke();c.lineWidth=1.5;c.strokeStyle='#2A3430';c.beginPath();c.ellipse(cx,cy,rx+11,ry+11,0,0,Math.PI*2);c.stroke();c.beginPath();c.ellipse(cx,cy,rx-11,ry-11,0,0,Math.PI*2);c.lineWidth=2;c.strokeStyle='rgba(34,209,96,.35)';c.stroke();c.restore();
