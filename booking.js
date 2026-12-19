@@ -327,12 +327,14 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     const coaches = admin ? Object.values(D.accts()).filter((a) => !a.disabled).map((a) => [a.user, a.name]) : [];
     h += `<div class="card"><h1>אימון חדש</h1><p class="mut">3 עד 8 שחקנים ומאמן, רשימת המתנה של 2. ביטול עד 09:00 ביום האימון: אז נבדק המינימום. האימונים מופיעים לבד באתר.</p>
       ${admin ? `<label>מאמן</label><select id="co">${coaches.map(([u, n]) => `<option value="${esc(u)}"${co && co.user === u ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}
-      <div class="grid2"><div><label>תאריך</label><input id="dt" type="date" dir="ltr"></div><div><label>שעה (שעון ישראל)</label><input id="tm" type="time" dir="ltr" value="12:00"></div>
-      <div><label>רמה</label><select id="lv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div><label>משך (דקות)</label><input id="du" type="number" dir="ltr" value="120" min="30" max="300"></div></div>
+      <label>תאריך</label><div class="cal" id="cal"></div><input id="dt" type="hidden"><div class="cal-day mut" id="calDay"></div>
+      <div class="grid2"><div><label>שעה (שעון ישראל)</label><select id="tm" dir="ltr"></select></div>
+      <div><label>משך</label><select id="du"><option value="60">שעה</option><option value="90">שעה וחצי</option><option value="120" selected>שעתיים</option><option value="150">שעתיים וחצי</option><option value="180">3 שעות</option></select></div><div><label>רמה</label><select id="lv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div></div>
       <label>שם האימון (לא חובה)</label><input id="ti" placeholder="למשל: הגנה מה-BB">
       <label>חוזר כל שבוע</label><select id="rp"><option value="1">פעם אחת</option><option value="4">4 שבועות</option><option value="8">8 שבועות</option><option value="12">12 שבועות</option></select>
       <button class="go" onclick="act('/api/coach/sessions',{coach:($('co')||{}).value,date:$('dt').value,time:$('tm').value,level:+$('lv').value,dur:+$('du').value,title:$('ti').value,weeks:+$('rp').value},$('m1'))">יצירה</button><div class="msg" id="m1"></div></div>`;
     const list = coachView(co || { user: "" }, admin);
+    h += calendarScript(list, admin);
     h += `<div class="card"><h2>האימונים${admin ? " (כל המאמנים)" : ""}</h2>${list.length ? list.map((s) => `<div class="sess"><div class="row"><b>${esc(s.title)}${admin ? " · " + esc(s.coach) : ""}</b>${statusPill(s)}</div>
       <div class="mut">${esc(s.when)} · ${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} · ביטול עד ${esc(s.deadline)}${s.series ? " · סדרה שבועית" : ""}</div>
       ${s.players.length ? `<table><tr><th>שחקן</th><th>מייל</th><th>מצב</th></tr>${s.players.map((p) => `<tr><td>${esc(p.name)}${p.fromWait ? ' <span class="pill">מהמתנה</span>' : ""}</td><td dir="ltr">${esc(p.email)}</td><td>${{ booked: "שמור", cancelled: "ביטל", refunded: "הוחזר" }[p.status] || esc(p.status)}</td></tr>`).join("")}</table>` : ""}
@@ -359,6 +361,47 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       id: s.id, title: s.title || "אימון " + LV[s.level], levelHe: LV[s.level], when: whenTxt(s.start), time: hm(s.start), today: s.start <= dayEnd, status: s.status,
       openNow: t >= s.start - OPEN_BEFORE, roomCode: co.roomCode || "", seats: { min: s.min, max: s.max, booked: live(s).length },
       players: live(s).map((b) => b.name), waitlist: waiting(s).length }));
+  }
+  /* the "new session" calendar: a month view (Hebrew, weeks start on Sunday), past days closed, today marked,
+     a dot on each day that already has a session, and the time from a list of 30-minute slots in Israel time (24h).
+     The server still checks everything (at least an hour from now, no clash). */
+  function calendarScript(list, admin) {
+    const t = now(), p = tzParts(t), pad2 = (n) => String(n).padStart(2, "0"), key = (q) => `${q.y}-${pad2(q.m)}-${pad2(q.d)}`;
+    const days = {};
+    for (const s of list) { if (s.status === "cancelled") continue; const q = tzParts(Date.parse(s.start)); (days[key(q)] = days[key(q)] || []).push({ t: `${pad2(q.h)}:${pad2(q.mi)}`, title: s.title, coach: admin ? s.coach : "", lv: s.levelHe }); }
+    const cfg = { today: key(p), nowMin: p.h * 60 + p.mi, days };
+    return `<style>
+.cal{background:#0B0F0D;border:1px solid #222C28;border-radius:14px;padding:12px;user-select:none}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.cal-h b{font-size:16px}
+.cal-h button{width:38px;height:38px;border-radius:10px;border:1px solid #222C28;background:#101513;color:#F3F6F4;font-size:18px;cursor:pointer}.cal-h button:disabled{opacity:.3;cursor:default}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal-w{font-size:12px;color:#A3AFA9;padding:4px 0}
+.cal-d{position:relative;height:42px;border-radius:10px;border:1px solid transparent;background:#101513;color:#F3F6F4;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
+.cal-d:hover:not(:disabled){border-color:#22D16077}.cal-d:disabled{background:transparent;color:#3a4640;cursor:default}
+.cal-d.today{border-color:#22D160}.cal-d.sel{background:#22D160;color:#03140A;border-color:#22D160}
+.cal-d i{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);display:flex;gap:2px}.cal-d i span{width:5px;height:5px;border-radius:50%;background:#22D160}.cal-d.sel i span{background:#03140A}
+.cal-e{visibility:hidden}.cal-day{margin-top:8px;font-size:13px;min-height:18px}
+</style><script>
+(function(){const C=${JSON.stringify(cfg).replace(/</g, "\\u003c")},$=i=>document.getElementById(i);
+const MON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'],WD=['א','ב','ג','ד','ה','ו','ש'];
+const p2=n=>String(n).padStart(2,'0'),[TY,TM,TD]=C.today.split('-').map(Number),K=(y,m,d)=>y+'-'+p2(m)+'-'+p2(d);
+const SLOTS=[];for(let m=7*60;m<=23*60+30;m+=30)SLOTS.push(m);
+const okSlot=(k,m)=>k>C.today||(k===C.today&&m>=C.nowMin+60);
+const dayOk=k=>k>C.today||(k===C.today&&SLOTS.some(m=>okSlot(k,m)));
+let first=C.today;if(!dayOk(first)){const d=new Date(Date.UTC(TY,TM-1,TD+1));first=K(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate())}
+let sel=first,vy=+first.slice(0,4),vm=+first.slice(5,7);
+function times(){const tm=$('tm'),cur=tm.value||'12:00';tm.innerHTML=SLOTS.map(m=>{const v=p2(m/60|0)+':'+p2(m%60);return '<option value="'+v+'"'+(okSlot(sel,m)?'':' disabled')+'>'+v+'</option>'}).join('');
+ const opts=[...tm.options].filter(o=>!o.disabled);const keep=opts.find(o=>o.value===cur)||opts.find(o=>o.value>=cur)||opts[0];if(keep)tm.value=keep.value}
+function info(){const L=C.days[sel]||[],d=new Date(Date.UTC(+sel.slice(0,4),+sel.slice(5,7)-1,+sel.slice(8,10)));
+ $('calDay').textContent='יום '+['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][d.getUTCDay()]+' '+(+sel.slice(8,10))+'.'+(+sel.slice(5,7))+(L.length?' · כבר יש ביום הזה: '+L.map(x=>x.t+' '+x.title+(x.coach?' ('+x.coach+')':'')).join(', '):'')}
+function draw(){const fd=new Date(Date.UTC(vy,vm-1,1)).getUTCDay(),nd=new Date(Date.UTC(vy,vm,0)).getUTCDate(),canPrev=vy*12+vm>TY*12+TM,canNext=vy*12+vm<TY*12+TM+12;
+ let h='<div class="cal-h"><button type="button" id="calP" dir="ltr" aria-label="החודש הקודם"'+(canPrev?'':' disabled')+'>›</button><b>'+MON[vm-1]+' '+vy+'</b><button type="button" id="calN" dir="ltr" aria-label="החודש הבא"'+(canNext?'':' disabled')+'>‹</button></div><div class="cal-g">'+WD.map(w=>'<div class="cal-w">'+w+'</div>').join('');
+ for(let i=0;i<fd;i++)h+='<div class="cal-e"></div>';
+ for(let d=1;d<=nd;d++){const k=K(vy,vm,d),n=(C.days[k]||[]).length;h+='<button type="button" class="cal-d'+(k===C.today?' today':'')+(k===sel?' sel':'')+'" data-k="'+k+'"'+(dayOk(k)?'':' disabled')+' aria-label="'+d+' '+MON[vm-1]+(n?', '+n+' אימונים':'')+'">'+d+(n?'<i>'+'<span></span>'.repeat(Math.min(3,n))+'</i>':'')+'</button>'}
+ $('cal').innerHTML=h+'</div>';$('dt').value=sel;
+ $('calP').onclick=()=>{if(--vm<1){vm=12;vy--}draw()};$('calN').onclick=()=>{if(++vm>12){vm=1;vy++}draw()};
+ $('cal').querySelectorAll('.cal-d[data-k]').forEach(b=>b.onclick=()=>{if(b.disabled)return;sel=b.dataset.k;draw();times();info()})}
+draw();times();info()})();
+</script>`;
   }
   function linkPage(title, lines) { return HEAD(title) + `<div class="card"><h1>${esc(title)}</h1>${lines.map((l) => `<p>${l}</p>`).join("")}</div>` + FOOT; }
   const html = (res, body, status) => { res.writeHead(status || 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "SAMEORIGIN" }); res.end(body); };
