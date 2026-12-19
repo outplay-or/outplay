@@ -839,6 +839,18 @@ async function lgAdd(a, items) {
   for (const it of items) {
     const k = String(it.k || "").slice(0, 100), d = Math.max(1, Math.min(3, Math.round(+it.d || 1)));
     if (!k) continue; if (keys.has(k)) { rep++; continue; }
+    // a block of decisions from a session vs the bots: points by its score (50+), up to 30 x difficulty for 10 decisions,
+    // at most half of the daily cap. Kept apart from the exercise accuracy.
+    if (k.startsWith("play:") || it.kind === "play") {
+      if (it.kind !== "play" || !k.startsWith("play:")) continue;
+      const w = Math.max(0, Math.min(1, +it.w || 0)), nd = Math.max(0, Math.min(10, Math.round(+it.n || 0)));
+      if (nd < 5) continue;
+      keys.add(k); const pl = (r.play = r.play || { n: 0, s: 0 }); pl.n++; pl.s += Math.round(w * 100);
+      if (w < 0.5) continue;
+      const pd = (r.pday = r.pday || {}), room = Math.min(LG_CAP - (r.days[day] || 0), Math.floor(LG_CAP / 2) - (pd[day] || 0)); if (room <= 0) continue;
+      const p = Math.min(room, Math.round(3 * nd * Math.min(2, d) * mult * w)); r.days[day] = (r.days[day] || 0) + p; pd[day] = (pd[day] || 0) + p; r.pts += p; got += p;
+      continue;
+    }
     keys.add(k); r.n++; if (!it.ok) continue; r.ok++;
     const room = LG_CAP - (r.days[day] || 0); if (room <= 0) continue;
     const p = Math.min(room, Math.round(10 * d * mult)); r.days[day] = (r.days[day] || 0) + p; r.pts += p; got += p;
@@ -853,7 +865,7 @@ async function lgMe(a) {
   const prev = (await lgGet(lgPrevMonth(m))).closed, mv = prev && prev.moves ? prev.moves[a.user] : null, imp = (await lgImprove(m))[lv];
   return { month: m, daysLeft: lgDaysLeft(), lv, levelHe: LEVEL_HE[lv], div, divHe: LG_HE[div], pts: me ? me.pts : 0, n: me ? me.n : 0, acc: me && me.n ? Math.round(lgAcc(me) * 100) : null,
     rank: i >= 0 ? i + 1 : null, of: list.length, streak: (a.lgStreak && a.lgStreak.day === ilDay(Date.now()) || (a.lgStreak && a.lgStreak.day === ilDay(Date.now() - 86400000))) ? a.lgStreak.n : 0,
-    cap: LG_CAP, today: me ? me.days[ilDay(Date.now())] || 0 : 0, moved: mv || null,
+    cap: LG_CAP, today: me ? me.days[ilDay(Date.now())] || 0 : 0, moved: mv || null, play: me && me.play && me.play.n ? { n: me.play.n, avg: Math.round(me.play.s / me.play.n) } : null,
     top: list.slice(0, 5).map((x, k) => ({ rank: k + 1, name: String(x.name || "").split(" ")[0] || "שחקן", pts: x.pts, me: x.user === a.user })),
     improve: imp ? { name: String(imp.name).split(" ")[0], delta: imp.delta, me: imp.user === a.user } : null };
 }

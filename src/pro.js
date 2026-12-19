@@ -419,8 +419,9 @@ function capture(type, target) {
   if (type === "fold" && c === 0) type = "call";
   if (type === "raise" && target >= q.bet + q.stack) type = "jam";
   const label = type === "fold" ? "פולד" : type === "call" ? (c ? "קול" : "צ'ק") : type === "jam" ? "אול-אין" : (G.maxBet > 0 ? "רייז" : "הימור");
-  const d = { hand: G.hand, street: G.street, type, label, c, pot: G.pot, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: GTO.pos(hero).cat };
+  const d = { hand: G.hand, street: G.street, type, label, c, pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: GTO.pos(hero).cat };
   try { grade(d, hero, q, c, bb, type, target); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
+  try { rate(d); } catch (e) { console.warn("coach rate", e); }
   try { trackShove(d); } catch (e) {}
   if (!C.hand || C.hand.hand !== G.hand) C.hand = { hand: G.hand, decisions: [], exploits: [] };
   C.hand.decisions.push(d);
@@ -432,7 +433,7 @@ function seatsAfter(seat, foldedBefore) {
   for (let k = 1; k < n; k++) { const x = (seat + k) % n, q = G.p[x]; if (q && q.hole && q.hole.length === 2 && !(foldedBefore && foldedBefore.has(x))) out.push(x); }
   return out;
 }
-const SRC = { icm: "ICM לפי מבנה הפרסים", chip: "נאש ב-chip EV", range: "טבלת טווחים (קירוב)", approx: "הערכת אקוויטי (קירוב)" };
+const SRC = { icm: "ICM לפי מבנה הפרסים", chip: "נאש ב-chip EV", range: "טבלת טווחים (קירוב)", approx: "הערכת אקוויטי (קירוב)", board: "כללי בורד לטורנירים (קירוב)" };
 function grade(d, hero, q, c, bb, type, target) {
   const acts = (G.hs && G.hs.acts) || [];
   const live = G.p.map((p, i) => i).filter((i) => !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
@@ -475,7 +476,7 @@ function grade(d, hero, q, c, bb, type, target) {
           const sol = ICM.solve(hero, order), r = ICM.evShove(sol, q.hole), diff = r.ev - r.fold, pool = sol.pool, shove = type !== "fold";
           const chip = S.evShove(S.idxOf[d.key], behind, Math.max(1, effBB), ante), chipRight = chip.ev - chip.fold > 0 ? "jam" : "fold";
           const right = diff > 0 ? "jam" : "fold", lossPct = 100 * Math.abs(diff) / pool;
-          d.exact = true; d.src = "icm"; d.best = right === "jam" ? "אול-אין" : "פולד";
+          d.exact = true; d.src = "icm"; d.marginPct = 100 * diff / pool; d.best = right === "jam" ? "אול-אין" : "פולד";
           d.lossPct = (shove ? right === "fold" : right === "jam") && lossPct >= 0.1 ? lossPct : 0;
           d.grade = d.lossPct >= 0.5 ? "mistake" : d.lossPct > 0 ? "inaccuracy" : "good";
           d.spot = { kind: "icmpush", range: sol.push, i: r.i, st: effBB };
@@ -489,7 +490,7 @@ function grade(d, hero, q, c, bb, type, target) {
         const i = S.idxOf[d.key], st = Math.max(1, effBB), r = S.evShove(i, behind, st, ante);
         const diff = r.ev - r.fold, thr = S.pushMax(ante, behind, i), shove = type !== "fold";
         const right = diff > 0 ? "jam" : "fold";
-        d.exact = true; d.src = "chip"; d.ev = { shove: r.ev, fold: r.fold };
+        d.exact = true; d.src = "chip"; d.margin = diff; d.ev = { shove: r.ev, fold: r.fold };
         d.best = right === "jam" ? "אול-אין" : "פולד";
         d.loss = (shove ? right === "fold" : right === "jam") && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
         d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 ? "inaccuracy" : "good";
@@ -526,7 +527,7 @@ function grade(d, hero, q, c, bb, type, target) {
           if (ai >= 0) {
             const sol = ICM.solve(sh, order), r = ICM.evCall(sol, ai, q.hole), diff = r.ev - r.fold, pool = sol.pool;
             const right = diff > 0 ? "call" : "fold", lossPct = 100 * Math.abs(diff) / pool, chipNeed = ICM.chipNeed(sol, ai);
-            d.exact = true; d.src = "icm"; d.best = right === "call" ? "קול" : "פולד";
+            d.exact = true; d.src = "icm"; d.marginPct = 100 * diff / pool; d.best = right === "call" ? "קול" : "פולד";
             d.lossPct = type !== right && lossPct >= 0.1 ? lossPct : 0;
             d.grade = d.lossPct >= 0.5 ? "mistake" : d.lossPct > 0 ? "inaccuracy" : "good";
             d.spot = { kind: "icmcall", range: sol.call[ai], i: S.idxOf[d.key], st };
@@ -540,7 +541,7 @@ function grade(d, hero, q, c, bb, type, target) {
           const cb = d.pos === "BB" ? 1 : d.pos === "SB" ? 0.5 : 0;
           const r = S.evCall(S.idxOf[d.key], behind, st, ante, cb);
           const diff = r.ev - r.fold, right = diff > 0 ? "call" : "fold";
-          d.exact = true; d.src = "chip"; d.best = right === "call" ? "קול" : "פולד";
+          d.exact = true; d.src = "chip"; d.margin = diff; d.best = right === "call" ? "קול" : "פולד";
           d.loss = type !== right && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
           d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 ? "inaccuracy" : "good";
           d.spot = { kind: "call", behind, st, ante, i: S.idxOf[d.key], cb };
@@ -580,16 +581,117 @@ function grade(d, hero, q, c, bb, type, target) {
     d.estimate = true;
     return;
   }
+  if (boardGrade(d, hero, q, type, target)) return;
   const eq = GTO.equity(hero, opps, 400, 0, 0);
   d.eq = eq; d.estimate = true; d.src = "approx";
   if (type === "call") { d.grade = "info"; d.text = `צ'ק עם אקוויטי משוער של ${pct(eq)}.` + (eq > 0.7 && G.street === "RIVER" ? " ביד חזקה כזו בריבר כדאי בדרך כלל להמר לואליו." : ""); }
   else { d.grade = "info"; d.text = eq >= 0.6 ? `הימור לואליו (${pct(eq)} אקוויטי משוער).` : eq <= 0.33 ? `בלוף או סמי-בלוף (${pct(eq)} אקוויטי משוער). מול בוט שמשלם הרבה, בלופים צריכים להיות נדירים.` : `הימור עם יד בינונית (${pct(eq)}). לשקול צ'ק כדי לשלוט בגודל הקופה.`; }
 }
 
+// ---- flop decisions by board class (tournaments 12-60BB, heads-up, no bet yet): c-bet as the preflop raiser, or a lead into the raiser.
+// Same public principles as the bots (mttPost). It is an approximation, so it only ever gives "good" or "inaccuracy".
+function boardGrade(d, hero, q, type, target) {
+  if (G.street !== "FLOP" || G.board.length !== 3) return false;
+  const others = G.p.map((x, i) => i).filter((i) => i !== hero && !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
+  if (others.length !== 1) return false;
+  const v = others[0], effBB = Math.min(q.stack + q.bet, G.p[v].stack + G.p[v].bet) / G.bb;
+  if (effBB < 12 || effBB > 60) return false;
+  const acts = (G.hs && G.hs.acts) || [];
+  let pfa = null; acts.filter((a) => a.st === "PREFLOP").forEach((a) => { if (a.t === "raise" || a.t === "bet") pfa = a.i; });
+  if (pfa == null) return false;
+  const flop = acts.filter((a) => a.st === "FLOP");
+  if (flop.some((a) => a.t === "bet" || a.t === "raise")) return false;
+  let made = 0, dr = 0; try { made = GTO.made(q.hole, G.board); dr = drawStrength(q.hole, G.board); } catch (e) { return false; }
+  const cls = BX.cls(G.board), [f, size] = BX.PLAN[cls];
+  const clsHe = { dry: "בורד יבש (זוג או קלף גבוה)", low: "בורד נמוך ולא מחובר", mid: "בורד בינוני", wet: "בורד מחובר או בצבע אחד" }[cls];
+  const bet = type === "raise" || type === "jam", strong = made >= 0.55 || dr > 0.3, weak = made < 0.3 && dr < 0.15;
+  const handHe = made >= 0.55 ? "יד חזקה" : dr > 0.3 ? "דרואו חזק" : weak ? "יד חלשה בלי דרואו" : "יד בינונית";
+  const sizeHe = Math.round(size * 100) + "%";
+  if (hero === pfa && !flop.some((a) => a.i === hero)) {
+    const pBet = strong ? Math.min(1, f + 0.25) : weak ? Math.max(0.05, f - 0.3) : f;
+    const sz = bet ? Math.max(0, (target || 0) - (q.bet || 0)) / Math.max(1, G.pot) : 0;
+    d.src = "board"; d.estimate = true; d.spotId = "cbet"; d.best = pBet >= 0.5 ? `c-bet של ${sizeHe}` : "צ'ק";
+    const base = `${clsHe}, ${handHe}, עומק ${effBB.toFixed(0)}BB, אתה זה שהעלה לפני הפלופ. בבורד כזה מהמרים בערך ${Math.round(f * 100)}% מהטווח, בגודל ${sizeHe} מהקופה.`;
+    if (bet && pBet < 0.3) { d.grade = "inaccuracy"; d.text = base + " עם יד כזו בבורד הזה עדיף בדרך כלל צ'ק: היא לא מרוויחה מהימור, ואת הבלופים כדאי לשמור לבורדים יבשים."; }
+    else if (bet && type === "jam" && effBB > 15) { d.grade = "inaccuracy"; d.text = base + " אול-אין בפלופ מפחיד רק ידיים שממילא היו מקפלות. הימור קטן משיג את אותו דבר בפחות סיכון."; }
+    else if (bet && cls !== "wet" && sz > 0.8) { d.grade = "inaccuracy"; d.best = `c-bet של ${sizeHe}`; d.text = base + ` הימרת בערך ${Math.round(sz * 100)}% מהקופה. בבורד כזה הימור קטן עובד עם כל הטווח וזול יותר כשאתה מבלף.`; }
+    else if (!bet && pBet >= 0.8) { d.grade = "inaccuracy"; d.text = base + ` עם ${handHe} הבורד הזה טוב לטווח שלך, וצ'ק מוותר על הקופה בזול. c-bet קטן כאן כמעט תמיד.`; }
+    else { d.grade = "good"; d.text = base + (bet ? " ההימור שלך מתאים לתוכנית." : pBet >= 0.5 ? " צ'ק כאן הוא חלק מהאסטרטגיה המעורבת, במיוחד עם ידיים שרוצות לראות קלף." : " צ'ק כאן נכון עם יד כזו."); }
+    return true;
+  }
+  if (hero !== pfa && pfa === v && !flop.some((a) => a.i === v)) {
+    d.src = "board"; d.estimate = true; d.spotId = "donk"; d.best = "צ'ק לפותח";
+    const base = `${clsHe}, ${handHe}, אתה משחק לפני מי שהעלה לפני הפלופ.`;
+    if (bet && made < 0.86) { d.grade = "inaccuracy"; d.text = base + " מי שמשלם לפני הפלופ כמעט אף פעם לא מהמר לתוך הפותח: הוא יהמר בעצמו עם רוב הטווח, וצ'ק משאיר לך את הצ'ק-רייז."; }
+    else { d.grade = "good"; d.text = base + (bet ? " עם יד חזקה מאוד הימור מדי פעם הוא בסדר." : " צ'ק לפותח, כמו שצריך."); }
+    return true;
+  }
+  return false;
+}
+
+/* ---- session review: a level and a score for every decision, by how sure the answer is ---- */
+const LV = { best: { he: "הכי טוב", cls: "best", s: 100 }, good: { he: "טוב", cls: "good", s: 90 }, inacc: { he: "אי-דיוק", cls: "warn", s: 65 }, mistake: { he: "טעות", cls: "bad", s: 30 }, blunder: { he: "טעות חמורה", cls: "blunder", s: 0 } };
+const SPOTS = {
+  push: { he: "פוש או פולד בסטאק קצר", tight: "אתה מקפל ידיים שהן פוש רווחי. בסטאק קצר הפולד אקוויטי שווה הרבה, ומעמדה מאוחרת הטווח רחב ממה שנדמה.", loose: "אתה עושה פוש עם ידיים שמחוץ לטווח. ככל שיש יותר שחקנים אחריך, הטווח צריך להיות צר יותר." },
+  callshove: { he: "קול מול אול-אין", tight: "אתה מקפל מול פוש ידיים שיש להן מספיק אקוויטי מול הטווח שלו. תחשב מחיר קופה מול הטווח שלו, לא מול הידיים החזקות שבו.", loose: "אתה משלם אול-אין רחב מדי. מול פוש מעמדה מוקדמת הטווח חזק, ובבועה צריך עוד יותר אקוויטי כדי לשלם." },
+  open: { he: "פתיחה ראשונה", tight: "אתה מוותר על פתיחות רווחיות, בעיקר מ-CO, BTN ו-SB.", loose: "אתה פותח ידיים חלשות מדי, בעיקר מעמדות מוקדמות. ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." },
+  vsopen: { he: "מול רייז פתיחה", tight: "אתה מקפל יותר מדי מול רייז, בעיקר מה-BB שמקבל מחיר טוב.", loose: "אתה משלם או עושה 3-bet עם ידיים שלא מחזיקות מול הטווח של הפותח." },
+  vs3bet: { he: "מול 3-bet", tight: "אתה מקפל יותר מדי מול 3-bet, וככה כל 3-bet של היריב מרוויח.", loose: "אתה ממשיך מול 3-bet עם ידיים נשלטות. ממשיכים עם ידיים שמשחקות טוב אחרי הפלופ או עם בלוקרים." },
+  vs4bet: { he: "קופות 4-bet ומעלה", tight: "אתה מקפל מול 4-bet ידיים שבעומק הזה צריך להמשיך איתן.", loose: "אתה ממשיך מול 4-bet רחב מדי. הטווח שם חזק מאוד." },
+  cbet: { he: "c-bet בפלופ", tight: "אתה מוותר על c-bet בבורדים שטובים לטווח שלך. בבורד יבש מהמרים קטן ותדיר.", loose: "אתה מהמר עם ידיים חלשות בבורדים מחוברים או בגודל גדול מדי. שם עושים יותר צ'קים, וכשמהמרים, מהמרים קטן." },
+  donk: { he: "הימור לתוך מי שהעלה", tight: "", loose: "אתה מהמר לתוך מי שהעלה לפני הפלופ. צ'ק אליו, והוא יהמר עם רוב הטווח בשבילך." },
+  facebet: { he: "מול הימור אחרי הפלופ", tight: "אתה מקפל ידיים שיש להן מספיק אקוויטי לפי מחיר הקופה.", loose: "אתה משלם הימורים בלי מספיק אקוויטי. הימור גדול בטרן ובריבר מכיל פחות בלופים ממה שנדמה." },
+  other: { he: "מצבים אחרים", tight: "", loose: "" },
+};
+function spotIdOf(d) {
+  if (d.spotId) return d.spotId;
+  if (d.spot && (d.spot.kind === "push" || d.spot.kind === "icmpush")) return "push";
+  if (d.spot && (d.spot.kind === "call" || d.spot.kind === "icmcall")) return "callshove";
+  if (d.range) return { open: "open", vsOpen: "vsopen", vs3bet: "vs3bet" }[d.range.spot] || "vs4bet";
+  if (d.street === "PREFLOP") return "open";
+  return d.c > 0 ? "facebet" : "other";
+}
+function rate(d) {
+  const g = d.grade; d.lvl = null;
+  if (!["good", "inaccuracy", "mistake", "warn"].includes(g)) return;
+  const exact = d.src === "icm" || d.src === "chip";
+  d.soft = !exact;
+  if (exact) {
+    if (g === "good") d.lvl = "best";
+    else if (d.src === "icm") d.lvl = (d.lossPct || 0) < 0.5 ? "inacc" : d.lossPct < 1.5 ? "mistake" : "blunder";
+    else d.lvl = (d.loss || 0) <= 0.3 ? "inacc" : d.loss <= 1.5 ? "mistake" : "blunder";
+  } else if (d.src === "range" && d.range) {
+    const w = d.range.w, mine = w[d.type === "fold" ? "fold" : d.type === "call" ? "call" : "agg"], top = Math.max(w.agg, w.call, w.fold);
+    d.lvl = mine >= top - 1e-9 ? "best" : mine >= 0.25 ? "good" : mine > 0.05 ? "inacc" : top >= 0.85 ? "mistake" : "inacc";
+  } else d.lvl = g === "good" ? "good" : g === "mistake" ? "mistake" : "inacc";
+  d.score = d.soft && d.lvl === "inacc" ? 75 : d.soft && d.lvl === "mistake" ? 50 : LV[d.lvl].s;
+  d.w = exact ? 1 : 0.6;
+  // easy folds (junk hands far from the line) say little about the player: shown, not scored
+  d.trivial = d.type === "fold" && (d.lvl === "best" || d.lvl === "good") && (
+    (d.src === "chip" && d.margin != null && d.margin <= -1.5) || (d.src === "icm" && d.marginPct != null && d.marginPct <= -1.5) ||
+    (d.src === "range" && d.range && d.range.w.fold >= 0.97) || (d.src === "approx" && d.need - d.eq > 0.25));
+  d.spotId = spotIdOf(d);
+  d.dir = d.type === "fold" || (d.type === "call" && !d.c) ? "tight" : "loose";
+}
+function newAgg() { return { n: 0, sw: 0, ss: 0, triv: 0, lv: { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }, src: {}, spot: {}, bb: 0, pctPool: 0 }; }
+function aggAdd(A, d) {
+  if (!d.lvl) return;
+  if (d.trivial) { A.triv++; return; }
+  A.n++; A.sw += d.w; A.ss += d.w * d.score; A.lv[d.lvl]++;
+  const sk = d.src === "icm" ? "icm" : d.src === "chip" ? "chip" : "approx", s = (A.src[sk] = A.src[sk] || { n: 0, ss: 0 }); s.n++; s.ss += d.score;
+  const p = (A.spot[d.spotId] = A.spot[d.spotId] || { n: 0, sw: 0, ss: 0, bad: 0, tight: 0, loose: 0, bb: 0, pct: 0, lost: 0 });
+  p.n++; p.sw += d.w; p.ss += d.w * d.score; p.lost += d.w * (100 - d.score);
+  if (d.lvl === "inacc" || d.lvl === "mistake" || d.lvl === "blunder") { p.bad++; p[d.dir]++; }
+  if (d.src === "icm" && d.lossPct) { p.pct += d.lossPct; A.pctPool += d.lossPct; }
+  else if (d.loss && d.lvl !== "best" && d.lvl !== "good") { p.bb += d.loss; A.bb += d.loss; }
+}
+const aggScore = (A) => (A && A.sw > 0 ? Math.round(A.ss / A.sw) : null);
+OPRO.rate = rate;
+
 /* ---- session bookkeeping & UI ---- */
 function sess() {
   if (!G) return null;
-  if (!C.session || C.session.sid !== G.sessionId) C.session = { sid: G.sessionId, hands: 0, graded: 0, mistakes: 0, loss: 0, prof: newProfile(), log: [] };
+  if (!C.session || C.session.sid !== G.sessionId) C.session = { sid: G.sessionId, hands: 0, graded: 0, mistakes: 0, loss: 0, prof: newProfile(), log: [], agg: newAgg(), blk: newAgg(), blkNo: 0, d: G.botLevel === "pro" ? 2 : 1 };
   return C.session;
 }
 OPRO.profile = () => (sess() || {}).prof;
@@ -608,6 +710,8 @@ function afterHand() {
   rec.hole = G.p[hero].hole ? G.p[hero].hole.slice() : []; rec.board = G.board.slice();
   ss.hands++;
   rec.decisions.forEach((d) => { if (d.grade === "mistake" || d.grade === "inaccuracy" || d.grade === "good") ss.graded++; if (d.grade === "mistake") ss.mistakes++; if (d.loss) ss.loss += d.loss; });
+  rec.decisions.forEach((d) => { aggAdd(ss.agg, d); aggAdd(ss.blk, d); });
+  if (ss.blk.n >= 10) playBlock(ss);
   ss.log.push(rec); if (ss.log.length > 60) ss.log.shift();
   C.last = rec; C.hand = null;
   // mistakes become review drills in the gym
@@ -649,6 +753,13 @@ OPRO.studentReport = function (name) {
   return { score, n: r.n, good: r.good, inacc: r.inacc, mist: r.mist, loss: Math.round(r.loss * 10) / 10, pre: r.pre, post: r.post, top };
 };
 
+// league: every 10 scored decisions vs the bots go to the league as one item, weighted by their score (the server caps it)
+function playBlock(ss, final) {
+  const b = ss.blk; if (!b || b.n < (final ? 5 : 10)) return;
+  const sc = aggScore(b); ss.blkNo++; ss.blk = newAgg();
+  try { lgPush("play:" + lgHash(String(ss.sid)) + ":" + ss.blkNo, true, ss.d || 1, { kind: "play", w: sc / 100, n: b.n }); } catch (e) {}
+}
+function lvlBadge(d) { const L = LV[d.lvl]; return L ? `<span class="opb ${L.cls}">${L.he}</span>` : gradeBadge(d.grade); }
 function gradeBadge(g) {
   return { good: '<span class="opb good">נכון</span>', inaccuracy: '<span class="opb warn">לא מדויק</span>', mistake: '<span class="opb bad">טעות</span>', warn: '<span class="opb warn">שים לב</span>', info: '<span class="opb info">מידע</span>' }[g] || "";
 }
@@ -668,8 +779,10 @@ function renderCoach() {
   const lvl = G.botLevel === "pro" ? '<span class="opb pro">בוטים: מקצוען</span>' : '<span class="opb info">בוטים: רגיל</span>';
   let body = "";
   if (C.cfg.open) {
-    body = `<div class="opc-sum"><div><b>${ss.hands}</b><span>ידיים</span></div><div><b>${ss.mistakes}</b><span>טעויות</span></div><div><b>${ss.loss.toFixed(1)}</b><span>BB שהפסדת בטעויות</span></div></div>` +
-      (rec ? `<div class="opc-last" onclick="OPRO.closeModal();OPRO.openReview()"><div class="opc-lh">יד #${rec.hand} <span class="ltr">${rec.hole && rec.hole.length ? rec.hole.map(cardHTML).join("") : ""}</span></div><div>${handSummary(rec)}</div>${rec.decisions.slice(0, 3).map((d) => `<div class="opc-d">${gradeBadge(d.grade)} <span>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}: ${esc(d.label)}</span>${d.loss ? ` <em>${ISO("-" + d.loss.toFixed(2) + "BB")}</em>` : ""}</div>`).join("")}<div class="opc-more">לניתוח המלא</div></div>` : '<div class="opc-empty">אחרי כל יד יופיע כאן ניתוח של ההחלטות שלך.</div>') +
+    const A = ss.agg, sc = A.n >= 3 ? aggScore(A) : null, bad = A.lv.mistake + A.lv.blunder;
+    body = `<div class="opc-sum"><div><b class="${scoreCls(sc)}">${sc == null ? "-" : sc}</b><span>ציון הסשן</span></div><div><b>${ss.hands}</b><span>ידיים</span></div><div><b>${bad}</b><span>טעויות</span></div></div>` +
+      `<button type="button" class="opc-rv" onclick="OPRO.sessionReview()">סיכום הסשן: ציון, דליפות ומשוב</button>` +
+      (rec ? `<div class="opc-last" onclick="OPRO.closeModal();OPRO.openReview()"><div class="opc-lh">יד #${rec.hand} <span class="ltr">${rec.hole && rec.hole.length ? rec.hole.map(cardHTML).join("") : ""}</span></div><div>${handSummary(rec)}</div>${rec.decisions.slice(0, 3).map((d) => `<div class="opc-d">${lvlBadge(d)} <span>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}: ${esc(d.label)}</span>${d.loss ? ` <em>${ISO("-" + d.loss.toFixed(2) + "BB")}</em>` : ""}</div>`).join("")}<div class="opc-more">לניתוח המלא</div></div>` : '<div class="opc-empty">אחרי כל יד יופיע כאן ניתוח של ההחלטות שלך.</div>') +
       (G.botLevel === "pro" ? `<div class="opc-leaks"><div class="opc-t">מה הבוטים למדו עליך</div>${leaks.length ? leaks.map((l) => `<div class="opc-leak">${esc(l.he)} <em>${pct(l.rate)} מ-${l.n}</em></div>`).join("") : '<div class="opc-empty">עדיין אין מספיק ידיים. הבוטים עוקבים אחרי הדפוסים שלך.</div>'}</div>` : "") +
       `<label class="opc-tg"><input type="checkbox" ${C.cfg.pauseOnMistake ? "checked" : ""} onchange="OPRO.coach.cfg.pauseOnMistake=this.checked;OPRO.coach.save()"> לעצור את המשחק אחרי טעות</label>`;
   }
@@ -689,12 +802,16 @@ OPRO.toggleCoach = () => {
 };
 
 function decisionBlock(d) {
-  let h = `<div class="opr-d ${d.grade}"><div class="opr-dh">${gradeBadge(d.grade)} <b>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}</b> <span>${esc(d.pos)} · ${esc(d.label)}${d.c ? ` (${(d.c / G.bb).toFixed(1)}BB לקול)` : ""}</span>${d.loss ? `<em>${ISO("-" + d.loss.toFixed(2) + "BB")}</em>` : ""}</div>`;
+  const bbv = d.bbv || (G && G.bb) || 1, off = d.lvl && d.lvl !== "best" && d.lvl !== "good";
+  const cost = d.src === "icm" ? (d.lossPct ? ISO("-" + d.lossPct.toFixed(2) + "%") : "") : off && d.loss ? ISO("-" + d.loss.toFixed(2) + "BB") : "";
+  let h = `<div class="opr-d ${d.grade} ${d.lvl || ""}"><div class="opr-dh">${lvlBadge(d)} <b>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}</b> <span>${esc(d.pos)} · ${esc(d.label)}${d.c ? ` (${(d.c / bbv).toFixed(1)}BB לקול)` : ""}</span>${cost ? `<em>${cost}</em>` : ""}</div>`;
   if (d.board && d.board.length) h += `<div class="opr-board ltr">${d.board.map(cardHTML).join("")}</div>`;
-  h += `<p>${esc(d.text || "")}</p>`;
-  if (d.best && d.grade !== "good") h += `<p class="opr-best">הפעולה הטובה יותר: <b>${esc(d.best)}</b></p>`;
+  if (d.lvl) h += `<p class="opr-best">מה עשית: <b class="me">${esc(d.label)}</b>${d.best && d.lvl !== "best" ? ` · הקו החזק: <b>${esc(d.best)}</b>` : d.lvl === "best" ? " · זה הקו החזק" : ""}</p>`;
+  h += `<p>${d.lvl ? "<b>למה: </b>" : ""}${esc(d.text || "")}</p>`;
+  if (!d.lvl && d.best && d.grade !== "good") h += `<p class="opr-best">הפעולה הטובה יותר: <b>${esc(d.best)}</b></p>`;
+  if (off) h += `<p class="opr-note"><b>העלות: </b>${d.src === "icm" ? `${ISO((d.lossPct || 0).toFixed(2) + "%")} מקופת הפרסים` : d.src === "chip" ? `${ISO((d.loss || 0).toFixed(2) + "BB")} לפי נאש` : d.loss ? `בערך ${ISO(d.loss.toFixed(2) + "BB")} (הערכה)` : "בלי מספר מדויק: המצב נבדק לפי טבלה או כלל, ולכן הציון רך יותר"}.</p>`;
+  if (d.trivial) h += '<p class="opr-note">פולד קל: ההחלטה מוצגת, אבל לא נכנסת לציון.</p>';
   if (d.estimate && d.src === "approx") h += '<p class="opr-note">האקוויטי מחושב מול טווח משוער של היריב, לא מול הקלפים שלו בפועל.</p>';
-  if (d.lossPct) h += `<p class="opr-note">ההפסד בהחלטה הזו: ${ISO(d.lossPct.toFixed(2) + "%")} מקופת הפרסים.</p>`;
   if (d.src && SRC[d.src]) h += `<p class="opr-src">מקור התשובה: <b>${SRC[d.src]}</b></p>`;
   if (d.spot && (d.spot.kind === "icmpush" || d.spot.kind === "icmcall")) {
     const sp = d.spot;
@@ -708,11 +825,11 @@ function decisionBlock(d) {
 }
 function exploitBlock(tags) {
   if (!tags || !tags.length) return "";
-  const T = { board: "החלטה בפלופ לפי סוג הבורד: c-bet קטן ותדיר בבורדים יבשים, יותר צ'קים בבורדים מחוברים ובצבע אחד, וכמעט בלי הימור לתוך מי שהעלה.", icm: "אול-אין או קול של בוט לפי ICM של השולחן: מבנה הפרסים והסטאקים של כולם.", cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או הקול של הבוט מבוסס על טבלת נאש מחושבת." };
+  const T = { range: "לפני הפלופ הבוטים שיחקו לפי טבלאות טווחים לפי עמדה ועומק.", deep: "בסטאק עמוק הבוטים לא מסכנים את כל הסטאק בלי יד חזקה: הימור במקום אול-אין, ופחות רייזים חוזרים עם ידיים בינוניות.", board: "החלטה בפלופ לפי סוג הבורד: c-bet קטן ותדיר בבורדים יבשים, יותר צ'קים בבורדים מחוברים ובצבע אחד, וכמעט בלי הימור לתוך מי שהעלה.", icm: "אול-אין או קול של בוט לפי ICM של השולחן: מבנה הפרסים והסטאקים של כולם.", cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או הקול של הבוט מבוסס על טבלת נאש מחושבת." };
   const uniq = [...new Set(tags)];
   return `<div class="opr-x"><div class="opc-t">איך הבוטים שיחקו נגדך ביד הזו</div>${uniq.map((t) => `<div class="opc-leak">${esc(T[t] || t)}</div>`).join("")}</div>`;
 }
-function openReview(rec) {
+function openReview(rec, back) {
   rec = rec || C.last; if (!rec) return;
   const ss = sess(), leaks = ss ? OPRO.leaks(ss.prof) : [];
   const html = `<div class="opm-h"><h3>ניתוח יד #${rec.hand}</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
@@ -720,10 +837,60 @@ function openReview(rec) {
    ${rec.decisions.length ? rec.decisions.map(decisionBlock).join("") : '<p class="opc-empty">לא קיבלת החלטות ביד הזו.</p>'}
    ${exploitBlock(rec.exploits)}
    ${leaks.length ? `<div class="opr-x"><div class="opc-t">מה לתקן</div>${leaks.map((l) => `<div class="opc-leak"><b>${esc(l.he)}</b> (${pct(l.rate)} מ-${l.n} פעמים). ${esc(l.fix)}</div>`).join("")}</div>` : ""}
-   <div class="opm-f">${G && G.paused ? '<button type="button" class="btn gold" onclick="OPRO.closeModal();togglePause()">המשך לשחק</button>' : '<button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button>'}${rec.decisions.some((d) => d.spot) ? '<span class="opr-note">הטעויות המחושבות נשמרו לחזרה במעבדת התרגול.</span>' : ""}</div>`;
+   <div class="opm-f">${G && G.paused ? '<button type="button" class="btn gold" onclick="OPRO.closeModal();togglePause()">המשך לשחק</button>' : '<button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button>'}${back ? '<button type="button" class="btn" onclick="OPRO.sessionReview()">חזרה לסיכום</button>' : ""}${rec.decisions.some((d) => d.spot) ? '<span class="opr-note">הטעויות המחושבות נשמרו לחזרה במעבדת התרגול.</span>' : ""}</div>`;
   modal(html, "wide");
 }
 OPRO.openReview = () => openReview();
+/* ---- the session review: score, levels, the biggest leaks by spot, coach feedback, every hand ---- */
+const bidi = (t) => esc(t).replace(/\b(c-bet|\d-bet|ICM|chip EV|SB|BB|BTN|CO)\b/g, "\u2066$1\u2069");
+const scoreCls = (sc) => (sc == null ? "" : sc >= 85 ? "sc-hi" : sc >= 70 ? "sc-mid" : "sc-lo");
+function coachWords(A, sc, leaks) {
+  const out = [];
+  if (A.n < 5) { out.push("עדיין מעט החלטות שנבדקו. שחק עוד כמה ידיים כדי שהציון יהיה אמין."); return out; }
+  out.push(sc >= 90 ? "סשן חזק מאוד. רוב ההחלטות שלך הן הקו החזק, ואין דליפה שחוזרת על עצמה." :
+    sc >= 78 ? "סשן טוב. רוב ההחלטות נכונות, ויש כמה מקומות קבועים שבהם הולכים צ'יפים." :
+    sc >= 62 ? "סשן סביר, אבל יש דליפה ברורה שחוזרת. תתמקד בה בסשן הבא, לא בהכול ביחד." :
+    "סשן קשה. לפני הסשן הבא שווה לעבור על הספוטים למטה, אחד אחד.");
+  const strong = Object.entries(A.spot).filter(([k, p]) => k !== "other" && p.n >= 3 && p.ss / p.sw >= 85).sort((x, y) => y[1].n - x[1].n)[0];
+  if (strong) out.push(`החוזקה שלך היום: ${SPOTS[strong[0]].he} (${Math.round(strong[1].ss / strong[1].sw)}).`);
+  const L = leaks[0];
+  if (L && L.tip) out.push(`הדבר הראשון לתקן: ${L.he}. ${L.tip}`);
+  if (A.src.icm && Object.values(A.spot).some((p) => p.pct > 0)) out.push("בספוטים של ICM טעות עולה כסף מהפרסים, לא רק צ'יפים. מול סטאקים קצרים ובבועה, הקול צריך להיות צר יותר מבחישוב צ'יפים רגיל.");
+  return out;
+}
+function leaksOf(A) {
+  return Object.entries(A.spot).filter(([k, p]) => p.bad > 0 && k !== "other")
+    .map(([k, p]) => { const dir = p.tight >= p.loose ? "tight" : "loose", S0 = SPOTS[k] || SPOTS.other;
+      return { id: k, he: S0.he, n: p.n, bad: p.bad, score: Math.round(p.ss / p.sw), bb: p.bb, pct: p.pct, lost: p.lost, tip: S0[dir] || S0.tight || S0.loose, dir }; })
+    .sort((x, y) => y.lost - x.lost).slice(0, 3);
+}
+function sessionReview() {
+  const ss = C.session; if (!ss) return;
+  const A = ss.agg, sc = aggScore(A), leaks = leaksOf(A), words = coachWords(A, sc, leaks);
+  const bar = ["best", "good", "inacc", "mistake", "blunder"].map((k) => A.n && A.lv[k] ? `<i class="${LV[k].cls}" style="flex:${A.lv[k]}" title="${LV[k].he}"></i>` : "").join("");
+  const legend = ["best", "good", "inacc", "mistake", "blunder"].map((k) => `<span><span class="opb ${LV[k].cls}">${LV[k].he}</span> ${A.lv[k]}</span>`).join("");
+  const srcRow = [["icm", "ICM"], ["chip", "נאש (chip EV)"], ["approx", "קירוב"]].filter(([k]) => A.src[k]).map(([k, he]) => `<div><b>${Math.round(A.src[k].ss / A.src[k].n)}</b><span>${he} · ${A.src[k].n} החלטות</span></div>`).join("");
+  const hands = ss.log.filter((r) => r.decisions.some((d) => d.lvl)).slice().reverse().map((r) => {
+    const ds = r.decisions.filter((d) => d.lvl), worst = ds.reduce((a, d) => (LV[d.lvl].s < LV[a.lvl].s ? d : a), ds[0]);
+    const bb = ds.reduce((a, d) => a + (d.src !== "icm" && d.lvl !== "best" && d.lvl !== "good" && d.loss ? d.loss : 0), 0), pc = ds.reduce((a, d) => a + (d.lossPct || 0), 0);
+    return `<div class="opv-h" onclick="OPRO.reviewHand(${r.hand})"><b>#${r.hand}</b><span class="ltr">${(r.hole || []).map(cardHTML).join("")}</span><span class="opv-ds">${ds.map((d) => esc(d.label)).join(" · ")}</span>${lvlBadge(worst)}<em>${pc ? ISO("-" + pc.toFixed(2) + "%") : bb ? ISO("-" + bb.toFixed(1) + "BB") : ""}</em></div>`;
+  }).join("");
+  const html = `<div class="opm-h"><h3>סיכום הסשן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
+  <div class="opv-top"><div class="opv-score ${scoreCls(sc)}"><b>${sc == null ? "-" : sc}</b><span>מתוך 100</span></div>
+   <div class="opv-kpi"><div><b>${ss.hands}</b><span>ידיים</span></div><div><b>${A.n}</b><span>החלטות שנבדקו</span></div><div><b>${A.lv.mistake + A.lv.blunder}</b><span>טעויות</span></div>
+   <div><b>${ISO(A.bb.toFixed(1) + "BB")}</b><span>הפסד בטעויות</span></div>${A.pctPool ? `<div><b>${ISO(A.pctPool.toFixed(2) + "%")}</b><span>מקופת הפרסים (ICM)</span></div>` : ""}</div></div>
+  ${A.n ? `<div class="opv-bar">${bar}</div><div class="opv-leg">${legend}</div>` : ""}
+  <div class="opv-fb"><div class="opc-t">משוב מהמאמן</div>${words.map((w) => `<p>${bidi(w)}</p>`).join("")}</div>
+  ${leaks.length ? `<div class="opc-t">הדליפות הגדולות בסשן</div>${leaks.map((l, i) => `<div class="opv-leak"><div class="opv-lh"><b>${i + 1}. ${bidi(l.he)}</b><span>${l.bad} מתוך ${l.n} לא מדויקות · ציון ${l.score}${l.pct ? " · " + ISO("-" + l.pct.toFixed(2) + "%") : l.bb ? " · " + ISO("-" + l.bb.toFixed(1) + "BB") : ""}</span></div>${l.tip ? `<p>${bidi(l.tip)}</p>` : ""}</div>`).join("")}` : ""}
+  ${srcRow ? `<div class="opc-t">ציון לפי מקור התשובה</div><div class="opv-src">${srcRow}</div>` : ""}
+  ${hands ? `<div class="opc-t">יד אחרי יד (לחיצה לניתוח המלא)</div><div class="opv-hands">${hands}</div>` : '<p class="opc-empty">עוד אין החלטות שנבדקו בסשן הזה.</p>'}
+  <p class="opr-note">הציון הוא ממוצע של כל ההחלטות שיש להן תשובה: "הכי טוב" 100, "טוב" 90, "אי-דיוק" 65, "טעות" 30, "טעות חמורה" 0. החלטות שנבדקו לפי קירוב (טבלאות טווחים, כללי בורד, הערכת אקוויטי) נשקלות פחות ומקבלות ציון רך יותר: אי-דיוק 75, טעות 50, ובלי "טעות חמורה". פולדים קלים עם ידיים רחוקות מהטווח לא נכנסים לציון.${isStudent() ? " כל 10 החלטות שנבדקו נכנסות לליגה לפי הציון שלהן: עד 30 נקודות לבלוק (יותר מול בוטים מקצוענים), בלי נקודות מתחת ל-50, ועד חצי מהתקרה היומית." : ""}</p>
+  <div class="opm-f"><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`;
+  modal(html, "wide");
+}
+OPRO.sessionReview = sessionReview;
+OPRO.reviewHand = (h) => { const ss = C.session, rec = ss && ss.log.find((r) => r.hand === h); if (rec) openReview(rec, true); };
+OPRO.sessionScore = () => { const ss = C.session; return ss ? { score: aggScore(ss.agg), agg: ss.agg, leaks: leaksOf(ss.agg) } : null; };
 function modal(html, cls) {
   let m = document.getElementById("opModal");
   if (!m) { m = document.createElement("div"); m.id = "opModal"; m.addEventListener("click", (e) => { if (e.target === m) OPRO.closeModal(); }); document.body.appendChild(m); }
@@ -1348,6 +1515,14 @@ function mountPayouts() {
   });
 }
 const payoutsFrom = (id) => { const el = document.getElementById(id), r = ICM.parse(el ? el.value : ""); return r.list && !r.err ? r.list : null; };
+function endReviewBtn() {
+  const box = document.querySelector("#endModal .modalbox"); if (!box || !C.session || !C.session.agg.n) return;
+  let b = document.getElementById("opEndReview");
+  if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "opEndReview"; b.className = "btn gold wide"; b.style.marginBottom = "8px";
+    b.onclick = () => { try { closeModal("endModal"); } catch (e) {} sessionReview(); };
+    const first = box.querySelector("button"); box.insertBefore(b, first); if (first) first.classList.remove("gold"); }
+  const sc = aggScore(C.session.agg); b.textContent = "סיכום הסשן" + (sc != null ? ` - ציון ${sc}` : "");
+}
 function hookStart() {
   if (typeof startSession !== "function") { setTimeout(hookStart, 200); return; }
   try { mountPayouts(); } catch (e) {}
@@ -1356,10 +1531,27 @@ function hookStart() {
     window.hostStartRoom = hostStartRoom = async function () { const r = await _h.apply(this, arguments); try { if (G) G.payouts = payoutsFrom("rPayouts"); } catch (e) {} return r; };
     hostStartRoom._op = 1;
   }
+  // end of the session: the last part of the league block goes out, and the end screen offers the session review
+  if (typeof finishTournament === "function" && !finishTournament._op) {
+    const _f = finishTournament;
+    window.finishTournament = finishTournament = function () {
+      const r = _f.apply(this, arguments);
+      try { if (C.session && C.session.sid === (G && G.sessionId)) { playBlock(C.session, true); endReviewBtn(); } } catch (e) { console.warn(e); }
+      return r;
+    };
+    finishTournament._op = 1;
+  }
+  if (typeof backToLobby === "function" && !backToLobby._op) {
+    const _b = backToLobby;
+    window.backToLobby = backToLobby = function () { try { if (C.session) playBlock(C.session, true); } catch (e) {} return _b.apply(this, arguments); };
+    backToLobby._op = 1;
+  }
+  window.addEventListener("pagehide", () => { try { if (C.session) { playBlock(C.session, true); if (LGQ.length && navigator.sendBeacon) navigator.sendBeacon("/api/me/league", new Blob([JSON.stringify({ items: LGQ.splice(0, 30) })], { type: "application/json" })); } } catch (e) {} });
   const _st = startSession;
   window.startSession = startSession = function () {
     const r = _st.apply(this, arguments);
     try { if (G) G.payouts = payoutsFrom("payouts"); } catch (e) {}
+    try { if (C.session) playBlock(C.session, true); } catch (e) {}
     try { if (G) { G.botLevel = (document.getElementById("botLevel") || {}).value || LS.get("op_bot_level", "pro"); C.session = null; C.last = null; renderCoach(); } } catch (e) {}
     return r;
   };
@@ -1813,9 +2005,9 @@ const LGQ = [], LGS = { d: null, at: 0, key: "" };
 const lgHash = (x) => { let h = 5381; for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const isStudent = () => !!(window.CFG && CFG.me && CFG.me.kind === "player");
 let lgT = null;
-function lgPush(k, ok, d) {
+function lgPush(k, ok, d, extra) {
   if (!isStudent() || (PLAN.acc && PLAN.acc.locked)) return;
-  LGQ.push({ k, ok: !!ok, d }); clearTimeout(lgT); lgT = setTimeout(lgFlush, LGQ.length >= 10 ? 0 : 2500);
+  LGQ.push(Object.assign({ k, ok: !!ok, d }, extra || {})); clearTimeout(lgT); lgT = setTimeout(lgFlush, LGQ.length >= 10 ? 0 : 2500);
 }
 OPRO.lgPush = lgPush;
 async function lgFlush() {
@@ -1837,8 +2029,9 @@ function leagueHTML() {
   return `<div class="gym-lg"><div class="gym-lg-h"><b>ליגת ${esc(d.levelHe)} · מחלקת ${esc(d.divHe)}</b><span>${d.daysLeft === 1 ? "היום האחרון בחודש" : `עוד ${d.daysLeft} ימים לסוף החודש`}</span></div>
   ${moved}<div class="gym-lg-kpi"><div><b>${d.rank ? d.rank + "/" + d.of : "-"}</b><span>מקום במחלקה</span></div><div><b>${d.pts}</b><span>נקודות</span></div><div><b>${d.acc == null ? "-" : d.acc + "%"}</b><span>דיוק</span></div><div><b>${d.streak || 0}</b><span>ימים ברצף</span></div></div>
   ${d.top.length ? `<ol class="gym-lg-top">${d.top.map((x) => `<li class="${x.me ? "me" : ""}"><span>${esc(x.name)}${x.me ? " (אתה)" : ""}</span><b>${x.pts}</b></li>`).join("")}</ol>` : `<div class="gym-lg-note">עוד אין נקודות במחלקה החודש. התשובה הנכונה הראשונה שלך פותחת את הטבלה.</div>`}
+  ${d.play ? `<div class="gym-lg-note">משחק נגד הבוטים החודש: ${d.play.n} ${d.play.n === 1 ? "בלוק" : "בלוקים"} של החלטות, ציון ממוצע <b>${d.play.avg}</b></div>` : ""}
   ${d.improve ? `<div class="gym-lg-note">השיפור הגדול של החודש: <b>${esc(d.improve.name)}</b> (+${d.improve.delta}% דיוק)</div>` : ""}
-  <div class="gym-lg-rule">נקודות רק על תשובות נכונות, לפי הקושי והרצף, עד ${d.cap} ביום${d.today ? ` (היום: ${d.today})` : ""}. תרגיל שחוזר לא נותן נקודות שוב. בסוף החודש 2 הראשונים עולים מחלקה ו-2 האחרונים יורדים.</div></div>`;
+  <div class="gym-lg-rule">נקודות רק על תשובות נכונות, לפי הקושי והרצף, עד ${d.cap} ביום${d.today ? ` (היום: ${d.today})` : ""}. תרגיל שחוזר לא נותן נקודות שוב. גם משחק נגד הבוטים נותן נקודות: כל 10 החלטות שנבדקו, לפי הציון שלהן. בסוף החודש 2 הראשונים עולים מחלקה ו-2 האחרונים יורדים.</div></div>`;
 }
 function planHTML() {
   const a = PLAN.acc, p = PLAN.plan, now = Date.now(); let h = "";
