@@ -232,3 +232,4 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .opv-ds{color:#A3AFA9;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.opv-h em{color:#ff6b70;font-style:normal;font-weight:700;min-width:58px;text-align:left}
 .opc-sheet .opc-rv{width:100%}
 @media (max-width:560px){.opv-top{flex-direction:column;gap:8px}.opv-score{flex-direction:row;gap:10px;padding:8px}.opv-score b{font-size:34px}.opv-kpi{grid-template-columns:repeat(2,1fr)}.opv-kpi b{font-size:16px}}
+.opr-expl{border-inline-start:3px solid #22D160;padding-inline-start:9px}

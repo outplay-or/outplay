@@ -839,7 +839,7 @@ async function lgAdd(a, items) {
   for (const it of items) {
     const k = String(it.k || "").slice(0, 100), d = Math.max(1, Math.min(3, Math.round(+it.d || 1)));
     if (!k) continue; if (keys.has(k)) { rep++; continue; }
-    // a block of decisions from a session vs the bots: points by its score (50+), up to 30 x difficulty for 10 decisions,
+    // a block of decisions from a session vs the bots: points by its score (50+) and by how hard its spots were,
     // at most half of the daily cap. Kept apart from the exercise accuracy.
     if (k.startsWith("play:") || it.kind === "play") {
       if (it.kind !== "play" || !k.startsWith("play:")) continue;
@@ -848,7 +848,8 @@ async function lgAdd(a, items) {
       keys.add(k); const pl = (r.play = r.play || { n: 0, s: 0 }); pl.n++; pl.s += Math.round(w * 100);
       if (w < 0.5) continue;
       const pd = (r.pday = r.pday || {}), room = Math.min(LG_CAP - (r.days[day] || 0), Math.floor(LG_CAP / 2) - (pd[day] || 0)); if (room <= 0) continue;
-      const p = Math.min(room, Math.round(3 * nd * Math.min(2, d) * mult * w)); r.days[day] = (r.days[day] || 0) + p; pd[day] = (pd[day] || 0) + p; r.pts += p; got += p;
+      const hard = Math.max(0.5, Math.min(1.5, +it.h || 1)); // spot difficulty: close spots count more, clear ones less
+      const p = Math.min(room, Math.round(3 * nd * Math.min(2, d) * mult * w * hard)); r.days[day] = (r.days[day] || 0) + p; pd[day] = (pd[day] || 0) + p; r.pts += p; got += p;
       continue;
     }
     keys.add(k); r.n++; if (!it.ok) continue; r.ok++;

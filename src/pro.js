@@ -421,7 +421,7 @@ function capture(type, target) {
   const label = type === "fold" ? "פולד" : type === "call" ? (c ? "קול" : "צ'ק") : type === "jam" ? "אול-אין" : (G.maxBet > 0 ? "רייז" : "הימור");
   const d = { hand: G.hand, street: G.street, type, label, c, pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: GTO.pos(hero).cat };
   try { grade(d, hero, q, c, bb, type, target); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
-  try { rate(d); } catch (e) { console.warn("coach rate", e); }
+  try { rate(d); exploitCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
   try { trackShove(d); } catch (e) {}
   if (!C.hand || C.hand.hand !== G.hand) C.hand = { hand: G.hand, decisions: [], exploits: [] };
   C.hand.decisions.push(d);
@@ -502,12 +502,12 @@ function grade(d, hero, q, c, bb, type, target) {
       }
       d.src = "range";
       if (effBB <= 12 && type === "raise") {
-        d.grade = "warn"; d.text = `ב-${effBB.toFixed(1)}BB זה בעיקר פוש או פולד. רייז קטן קושר אותך לקופה ומוותר על חלק מהפולד אקוויטי.`; return;
+        d.grade = "warn"; d.best = "פוש או פולד"; d.text = `ב-${effBB.toFixed(1)}BB זה בעיקר פוש או פולד. רייז קטן קושר אותך לקופה ומוותר על חלק מהפולד אקוויטי.`; return;
       }
       const p = GTO.p(q.hole), open = GTO.openPct(d.pos, GTO.pos(hero).m);
-      if (type === "fold" && p < open - 0.04) { d.grade = "warn"; d.text = `${d.key} נמצאת בטווח הפתיחה של ${d.pos} (בערך ${pct(open)} מהידיים). קיפול כאן מוותר על ערך.`; return; }
-      if ((type === "raise" || type === "jam") && p > open + 0.1) { d.grade = "warn"; d.text = `${d.key} מחוץ לטווח הפתיחה של ${d.pos}, שהוא בערך ${pct(open)} מהידיים. פתיחה רחבה מדי מול בוטים שמגיבים ב-3-bet עולה כסף.`; return; }
-      if (type === "call" && c > 0) { d.grade = "warn"; d.text = "לימפ ראשון לקופה מפסיד בדרך כלל. עדיף לפתוח ברייז או לקפל."; return; }
+      if (type === "fold" && p < open - 0.04) { d.grade = "warn"; d.best = "רייז"; d.text = `${d.key} נמצאת בטווח הפתיחה של ${d.pos} (בערך ${pct(open)} מהידיים). קיפול כאן מוותר על ערך.`; return; }
+      if ((type === "raise" || type === "jam") && p > open + 0.1) { d.grade = "warn"; d.best = "פולד"; d.text = `${d.key} מחוץ לטווח הפתיחה של ${d.pos}, שהוא בערך ${pct(open)} מהידיים. פתיחה רחבה מדי מול בוטים שמגיבים ב-3-bet עולה כסף.`; return; }
+      if (type === "call" && c > 0) { d.grade = "warn"; d.best = "רייז או פולד"; d.text = "לימפ ראשון לקופה מפסיד בדרך כלל. עדיף לפתוח ברייז או לקפל."; return; }
       d.grade = "good"; d.text = `${d.key} מ-${d.pos}: ההחלטה מתאימה לטווח הפתיחה (בערך ${pct(open)}).`; return;
     }
     // ---- facing a single first-in shove, nobody called yet
@@ -605,6 +605,7 @@ function boardGrade(d, hero, q, type, target) {
   const cls = BX.cls(G.board), [f, size] = BX.PLAN[cls];
   const clsHe = { dry: "בורד יבש (זוג או קלף גבוה)", low: "בורד נמוך ולא מחובר", mid: "בורד בינוני", wet: "בורד מחובר או בצבע אחד" }[cls];
   const bet = type === "raise" || type === "jam", strong = made >= 0.55 || dr > 0.3, weak = made < 0.3 && dr < 0.15;
+  d.hs = strong ? "strong" : weak ? "weak" : "mid";
   const handHe = made >= 0.55 ? "יד חזקה" : dr > 0.3 ? "דרואו חזק" : weak ? "יד חלשה בלי דרואו" : "יד בינונית";
   const sizeHe = Math.round(size * 100) + "%";
   if (hero === pfa && !flop.some((a) => a.i === hero)) {
@@ -671,13 +672,58 @@ function rate(d) {
     (d.src === "chip" && d.margin != null && d.margin <= -1.5) || (d.src === "icm" && d.marginPct != null && d.marginPct <= -1.5) ||
     (d.src === "range" && d.range && d.range.w.fold >= 0.97) || (d.src === "approx" && d.need - d.eq > 0.25));
   d.spotId = spotIdOf(d);
+  // how hard the spot is: close spots count more in the league, clear ones less
+  const am = (x) => Math.abs(x);
+  d.diff = d.src === "chip" && d.margin != null ? (am(d.margin) <= 0.5 ? 1.5 : am(d.margin) <= 1.5 ? 1 : 0.6)
+    : d.src === "icm" && d.marginPct != null ? (am(d.marginPct) <= 0.5 ? 1.5 : am(d.marginPct) <= 1.5 ? 1 : 0.6)
+    : d.src === "range" && d.range ? (Math.max(d.range.w.agg, d.range.w.call, d.range.w.fold) < 0.85 ? 1.4 : 0.8)
+    : d.src === "approx" && d.eq != null && d.need != null ? (am(d.eq - d.need) <= 0.08 ? 1.3 : 0.8) : 1;
   d.dir = d.type === "fold" || (d.type === "call" && !d.c) ? "tight" : "loose";
 }
-function newAgg() { return { n: 0, sw: 0, ss: 0, triv: 0, lv: { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }, src: {}, spot: {}, bb: 0, pctPool: 0 }; }
+// ---- exploits: a deviation from the base line that fits what this bot actually does in this session counts as a good line.
+// The numbers come from the table's own stats (sessStats, the same ones the HUD shows), with a minimum sample each time.
+function botStat(seat) { try { const q = G.p[seat]; return q && typeof sessStats !== "undefined" ? sessStats[q.name] || null : null; } catch (e) { return null; } }
+const rt = (s, num, den, min) => (s && s[den] >= min ? s[num] / s[den] : null);
+function exploitCheck(d, hero) {
+  if (!d.lvl || !d.soft || (d.lvl !== "inacc" && d.lvl !== "mistake")) return;
+  if (typeof remoteMode !== "undefined" && remoteMode) return;
+  const acts = (G.hs && G.hs.acts) || [], pre = acts.filter((a) => a.st === "PREFLOP"), raisers = pre.filter((a) => a.t === "raise" || a.t === "bet");
+  const nm = (i) => String((G.p[i] || {}).name || "הבוט");
+  const live = G.p.map((x, i) => i).filter((i) => i !== hero && !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
+  let why = null;
+  // preflop and facing a bet: only hands near the edge of the range (an inaccuracy, not a clear mistake) can be an exploit
+  if (d.spotId !== "cbet" && d.lvl !== "inacc") return;
+  if (d.spotId === "cbet" && live.length === 1) {
+    const v = live[0], s = botStat(v), f = rt(s, "fcb", "oppFcb", 5);
+    if (f != null && d.dir === "tight" && d.hs !== "strong" && f <= 0.3) why = `${nm(v)} מקפל רק ${pct(f)} מול c-bet (${s.oppFcb} פעמים בסשן), אז בלוף קטן לא עובד מולו. צ'ק עם יד שלא רוצה לשחק קופה גדולה הוא ניצול נכון.`;
+    if (f != null && d.dir === "loose" && f >= 0.6) why = `${nm(v)} מקפל ${pct(f)} מול c-bet (${s.oppFcb} פעמים בסשן), אז הימור קטן עם כל יד מרוויח מיד.`;
+  } else if (d.spotId === "open" && d.dir === "loose" && ["CO", "BTN", "SB"].includes(d.pos)) {
+    const vs = live.map((i) => rt(botStat(i), "vpip", "hands", 15));
+    if (live.length && vs.every((x) => x != null && x <= 0.22)) why = `${live.length === 1 ? "השחקן שאחריך משחק" : "כל השחקנים שאחריך משחקים"} מעט ידיים (VPIP ${vs.map((x) => pct(x)).join(", ")}), אז פתיחה רחבה יותר מ-${d.pos} מרוויחה מהקיפולים שלהם.`;
+  } else if (d.spotId === "vsopen" && raisers.length) {
+    const o = raisers[0].i, s = botStat(o); let opos = ""; try { opos = GTO.pos(o).cat; } catch (e) {}
+    const ats = rt(s, "ats", "oppAts", 6), pfr = rt(s, "pfr", "hands", 20);
+    if (d.dir === "loose" && ats != null && ats >= 0.5 && ["CO", "BTN", "SB"].includes(opos)) why = `${nm(o)} מנסה לגנוב ב-${pct(ats)} מהפעמים, אז הטווח שלו מ-${opos} רחב, ומגינים מולו רחב יותר.`;
+    if (d.dir === "tight" && pfr != null && pfr <= 0.1) why = `${nm(o)} פותח רק ${pct(pfr)} מהידיים, אז הטווח שלו חזק ומקפלים מולו יותר.`;
+  } else if (d.spotId === "vs3bet" && raisers.length >= 2) {
+    const t = raisers[raisers.length - 1].i, s = botStat(t);
+    const lo = rt(s, "b3", "opp3", 15), hi = rt(s, "b3", "opp3", 8);
+    if (d.dir === "loose" && hi != null && hi >= 0.15) why = `${nm(t)} עושה 3-bet ב-${pct(hi)} מהפעמים, אז יש בטווח שלו הרבה בלופים, וממשיכים מולו רחב יותר.`;
+    if (d.dir === "tight" && lo != null && lo <= 0.04) why = `${nm(t)} עושה 3-bet רק ב-${pct(lo)} מהפעמים, אז הטווח שלו כמעט רק ידיים חזקות, ופולד מולו נכון.`;
+  } else if (d.spotId === "facebet" && (d.type === "fold" || d.type === "call")) {
+    const st = acts.filter((a) => a.st === G.street && (a.t === "bet" || a.t === "raise")), b = st.length ? st[st.length - 1].i : null, s = b == null ? null : botStat(b);
+    const af = s && s.bets + s.calls >= 10 ? (s.calls ? s.bets / s.calls : 9) : null;
+    if (af != null && d.type === "fold" && af <= 1) why = `${nm(b)} פסיבי אחרי הפלופ (AF ${af.toFixed(1)}), אז כשהוא מהמר זו בדרך כלל יד. פולד כאן הוא ניצול נכון.`;
+    if (af != null && d.type === "call" && af >= 3) why = `${nm(b)} אגרסיבי מאוד אחרי הפלופ (AF ${af.toFixed(1)}), יש לו יותר בלופים, אז קול רחב יותר מוצדק.`;
+  }
+  if (!why) return;
+  d.exploit = why; d.gtoBest = d.best; d.lvl = "good"; d.score = 90; d.grade = "good"; d.diff = 1.3;
+}
+function newAgg() { return { n: 0, sw: 0, ss: 0, triv: 0, dsum: 0, expl: 0, lv: { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }, src: {}, spot: {}, bb: 0, pctPool: 0 }; }
 function aggAdd(A, d) {
   if (!d.lvl) return;
   if (d.trivial) { A.triv++; return; }
-  A.n++; A.sw += d.w; A.ss += d.w * d.score; A.lv[d.lvl]++;
+  A.n++; A.sw += d.w; A.ss += d.w * d.score; A.lv[d.lvl]++; A.dsum += d.diff || 1; if (d.exploit) A.expl++;
   const sk = d.src === "icm" ? "icm" : d.src === "chip" ? "chip" : "approx", s = (A.src[sk] = A.src[sk] || { n: 0, ss: 0 }); s.n++; s.ss += d.score;
   const p = (A.spot[d.spotId] = A.spot[d.spotId] || { n: 0, sw: 0, ss: 0, bad: 0, tight: 0, loose: 0, bb: 0, pct: 0, lost: 0 });
   p.n++; p.sw += d.w; p.ss += d.w * d.score; p.lost += d.w * (100 - d.score);
@@ -757,7 +803,7 @@ OPRO.studentReport = function (name) {
 function playBlock(ss, final) {
   const b = ss.blk; if (!b || b.n < (final ? 5 : 10)) return;
   const sc = aggScore(b); ss.blkNo++; ss.blk = newAgg();
-  try { lgPush("play:" + lgHash(String(ss.sid)) + ":" + ss.blkNo, true, ss.d || 1, { kind: "play", w: sc / 100, n: b.n }); } catch (e) {}
+  try { lgPush("play:" + lgHash(String(ss.sid)) + ":" + ss.blkNo, true, ss.d || 1, { kind: "play", w: sc / 100, n: b.n, h: Math.round(100 * b.dsum / b.n) / 100 }); } catch (e) {}
 }
 function lvlBadge(d) { const L = LV[d.lvl]; return L ? `<span class="opb ${L.cls}">${L.he}</span>` : gradeBadge(d.grade); }
 function gradeBadge(g) {
@@ -806,10 +852,11 @@ function decisionBlock(d) {
   const cost = d.src === "icm" ? (d.lossPct ? ISO("-" + d.lossPct.toFixed(2) + "%") : "") : off && d.loss ? ISO("-" + d.loss.toFixed(2) + "BB") : "";
   let h = `<div class="opr-d ${d.grade} ${d.lvl || ""}"><div class="opr-dh">${lvlBadge(d)} <b>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}</b> <span>${esc(d.pos)} · ${esc(d.label)}${d.c ? ` (${(d.c / bbv).toFixed(1)}BB לקול)` : ""}</span>${cost ? `<em>${cost}</em>` : ""}</div>`;
   if (d.board && d.board.length) h += `<div class="opr-board ltr">${d.board.map(cardHTML).join("")}</div>`;
-  if (d.lvl) h += `<p class="opr-best">מה עשית: <b class="me">${esc(d.label)}</b>${d.best && d.lvl !== "best" ? ` · הקו החזק: <b>${esc(d.best)}</b>` : d.lvl === "best" ? " · זה הקו החזק" : ""}</p>`;
-  h += `<p>${d.lvl ? "<b>למה: </b>" : ""}${esc(d.text || "")}</p>`;
+  if (d.lvl) h += `<p class="opr-best">מה עשית: <b class="me">${esc(d.label)}</b>${d.exploit ? " · סטייה מנצלת נכונה" : d.best && d.lvl !== "best" ? ` · הקו החזק: <b>${esc(d.best)}</b>` : d.lvl === "best" ? " · זה הקו החזק" : ""}</p>`;
+  h += `<p>${d.exploit ? "<b>לפי האסטרטגיה הבסיסית: </b>" : d.lvl ? "<b>למה: </b>" : ""}${esc(d.text || "")}</p>`;
   if (!d.lvl && d.best && d.grade !== "good") h += `<p class="opr-best">הפעולה הטובה יותר: <b>${esc(d.best)}</b></p>`;
   if (off) h += `<p class="opr-note"><b>העלות: </b>${d.src === "icm" ? `${ISO((d.lossPct || 0).toFixed(2) + "%")} מקופת הפרסים` : d.src === "chip" ? `${ISO((d.loss || 0).toFixed(2) + "BB")} לפי נאש` : d.loss ? `בערך ${ISO(d.loss.toFixed(2) + "BB")} (הערכה)` : "בלי מספר מדויק: המצב נבדק לפי טבלה או כלל, ולכן הציון רך יותר"}.</p>`;
+  if (d.exploit) h += `<p class="opr-expl"><span class="opb best">ניצול נכון</span> ${esc(d.exploit)}${d.gtoBest ? ` הקו של האסטרטגיה הבסיסית: <b>${esc(d.gtoBest)}</b>.` : ""}</p>`;
   if (d.trivial) h += '<p class="opr-note">פולד קל: ההחלטה מוצגת, אבל לא נכנסת לציון.</p>';
   if (d.estimate && d.src === "approx") h += '<p class="opr-note">האקוויטי מחושב מול טווח משוער של היריב, לא מול הקלפים שלו בפועל.</p>';
   if (d.src && SRC[d.src]) h += `<p class="opr-src">מקור התשובה: <b>${SRC[d.src]}</b></p>`;
@@ -853,6 +900,7 @@ function coachWords(A, sc, leaks) {
     "סשן קשה. לפני הסשן הבא שווה לעבור על הספוטים למטה, אחד אחד.");
   const strong = Object.entries(A.spot).filter(([k, p]) => k !== "other" && p.n >= 3 && p.ss / p.sw >= 85).sort((x, y) => y[1].n - x[1].n)[0];
   if (strong) out.push(`החוזקה שלך היום: ${SPOTS[strong[0]].he} (${Math.round(strong[1].ss / strong[1].sw)}).`);
+  if (A.expl) out.push(`${A.expl === 1 ? "סטייה מנצלת נכונה אחת" : A.expl + " סטיות מנצלות נכונות"} מול הבוטים: זיהית דליפה אצל בוט וסטית מהקו הבסיסי בכיוון הנכון. ככה משחקים מול שחקן עם דליפה.`);
   const L = leaks[0];
   if (L && L.tip) out.push(`הדבר הראשון לתקן: ${L.he}. ${L.tip}`);
   if (A.src.icm && Object.values(A.spot).some((p) => p.pct > 0)) out.push("בספוטים של ICM טעות עולה כסף מהפרסים, לא רק צ'יפים. מול סטאקים קצרים ובבועה, הקול צריך להיות צר יותר מבחישוב צ'יפים רגיל.");
@@ -884,7 +932,7 @@ function sessionReview() {
   ${leaks.length ? `<div class="opc-t">הדליפות הגדולות בסשן</div>${leaks.map((l, i) => `<div class="opv-leak"><div class="opv-lh"><b>${i + 1}. ${bidi(l.he)}</b><span>${l.bad} מתוך ${l.n} לא מדויקות · ציון ${l.score}${l.pct ? " · " + ISO("-" + l.pct.toFixed(2) + "%") : l.bb ? " · " + ISO("-" + l.bb.toFixed(1) + "BB") : ""}</span></div>${l.tip ? `<p>${bidi(l.tip)}</p>` : ""}</div>`).join("")}` : ""}
   ${srcRow ? `<div class="opc-t">ציון לפי מקור התשובה</div><div class="opv-src">${srcRow}</div>` : ""}
   ${hands ? `<div class="opc-t">יד אחרי יד (לחיצה לניתוח המלא)</div><div class="opv-hands">${hands}</div>` : '<p class="opc-empty">עוד אין החלטות שנבדקו בסשן הזה.</p>'}
-  <p class="opr-note">הציון הוא ממוצע של כל ההחלטות שיש להן תשובה: "הכי טוב" 100, "טוב" 90, "אי-דיוק" 65, "טעות" 30, "טעות חמורה" 0. החלטות שנבדקו לפי קירוב (טבלאות טווחים, כללי בורד, הערכת אקוויטי) נשקלות פחות ומקבלות ציון רך יותר: אי-דיוק 75, טעות 50, ובלי "טעות חמורה". פולדים קלים עם ידיים רחוקות מהטווח לא נכנסים לציון.${isStudent() ? " כל 10 החלטות שנבדקו נכנסות לליגה לפי הציון שלהן: עד 30 נקודות לבלוק (יותר מול בוטים מקצוענים), בלי נקודות מתחת ל-50, ועד חצי מהתקרה היומית." : ""}</p>
+  <p class="opr-note">הציון הוא ממוצע של כל ההחלטות שיש להן תשובה: "הכי טוב" 100, "טוב" 90, "אי-דיוק" 65, "טעות" 30, "טעות חמורה" 0. החלטות שנבדקו לפי קירוב (טבלאות טווחים, כללי בורד, הערכת אקוויטי) נשקלות פחות ומקבלות ציון רך יותר: אי-דיוק 75, טעות 50, ובלי "טעות חמורה". פולדים קלים עם ידיים רחוקות מהטווח לא נכנסים לציון. סטייה מהקו הבסיסי שמנצלת דליפה של הבוט (לפי הנתונים שלו בסשן) נחשבת "טוב".${isStudent() ? " כל 10 החלטות שנבדקו נכנסות לליגה לפי הציון שלהן ולפי הקושי של המצבים: מצבים צמודים שווים יותר, ומצבים ברורים פחות. בלי נקודות מתחת לציון 50, ועד חצי מהתקרה היומית." : ""}</p>
   <div class="opm-f"><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`;
   modal(html, "wide");
 }
