@@ -1473,7 +1473,7 @@ const server = http.createServer(async (req, res) => {
       if (!a) { isNew = true; a = PLAYERS[user] = { user, name: cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; if (jn) startPlan(a, jn.lv); }
       else if (jn) applyLink(a, jn.lv);
       try { await subPending(a, info.email); } catch {}
-      try { await claimQuiz(a, { q: jn && jn.q, email: info.email, name: info.name }); } catch (e) { console.error("quiz claim", e.message); }
+      try { await claimQuiz(a, { q: (jn && jn.q) || String(b.q || "").replace(/[^a-f0-9]/g, "").slice(0, 32), email: info.email, name: info.name }); } catch (e) { console.error("quiz claim", e.message); }
       a.last = Date.now(); if (a.disabled) return sendJSON(res, 403, { ok: false, error: "החשבון הושהה" });
       if (isNew && info.picture) { try { const pr = await fetch(String(info.picture).replace(/=s\d+(-c)?$/, "") + "=s160-c"); const buf = Buffer.from(await pr.arrayBuffer()); if (buf.length > 800 && buf.length < 90000) { await rSet("outplay_avatar:p:" + user, "image/jpeg|" + buf.toString("base64")); a.avV = 1; } } catch {} }
       try { await playersSaveNow(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
@@ -1507,7 +1507,7 @@ const server = http.createServer(async (req, res) => {
         await rSet("outplay_quiz:" + id, JSON.stringify(rec));
         const idx = await quizIdx(); idx.push({ id, ts: rec.ts, email, phone, nameN: normName(name) }); while (idx.length > 3000) idx.shift();
         await rSet("outplay_quizidx", JSON.stringify(idx));
-        return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id });
+        return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id, sessions: baseUrl(req) + "/sessions/" + LEVEL_KEY[lv] + "?q=" + id });
       }
       // a subscription paid on the site: level and either days (added to what is left) or until (YYYY-MM-DD or ms)
       if (!email) return sendJSON(res, 400, { ok: false, error: "email is required" });

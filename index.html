@@ -770,6 +770,7 @@ h2{font-weight:800;letter-spacing:-.01em}
           <button type="button" class="chip-filter" id="remoteToggleJoin" onclick="showRemotePane('join')">הצטרפות לחדר</button>
         </div>
         <div id="remoteCreatePane">
+          <div id="bkToday" class="hidden" style="margin-top:12px"></div>
           <div class="libnote" style="margin-top:12px">יוצרים חדר, שולחים לחברים קישור, והם נכנסים מהטלפון בלחיצה. המכשיר שיצר את החדר מנהל את המשחק, אז משאירים אותו פתוח לאורך הסשן.</div>
           <div class="form" style="margin-top:6px">
             <div class="field full"><label>השם שלך (המארח)</label><input id="rHostName" value="COACH"></div>
@@ -3977,6 +3978,21 @@ function showRemotePane(which){if(joinOnly)which='join';
  $('remoteJoinPane').classList.toggle('hidden',which!=='join');
 }
 
+/* booked sessions: the coach sees today's session ready, with who booked, and opens the room in one click */
+let BK_TODAY=[];
+async function loadBkToday(){try{const d=await fetch('/api/coach/today').then(r=>r.json());BK_TODAY=(d&&d.sessions)||[];renderBkToday()}catch(e){}}
+function renderBkToday(){const box=$('bkToday');if(!box)return;const L=BK_TODAY;if(!L.length){box.classList.add('hidden');return}
+ const it=s=>`<div style="border:1px solid ${s.today?'#22D16077':'#222C28'};background:#101513;border-radius:14px;padding:12px 14px;margin-bottom:8px">
+  <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>${s.today?'היום':esc(s.when)}${s.today?' ב-'+esc(s.time):''} · ${esc(s.title)}</b><span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;border:1px solid ${s.status==='confirmed'?'#22D16066;color:#22D160':'#F5A62366;color:#F5B84A'}">${s.status==='confirmed'?'מאושר':'ממתין לבדיקת 09:00'}</span></div>
+  <div class="muted" style="font-size:13px;margin-top:4px">${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} רשומים${s.waitlist?' · '+s.waitlist+' בהמתנה':''} · חדר ${esc(s.roomCode)}</div>
+  ${s.players.length?`<div style="font-size:14px;margin-top:6px">${s.players.map(esc).join(' · ')}</div>`:''}
+  ${s.today?`<button type="button" class="btn${s.openNow?'':' ghost'}" style="margin-top:10px" onclick="openBkRoom('${esc(s.id)}')">${s.openNow?'פתיחת החדר לאימון':'פתיחת החדר (השחקנים נכנסים מחצי שעה לפני)'}</button>`:''}</div>`;
+ box.innerHTML=`<div style="font-weight:800;margin-bottom:8px">האימונים שלך</div>`+L.map(it).join('')+`<a href="/coach/sessions" target="_blank" style="color:var(--green);font-size:13px">ניהול האימונים</a>`;box.classList.remove('hidden');
+ const t=L.find(s=>s.today);if(t&&!window._bkToast){window._bkToast=1;toast('יש לך אימון היום ב-'+t.time+' עם '+t.seats.booked+' שחקנים רשומים. הוא מחכה בלשונית משחק מרחוק')}}
+function openBkRoom(id){const s=BK_TODAY.find(x=>x.id===id);if(!s)return;
+ try{if($('rPerm'))$('rPerm').value='1';const n=$('rNum');if(n){const want=String(Math.min(9,Math.max(s.seats.booked+1,2)));if(![...n.options].some(o=>o.value===want||o.text===want)){const o=document.createElement('option');o.textContent=want;n.appendChild(o)}n.value=want}
+  if(window.CFG&&CFG.coach&&$('rHostName')&&$('rHostName').value==='COACH')$('rHostName').value=CFG.coach}catch(e){}
+ createRoom()}
 let joinOnly=false;
 async function createRoom(){if(joinOnly){toast('אין הרשאה ליצור חדר');return}
  let code=roomCodeGen();
@@ -6053,7 +6069,7 @@ renderHeroArt();
  // licensed server: anyone without a coach code is a player and can only join
  fetch('/api/config').then(r=>r.json()).then(d=>{window.CFG=d||{};
   if(d&&d.isCoach){const sb=$('libSeg_spot');if(sb)sb.classList.remove('hidden');}
-  if(d&&d.isCoach&&d.roomCode){const f=$('rPermField');if(f)f.style.display='';}
+  if(d&&d.isCoach&&d.roomCode){const f=$('rPermField');if(f)f.style.display='';loadBkToday();}
   if(d&&d.isCoach&&d.accounts){const f=$('rAccField');if(f)f.style.display='';}
   if(d&&d.perms){const P=d.perms;if(P.host===false){document.body.classList.add('noHost')}['library','spotlab','review','export'].forEach(k=>{if(P[k]===false)document.body.classList.add('no-'+k)})}
   if(d&&d.me&&d.me.kind==='player')mountProfile();

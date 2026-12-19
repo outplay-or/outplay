@@ -20,6 +20,9 @@ module.exports = function makeBooking(D) {
   const WA_LANG = String(process.env.WA_TEMPLATE_LANG || "he").trim();
   const SITE_ORIGINS = String(process.env.SITE_ORIGIN || "").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
   const TEST = process.env.BOOK_TEST === "1";
+  // the clearing company's payment page for a punch card of each level (PAY_URL_BASIC / PAY_URL_ADVANCED / PAY_URL_TOP).
+  // We add email, session and level to it, and the clearing company sends them back in its payment notification.
+  const PAY_URL = [null, "BASIC", "ADVANCED", "TOP"].map((k) => (k ? String(process.env["PAY_URL_" + k] || "").trim() : ""));
   let clockOff = 0; const now = () => Date.now() + clockOff;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const ISO = (t) => `<span dir="ltr" style="unicode-bidi:isolate">${esc(t)}</span>`;
@@ -195,6 +198,12 @@ module.exports = function makeBooking(D) {
         if (live(s).length < s.min) { await cancelSession(s, "min", base); continue; }
         s.status = "confirmed";
       }
+      // the morning of the session day (after the 09:00 check): "don't forget, today at HH:MM", with the personal link.
+      // A session that starts within 75 minutes of the check gets only the 1-hour reminder.
+      if (!s.flags.remDay && s.flags.checked && s.status === "confirmed" && t < s.start - 75 * MIN) {
+        s.flags.remDay = t; saveSoon();
+        for (const b of live(s)) { const link = roomLink(base, s, b.email); await notify(b, "day", `תזכורת: היום ב-${hm(s.start)} אימון`, [`לא לשכוח: היום ב-${ISO(hm(s.start))} ${esc(sessTitle(s))}.`, "האימון מאושר. הקישור האישי נפתח חצי שעה לפני, ונשלח שוב שעה לפני."], ["הקישור האישי לאימון", link], `לא לשכוח: היום ב-${hm(s.start)} ${sessTitle(s)}. הקישור האישי שלך: ${link}`); }
+      }
       if (!s.flags.remEve && t >= eveningBefore(s) && t < s.start - 2 * HOUR) {
         s.flags.remEve = t; saveSoon();
         for (const b of live(s)) await notify(b, "remind", "תזכורת: אימון מחר", [`מחר ${esc(whenTxt(s.start))}: ${esc(sessTitle(s))}.`, `אפשר לבטל עד ${ISO(hm(deadline(s)))} מחר בבוקר. אחרי זה האימון נשאר בכרטיסייה כמנוצל.`], ["האימונים שלי", `${base}/my`],
@@ -243,8 +252,9 @@ module.exports = function makeBooking(D) {
       .map((s) => { const b = s.bk.find((x) => x.email === who.email && x.status === "booked"), w = s.wl.find((x) => x.email === who.email && (x.status === "waiting" || x.status === "offered"));
         return Object.assign(pub(s), { mine: b ? "booked" : w ? w.status : (s.bk.find((x) => x.email === who.email) || {}).status || "none", place: w ? waiting(s).indexOf(w) + 1 : 0, offerUntil: w && w.until ? hm(w.until) : null,
           canCancel: !!b && t < deadline(s) && isOpen(s), deadline: hm(deadline(s)), link: b && isOpen(s) ? roomLink(base, s, who.email) : null, linkOpen: b && t >= s.start - OPEN_BEFORE && t <= endOf(s) }); });
-    const open = Object.values(DB.sessions).filter((s) => isOpen(s) && s.start > t + BOOK_CLOSE && !my.some((m) => m.id === s.id)).sort((a, b) => a.start - b.start).slice(0, 30).map(pub);
-    return { ok: true, name: who.name, email: who.email, cards: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, mine: my, open, phone: DB.phones[who.email] || "" };
+    const lv = +((who.rec && who.rec.intake && who.rec.intake.level) || 0);
+    const open = Object.values(DB.sessions).filter((s) => isOpen(s) && s.start > t + BOOK_CLOSE && !my.some((m) => m.id === s.id) && (!lv || s.level === lv)).sort((a, b) => a.start - b.start).slice(0, 30).map(pub);
+    return { ok: true, name: who.name, email: who.email, level: lv || null, cards: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, mine: my, open, phone: DB.phones[who.email] || "" };
   }
   function coachView(co, all) {
     const t = now();
@@ -273,8 +283,8 @@ a{color:#22D160}.seats{font-variant-numeric:tabular-nums}.msg{margin-top:10px;fo
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid #222C28;text-align:right}th{color:#A3AFA9;font-weight:600}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.grid2{grid-template-columns:1fr}}</style></head><body><div class="wrap"><div class="top">${D.logo}<a class="mut" href="/my">האימונים שלי</a></div>`;
   const FOOT = `</div></body></html>`;
-  const signIn = (bookId) => D.googleClientId ? `<div class="card"><h2>כניסה עם Google</h2><p class="mut">השריון נשמר בחשבון לפי המייל, וכך גם הכרטיסייה.</p><div id="gbtn" style="margin-top:10px"></div><div class="msg e" id="ge"></div></div>
-<script src="https://accounts.google.com/gsi/client" async onload="google.accounts.id.initialize({client_id:${JSON.stringify(D.googleClientId)},callback:async r=>{const d=await fetch('/api/player/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:r.credential,book:${JSON.stringify(bookId || "")}})}).then(x=>x.json()).catch(()=>({}));if(d.ok)location.reload();else document.getElementById('ge').textContent=d.error||'הכניסה נכשלה'}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})"></script>`
+  const signIn = (bookId, q) => D.googleClientId ? `<div class="card"><h2>כניסה עם Google</h2><p class="mut">השריון נשמר בחשבון לפי המייל, וכך גם הכרטיסייה.</p><div id="gbtn" style="margin-top:10px"></div><div class="msg e" id="ge"></div></div>
+<script src="https://accounts.google.com/gsi/client" async onload="google.accounts.id.initialize({client_id:${JSON.stringify(D.googleClientId)},callback:async r=>{const d=await fetch('/api/player/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:r.credential,book:${JSON.stringify(bookId || "")},q:${JSON.stringify(q || "")}})}).then(x=>x.json()).catch(()=>({}));if(d.ok)location.reload();else document.getElementById('ge').textContent=d.error||'הכניסה נכשלה'}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})"></script>`
     : `<div class="card"><p class="mut">כניסה עם Google עוד לא הוגדרה בשרת.</p></div>`;
   const CLIENT = `<script>
 const $=(i)=>document.getElementById(i);
@@ -282,11 +292,11 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
  if(d.ok){m.className='msg ok';m.textContent=d.msg||'בוצע';setTimeout(()=>location.reload(),900)}else{m.className='msg e';m.innerHTML=(d.error||'שגיאה')+(d.alt&&d.alt.length?'<br>אימונים עם מקום פנוי: '+d.alt.map(a=>'<a href="/book/'+a.id+'">'+a.when+'</a>').join(' · '):'')}return d}
 </script>`;
   const statusPill = (s) => s.status === "cancelled" ? '<span class="pill r">בוטל</span>' : s.status === "confirmed" ? '<span class="pill g">מאושר</span>' : s.seats.left ? `<span class="pill g">${s.seats.left} מקומות פנויים</span>` : s.waitlistOpen ? '<span class="pill y">מלא, יש רשימת המתנה</span>' : '<span class="pill r">מלא</span>';
-  function bookPage(s, who, base) {
+  function bookPage(s, who, base, q) {
     const p = pub(s);
     let h = HEAD(p.title) + `<div class="card"><div class="row"><h1>${esc(p.title)}</h1>${statusPill(p)}</div><p>${esc(p.when)} · ${esc(s.coachName)} · רמת ${esc(p.levelHe)}</p>
       <p class="mut seats">${p.seats.booked} מתוך ${p.seats.max} שחקנים. האימון יוצא לפועל מ-${p.seats.min} שחקנים. אפשר לבטל עד ${ISO(hm(deadline(s)))} ביום האימון.</p></div>`;
-    if (!who) return h + signIn(s.id) + FOOT;
+    if (!who) return h + signIn(s.id, q) + FOOT;
     const v = mineView(who, base), m = v.mine.find((x) => x.id === s.id), c = v.cards[s.level];
     h += `<div class="card"><div class="row"><h2>הכרטיסייה שלך</h2><span class="mut">${esc(who.email)}</span></div><div class="bal">${[1, 2, 3].map((l) => `<div${l === s.level ? ' style="border-color:#22D16077"' : ""}><b>${v.cards[l]}</b><span>${LV[l]}</span></div>`).join("")}</div></div><div class="card">`;
     if (!isOpen(s)) h += `<p>האימון הזה בוטל.</p><p><a href="/my">לאימונים אחרים</a></p>`;
@@ -294,7 +304,8 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       ${m.canCancel ? `<div class="btns"><button class="ghost" onclick="if(confirm('לבטל את השריון? האימון יחזור לכרטיסייה'))act('/api/book/cancel',{id:'${s.id}'})">ביטול השריון</button></div>` : `<p class="mut">הביטול נסגר ב-${ISO(m.deadline)}.</p>`}`;
     else if (m && m.mine === "offered") h += `<p><span class="pill y">התפנה לך מקום</span> שמור לך עד ${ISO(m.offerUntil)}.</p><div class="btns"><button class="go" onclick="act('/api/book/accept',{id:'${s.id}'})">אישור המקום (אימון אחד מהכרטיסייה)</button><button class="ghost" onclick="act('/api/book/cancel',{id:'${s.id}'})">לא תודה</button></div>`;
     else if (m && m.mine === "waiting") h += `<p><span class="pill y">ברשימת ההמתנה, מקום ${m.place}</span></p><p class="mut">אם יתפנה מקום תקבל הודעה, ויהיו לך 30 דקות לאשר.</p><div class="btns"><button class="ghost" onclick="act('/api/book/cancel',{id:'${s.id}'})">יציאה מרשימת ההמתנה</button></div>`;
-    else if (p.seats.left) h += c > 0 ? `<div class="btns"><button class="go" onclick="act('/api/book',{id:'${s.id}',phone:($('ph')||{}).value})">שריון מקום (אימון אחד מהכרטיסייה)</button></div>` : `<p>אין לך אימונים פנויים בכרטיסייה של רמת ${esc(p.levelHe)}.</p><p class="mut">אחרי רכישת כרטיסייה האימונים נכנסים לחשבון לבד, לפי המייל.</p>`;
+    else if (p.seats.left) h += c > 0 ? `<div class="btns"><button class="go" onclick="act('/api/book',{id:'${s.id}',phone:($('ph')||{}).value})">שריון מקום (אימון אחד מהכרטיסייה)</button></div>` : (PAY_URL[s.level] ? `<p>אין לך אימונים פנויים בכרטיסייה של רמת ${esc(p.levelHe)}.</p><div class="btns"><a class="go" style="text-decoration:none;text-align:center" href="${esc(payLink(s, who.email))}">לתשלום ושריון המקום</a></div><p class="mut">אחרי התשלום המקום נשמר לך לבד, והכרטיסייה נטענת לחשבון לפי המייל ${ISO(who.email)}.</p>`
+      : `<p>אין לך אימונים פנויים בכרטיסייה של רמת ${esc(p.levelHe)}.</p><p class="mut">אחרי רכישת כרטיסייה האימונים נכנסים לחשבון לבד, לפי המייל.</p>`);
     else if (p.waitlistOpen) h += `<p>האימון מלא. אפשר להיכנס לרשימת ההמתנה: אם יתפנה מקום תקבל הודעה ו-30 דקות לאשר.</p><div class="btns"><button class="go" onclick="act('/api/book',{id:'${s.id}',phone:($('ph')||{}).value})">כניסה לרשימת ההמתנה</button></div>`;
     else { const alt = alternatives(s, who.email); h += `<p>האימון מלא וגם רשימת ההמתנה מלאה.</p>${alt.length ? `<p>אימונים עם מקום פנוי באותה רמה:</p>${alt.map((a) => `<p><a href="/book/${a.id}">${esc(whenTxt(a.start))} · ${esc(a.coachName)}</a></p>`).join("")}` : '<p class="mut">כרגע אין אימון אחר פתוח באותה רמה.</p>'}`; }
     if (isOpen(s) && !(m && m.mine === "booked") && !v.phone) h += `<label>טלפון לעדכונים בוואטסאפ (לא חובה)</label><input id="ph" inputmode="tel" dir="ltr" placeholder="05X-XXXXXXX">`;
@@ -307,7 +318,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     h += `<div class="card"><div class="row"><h1>שלום ${esc(who.name)}</h1><span class="mut">${esc(who.email)}</span></div><div class="bal">${[1, 2, 3].map((l) => `<div><b>${v.cards[l]}</b><span>${LV[l]}</span></div>`).join("")}</div><p class="mut" style="margin-top:10px">אימונים פנויים בכרטיסייה לפי רמה.</p></div>`;
     h += `<div class="card"><h2>השריונים שלי</h2>${v.mine.length ? v.mine.map((x) => sItem(x, x.mine === "booked" ? '<span class="pill g">שמור</span>' : x.mine === "offered" ? '<span class="pill y">התפנה מקום</span>' : x.mine === "waiting" ? `<span class="pill y">המתנה ${x.place}</span>` : x.status === "cancelled" ? '<span class="pill r">בוטל</span>' : '<span class="pill">בוטל על ידך</span>')
       + `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/book/${x.id}">פרטים</a>${x.linkOpen ? `<a class="go" style="text-decoration:none;text-align:center" href="${esc(x.link)}">כניסה לחדר</a>` : ""}</div></div>`).join("") : '<p class="mut">עוד אין שריונים.</p>'}</div>`;
-    h += `<div class="card"><h2>אימונים פתוחים</h2>${v.open.length ? v.open.map((x) => sItem(x) + `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/book/${x.id}">לשריון</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים.</p>'}</div>`;
+    h += `<div class="card"><h2>אימונים פתוחים${v.level ? " ברמת " + esc(LV[v.level]) : ""}</h2>${v.open.length ? v.open.map((x) => sItem(x) + `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/book/${x.id}">לשריון</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים.</p>'}</div>`;
     return h + FOOT;
   }
   function coachPage(co, admin) {
@@ -329,12 +340,32 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       ${s.status !== "cancelled" && Date.parse(s.start) > Date.now() ? `<div class="btns"><button class="ghost" onclick="if(confirm('לבטל את האימון? כל השחקנים יקבלו את האימון בחזרה לכרטיסייה והודעה'))act('/api/coach/sessions/cancel',{id:'${s.id}'},$('m_${s.id}'))">ביטול האימון</button>${s.series ? `<button class="ghost" onclick="if(confirm('לבטל את כל האימונים הבאים בסדרה?'))act('/api/coach/sessions/cancel',{id:'${s.id}',series:true},$('m_${s.id}'))">ביטול הסדרה מכאן והלאה</button>` : ""}</div><div class="msg" id="m_${s.id}"></div>` : ""}</div>`).join("") : '<p class="mut">עוד אין אימונים.</p>'}</div>`;
     return h + CLIENT + FOOT;
   }
+  function payLink(s, email) {
+    const u = PAY_URL[s.level], q = `email=${encodeURIComponent(email)}&session=${encodeURIComponent(s.id)}&level=${LVKEY[s.level]}`;
+    return u + (u.includes("?") ? "&" : "?") + q;
+  }
+  // the level's sessions (the site's quiz sends the player here: /sessions/advanced?q=<quiz id>)
+  function levelPage(lv, who, q) {
+    const t = now(), list = Object.values(DB.sessions).filter((s) => s.level === lv && isOpen(s) && s.start > t + BOOK_CLOSE).sort((a, b) => a.start - b.start).slice(0, 30).map(pub);
+    const qs = q ? "?q=" + encodeURIComponent(q) : "";
+    let h = HEAD("אימונים ברמת " + LV[lv]) + `<div class="card"><h1>אימונים ברמת ${esc(LV[lv])}</h1><p class="mut">3 עד 8 שחקנים ומאמן, בחדר אונליין. בוחרים יום ושעה, משלמים, והמקום נשמר. ביום האימון מקבלים תזכורת עם קישור אישי לחדר.</p></div>`;
+    h += `<div class="card">${list.length ? list.map((x) => `<div class="sess"><div class="row"><b>${esc(x.when)}</b>${statusPill(x)}</div><div class="mut">${esc(x.title)} · ${esc(x.coach)}</div><div class="btns"><a class="go" style="text-decoration:none;text-align:center" href="/book/${x.id}${qs}">${x.seats.left ? "לשריון מקום" : x.waitlistOpen ? "לרשימת ההמתנה" : "פרטים"}</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים ברמה הזו. נעדכן כשייפתחו.</p>'}</div>`;
+    return h + FOOT;
+  }
+  // the coach's day: sessions today and in the coming week, with who is booked (shown on the coach's screen after login)
+  function coachToday(co) {
+    const t = now(), p = tzParts(t), dayEnd = localToMs(p.y, p.m, p.d, 23, 59);
+    return Object.values(DB.sessions).filter((s) => s.coach === co.user && isOpen(s) && endOf(s) > t && s.start < t + 7 * DAY).sort((a, b) => a.start - b.start).slice(0, 6).map((s) => ({
+      id: s.id, title: s.title || "אימון " + LV[s.level], levelHe: LV[s.level], when: whenTxt(s.start), time: hm(s.start), today: s.start <= dayEnd, status: s.status,
+      openNow: t >= s.start - OPEN_BEFORE, roomCode: co.roomCode || "", seats: { min: s.min, max: s.max, booked: live(s).length },
+      players: live(s).map((b) => b.name), waitlist: waiting(s).length }));
+  }
   function linkPage(title, lines) { return HEAD(title) + `<div class="card"><h1>${esc(title)}</h1>${lines.map((l) => `<p>${l}</p>`).join("")}</div>` + FOOT; }
   const html = (res, body, status) => { res.writeHead(status || 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "SAMEORIGIN" }); res.end(body); };
 
   /* ---------- HTTP ---------- */
   async function handle(req, res, p, url) {
-    const isB = p.startsWith("/api/book") || p.startsWith("/api/coach/sessions") || p === "/api/public/sessions" || p === "/api/pay/notify" || p === "/my" || p.startsWith("/book/") || p.startsWith("/t/") || p === "/coach/sessions" || p.startsWith("/api/booktest/");
+    const isB = p.startsWith("/sessions/") || p === "/api/coach/today" || p.startsWith("/api/book") || p.startsWith("/api/coach/sessions") || p === "/api/public/sessions" || p === "/api/pay/notify" || p === "/my" || p.startsWith("/book/") || p.startsWith("/t/") || p === "/coach/sessions" || p.startsWith("/api/booktest/");
     if (!isB) return false;
     await READY;
     const base = D.baseUrl(req); lastBase = base;
@@ -359,15 +390,24 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       if (!txn || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !(lv >= 1 && lv <= 3) || !(sessions >= 1 && sessions <= 50)) return send(400, { ok: false, error: "missing txn, email, level (1-3) or sessions (1-50)" });
       if (DB.txns[txn]) return send(200, { ok: true, duplicate: true });
       DB.txns[txn] = { t: now(), email, lv, n: sessions, amount: b.amount || null };
-      credit(email, lv, sessions, "pay", txn); await saveNow();
+      credit(email, lv, sessions, "pay", txn);
       const pl = Object.values(D.players()).find((x) => lowMail(x.google) === email);
-      notify({ email, user: pl ? pl.user : null }, "paid", "הכרטיסייה נטענה", [`נטענו <b>${sessions}</b> אימונים לכרטיסייה של רמת ${LV[lv]}.`, "אפשר לשריין מקום באימון הקרוב."], ["לשריון אימון", `${base}/my`]).catch(() => {});
-      return send(200, { ok: true, credited: sessions, level: lv });
+      const who = { email, user: pl ? pl.user : null, name: pl ? pl.name : String(b.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 30) || email.split("@")[0] };
+      // paid from a session's page: book that session right away (or its waitlist); the credit stays on the card if it cannot
+      let bk = null; const ps = b.session ? DB.sessions[String(b.session)] : null;
+      if (ps && ps.level === lv) { bk = book(ps, who); DB.txns[txn].session = ps.id; DB.txns[txn].booked = !!bk.booked; }
+      if (b.phone && String(b.phone).replace(/[^0-9]/g, "").length >= 9 && !DB.phones[email]) DB.phones[email] = String(b.phone).replace(/[^0-9+]/g, "").slice(0, 16);
+      await saveNow();
+      if (bk && bk.booked) notify(who, "paid", "נרשמת לאימון", [`התשלום התקבל והמקום שלך שמור: <b>${esc(sessTitle(ps))}</b>, ${esc(whenTxt(ps.start))}.`, `נטענו ${sessions} אימונים לכרטיסייה של רמת ${LV[lv]}, ואחד מהם שימש לשריון הזה.`, "ביום האימון תקבל תזכורת עם קישור אישי לחדר. הכניסה עם חשבון Google של המייל הזה."], ["האימונים שלי", `${base}/my`]).catch(() => {});
+      else notify(who, "paid", "הכרטיסייה נטענה", [`נטענו <b>${sessions}</b> אימונים לכרטיסייה של רמת ${LV[lv]}.`, bk && bk.waitlist ? `האימון שבחרת התמלא בינתיים, אז נכנסת לרשימת ההמתנה (מקום ${bk.place}). אם יתפנה מקום תקבל הודעה.` : bk ? "האימון שבחרת כבר לא פתוח לשריון. אפשר לבחור אימון אחר." : "אפשר לשריין מקום באימון הקרוב."], ["לשריון אימון", ps && !(bk && bk.waitlist) ? `${base}/sessions/${LVKEY[lv]}` : `${base}/my`]).catch(() => {});
+      return send(200, { ok: true, credited: sessions, level: lv, booked: !!(bk && bk.booked), waitlist: !!(bk && bk.waitlist), session: ps ? ps.id : null });
     }
     if (p === "/my") return html(res, myPage(me(req), base)), true;
+    { const lm = /^\/sessions\/(basic|advanced|top)$/.exec(p); if (lm) return html(res, levelPage(LVKEY.indexOf(lm[1]), me(req), String(url.searchParams.get("q") || "").replace(/[^a-f0-9]/g, "").slice(0, 32))), true; }
+    if (p === "/api/coach/today" && req.method === "GET") { const co = coachOf(req); if (!co) return send(200, { ok: true, sessions: [] }); return send(200, { ok: true, sessions: coachToday(co) }); }
     if (p.startsWith("/book/")) {
       const s = DB.sessions[p.slice(6)]; if (!s) return html(res, linkPage("האימון לא נמצא", ['<a href="/my">לאימונים הפתוחים</a>']), 404), true;
-      return html(res, bookPage(s, me(req), base)), true;
+      return html(res, bookPage(s, me(req), base, String(url.searchParams.get("q") || "").replace(/[^a-f0-9]/g, "").slice(0, 32))), true;
     }
     if (p.startsWith("/t/")) {
       const v = D.verify(decodeURIComponent(p.slice(3)));
