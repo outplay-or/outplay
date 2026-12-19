@@ -43,7 +43,9 @@ function realPostSpot(r) {
   return { hole, board, street, pot, bet, stk, hp, vp, hr, vr, act, eq, need, margin, w, best, canRaise, cut };
 }
 // BB vs one open: weights from the range tables (+ the wide ante defence vs a small open)
-function bbW(grp, ante, osz, k) {
+function bbW(grp, ante, osz, k, eff) {
+  const B = ante && grp !== "SB" && X.BBD ? X.BBD.weights(grp, osz, eff || 40) : null;
+  if (B) { const x = B.w[S.idxOf[k]]; return { fold: x.fold, call: x.call, raise: x.raise, jam: x.jam, B }; }
   const T = DR.VS["BB:" + grp] || DR.VS["BB:CO"], w = { fold: 0, call: 0, raise: wIn(T[0], k) };
   w.call = wIn(T[1], k);
   if (ante && osz <= 2.6) w.call = Math.max(w.call, wIn(DR.BBA[["EP", "HJ"].includes(grp) ? "early" : "late"], k) * (osz <= 2.2 ? 1 : 0.8));
@@ -113,43 +115,9 @@ function icmGymSolve(p, linear) {
 /* ---- resteal: a first-in open from CO/BTN/SB at 12-25BB with a BB ante, and the BB answers all-in or fold.
    The opener's open range comes from the range tables (an assumption); from there the jam range and the opener's call range
    are solved together (fictitious play), in chip EV or with ICM over the outcomes of the hand. ---- */
-const RS_CACHE = new Map();
-function rsTable(p) {
-  // seats in acting order, last two are SB and BB (the hero, who also posts the ante)
-  const n = p.n, h = n - 1, sb = n - 2, a = { CO: n - 4, BTN: n - 3, SB: n - 2 }[p.op];
-  return { n, h, sb, a, T: p.stacks };
-}
-function rsSolve(p) {
-  const key = JSON.stringify([p.op, p.o, p.stacks, p.icm ? icmGymPrizes(p) : 0]);
-  if (RS_CACHE.has(key)) return RS_CACHE.get(key);
-  const N = S.N, W = S.W, E = S.E, t = rsTable(p), prizes = p.icm ? icmGymPrizes(p) : null;
-  const M = Math.min(t.T[t.h] - 1, t.T[t.a]); // the live all-in amount (the hero's ante is dead money)
-  const U = (inv, win) => { const f = t.T.slice(); let pot = 0; for (const k in inv) { f[k] -= inv[k]; pot += inv[k]; } f[win] += pot; return prizes ? ICM.eq(f, prizes) : f; };
-  const blinds = {}; blinds[t.h] = 2; if (t.sb !== t.a) blinds[t.sb] = 0.5;
-  const inv = (hero, opp) => Object.assign({}, blinds, { [t.h]: 1 + hero, [t.a]: opp });
-  const uFold = U(inv(1, p.o), t.a), uSteal = U(inv(M, p.o), t.h), uWin = U(inv(M, M), t.h), uLose = U(inv(M, M), t.a);
-  // the opener calls when his equity vs the jam range beats his price (in chips or in prize money)
-  // (uWin / uLose are named from the hero's side: the opener wins in uLose)
-  const needO = (uSteal[t.a] - uWin[t.a]) / Math.max(1e-9, uLose[t.a] - uWin[t.a]);
-  const O = new Float32Array(N); for (let i = 0; i < N; i++) { const k = S.classes[i]; O[i] = Math.max(wIn(DR.RFI[p.op], k), p.op === "SB" ? 0 : wIn(DR.RFIA[p.op], k)); }
-  if (p.op === "SB") for (let i = 0; i < N; i++) O[i] = Math.max(O[i], wIn(DR.SBL, S.classes[i]) * 0.5);
-  const J = new Float32Array(N), C = new Float32Array(N), pf = new Float32Array(N), eqC = new Float32Array(N), ev = new Float32Array(N);
-  for (let i = 0; i < N; i++) J[i] = S.inPush(1, 1, i, Math.round(M)) ? 1 : 0;
-  const h = t.h, base = uFold[h];
-  for (let it = 1; it <= 60; it++) {
-    for (let b = 0; b < N; b++) { let num = 0, den = 0; for (let i = 0; i < N; i++) { const w = W[b * N + i] * J[i]; num += w * E[b * N + i]; den += w; } C[b] = den > 0 && num / den >= needO ? 1 : 0; }
-    for (let i = 0; i < N; i++) {
-      let all = 0, cw = 0, ce = 0;
-      for (let b = 0; b < N; b++) { const w = W[i * N + b] * O[b]; all += w; const wc = w * C[b]; cw += wc; ce += wc * E[i * N + b]; }
-      pf[i] = all > 0 ? 1 - cw / all : 1; eqC[i] = cw > 0 ? ce / cw : 0.5;
-      ev[i] = pf[i] * uSteal[h] + (1 - pf[i]) * (eqC[i] * uWin[h] + (1 - eqC[i]) * uLose[h]) - base;
-      J[i] += ((ev[i] > 0 ? 1 : 0) - J[i]) / (it + 1);
-    }
-  }
-  const pool = prizes ? prizes.reduce((x, y) => x + y, 0) : null;
-  const res = { J, C, O, ev, pf, eqC, M, needO, pool, chipNeedO: (M - p.o) / (2 * M + (t.sb !== t.a ? 1.5 : 1)) };
-  RS_CACHE.set(key, res); return res;
-}
+// the solve itself lives in pro.js (OPRO.rs), shared with the bots' BB defence under 25BB
+const rsTable = (p) => X.RS.table(p);
+const rsSolve = (p) => X.RS.solve(p, p.icm ? icmGymPrizes(p) : null);
 GYM._rs = (p) => rsSolve(p); // used by tests
 
 const GEN = {
@@ -193,10 +161,11 @@ const GEN = {
     return { mod: "icm", p };
   },
   bbdef(lv) {
-    const grp = pick(["EP", "HJ", "CO", "BTN", "BTN", "SB"]), ante = R() < 0.7 ? 1 : 0, osz = grp === "SB" ? 3 : pick([2, 2, 2.2, 2.5]);
+    const grp = pick(["EP", "HJ", "CO", "BTN", "BTN", "SB"]), ante = R() < 0.7 ? 1 : 0, osz = grp === "SB" ? 3 : pick([2, 2, 2.2, 2.3, 2.5]);
+    const eff = ante && grp !== "SB" ? pick([20, 25, 40, 40, 60]) : 40;
     let best = null, bw = -1;
-    for (let t = 0; t < 30; t++) { const k = S.classes[ri(0, 168)], w = bbW(grp, ante, osz, k), mx = Math.max(w.fold, w.call, w.raise); const sc = (mx < 0.9 ? 1 : w.fold > 0.97 ? 0.25 : 0.6) * (0.5 + R()); if (sc > bw) { bw = sc; best = k; } }
-    return { mod: "bbdef", p: { grp, ante, osz, k: best } };
+    for (let t = 0; t < 30; t++) { const k = S.classes[ri(0, 168)], w = bbW(grp, ante, osz, k, eff), mx = Math.max(w.fold, w.call, w.raise, w.jam || 0); const sc = (mx < 0.9 ? 1 : w.fold > 0.97 ? 0.25 : 0.6) * (0.5 + R()); if (sc > bw) { bw = sc; best = k; } }
+    return { mod: "bbdef", p: { grp, ante, osz, eff, k: best } };
   },
   vs3bet(lv) {
     const me = pick(["EP", "HJ", "CO", "BTN"]), ip = R() < 0.5 && me !== "BTN";
@@ -370,16 +339,19 @@ const BUILD = {
     };
   },
   bbdef(sp) {
-    const p = sp.p;
-    const w = bbW(p.grp, p.ante, p.osz, p.k), best = Object.keys(w).sort((a, b) => w[b] - w[a])[0];
-    const HE = { fold: "פולד", call: "קול", raise: "3-bet" }, pot = p.osz + 1.5 + (p.ante ? 1 : 0), need = (p.osz - 1) / (pot + p.osz - 1);
+    const p = sp.p, eff = p.eff || 40;
+    const w = bbW(p.grp, p.ante, p.osz, p.k, eff), B = w.B, acts = ["fold", "call", "raise", "jam"].filter((a) => a !== "jam" || (B && B.jam > 0));
+    const best = acts.slice().sort((a, b) => (w[b] || 0) - (w[a] || 0))[0];
+    const HE = { fold: "פולד", call: "קול", raise: eff <= 25 ? "רייז קטן" : "3-bet", jam: "אול-אין" }, pot = p.osz + 1.5 + (p.ante ? 1 : 0), need = (p.osz - 1) / (pot + p.osz - 1);
     return {
-      sp, title: "מגנים מה-BB?", cards: sampleCards(p.k), right: best, opts: [["fold", "פולד"], ["call", "קול"], ["raise", "3-bet"]],
-      ctx: `${p.ante ? "טורניר עם אנטה. " : "בלי אנטה. "}<b>${p.grp === "EP" ? "עמדה מוקדמת" : p.grp}</b> פותח ל-<b>${p.osz}BB</b>, כולם קיפלו ואתה ב-<b>BB</b>, עומק 40BB ומעלה.`,
+      sp, title: "מגנים מה-BB?", cards: sampleCards(p.k), right: best, opts: acts.map((a) => [a, HE[a]]),
+      ctx: `${p.ante ? "טורניר עם אנטה. " : "בלי אנטה. "}<b>${p.grp === "EP" ? "עמדה מוקדמת" : p.grp}</b> פותח ל-<b>${p.osz}BB</b>, כולם קיפלו ואתה ב-<b>BB</b>, ${B ? `עומק <b>${eff}BB</b>` : "עומק 40BB ומעלה"}.`,
       explain(choice) {
         const mine = w[choice] || 0, ok = mine >= 0.25 || choice === best;
-        const mix = Object.keys(w).filter((a) => w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
-        return { ok, loss: 0, freq: mine, top: Math.max(w.fold, w.call, w.raise), src: "range", html: `<p>${p.k} מול פתיחה מ-${p.grp}: <b>${mix}</b>.</p><p>כדי לשלם אתה משקיע ${(p.osz - 1).toFixed(1)}BB בקופה של ${(pot + p.osz - 1).toFixed(1)}BB, צריך רק כ-<b>${Math.round(need * 100)}%</b> אקוויטי.${p.ante && p.osz <= 2.2 ? " עם אנטה ופתיחה קטנה זה מחיר מצוין, ולכן ה-BB מגן רחב מאוד." : ""}${["EP", "HJ"].includes(p.grp) ? " מול עמדה מוקדמת הטווח שלו חזק, אז מגנים צר יותר." : ""}</p><p class="opr-note">3-bet: ידיים חזקות, ובלופים עם בלוקרים (כמו A5s). טבלאות הטווחים הן קירוב, לא פלט של סולבר.</p>` };
+        const mix = acts.filter((a) => w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
+        const freq = B ? `<p>מול פתיחה כזו ה-BB מקפל בערך <b>${Math.round(B.fold)}%</b> מהידיים, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, ${eff <= 25 ? "רייז קטן" : "3-bet"} ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}.${eff <= 25 ? " בעומק כזה רוב ה-3-bet הוא אול-אין: ידיים חזקות שלא רוצות לשחק בלי עמדה, אסים וזוגות." : ""}</p>` : "";
+        const note = B ? `<p class="opr-src">מקור התדירויות: ${B.src}. אילו ידיים נכנסות לכל חלק - החישוב שלנו (אקוויטי מול טווח הפתיחה ומימוש בלי עמדה), כקירוב${eff <= 25 ? ". האול-אין נבחר מתוך פתרון הריסטיל שלנו" : ""}.</p>` : `<p class="opr-note">3-bet: ידיים חזקות, ובלופים עם בלוקרים (כמו A5s). טבלאות הטווחים הן קירוב, לא פלט של סולבר.</p>`;
+        return { ok, loss: 0, freq: mine, top: Math.max(...acts.map((a) => w[a] || 0)), src: "range", html: `<p>${p.k} מול פתיחה מ-${p.grp}: <b>${mix}</b>.</p>${freq}<p>כדי לשלם אתה משקיע ${(p.osz - 1).toFixed(1)}BB בקופה של ${(pot + p.osz - 1).toFixed(1)}BB, צריך רק כ-<b>${Math.round(need * 100)}%</b> אקוויטי.${p.ante && p.osz <= 2.2 ? " עם אנטה ופתיחה קטנה זה מחיר מצוין, ולכן ה-BB מגן רחב מאוד." : ""}${["EP", "HJ"].includes(p.grp) ? " מול עמדה מוקדמת הטווח שלו חזק יותר, אז מקפלים קצת יותר." : ""}</p>${note}` };
       },
     };
   },
