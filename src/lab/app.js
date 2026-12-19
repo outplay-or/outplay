@@ -207,8 +207,8 @@ const DRILLS = {
       const n = 9, a = { EP: 0, HJ: 4, CO: 5, BTN: 6 }[p.g], hero = 8, k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
       const acts = foldsUpTo(0, a).concat([[a, "r", p.o]]).concat(foldsUpTo(a + 1, hero));
       const T = preTable(n, hero, p.e, 1, acts, cards), short = p.e <= 25, to = Math.round(p.o * (short ? 2.75 : 4) * 10) / 10;
-      const names = { fold: "פולד", call: "משלם", raise: short ? "רייז קטן" : "3-bet", jam: "אול-אין" };
-      const opts = [["fold", "פולד"], ["call", "משלם", bbTxt(p.o - 1)], ["raise", short ? "רייז" : "3-bet", "ל-" + bbTxt(to)]];
+      const names = { fold: "פולד", call: "משלם", raise: short ? "רייז קטן" : "\u20663-bet\u2069", jam: "אול-אין" };
+      const opts = [["fold", "פולד"], ["call", "משלם", bbTxt(p.o - 1)], ["raise", short ? "רייז" : "\u20663-bet\u2069", "ל-" + bbTxt(to)]];
       if (short) opts.push(["jam", "אול-אין", bbTxt(p.e)]);
       return {
         T, tags: ["טורניר עם אנטה", `סטאק ${p.e}BB`],
@@ -326,7 +326,7 @@ const miniCard = (c) => `<span class="mc ${c[1] === "h" ? "red" : c[1] === "d" ?
 const hydrate = (x) => String(x || "").replace(/\{\{c:([^}]+)\}\}/g, (m, c) => `<span class="mcs">${c.trim().split(/\s+/).map(miniCard).join("")}</span>`).replace(/\{\{i:([^}]+)\}\}/g, (m, t) => L(t));
 // a hand view instead of the table: the hero's cards, the board and the story
 function handView(cards, board, ctx, extra) {
-  return `<div class="hview"><div class="hv-row">${board && board.length ? `<div><div class="hv-l">הלוח</div><div class="hv-cards">${board.map(cardHTML).join("")}</div></div>` : ""}<div><div class="hv-l">היד שלך</div><div class="hv-cards">${cards.map(cardHTML).join("")}</div></div></div>${extra || ""}<div class="hv-ctx">${ctx}</div></div>`;
+  return `<div class="hview"><div class="hv-row">${board && board.length ? `<div><div class="hv-l">הלוח</div><div class="hv-cards">${board.map(cardHTML).join("")}</div></div>` : ""}${cards && cards.length ? `<div><div class="hv-l">היד שלך</div><div class="hv-cards">${cards.map(cardHTML).join("")}</div></div>` : ""}</div>${extra || ""}<div class="hv-ctx">${ctx}</div></div>`;
 }
 
 Object.assign(DRILLS, {
@@ -414,6 +414,192 @@ Object.assign(DRILLS, {
   },
 });
 function missingQ() { return { view: handView([], [], "היד לא נמצאה"), tags: [], q: "", sub: "", opts: [["skip", "הבא"]], answer() { return { grade: "good", loss: 0, right: "skip", rightTxt: "", unit: "none", why: "", det: "", src: "" }; } }; }
+/* ---------- more drills: equity vs a range, combinatorics, painting a range, facing a \u20663-bet\u2069 ---------- */
+// every concrete two-card combo of a class like "AKs", "AKo", "AK", "QQ"
+function comboList(cls) {
+  const a = cls[0], b = cls[1], t = cls[2] || "", out = [];
+  for (const x of "shdc") for (const y of "shdc") {
+    if (a === b) { if (x < y) out.push([a + x, b + y]); continue; }
+    if (t === "s" && x !== y) continue; if (t === "o" && x === y) continue;
+    out.push([a + x, b + y]);
+  }
+  return out;
+}
+const comboLeft = (cls, dead) => comboList(cls).filter(([x, y]) => !dead.includes(x) && !dead.includes(y)).length;
+function dealCards(r, n, used) { const u = new Set(used || []), out = []; while (out.length < n) { const c = RK[Math.floor(r() * 13)] + "shdc"[Math.floor(r() * 4)]; if (!u.has(c)) { u.add(c); out.push(c); } } return out; }
+const COMBO_CLS = ["AA", "KK", "QQ", "JJ", "TT", "99", "AKo", "AKs", "AQo", "AQs", "KQo", "KQs", "AJs", "KJs", "QJs", "JTs", "AK", "AQ", "KQ"];
+// answer options around the right number, distinct and in range
+function numOpts(right, cands, lo, hi, gap) { const set = [right]; for (const v of cands) if (v >= lo && v <= hi && set.every((x) => Math.abs(x - v) >= gap) && set.length < 4) set.push(v); return set.sort((a, b) => a - b); }
+// the opener facing a \u20663-bet\u2069 at 100BB: weights from the range tables (DR.F3), wider vs a blind or late \u20663-bet\u2069
+function v3W(me, three, k) {
+  const ip = three === "SB" || three === "BB", T = DR.F3[ip ? "IP" : "OOP"];
+  let wv = wIn(T[0], k), wb = wIn(T[1], k), wc = wIn(T[2], k);
+  if (three === "SB" || three === "BB" || three === "BTN" || me === "BTN" || me === "CO") { wc = Math.max(wc, wIn(DR.F3wide, k)); if (/^(JJ|AQs)$/.test(k)) wv = Math.max(wv, 0.4); }
+  const raise = Math.min(1, wv + wb), call = Math.min(wc, 1 - raise);
+  return { raise, call, fold: Math.max(0, 1 - raise - call), value: wv, bluff: wb };
+}
+// painting: the painted cells live here while the question is open
+let PAINT = null;
+function paintGrid(sel) {
+  let h = '<div class="grid13 paint" id="pg">';
+  for (let r = 12; r >= 0; r--) for (let c = 12; c >= 0; c--) { const k = r === c ? RK[r] + RK[r] : r > c ? RK[r] + RK[c] + "s" : RK[c] + RK[r] + "o", i = S.idxOf[k]; h += `<div data-i="${i}" class="${sel.has(i) ? "in" : ""}">${k}</div>`; }
+  return h + "</div>";
+}
+function paintMount() {
+  const g = $("pg"); if (!g) return;
+  let down = false, mode = true;
+  const cnt = () => { const el = $("pgc"); if (el) el.textContent = Math.round(pctR((i) => (PAINT.has(i) ? 1 : 0)) * 100) + "%"; };
+  const set = (el) => { if (!el || el.dataset.i == null || (RUN && RUN.done)) return; const i = +el.dataset.i; if (mode) PAINT.add(i); else PAINT.delete(i); el.classList.toggle("in", mode); cnt(); };
+  g.addEventListener("pointerdown", (e) => { const el = e.target.closest("[data-i]"); if (!el) return; e.preventDefault(); down = true; mode = !PAINT.has(+el.dataset.i); set(el); });
+  g.addEventListener("pointermove", (e) => { if (!down) return; set(document.elementFromPoint(e.clientX, e.clientY)?.closest?.("#pg [data-i]")); });
+  window.addEventListener("pointerup", () => (down = false));
+  const clr = $("pgclr"); if (clr) clr.onclick = () => { if (RUN && RUN.done) return; PAINT.clear(); g.querySelectorAll(".in").forEach((x) => x.classList.remove("in")); cnt(); };
+}
+
+Object.assign(DRILLS, {
+  eqrange: {
+    he: "אקוויטי מול טווח", prod: "odds", tier: 2, desc: "כמה אקוויטי יש ליד שלך מול טווח האול-אין שלו",
+    gen(r) {
+      const b = pick(r, [1, 2, 3, 4, 5, 6, 7, 8]), st = pick(r, [6, 8, 10, 12, 15, 20]);
+      const i = pickHand(r, (i) => { const e = S.eqVs(i, S.rangeOf((j) => S.inPush(1, b, j, st))).eq; return e > 0.28 && e < 0.72 ? 2 : 0.4; });
+      return { b, st, i, c: ri(r, 1, 1e6) };
+    },
+    build(p) {
+      const n = p.b >= 5 ? 9 : 6, sh = n - 1 - p.b, hero = n - 1, k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
+      const T = preTable(n, hero, p.st, 1, foldsUpTo(0, sh).concat([[sh, "j", p.st]]).concat(foldsUpTo(sh + 1, hero)), cards);
+      const e = S.evCall(p.i, p.b, p.st, 1, 1), right = Math.round(e.eq * 100);
+      const opts = numOpts(right, [right + 10, right - 10, right + 18, right - 18, right + 25, right - 25], 3, 97, 7).map((v) => ["v" + v, L(v + "%")]);
+      return {
+        T, tags: ["טורניר עם אנטה", `סטאק ${p.st}BB`],
+        q: "כמה אקוויטי יש לך מול הטווח שלו?", sub: `${posName(n, sh)} עשה אול-אין ${p.st}BB${sh < hero - 1 ? ", כל השאר קיפלו" : ""}`, opts,
+        answer(a) {
+          const v = +a.slice(1), off = Math.abs(v - right);
+          const g = { grade: v === right ? "best" : off <= 5 ? "good" : off <= 12 ? "inacc" : "mistake", loss: 0 };
+          const call = e.ev > e.fold;
+          return Object.assign(g, {
+            right: "v" + right, rightTxt: right + "%", unit: "none",
+            why: `ל-${k} יש ${L(right + "%")} מול הטווח שלו. צריך ${L(pct(e.need))} כדי לשלם, אז ${call ? "משלמים" : "מקפלים"}.`,
+            det: `<p>${posName(n, sh)} עושה אול-אין ב-${p.st}BB עם בערך ${L(pct(e.rangePct))} מהידיים (טווח נאש). אקוויטי מול טווח הוא הממוצע מול כל היד שהוא יכול להחזיק, לפי מספר הקומבינציות של כל יד.</p>
+              <p>מה זה אומר: משלמים ${bbTxt(p.st - 1)}, צריך ${L(pct(e.need))}, ויש ${L(pct(e.eq))}. ${L("EV")} של תשלום: <b>${evTxt(e.ev)}</b>, פולד: <b>${evTxt(e.fold)}</b>.</p>
+              <div class="legend">טווח האול-אין שלו:</div>${grid13((i) => (S.inPush(1, p.b, i, p.st) ? "in" : ""), p.i)}`,
+            src: "חישוב מדויק מול טווח נאש (chip EV)",
+          });
+        },
+      };
+    },
+  },
+  combos: {
+    he: "קומבינטוריקה", prod: "odds", tier: 3, desc: "לספור קומבינציות עם בלוקרים, ויחס ואליו מול בלופים",
+    gen(r) {
+      if (r() < 0.65) for (let t = 0; t < 40; t++) {
+        const board = dealCards(r, 3), hero = dealCards(r, 2, board), cls = pick(r, COMBO_CLS);
+        if (comboLeft(cls, board.concat(hero)) !== comboList(cls).length || r() < 0.2) return { kd: "n", board, hero, cls };
+      }
+      return { kd: "b", board: dealCards(r, 5), pot: pick(r, [10, 12, 16, 20, 24]), f: pick(r, [0.5, 0.75, 1, 1.5]) };
+    },
+    build(p) {
+      if (p.kd === "n") {
+        const full = comboList(p.cls).length, n = comboLeft(p.cls, p.board.concat(p.hero));
+        const nm = p.cls.length === 2 && p.cls[0] !== p.cls[1] ? `${L(p.cls)} (סוטד ואופסוט)` : L(p.cls);
+        const opts = numOpts(n, [n - 1, n + 1, n - 2, n + 2, n - 3, n + 3, full], 0, 16, 1).map((x) => ["v" + x, L(String(x))]);
+        return {
+          view: handView(p.hero, p.board, `אתה מחזיק את הקלפים שלך ובלוח 3 קלפים. כמה קומבינציות של ${nm} יכולות להיות ליריב?`), tags: ["פלופ", "בלוקרים"],
+          q: "כמה קומבינציות?", sub: "", opts,
+          answer(a) {
+            const v = +a.slice(1), g = { grade: v === n ? "best" : Math.abs(v - n) === 1 ? "inacc" : "mistake", loss: 0 };
+            return Object.assign(g, {
+              right: "v" + n, rightTxt: String(n), unit: "none",
+              why: `בלי בלוקרים יש ל-${L(p.cls)} ${L(String(full))} קומבינציות. אחרי הקלפים שרואים (שלך ושל הלוח) נשארו ${L(String(n))}.`,
+              det: `<p>זוג: 6 קומבינציות. כל קלף שרואים מהדרגה שלו משאיר 3, ושני קלפים משאירים 1. יד לא זוג: 16 (4 סוטד, 12 אופסוט). קלף שרואים מאחת הדרגות משאיר 12.</p>`,
+              src: "חישוב מדויק",
+            });
+          },
+        };
+      }
+      const bet = Math.round(p.pot * p.f), right = Math.round((100 * bet) / (p.pot + 2 * bet));
+      const opts = numOpts(right, [right - 10, right + 10, right - 17, right + 17, right + 25], 3, 70, 6).map((x) => ["v" + x, L(x + "%")]);
+      return {
+        view: handView([], p.board, `ריבר. בקופה ${bbTxt(p.pot)} ואתה מהמר ${bbTxt(bet)} עם טווח מקוטב: ידיים חזקות ובלופים.`), tags: ["ריבר", "יחס ואליו מול בלופים"],
+        q: "איזה חלק מהטווח צריך להיות בלופים?", sub: "כדי שליריב לא ישנה אם הוא משלם או מקפל", opts,
+        answer(a) {
+          const v = +a.slice(1), g = { grade: v === right ? "best" : Math.abs(v - right) <= 6 ? "good" : Math.abs(v - right) <= 12 ? "inacc" : "mistake", loss: 0 };
+          const value = 12, bl = Math.round((value * right) / (100 - right));
+          return Object.assign(g, {
+            right: "v" + right, rightTxt: right + "%", unit: "none",
+            why: `היריב משלם ${bbTxt(bet)} כדי לזכות ב-${bbTxt(p.pot + 2 * bet)}, אז הוא צריך ${L(right + "%")}. כשהבלופים הם בדיוק ${L(right + "%")} מהטווח, התשלום שלו לא מרוויח ולא מפסיד.`,
+            det: `<p>בפועל: על כל ${L(String(value))} קומבינציות של ואליו אפשר להוסיף בערך ${L(String(bl))} קומבינציות של בלוף. הימור גדול יותר נותן לו מחיר גרוע יותר, ולכן מאפשר יותר בלופים.</p><p>מול שחקן שמשלם יותר מדי מורידים בלופים. מול שחקן שמקפל יותר מדי מוסיפים.</p>`,
+            src: "חישוב מדויק",
+          });
+        },
+      };
+    },
+  },
+  paint: {
+    he: "צביעת טווחים", prod: "ranges", desc: "צובעים את כל הטווח על הגריד ומקבלים ציון",
+    gen(r) {
+      if (r() < 0.5) return { kd: "push", b: pick(r, [1, 2, 3, 4, 5, 6, 7, 8]), st: pick(r, [6, 8, 10, 12, 15]) };
+      return { kd: "open", b: pick(r, [2, 3, 4, 5, 6, 7, 8]), e: pick(r, [25, 30, 40, 50, 60]) };
+    },
+    build(p) {
+      const n = 9, hero = n - 1 - p.b, push = p.kd === "push";
+      const tw = (i) => (push ? (S.inPush(1, p.b, i, p.st) ? 1 : 0) : LIVE.open(p.b, p.e).m[S.classes[i]] || 0);
+      PAINT = new Set();
+      const sub = push ? `${posName(n, hero)}, ${p.st}BB, כולם קיפלו אליך. צבע את כל הידיים שעושים איתן אול-אין.` : `${posName(n, hero)}, ${p.e}BB, כולם קיפלו אליך. צבע את כל הידיים שפותחים איתן.`;
+      return {
+        view: `<div class="pwrap"><div class="pbar"><span>צבעת <b id="pgc" class="ltr">0%</b> מהידיים</span><button class="btn sm2" id="pgclr">ניקוי</button></div>${paintGrid(PAINT)}</div>`,
+        mount: paintMount, tags: ["טורניר עם אנטה", "9 שחקנים", `סטאק ${push ? p.st : p.e}BB`],
+        q: push ? "צבע את טווח האול-אין" : "צבע את טווח הפתיחה", sub, opts: [["done", "בדיקה"]],
+        answer() {
+          let inter = 0, uni = 0, miss = 0, extra = 0;
+          for (let i = 0; i < S.N; i++) { const w = tw(i), x = PAINT.has(i) ? 1 : 0, c = S.nCombos[i]; inter += c * Math.min(w, x); uni += c * Math.max(w, x); if (w >= 0.5 && !x) miss++; if (w < 0.5 && x) extra++; }
+          const acc = uni ? inter / uni : 1, sc = Math.round(acc * 100);
+          const g = { grade: acc >= 0.9 ? "best" : acc >= 0.8 ? "good" : acc >= 0.65 ? "inacc" : acc >= 0.45 ? "mistake" : "blunder", loss: 0 };
+          const tp = Math.round(pctR(tw) * 100), mp = Math.round(pctR((i) => (PAINT.has(i) ? 1 : 0)) * 100);
+          return Object.assign(g, {
+            right: "done", rightTxt: "", unit: "none",
+            why: `התאמה של ${L(sc + "%")} לטווח. הטווח הנכון הוא בערך ${L(tp + "%")} מהידיים, וצבעת ${L(mp + "%")}.${miss ? ` חסרות ${L(String(miss))} ידיים.` : ""}${extra ? ` ${L(String(extra))} ידיים מיותרות.` : ""}`,
+            det: `<div class="legend"><span class="lg-k in"></span>צבעת ונכון <span class="lg-k miss"></span>חסר <span class="lg-k ext"></span>מיותר <span class="lg-k mx"></span>יד מעורבת</div>${grid13((i) => { const w = tw(i), x = PAINT.has(i); return w > 0.05 && w < 0.95 ? "mx" : w >= 0.95 ? (x ? "in" : "miss") : x ? "ext" : ""; })}
+              <p>${push ? "בטווח פוש לפי נאש ידיים עם אס וזוגות נכנסות ראשונות, ואחריהן ידיים סוטד מחוברות. ככל שיש פחות שחקנים אחריך, הטווח רחב יותר." : "ככל שהעמדה מאוחרת יותר, הטווח רחב יותר: ידיים סוטד וידיים עם אס נכנסות קודם, ואופסוט חלשות אחרונות."} ידיים מעורבות נספרות לפי התדירות שלהן.</p>`,
+            src: push ? "נאש ב-chip EV - חישוב מדויק" : "טבלאות פתיחה מפורסמות לטורנירים עם אנטה (8-9 שחקנים), בעיבוד שלנו - קירוב",
+          });
+        },
+      };
+    },
+  },
+  vs3bet: {
+    he: "מול \u20663-bet\u2069", prod: "ranges", tier: 2, desc: "פתחת וקיבלת \u20663-bet\u2069: פולד, משלם או \u20664-bet\u2069",
+    gen(r) {
+      const me = pick(r, ["EP", "HJ", "CO", "BTN"]), toBlind = me === "BTN" || r() < 0.5;
+      const three = toBlind ? pick(r, ["SB", "BB"]) : pick(r, ["HJ", "CO", "BTN"].filter((x) => ["EP", "HJ", "CO", "BTN"].indexOf(x) > ["EP", "HJ", "CO", "BTN"].indexOf(me)));
+      let best = S.idxOf.AQs, bw = -1;
+      for (let t = 0; t < 40; t++) { const i = ri(r, 0, S.N - 1), k = S.classes[i]; if (!wIn(DR.RFI[me], k)) continue; const w = v3W(me, three, k), mx = Math.max(w.fold, w.call, w.raise), sc = (mx < 0.9 ? 1 : 0.6) * (0.5 + r()); if (sc > bw) { bw = sc; best = i; } }
+      return { me, three, i: best, c: ri(r, 1, 1e6) };
+    },
+    build(p) {
+      const n = 6, a = { EP: 0, HJ: 1, CO: 2, BTN: 3 }[p.me], t = { HJ: 1, CO: 2, BTN: 3, SB: 4, BB: 5 }[p.three], k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
+      const blind = p.three === "SB" || p.three === "BB", to = blind ? 10 : 7.5, f4 = blind ? 22 : 20;
+      const acts = foldsUpTo(0, a).concat([[a, "r", 2.5]]).concat(foldsUpTo(a + 1, t)).concat([[t, "r", to]]).concat(foldsUpTo(t + 1, n).filter((x) => x[0] !== a));
+      const T = preTable(n, a, 100, 0, acts, cards); T.seats[a].act = false; T.seats[a].bk = "";
+      const HE = { fold: "פולד", call: "משלם", raise: "\u20664-bet\u2069" };
+      return {
+        T, tags: ["100BB", "6 שחקנים", blind ? "תשחק בעמדה" : "תשחק בלי עמדה"],
+        q: "מה עושים מול \u20663-bet\u2069?", sub: `פתחת מ-${posName(n, a)} ל-${L("2.5BB")}, ${p.three} עשה \u20663-bet\u2069 ל-${bbTxt(to)}`,
+        opts: [["fold", "פולד"], ["call", "משלם", bbTxt(to - 2.5)], ["raise", "\u20664-bet\u2069", "ל-" + bbTxt(f4)]],
+        answer(ch) {
+          const w = v3W(p.me, p.three, k), best = ["fold", "call", "raise"].sort((x, y) => w[y] - w[x])[0], g = gradeFreq(w, ch, best);
+          return Object.assign(g, {
+            right: best, rightTxt: HE[best], unit: "freq",
+            why: `${k} כאן: ${mixTxt(w, HE)}.${w.bluff > 0.05 ? " ה-\u20664-bet\u2069 כאן הוא בלוף עם בלוקר." : ""}`,
+            det: `<p>${blind ? "מול \u20663-bet\u2069 מהבליינדים אתה בעמדה אחרי הפלופ, אז אפשר לשלם רחב יותר: ידיים סוטד וזוגות מממשים טוב את האקוויטי." : "בלי עמדה קשה לממש אקוויטי, אז משלמים צר יותר ומעדיפים \u20664-bet\u2069 או פולד."} מול \u20663-bet\u2069 מעמדה מאוחרת הטווח שלו רחב יותר, ולכן ממשיכים יותר.</p>
+              <p>ה-\u20664-bet\u2069 בנוי מידיים חזקות (QQ+, AK) ומעט בלופים עם אס קטן סוטד, שחוסם את AA ו-AK שלו.</p>
+              <div class="legend">ירוק: ממשיכים תמיד · ירוק כהה: לפעמים</div>${grid13((j) => { if (!wIn(DR.RFI[p.me], S.classes[j])) return ""; const x = v3W(p.me, p.three, S.classes[j]), c = 1 - x.fold; return c >= 0.9 ? "in" : c > 0.1 ? "mx" : ""; }, p.i)}`,
+            src: "טבלאות טווחים מפורסמות ל-100BB, בעיבוד שלנו - קירוב",
+          });
+        },
+      };
+    },
+  },
+});
 // the numbers of a final-table call: stacks before the blinds, BB ante paid by the BB (hero)
 function ftSolve(p) {
   const n = p.n, hero = n - 1, sb = n - 2, st = p.st.slice(), A = st[p.sh], pays = payOf(n);
@@ -440,6 +626,10 @@ const SK = {
   odds: (p) => `הימור ${Math.round((100 * p.bet) / p.pot)}% מהקופה`,
   ftcall: (p) => `${p.n} שחקנים · מול ${NAMES_N[p.n][p.sh]} ${p.st[p.sh]}BB`,
   prohand: (p) => p.h, hq: (p) => p.h,
+  eqrange: (p) => { const n = p.b >= 5 ? 9 : 6; return `מול ${posName(n, n - 1 - p.b)} · ${p.st}BB`; },
+  combos: (p) => (p.kd === "n" ? `קומבינציות ${p.cls}` : `בלופים בריבר ${Math.round(p.f * 100)}%`),
+  paint: (p) => `${p.kd === "push" ? "פוש" : "פתיחה"} ${posName(9, 8 - p.b)} · ${p.kd === "push" ? p.st : p.e}BB`,
+  vs3bet: (p) => `${p.me} מול ${p.three}`,
 };
 const skOf = (mod, p) => { try { return SK[mod] ? SK[mod](p) : ""; } catch { return ""; } };
 const PROD = {
@@ -447,8 +637,8 @@ const PROD = {
   icm: { he: "מאמן ICM וסטאקים קצרים", desc: "פוש, קול וריסטיל לפי נאש, וקול בשולחן גמר לפי ICM.", drills: ["push", "call", "resteal", "ftcall"], soon: "" },
   pro: { he: "משחק כמו מקצוען", desc: "יד אמיתית של שחקן חזק, ההחלטה המרכזית, ומה הוא עשה.", drills: ["prohand"], soon: "" },
   hand: { he: "יד אחרי יד", desc: "יד שלמה עם שאלה: מה עושים כאן ולמה?", drills: ["hq"], soon: "" },
-  odds: { he: "מחיר קופה ואקוויטי", desc: "כמה צריך כדי לשלם, ובאיזו תדירות להמשיך.", drills: ["odds"], soon: "בקרוב: אקוויטי מול טווח וקומבינטוריקה" },
-  ranges: { he: "בניית טווחים בפריפלופ", desc: "פתיחה לפי עמדה והגנה מה-BB, לפי עומק.", drills: ["open", "bbdef"], soon: "בקרוב: צביעת טווחים ומול 3-bet" },
+  odds: { he: "מחיר קופה ואקוויטי", desc: "כמה צריך כדי לשלם, אקוויטי מול טווח, וספירת קומבינציות.", drills: ["odds", "eqrange", "combos"], soon: "" },
+  ranges: { he: "בניית טווחים בפריפלופ", desc: "פתיחה לפי עמדה, צביעת טווחים, הגנה מה-BB ומול 3-bet.", drills: ["open", "paint", "bbdef", "vs3bet"], soon: "" },
 };
 
 /* ---------- a run of questions ---------- */
@@ -480,6 +670,7 @@ function showQ() {
   </div><div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>`;
   $("qx").onclick = () => { RUN = null; route(); };
   APP.querySelectorAll(".acts .btn").forEach((b) => (b.onclick = () => answer(b.dataset.a)));
+  if (Q.mount) Q.mount();
 }
 function answer(a) {
   if (!RUN || RUN.done) return;
@@ -491,7 +682,7 @@ function answer(a) {
   const last = RUN.k + 1 >= RUN.list.length;
   $("sheetIn").innerHTML = `<div class="gr"><span class="gchip g-${R.grade}">${GRADE_HE[R.grade]}</span><span class="cost">${cost}</span></div>
     <div class="why">${R.why}</div>
-    ${R.grade !== "best" ? `<div class="ansl">התשובה הכי טובה: <b>${R.rightTxt}</b></div>` : ""}
+    ${R.grade !== "best" && R.rightTxt ? `<div class="ansl">התשובה הכי טובה: <b>${R.rightTxt}</b></div>` : ""}
     <details class="more"><summary>עוד פרטים</summary><div class="det">${R.det}<div class="src">מקור התשובה: ${R.src}</div></div></details>
     <button class="btn pri full" id="qn">${last ? "לסיכום" : "הבא"}</button>`;
   requestAnimationFrame(() => $("sheet").classList.add("on"));
@@ -573,7 +764,8 @@ function homeView() {
     if (open) {
       if (k === "spot") h += `<div id="weekly" class="wkbox"><span class="mu sm">טוען...</span></div>`;
       if (k === "spot") { const cs = (A.ch || []).filter((c) => c.by !== "OUTPLAY"); h += cs.length ? `<div class="drills">${cs.map((c) => `<a class="drill" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="/lab/c/${esc(c.id)}">${esc(c.title || DRILLS[c.mod].he)}${c.done ? " · בטבלה" : ""}</a>`).join("")}</div>` : ""; }
-      h += pd.drills.length ? `<div class="drills">${pd.drills.map((d) => `<button class="drill" data-go="${d}">${DRILLS[d].he}</button>`).join("")}</div>` : "";
+      const dl = pd.drills.filter((d) => !DRILLS[d].tier || DRILLS[d].tier <= (A.tier || 1));
+      h += dl.length ? `<div class="drills">${dl.map((d) => `<button class="drill" data-go="${d}">${DRILLS[d].he}</button>`).join("")}</div>` : "";
       if (pd.soon) h += `<div class="mu sm">${pd.soon}</div>`;
     } else {
       h += `<div class="lock">${A.linkOnly ? `המעבדה המלאה פתוחה למנויים. <a href="${esc(CFG.site || "#")}">איך מצטרפים</a>` : `פתוח ברמת ${lv.map((x) => LV_HE[x]).join(" ו")}.`}</div>`;
@@ -737,7 +929,7 @@ function tabMake() {
     const Q = DRILLS[CB.cur.mod].build(CB.cur.p);
     h += `<div class="card"><h2>אתגר ספוט</h2>
       <div class="frm"><select id="chMod" class="inp">${drillOpts(CB.mod)}</select><input class="inp" id="chT" maxlength="60" placeholder="שם האתגר" value="${esc(CB.title || "")}"></div>
-      <div class="chprev"><div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}<span class="tag y"><bdi>${esc(skOf(CB.cur.mod, CB.cur.p))}</bdi></span></div>${tableHTML(Q.T)}${Q.extra || ""}<div class="prompt"><div class="q">${Q.q}</div><div class="a">${Q.sub}</div></div></div>
+      <div class="chprev"><div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}<span class="tag y"><bdi>${esc(skOf(CB.cur.mod, CB.cur.p))}</bdi></span></div>${Q.view || tableHTML(Q.T)}${Q.extra || ""}<div class="prompt"><div class="q">${Q.q}</div><div class="a">${Q.sub}</div></div></div>
       <div class="shr"><button class="btn" id="chNew">ספוט אחר</button><button class="btn" id="chAdd" ${CB.spots.length >= 5 ? "disabled" : ""}>הוספה לאתגר</button></div>
       ${CB.spots.length ? `<div class="chsel">${CB.spots.map((x, j) => `<span class="tag g">${j + 1}. <bdi>${esc(skOf(x.mod, x.p))}</bdi> <button class="xx" data-rm="${j}" aria-label="הסרה">✕</button></span>`).join("")}</div>` : ""}
       <button class="btn pri full" id="chGo" ${CB.spots.length ? "" : "disabled"}>יצירת אתגר${CB.spots.length ? ` (${CB.spots.length} ${CB.spots.length > 1 ? "ספוטים" : "ספוט"})` : ""}</button><div id="chOut"></div></div>`;
@@ -848,5 +1040,5 @@ document.addEventListener("keydown", (e) => {
   if (!RUN.done) { const b = APP.querySelector(`.acts .btn[data-k="${e.key}"]`); if (b) b.click(); }
   else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(); }
 });
-OPRO.lab = { DRILLS, startRun, gradeEV, gradeFreq, icmEq, icmAfter, ftSolve, payOf };
+OPRO.lab = { DRILLS, startRun, gradeEV, gradeFreq, icmEq, icmAfter, ftSolve, payOf, _paint: () => PAINT, _eng: { S, DR, LIVE } };
 route();
