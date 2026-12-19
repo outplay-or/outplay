@@ -104,7 +104,7 @@ const DRILLS = {
     he: "פוש או פולד", prod: "icm", desc: "סטאק קצר, כולם קיפלו אליך",
     gen(r) {
       const b = pick(r, [1, 2, 3, 4, 5, 6, 7, 8]), st = pick(r, [4, 5, 6, 7, 8, 9, 10, 12, 14]), ante = r() < 0.8 ? 1 : 0, want = r() < 0.5;
-      const i = pickHand(r, (i) => { const e = S.evShove(i, b, st, ante), d = e.ev - e.fold; return ((d > 0) === want ? 3 : 1) * (Math.abs(d) < 0.03 ? 0.2 : Math.abs(d) < 1.2 ? 2 : 0.3); });
+      const i = pickHand(r, (i) => { const v = S.pushVerdict(i, b, st, ante), d = v.oc === "out" ? -0.3 : v.d; return ((d > 0) === want ? 3 : 1) * (Math.abs(d) < 0.03 || v.both ? 0.2 : Math.abs(d) < 1.2 ? 2 : 0.3); });
       return { b, st, ante, i, c: ri(r, 1, 1e6) };
     },
     build(p) {
@@ -116,16 +116,16 @@ const DRILLS = {
         q: "פוש או פולד?", sub: hero === 0 ? "אתה ראשון לדבר" : `כולם קיפלו אליך ב-${posName(n, hero)}, נשארו ${p.b} אחריך`,
         opts: [["fold", "פולד"], ["jam", "אול-אין", bbTxt(p.st)]],
         answer(a) {
-          const e = S.evShove(p.i, p.b, p.st, p.ante), d = e.ev - e.fold, right = d > 0 ? "jam" : "fold";
-          const oc = S.ocCut(p.ante, p.b, p.i, p.st), close = Math.abs(d) < CLOSE || oc, g = gradeEV(a, right, Math.abs(d), close);
+          const v = S.pushVerdict(p.i, p.b, p.st, p.ante, CLOSE), e = v.r, d = v.d, right = v.right, out = v.oc === "out";
+          const oc = v.oc === "cut", close = v.both, g = out ? (a === right ? { grade: "best", loss: 0 } : { grade: "inacc", loss: 0 }) : gradeEV(a, right, Math.abs(d), close);
           const thr = S.pushMax(p.ante, p.b, p.i);
           return Object.assign(g, {
-            right, rightTxt: right === "jam" ? "אול-אין" : "פולד", unit: "bb",
-            why: oc ? "יד גבולית: עם 5 שחקנים ומעלה אחריך יש גם סיכוי לקול כפול, אז גם פוש וגם פולד נחשבים נכונים." : close ? `שתי הפעולות כמעט שוות (${evTxt(d)}).` : right === "jam" ? `${k} מרוויחה באול-אין: ${evTxt(d)} לעומת פולד.` : `אול-אין עם ${k} מפסיד ${bbTxt2(Math.abs(d))} לעומת פולד. מקפלים.`,
-            det: `<p>אול-אין: <b>${evTxt(e.ev)}</b>, פולד: <b>${evTxt(e.fold)}</b>. מקבלים קול ב-${L(pct(e.pCall))} מהפעמים, ועם קול יש לך ${L(pct(e.eqCalled))} אקוויטי.</p>
+            right, rightTxt: right === "jam" ? "אול-אין" : "פולד", unit: out ? "none" : "bb",
+            why: out ? S.OC_OUT : oc ? "יד גבולית: עם כמה שחקנים אחריך יש גם סיכוי לקול כפול, אז גם פוש וגם פולד נחשבים נכונים." : close ? `שתי הפעולות כמעט שוות (${evTxt(d)}).` : right === "jam" ? `${k} מרוויחה באול-אין: ${evTxt(d)} לעומת פולד.` : `אול-אין עם ${k} מפסיד ${bbTxt2(Math.abs(d))} לעומת פולד. מקפלים.`,
+            det: `<p>${out || oc ? "מול משלם אחד בלבד: " : ""}אול-אין: <b>${evTxt(e.ev)}</b>, פולד: <b>${evTxt(e.fold)}</b>. מקבלים קול ב-${L(pct(e.pCall))} מהפעמים, ועם קול יש לך ${L(pct(e.eqCalled))} אקוויטי.${out || oc ? " עם קול כפול ה-EV של האול-אין נמוך יותר." : ""}</p>
               <p>${thr ? `בטבלת הנאש היד הזו בטווח הפוש עד ${bbTxt(thr)}.` : "בטבלת הנאש היד הזו לא בטווח הפוש בשום עומק."} טווח הפוש כאן: ${L(pct(pctR((i) => (S.inPush(p.ante, p.b, i, p.st) ? 1 : 0))))} מהידיים.</p>
               ${grid13((i) => (S.inPush(p.ante, p.b, i, p.st) ? "in" : ""), p.i)}`,
-            src: oc ? "נאש ב-chip EV (חישוב מדויק), עם התיקון שלנו לקול כפול מהעמדות המוקדמות (קירוב)" : "נאש ב-chip EV - חישוב מדויק",
+            src: oc || out ? "נאש ב-chip EV, עם תיקון לקול כפול מסימולציה שלנו (קירוב)" : S.ocSet(p.ante, p.b, p.st) ? "נאש ב-chip EV, והטווח עם תיקון לקול כפול מסימולציה שלנו (קירוב)" : "נאש ב-chip EV - חישוב מדויק",
           });
         },
       };

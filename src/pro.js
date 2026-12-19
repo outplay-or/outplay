@@ -66,19 +66,29 @@ S.anteKey = (ante) => (ante ? 1 : 0);
 S.pushMax = (ante, behind, i) => S.thr(D.push[S.anteKey(ante) + ":" + Math.max(1, Math.min(8, behind))], i);
 S.callMax = (ante, behind, cb, i) => { const t = D.call[S.anteKey(ante) + ":" + Math.max(1, Math.min(8, behind)) + ":" + cb]; return t ? S.thr(t, i) : 0; };
 S.inPushT = (ante, behind, i, st) => S.pushMax(ante, behind, i) >= st - 1e-9; // the stored table as is
-// Early seats, short, with a BB ante: the stored Nash table lets each caller play heads-up. With 5+ players behind a
-// second caller is common, and our multi-caller re-solve (chip EV, the overcall played out three-way) keeps only this
-// share of the table's shoves (measured at 3-12BB with 5-8 players behind; straight lines in between). The hands cut
-// are the table's weakest shoves; they are graded softly (close to even), not as mistakes.
-S.OCF = [[3, 0.74], [4, 0.82], [5, 0.86], [8, 0.89], [10, 0.91], [12, 0.96], [14, 1]];
+// Short with a BB ante and 3+ players behind: the stored Nash table lets each caller play heads-up, but a second caller
+// is common and costs the shover a lot. Our multiway simulation (real dealing, every player behind deciding with the
+// shove range he faces, overcalls played out three-way, a few rounds of fictitious play until the ranges settle) keeps
+// only this share of the table's shoves, by players behind and depth (straight lines in between, 1 from 14BB on).
+// The best answer is that range. Just outside it both answers count (the simulation is an approximation); further out,
+// folding is right. Hand-history check (GG MTT hands): with 7 behind at 5BB the field shoves about 31%.
+S.OCB = {
+  3: [[4, 0.67], [5, 0.79], [6, 0.86], [7, 0.96], [8, 0.98], [12, 1]],
+  4: [[4, 0.61], [5, 0.72], [6, 0.85], [7, 0.9], [8, 0.96], [10, 0.96], [12, 1]],
+  5: [[4, 0.54], [5, 0.62], [6, 0.74], [7, 0.83], [8, 0.83], [10, 0.92], [12, 1]],
+  6: [[4, 0.48], [5, 0.59], [6, 0.67], [7, 0.74], [8, 0.8], [10, 0.96], [12, 0.97], [14, 1]],
+  7: [[4, 0.43], [5, 0.5], [6, 0.6], [7, 0.67], [8, 0.71], [10, 0.82], [12, 0.94], [14, 1]],
+};
+S.OC_SOFT = 0.4; // share of the gap between the range and the table that still counts as close
 S.ocFactor = (ante, behind, st) => {
-  if (!ante || behind < 5 || st >= 14) return 1;
-  const T = S.OCF; if (st <= T[0][0]) return T[0][1];
+  if (!ante || behind < 3 || st >= 14) return 1;
+  const T = S.OCB[Math.min(7, behind)]; if (st <= T[0][0]) return T[0][1];
   for (let k = 1; k < T.length; k++) if (st <= T[k][0]) { const [a, fa] = T[k - 1], [b, fb] = T[k]; return fa + ((fb - fa) * (st - a)) / (b - a); }
   return 1;
 };
 const OC_CACHE = new Map();
-S.ocSet = (ante, behind, st) => {
+// { keep, soft }: the table's shoves kept by the correction, and those still close enough to count both ways
+S.ocSets = (ante, behind, st) => {
   const f = S.ocFactor(ante, behind, st); if (f >= 1) return null;
   const b = Math.max(1, Math.min(8, behind)), key = b + "|" + st; if (OC_CACHE.has(key)) return OC_CACHE.get(key);
   const N = S.N, idx = []; let tot = 0;
@@ -86,15 +96,26 @@ S.ocSet = (ante, behind, st) => {
   // weakest shoves first out: the ones the table pushes only at the shortest stacks; ties by equity vs a random hand
   const avg = (i) => { let e = 0, w = 0; for (let j = 0; j < N; j++) { const x = S.W[i * N + j]; e += x * S.E[i * N + j]; w += x; } return e / w; };
   idx.sort((x, y) => S.pushMax(1, b, y) - S.pushMax(1, b, x) || avg(y) - avg(x));
-  const keep = new Uint8Array(N); let got = 0;
-  for (const i of idx) { if (got >= tot * f - 1e-9) break; keep[i] = 1; got += S.nCombos[i]; }
+  const keep = new Uint8Array(N), soft = new Uint8Array(N), fs = f + (1 - f) * S.OC_SOFT; let got = 0;
+  for (const i of idx) { if (got < tot * f - 1e-9) keep[i] = 1; if (got < tot * fs - 1e-9) soft[i] = 1; got += S.nCombos[i]; }
   if (OC_CACHE.size > 200) OC_CACHE.clear();
-  OC_CACHE.set(key, keep); return keep;
+  const r = { keep, soft }; OC_CACHE.set(key, r); return r;
 };
+S.ocSet = (ante, behind, st) => { const o = S.ocSets(ante, behind, st); return o ? o.keep : null; };
 S.inPush = (ante, behind, i, st) => { if (!S.inPushT(ante, behind, i, st)) return false; const k = S.ocSet(ante, behind, st); return !k || !!k[i]; };
-// a table shove that the overcall correction takes out: close to even, both answers count
-S.ocCut = (ante, behind, i, st) => S.inPushT(ante, behind, i, st) && !S.inPush(ante, behind, i, st);
-S.OC_TXT = "עם 5 שחקנים ומעלה אחריך יש גם סיכוי לקול כפול. בחישוב שלנו עם שני משלמים זו יד גבולית, אז גם פוש וגם פולד נחשבים נכונים.";
+// a table shove just outside the corrected range: close, both answers count
+S.ocCut = (ante, behind, i, st) => { if (!S.inPushT(ante, behind, i, st)) return false; const o = S.ocSets(ante, behind, st); return !!o && !o.keep[i] && !!o.soft[i]; };
+// a table shove well outside it: with the second caller counted the shove loses, fold is right
+S.ocOut = (ante, behind, i, st) => { if (!S.inPushT(ante, behind, i, st)) return false; const o = S.ocSets(ante, behind, st); return !!o && !o.soft[i]; };
+S.OC_TXT = "עם כמה שחקנים אחריך יש גם סיכוי לקול כפול. בחישוב שלנו עם קול כפול זו יד גבולית, אז גם פוש וגם פולד נחשבים נכונים.";
+S.OC_OUT = "טבלת הנאש סופרת רק משלם אחד. עם כמה שחקנים אחריך יש גם קול כפול, ובחישוב שלנו עם קול כפול היד הזו מפסידה באול-אין, אז מקפלים.";
+// the verdict on a first-in shove: right answer, EV in BB (heads-up model) and whether both answers count
+S.pushVerdict = (i, behind, st, ante, close) => {
+  const r = S.evShove(i, behind, st, ante), d = r.ev - r.fold;
+  if (S.ocOut(ante, behind, i, st)) return { r, d, right: "fold", both: false, oc: "out" };
+  if (S.ocCut(ante, behind, i, st)) return { r, d, right: d > 0 ? "jam" : "fold", both: true, oc: "cut" };
+  return { r, d, right: d > 0 ? "jam" : "fold", both: Math.abs(d) < (close || 0.05), oc: "" };
+};
 S.inCall = (ante, behind, cb, i, st) => S.callMax(ante, behind, cb, i) >= st - 1e-9;
 S.rangeOf = (fn) => { const r = new Float32Array(S.N); for (let i = 0; i < S.N; i++) r[i] = fn(i) ? 1 : 0; return r; };
 S.rangePct = (r) => { let t = 0; for (let i = 0; i < S.N; i++) t += r[i] * S.nCombos[i]; return t / 1326; };
@@ -521,18 +542,17 @@ function grade(d, hero, q, c, bb, type, target) {
           if (type === "raise") d.text += " ההימור שלך גדול מחצי מהסטאק, אז נחשב אותו כמו אול-אין.";
           return;
         }
-        const i = S.idxOf[d.key], st = Math.max(1, effBB), r = S.evShove(i, behind, st, ante);
-        const diff = r.ev - r.fold, thr = S.pushMax(ante, behind, i), shove = type !== "fold";
-        const right = diff > 0 ? "jam" : "fold";
-        d.exact = true; d.src = "chip"; d.margin = diff; d.ev = { shove: r.ev, fold: r.fold };
+        const i = S.idxOf[d.key], st = Math.max(1, effBB), v = S.pushVerdict(i, behind, st, ante, CLOSE), r = v.r;
+        const diff = v.d, thr = S.pushMax(ante, behind, i), shove = type !== "fold";
+        const right = v.right, oc = v.oc === "cut", out = v.oc === "out";
+        d.exact = !oc && !out; d.src = "chip"; d.margin = out ? -Math.abs(diff) : diff; d.ev = { shove: r.ev, fold: r.fold };
         d.best = right === "jam" ? "אול-אין" : "פולד";
-        const oc = S.ocCut(ante, behind, i, st);
-        d.loss = !oc && (shove ? right === "fold" : right === "jam") && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
-        d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 ? "inaccuracy" : "good";
-        if (oc) d.estimate = true;
+        d.loss = !oc && !out && (shove ? right === "fold" : right === "jam") && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
+        d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 || (out && shove) ? "inaccuracy" : "good";
+        if (oc || out) d.estimate = true;
         d.spot = { kind: "push", behind, st, ante, i };
         d.text = `${d.key} מ-${d.pos} עם ${st.toFixed(1)}BB ו-${behind === 1 ? "שחקן אחד" : behind + " שחקנים"} אחריך. לפי נאש: ${thr ? `עושים פוש עם היד הזו עד ${thr}BB` : "היד הזו לא בטווח הפוש בשום עומק"}. ` +
-          `EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד (מקבלים קול ב-${pct(r.pCall)} מהפעמים, ועם קול יש לך ${pct(r.eqCalled)}).` + (oc ? " " + S.OC_TXT : "");
+          `EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד (מקבלים קול ב-${pct(r.pCall)} מהפעמים, ועם קול יש לך ${pct(r.eqCalled)}).` + (out ? " " + S.OC_OUT : oc ? " " + S.OC_TXT : "");
         if (type === "raise") d.text += " ההימור שלך גדול מחצי מהסטאק, אז נחשב אותו כמו אול-אין.";
         return;
       }
@@ -1941,9 +1961,9 @@ function realSpot(r) {
     let rw = wIn(tab, k);
     if (an) rw = Math.max(rw, wIn(DR.RFIA[cat === "EP" && bh >= 6 ? "EP9" : cat] || DR.RFIA.EP, k));
     if (eff <= 15) {
-      const st = Math.max(2, Math.round(eff)), ev = S.evShove(i, Math.max(1, Math.min(8, bh)), st, an), diff = ev.ev - ev.fold;
-      model = "nash"; extra = { ev, diff, st };
-      if (Math.abs(diff) < CLOSE || S.ocCut(an, Math.max(1, Math.min(8, bh)), i, st)) { w.jam = 0.5; w.fold = 0.5; } else if (diff > 0) w.jam = 1; else w.fold = 1;
+      const st = Math.max(2, Math.round(eff)), vd = S.pushVerdict(i, Math.max(1, Math.min(8, bh)), st, an, CLOSE), ev = vd.r, diff = vd.d;
+      model = "nash"; extra = { ev, diff, st, oc: vd.oc };
+      if (vd.both) { w.jam = 0.5; w.fold = 0.5; } else if (vd.right === "jam") w.jam = 1; else w.fold = 1;
       // a small raise is fine with the strongest hands even short
       if (w.jam === 1 && eff > 10 && rw >= 0.9 && /^(AA|KK|QQ|AKs|AKo)$/.test(k)) w.raise = 0.5;
       opts = [["fold", "פולד"], ["raise", "רייז 2BB"], ["jam", "אול-אין"]];
@@ -2146,16 +2166,16 @@ function build(sp) {
   const p = sp.p;
   if (sp.mod === "push") {
     const key = S.classes[p.i], cards = sampleCards(key), pos = posName(p.behind, p.behind >= 5 ? 9 : 6);
-    const r = S.evShove(p.i, p.behind, p.st, p.ante), right = r.ev > r.fold ? "jam" : "fold";
+    const vd = S.pushVerdict(p.i, p.behind, p.st, p.ante, CLOSE), r = vd.r, right = vd.right, out = vd.oc === "out";
     return {
       sp, title: "פוש או פולד?",
       ctx: `${p.ante ? "טורניר עם אנטה BB. " : "טורניר בלי אנטה. "}כולם קיפלו אליך ב-<b>${pos}</b>. נשארו <b>${p.behind}</b> שחקנים אחריך. הסטאק האפקטיבי <b>${p.st}BB</b>.`,
       cards, opts: [["jam", "אול-אין"], ["fold", "פולד"]], right,
       explain(choice) {
-        const thr = S.pushMax(p.ante, p.behind, p.i), diff = r.ev - r.fold, oc = S.ocCut(p.ante, p.behind, p.i, p.st), close = Math.abs(diff) < CLOSE || oc;
+        const thr = S.pushMax(p.ante, p.behind, p.i), diff = r.ev - r.fold, oc = vd.oc === "cut", close = vd.both;
         return {
-          ok: choice === right || close, close: close && choice !== right, loss: choice === right || close ? 0 : Math.abs(diff), src: "chip",
-          html: `<p>${key} מ-${pos}: ${thr ? `בטווח הפוש עד <b>${thr}BB</b>` : "<b>לא בטווח הפוש</b> בשום עומק"}. ב-${p.st}BB ${right === "jam" ? "עושים פוש" : "מקפלים"}.${oc ? " " + S.OC_TXT : close ? " <b>שתי הפעולות כמעט שוות</b>, אז שתיהן נחשבות נכונות." : ""}</p>
+          ok: choice === right || close, close: close && choice !== right, loss: choice === right || close || out ? 0 : Math.abs(diff), src: "chip",
+          html: `<p>${key} מ-${pos}: ${thr ? `בטווח הפוש עד <b>${thr}BB</b>` : "<b>לא בטווח הפוש</b> בשום עומק"}. ב-${p.st}BB ${right === "jam" ? "עושים פוש" : "מקפלים"}.${out ? " " + S.OC_OUT : oc ? " " + S.OC_TXT : close ? " <b>שתי הפעולות כמעט שוות</b>, אז שתיהן נחשבות נכונות." : ""}</p>
                  <p>אול-אין: <b>${bbf(r.ev)}</b>. פולד: <b>${bbf(r.fold)}</b>. ההפרש ${Math.abs(diff).toFixed(2)}BB.</p>
                  <p class="opr-note">מקבלים קול ב-${pct(r.pCall)} מהפעמים, ועם קול יש לך ${pct(r.eqCalled)} אקוויטי. מודל: נאש, chip EV, בלי ICM.</p>
                  <div class="opr-grid">${gridHTML((i) => ({ cls: (S.inPush(p.ante, p.behind, i, p.st) ? "in" : "") + (i === p.i ? " me" : "") }))}</div>`,
