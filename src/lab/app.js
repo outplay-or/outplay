@@ -288,8 +288,18 @@ const DRILLS = {
     },
   },
 };
+// a short label of the spot, sent with each answer so the coach sees which spots repeat
+const SK = {
+  push: (p) => { const n = p.b >= 5 ? 9 : 6; return `${posName(n, n - 1 - p.b)} · ${p.st}BB`; },
+  call: (p) => { const n = p.b >= 5 ? 9 : 6; return `מול ${posName(n, n - 1 - p.b)} · ${p.st}BB`; },
+  resteal: (p) => `מול ${p.op} · ${p.e}BB`,
+  bbdef: (p) => `מול ${p.g} · ${p.e}BB`,
+  open: (p) => `${posName(9, 8 - p.b)} · ${p.e}BB`,
+  odds: (p) => `הימור ${Math.round((100 * p.bet) / p.pot)}% מהקופה`,
+};
+const skOf = (mod, p) => { try { return SK[mod] ? SK[mod](p) : ""; } catch { return ""; } };
 const PROD = {
-  spot: { he: "אתגר ספוט", desc: "המאמן בונה ספוט, כולם משחקים אותו ונכנסים לטבלה.", drills: [], soon: "בקרוב: אתגר שבועי וטבלה לכל ספוט" },
+  spot: { he: "אתגר ספוט", desc: "המאמן בונה ספוט, כולם משחקים אותו ונכנסים לטבלה.", drills: [], soon: "" },
   icm: { he: "מאמן ICM וסטאקים קצרים", desc: "פוש, קול וריסטיל לפי נאש, עם מקור לכל תשובה.", drills: ["push", "call", "resteal"], soon: "בקרוב: ICM ושולחן גמר רציף" },
   pro: { he: "משחק כמו מקצוען", desc: "יד אמיתית, החלטה בכל רחוב, ומה המקצוען עשה.", drills: [], soon: "בקרוב" },
   hand: { he: "יד אחרי יד", desc: "ידיים קצרות עם שאלה אחת: למה מהמרים כאן?", drills: [], soon: "בקרוב" },
@@ -303,6 +313,7 @@ function startRun(o) {
   // o: { mod, n, seed, link, title } or { review: [{id, mod, p}] }
   const list = [];
   if (o.review) o.review.forEach((x) => list.push({ mod: x.mod, p: x.p, rid: x.id }));
+  else if (o.ch) o.ch.spots.forEach((p, j) => { if (!(o.skip || []).includes(j)) list.push({ mod: o.ch.mod, p, chi: j }); });
   else { const r = o.seed != null ? mulberry(o.seed) : Math.random; for (let k = 0; k < o.n; k++) list.push({ mod: o.mod, p: DRILLS[o.mod].gen(r) }); }
   RUN = { o, list, k: 0, res: [] };
   history.pushState({ v: "drill" }, "", location.pathname + location.search);
@@ -311,7 +322,7 @@ function startRun(o) {
 function showQ() {
   const it = RUN.list[RUN.k], D = DRILLS[it.mod], Q = D.build(it.p);
   RUN.q = Q; RUN.done = false;
-  const title = RUN.o.review ? "חזרה על טעויות" : RUN.o.title || D.he;
+  const title = RUN.o.review ? "חזרה על טעויות" : RUN.o.ch ? RUN.o.ch.title || "אתגר ספוט" : RUN.o.title || D.he;
   APP.innerHTML = `<div class="drillv">
     <div class="dbar"><button class="x" id="qx" aria-label="יציאה">✕</button><div class="tt"><b>${esc(title)}</b><div class="prog"><i style="width:${(100 * RUN.k) / RUN.list.length}%"></i></div></div><span class="mu sm">${L(RUN.k + 1 + "/" + RUN.list.length)}</span></div>
     <div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}${RUN.o.review ? `<span class="tag y">${esc(D.he)}</span>` : ""}</div>
@@ -337,7 +348,7 @@ function answer(a) {
     <button class="btn pri full" id="qn">${last ? "לסיכום" : "הבא"}</button>`;
   requestAnimationFrame(() => $("sheet").classList.add("on"));
   $("qn").onclick = next;
-  if (ME && ME.signedIn) api("/api/lab/answer", { mod: it.mod, grade: R.grade, loss: R.loss || 0, spot: it.p, rid: it.rid || "", link: (RUN.o.link && RUN.o.link.id) || "" }).then((d) => { if (d && d.progress) ME.progress = d.progress; });
+  if (ME && ME.signedIn && !ME.noPlay) api("/api/lab/answer", { mod: it.mod, grade: R.grade, loss: R.loss || 0, spot: it.p, sk: skOf(it.mod, it.p), rid: it.rid || "", link: (RUN.o.link && RUN.o.link.id) || "", hw: RUN.o.hw || "", ch: RUN.o.ch ? RUN.o.ch.id : "", chi: it.chi == null ? -1 : it.chi }).then((d) => { if (d && d.progress) ME.progress = d.progress; });
 }
 function next() { if (!RUN) return; RUN.k++; if (RUN.k >= RUN.list.length) return summaryView(); showQ(); }
 function summaryView() {
@@ -346,33 +357,36 @@ function summaryView() {
   const lossBB = res.reduce((a, r) => a + (r.loss || 0), 0), bad = cnt.inacc + cnt.mistake + cnt.blunder;
   const o = RUN.o;
   APP.innerHTML = `<div class="sum">
-    <div class="mu">${esc(o.review ? "חזרה על טעויות" : o.title || DRILLS[o.mod].he)}</div>
+    <div class="mu">${esc(o.review ? "חזרה על טעויות" : o.ch ? o.ch.title || "אתגר ספוט" : o.title || DRILLS[o.mod].he)}</div>
     <div class="big">${score}</div><div class="mu">ציון הסבב</div>
     <div class="bars">${Object.keys(cnt).map((g) => `<div><b>${cnt[g]}</b>${GRADE_HE[g]}</div>`).join("")}</div>
     <p>${score >= 90 ? "סבב חזק. השחקן שמחליט ככה לאורך זמן מרוויח." : score >= 70 ? "סבב טוב, עם כמה החלטות לשפר." : "יש כאן דליפה ברורה. כדאי לעבור על הטעויות ולחזור לתרגיל."}${lossBB > 0.05 ? ` הטעויות עלו ${L(lossBB.toFixed(2) + "BB")}.` : ""}</p>
     ${bad && ME && ME.signedIn ? `<p class="mu sm">${bad} החלטות שלא היו "טוב" ומעלה נכנסו לחזרה על טעויות. הן יחזרו בעוד 10 דקות, ואחר כך במרווחים הולכים וגדלים.</p>` : ""}
-    <div style="display:grid;gap:10px;margin-top:18px">${o.review ? "" : `<button class="btn pri full" id="sAgain">עוד סבב</button>`}<button class="btn full" id="sHome">לדף הבית</button></div></div>`;
+    ${o.ch ? `<div class="card" id="chBoard" style="text-align:right;margin-top:14px"><div class="spin"></div></div>` : ""}
+    <div style="display:grid;gap:10px;margin-top:18px">${o.review || o.ch || o.hw ? "" : `<button class="btn pri full" id="sAgain">עוד סבב</button>`}<button class="btn full" id="sHome">${ME && ME.coach && !practiceOn() ? "לבית המאמן" : "לדף הבית"}</button></div></div>`;
+  if (o.ch) setTimeout(async () => { const d = await api("/api/lab/c/" + o.ch.id), el = $("chBoard"); if (el) el.innerHTML = d.ok ? boardHTML(d.ch) : '<span class="mu sm">הטבלה לא נטענה</span>'; }, 700);
   if ($("sAgain")) $("sAgain").onclick = () => startRun(o.link ? Object.assign({}, o, { seed: (o.seed || 1) + 7919 * (RUN.res.length + Math.floor(Math.random() * 1000)) }) : o);
   $("sHome").onclick = () => { RUN = null; history.pushState({}, "", "/lab"); route(); };
 }
 
 /* ---------- sign in ---------- */
-function loginView(link) {
+function loginView(link, ch) {
   APP.innerHTML = `<div class="login">${logo()}<div class="card">
     <h1>מעבדת התרגול</h1>
     ${link ? `<div class="linkbox"><span class="mu sm">שלחו לך תרגיל</span><b>${esc(link.title || DRILLS[link.mod].he)}</b><span class="mu sm">${link.n} שאלות${link.by ? " · מאת " + esc(link.by) : ""}</span></div>` : ""}
-    <p>${link ? "נכנסים עם Google ומתחילים מיד." : "החלטות פוקר על שולחן אמיתי, משוב מיד אחרי כל החלטה, והתקדמות שנשמרת."}</p>
+    ${ch ? `<div class="linkbox"><span class="mu sm">אתגר ספוט</span><b>${esc(ch.title || DRILLS[ch.mod].he)}</b><span class="mu sm">${ch.spots.length} ${ch.spots.length > 1 ? "ספוטים" : "ספוט"}${ch.by ? " · מאת " + esc(ch.by) : ""}${ch.players ? ` · ${ch.players} כבר בטבלה` : ""}</span></div>` : ""}
+    <p>${link || ch ? "נכנסים עם Google ומתחילים מיד." : "החלטות פוקר על שולחן אמיתי, משוב מיד אחרי כל החלטה, והתקדמות שנשמרת."}</p>
     <div class="gbtn" id="gbtn">${CFG.google ? "" : '<span class="mu sm">כניסה עם Google עוד לא הוגדרה בשרת.</span>'}</div>
     <div class="err" id="lerr"></div>
     ${CFG.test ? `<div class="testlog"><input id="tsub" placeholder="שרת בדיקות: מזהה" value="1"><button class="btn" id="tgo">כניסה לבדיקה</button></div>` : ""}
-    </div><p class="mu sm" style="margin-top:16px">${link ? "" : `עוד אין לך מנוי? <a href="${esc(CFG.site || "#")}">לפרטים באתר</a>`}</p></div>`;
-  const done = (d) => { if (d.ok) { ME = d; afterLogin(link); } else $("lerr").textContent = d.error || "הכניסה נכשלה"; };
+    </div><p class="mu sm" style="margin-top:16px">${link || ch ? "" : `עוד אין לך מנוי? <a href="${esc(CFG.site || "#")}">לפרטים באתר</a>`}</p></div>`;
+  const done = (d) => { if (d.ok) { ME = d; if (ch) startRun({ ch }); else afterLogin(link); } else $("lerr").textContent = d.error || "הכניסה נכשלה"; };
   if (CFG.google) {
     const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
-    s.onload = () => { google.accounts.id.initialize({ client_id: CFG.google, callback: async (r) => done(await api("/api/lab/google", { credential: r.credential, link: link ? link.id : "" })) }); google.accounts.id.renderButton($("gbtn"), { theme: "filled_black", size: "large", text: "continue_with", locale: "he", shape: "pill" }); };
+    s.onload = () => { google.accounts.id.initialize({ client_id: CFG.google, callback: async (r) => done(await api("/api/lab/google", { credential: r.credential, link: link ? link.id : "", ch: ch ? ch.id : "" })) }); google.accounts.id.renderButton($("gbtn"), { theme: "filled_black", size: "large", text: "continue_with", locale: "he", shape: "pill" }); };
     document.head.appendChild(s);
   }
-  if ($("tgo")) $("tgo").onclick = async () => done(await api("/api/lab/testlogin", { sub: $("tsub").value, name: "בודק " + $("tsub").value, link: link ? link.id : "" }));
+  if ($("tgo")) $("tgo").onclick = async () => done(await api("/api/lab/testlogin", { sub: $("tsub").value, name: "בודק " + $("tsub").value, link: link ? link.id : "", ch: ch ? ch.id : "" }));
 }
 function afterLogin(link) { if (link) startRun({ mod: link.mod, n: link.n, seed: link.seed, link, title: link.title }); else homeView(); }
 
@@ -383,16 +397,24 @@ function topBar() {
 }
 function ring(score) { return score == null ? "" : `<div class="ring" style="--p:${score}"><span>${score}</span></div>`; }
 function homeView() {
+  if (ME.coach && (!practiceOn() || ME.noPlay)) return coachHome();
   const A = ME.access, P = ME.progress || {}, prods = CFG.products || {};
   const wk = P.weak, rv = P.review || { due: 0, total: 0 };
   const links = A.links || [];
   let h = topBar() + `<div class="wrap">`;
+  if (ME.coach) h += `<div class="pracbar"><span class="tag g">מצב תרגול</span><button class="btn" id="pracOff">לבית המאמן</button></div>`;
   h += `<div class="hello"><div class="card"><h1>שלום, ${esc(ME.name || "")}</h1><div class="mu">${A.linkOnly ? "יש לך גישה לתרגילים ששלחו לך בקישור." : "מה מתאמנים היום?"}</div>
     <div class="stats"><div class="stat"><b>${P.streak || 0}</b><span>ימים ברצף</span></div><div class="stat"><b>${P.today || 0}</b><span>החלטות היום</span></div><div class="stat"><b>${P.total || 0}</b><span>החלטות בסך הכול</span></div></div></div>
     <div class="card focus"><h2>להיום</h2>
       ${rv.due ? `<div class="row"><div><div class="t">חזרה על טעויות</div><div class="s">${rv.due} החלטות מחכות לך</div></div><button class="btn pri" id="goRev">לחזור עליהן</button></div>` : `<div class="row"><div><div class="t">חזרה על טעויות</div><div class="s">${rv.total ? "אין עכשיו. הבאות יחזרו מאוחר יותר." : "טעויות מהתרגילים יחזרו לכאן אוטומטית."}</div></div></div>`}
       ${wk && DRILLS[wk.m] ? `<div class="row"><div><div class="t">החולשה שלך השבוע: ${DRILLS[wk.m].he}</div><div class="s">ציון ${wk.score} ב-${wk.n} החלטות</div></div><button class="btn" data-go="${wk.m}">לתרגל</button></div>` : `<div class="row"><div><div class="t">החולשה שלך השבוע</div><div class="s">אחרי כמה סבבים נראה כאן במה כדאי להתמקד.</div></div></div>`}
     </div></div>`;
+  const hws = A.hw || [];
+  if (hws.length) {
+    h += `<div class="sec">שיעורי בית</div><div class="hwl">${hws.map((x, j) => `<div class="card hwi ${x.fin ? "fin" : ""}"><div><div class="t">${esc(x.title || DRILLS[x.mod].he)}</div>
+      <div class="s">${x.by ? "מאת " + esc(x.by) + " · " : ""}${DRILLS[x.mod].he} · ${x.fin ? `הוגש${x.score != null ? ", ציון " + x.score : ""}` : `${x.k ? L(x.k + "/" + x.n) + " · " : ""}להגיש עד ${dateTxt(x.due)}`}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ""}</div>
+      ${x.fin ? '<span class="tag g">הוגש</span>' : `<button class="btn pri" data-hw="${j}">${x.k ? "להמשיך" : "להתחיל"}</button>`}</div>`).join("")}</div>`;
+  }
   if (links.length) {
     h += `<div class="sec">תרגילים ששלחו לך</div><div class="drills" id="links"><span class="mu sm">טוען...</span></div>`;
   }
@@ -401,6 +423,7 @@ function homeView() {
     const pd = PROD[k], open = !!A.products[k], sc = P.prod && P.prod[k] ? P.prod[k].score : null, lv = (prods[k] && prods[k].lv) || [];
     h += `<div class="card prod ${open ? "" : "locked"}"><div class="ph"><div><h3>${pd.he}</h3><div style="margin-top:4px">${lv.map((x) => `<span class="tag">${LV_HE[x]}</span>`).join(" ")}</div></div>${open ? ring(sc) : ""}</div><p class="ds">${pd.desc}</p>`;
     if (open) {
+      if (k === "spot") { const cs = A.ch || []; h += cs.length ? `<div class="drills">${cs.map((c) => `<a class="drill" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="/lab/c/${esc(c.id)}">${esc(c.title || DRILLS[c.mod].he)}${c.done ? " · בטבלה" : ""}</a>`).join("")}</div>` : `<div class="mu sm">כשהמאמן ישלח אתגר, הוא יופיע כאן.</div>`; }
       h += pd.drills.length ? `<div class="drills">${pd.drills.map((d) => `<button class="drill" data-go="${d}">${DRILLS[d].he}</button>`).join("")}</div>` : "";
       if (pd.soon) h += `<div class="mu sm">${pd.soon}</div>`;
     } else {
@@ -409,14 +432,14 @@ function homeView() {
     h += `</div>`;
   }
   h += `</div>`;
-  if (ME.kind === "coach") h += coachBox();
   h += `<p class="mu sm" style="text-align:center;margin-top:30px">${CFG.whatsapp ? `צריך עזרה? <a href="${esc(CFG.whatsapp)}" target="_blank" rel="noopener">כתבו לנו בוואטסאפ</a> · ` : ""}<a href="/">למשחק ולמעבדה הקודמת</a></p></div>`;
   APP.innerHTML = h;
   $("out").onclick = async () => { await api("/api/lab/logout", {}); ME = { signedIn: false }; history.pushState({}, "", "/lab"); route(); };
   APP.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => startRun({ mod: b.dataset.go, n: 10 })));
   if ($("goRev")) $("goRev").onclick = async () => { const d = await api("/api/lab/review"); if (d.ok && d.list.length) startRun({ review: d.list }); else toast("אין כרגע טעויות לחזור עליהן"); };
   if (links.length) loadLinks(links);
-  if (ME.kind === "coach") bindCoach();
+  APP.querySelectorAll("[data-hw]").forEach((b) => (b.onclick = () => { const x = hws[+b.dataset.hw]; startRun({ mod: x.mod, n: Math.max(1, x.n - x.k), seed: x.seed + x.k, hw: x.id, title: x.title || DRILLS[x.mod].he }); }));
+  if ($("pracOff")) $("pracOff").onclick = () => { practiceSet(false); homeView(); };
 }
 async function loadLinks(ids) {
   const out = []; for (const id of ids.slice(-8).reverse()) { const d = await api("/api/lab/link/" + id); if (d.ok) out.push(d.link); }
@@ -424,21 +447,215 @@ async function loadLinks(ids) {
   el.innerHTML = out.length ? out.map((l, j) => `<button class="drill" data-l="${j}">${esc(l.title || DRILLS[l.mod].he)} · ${l.n}</button>`).join("") : '<span class="mu sm">לא נמצאו</span>';
   el.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { const l = out[+b.dataset.l]; startRun({ mod: l.mod, n: l.n, seed: l.seed, link: l, title: l.title }); }));
 }
-function coachBox() {
-  return `<div class="sec">למאמן: קישור לתרגיל</div><div class="card coachbox"><div class="mu sm">בוחרים תרגיל ומספר שאלות, ושולחים את הקישור. מי שנכנס מהקישור משחק בדיוק את אותן שאלות. שחקן חדש נכנס עם Google ומקבל גישה רק לתרגיל הזה.</div>
-    <div class="grid"><select id="cbMod">${Object.keys(DRILLS).map((d) => `<option value="${d}">${DRILLS[d].he}</option>`).join("")}</select><select id="cbN">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? "selected" : ""}>${n}</option>`).join("")}</select><input id="cbT" maxlength="60" placeholder="כותרת (לא חובה)"><button class="btn pri" id="cbGo">יצירת קישור</button></div>
-    <div id="cbOut"></div></div>`;
+/* ---------- the coach home: students, the group, create and send, homework ---------- */
+const practiceOn = () => { try { return sessionStorage.getItem("op_prac") === "1"; } catch { return false; } };
+const practiceSet = (on) => { try { on ? sessionStorage.setItem("op_prac", "1") : sessionStorage.removeItem("op_prac"); } catch {} };
+const dateTxt = (ms) => { const d = new Date(ms); return L(d.getDate() + "." + (d.getMonth() + 1)); };
+function agoTxt(ms) {
+  if (!ms) return "עוד לא התאמן";
+  const m = Math.floor((Date.now() - ms) / 60000);
+  if (m < 60) return "לפני פחות משעה";
+  const h = Math.floor(m / 60); if (h < 24) return h === 1 ? "לפני שעה" : h === 2 ? "לפני שעתיים" : `לפני ${h} שעות`;
+  const d = Math.floor(h / 24); return d === 1 ? "אתמול" : d === 2 ? "לפני יומיים" : `לפני ${d} ימים`;
 }
-function bindCoach() {
+const SRC_HE = { book: "נרשם לאימון", room: "שיחק בחדר", link: "מקישור", ch: "מאתגר", hw: "שיעורי בית" };
+const drillHe = (m) => (DRILLS[m] ? DRILLS[m].he : m);
+// a drill and its spot, each isolated so the positions and stacks read in order
+const spotTxt = (m, k) => `<bdi>${drillHe(m)}</bdi>${k ? ` · <bdi>${esc(k)}</bdi>` : ""}`;
+function boardHTML(c) {
+  if (!c.board.length) return `<h2>הטבלה</h2><div class="mu sm">עוד אף אחד לא שיחק.</div>`;
+  return `<h2>הטבלה</h2><div class="board">${c.board.map((r) => `<div class="br ${r.me ? "me" : ""}"><span class="ps">${r.pos}</span><span class="nm">${esc(r.name)}</span><span class="mu sm">${L(r.k + "/" + c.spots.length)}</span><b>${r.score}</b></div>`).join("")}</div>`;
+}
+let CO = null, CTAB = "st", CFILTER = { lv: 0, q: "" }, CB = null;
+async function coachHome(keepTab) {
+  if (!keepTab) APP.innerHTML = coachTop() + `<div class="wrap"><div class="spin"></div></div>`;
+  if (!CO && ME.admin) { const pc = new URLSearchParams(location.search).get("coach"); if (pc) CO = { admin: true, pick: pc }; }
+  const q = CO && CO.admin && CO.pick ? "?coach=" + encodeURIComponent(CO.pick) : "";
+  const d = await api("/api/lab/coach/home" + q);
+  if (!d.ok) { APP.innerHTML = coachTop() + `<div class="wrap"><div class="card">${esc(d.error || "הנתונים לא נטענו")}</div></div>`; bindTop(); return; }
+  const pick = CO && CO.pick; CO = d; CO.pick = pick;
+  const sp = new URLSearchParams(location.search);
+  if (sp.get("hw")) { CTAB = "hw"; CO.preSess = sp.get("hw"); history.replaceState({}, "", "/lab"); }
+  drawCoach();
+}
+function coachTop() {
+  const av = ME.av ? `<img src="/api/avatar?id=${encodeURIComponent(ME.av)}" alt="">` : `<span class="av">${esc((ME.name || "?").slice(0, 1))}</span>`;
+  return `<div class="top">${logo()}<div class="who">${ME.noPlay ? "" : `<button class="btn ghost sm2" id="pracOn">מצב תרגול</button>`}${av}<span>${esc(ME.name || "")}</span><button class="lnk" id="out">יציאה</button></div></div>`;
+}
+function bindTop() {
+  $("out").onclick = async () => { await api("/api/lab/logout", {}); ME = { signedIn: false }; history.pushState({}, "", "/lab"); route(); };
+  if ($("pracOn")) $("pracOn").onclick = () => { practiceSet(true); homeView(); };
+}
+function drawCoach() {
+  const d = CO, st = d.students, g = d.group, openHw = d.homework.reduce((a, h) => a + h.to.filter((x) => !x.fin).length, 0);
+  let h = coachTop() + `<div class="wrap coach">`;
+  h += `<div class="card chead"><div class="chh"><div><h1>${d.admin && !d.coach ? "כל הקבוצות" : "שלום, " + esc(d.coachName || ME.name || "")}</h1><div class="mu">${d.admin && !d.coach ? "כל המאמנים והתלמידים שלהם" : "התלמידים שלך והתרגול שלהם"}</div></div>
+    ${d.admin ? `<select id="coPick" class="inp"><option value="">כל המאמנים</option>${(d.coaches || []).map((c) => `<option value="${esc(c.ck)}" ${CO.pick === c.ck ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>` : ""}</div>
+    <div class="stats s4"><div class="stat"><b>${st.length}</b><span>תלמידים</span></div><div class="stat"><b>${g.active}</b><span>התאמנו השבוע</span></div><div class="stat"><b>${g.answers}</b><span>החלטות השבוע</span></div><div class="stat"><b>${openHw}</b><span>שיעורי בית פתוחים</span></div></div></div>`;
+  const tabs = [["st", "התלמידים שלי"], ["gr", "הקבוצה"], ["mk", "יצירה ושליחה"], ["hw", "שיעורי בית"]];
+  h += `<div class="ctabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" class="${CTAB === k ? "on" : ""}" data-t="${k}">${t}</button>`).join("")}</div><div id="cbody"></div>`;
+  h += `<p class="mu sm" style="text-align:center;margin-top:30px"><a href="/coach/sessions">לוח האימונים</a> · <a href="/">לשולחן ולחדרים</a></p></div>`;
+  APP.innerHTML = h; bindTop();
+  if ($("coPick")) $("coPick").onchange = (e) => { CO.pick = e.target.value; coachHome(true); };
+  APP.querySelectorAll(".ctabs button").forEach((b) => (b.onclick = () => { CTAB = b.dataset.t; drawCoach(); }));
+  ({ st: tabStudents, gr: tabGroup, mk: tabMake, hw: tabHw })[CTAB]();
+}
+const mini = (sc) => (sc == null ? '<span class="mu">-</span>' : `<b class="${sc >= 85 ? "ok" : sc >= 70 ? "mid" : "low"}">${sc}</b>`);
+function stRow(s) {
+  const prods = Object.keys(PROD).filter((k) => s.prod[k] && s.prod[k].n);
+  return `<button class="card strow" data-uid="${esc(s.uid)}"><div class="sth"><span class="av">${esc((s.name || "?").slice(0, 1))}</span><div class="nm"><b>${esc(s.name)}</b><div class="mu sm">${agoTxt(s.played || s.last)}${s.nextSess ? " · אימון הבא " + esc(s.nextSess.when) : ""}</div></div>${s.lv ? `<span class="tag">${LV_HE[s.lv]}</span>` : ""}</div>
+    <div class="stm"><span><b>${s.streak}</b> ימים ברצף</span><span><b>${s.week}</b> החלטות השבוע</span>${s.hw.open || s.hw.done ? `<span>שיעורי בית <b>${L(s.hw.done + "/" + (s.hw.open + s.hw.done))}</b></span>` : ""}</div>
+    ${prods.length ? `<div class="stp">${prods.map((k) => `<span>${PROD[k].he} ${mini(s.prod[k].score)}</span>`).join("")}</div>` : ""}
+    ${s.weak && DRILLS[s.weak.m] ? `<div class="stw">החולשה השבוע: <b>${drillHe(s.weak.m)}</b> (ציון ${s.weak.score})</div>` : ""}
+    ${s.repeat.length ? `<div class="str">טעויות שחוזרות: ${s.repeat.map((r) => `<span class="tag y">${spotTxt(r.m, r.k)} <bdi>×${r.n}</bdi></span>`).join(" ")}</div>` : ""}</button>`;
+}
+function tabStudents() {
+  const all = CO.students, lvs = [1, 2, 3].filter((l) => all.some((s) => s.lv === l));
+  const f = all.filter((s) => (!CFILTER.lv || s.lv === CFILTER.lv) && (!CFILTER.q || s.name.toLowerCase().includes(CFILTER.q.toLowerCase())));
+  let h = `<div class="cfil"><div class="chips"><button class="chip ${!CFILTER.lv ? "on" : ""}" data-lv="0">כולם (${all.length})</button>${lvs.map((l) => `<button class="chip ${CFILTER.lv === l ? "on" : ""}" data-lv="${l}">${LV_HE[l]} (${all.filter((s) => s.lv === l).length})</button>`).join("")}</div>
+    <input class="inp" id="stq" placeholder="חיפוש לפי שם" value="${esc(CFILTER.q)}"></div>`;
+  if (!all.length) h += `<div class="card empty"><h2>עוד אין תלמידים בקבוצה</h2><div class="mu">תלמיד נכנס לכאן כשהוא נרשם לאימון שלך, משחק בחדר שלך, או נכנס מקישור או אתגר ששלחת.</div><button class="btn pri" id="goMk">ליצירת קישור</button></div>`;
+  else h += `<div class="stl">${f.map(stRow).join("") || '<div class="mu">לא נמצאו תלמידים</div>'}</div>`;
+  $("cbody").innerHTML = h;
+  $("cbody").querySelectorAll(".chip[data-lv]").forEach((b) => (b.onclick = () => { CFILTER.lv = +b.dataset.lv; tabStudents(); }));
+  if ($("stq")) $("stq").oninput = (e) => { CFILTER.q = e.target.value; const pos = e.target.selectionStart; tabStudents(); const i = $("stq"); i.focus(); i.setSelectionRange(pos, pos); };
+  if ($("goMk")) $("goMk").onclick = () => { CTAB = "mk"; drawCoach(); };
+  $("cbody").querySelectorAll(".strow").forEach((b) => (b.onclick = () => studentSheet(b.dataset.uid)));
+}
+function sheetOpen(html) {
+  let sh = $("csheet"); if (!sh) { sh = document.createElement("div"); sh.id = "csheet"; sh.className = "cmodal"; document.body.appendChild(sh); }
+  sh.innerHTML = `<div class="cm-bg"></div><div class="cm-in"><button class="x cm-x" aria-label="סגירה">✕</button>${html}</div>`;
+  sh.classList.add("on");
+  const close = () => sh.classList.remove("on");
+  sh.querySelector(".cm-bg").onclick = close; sh.querySelector(".cm-x").onclick = close;
+  return sh;
+}
+async function studentSheet(uid) {
+  const sh = sheetOpen('<div class="spin"></div>');
+  const q = CO.admin && CO.pick ? "&coach=" + encodeURIComponent(CO.pick) : "";
+  const d = await api("/api/lab/coach/student?uid=" + encodeURIComponent(uid) + q);
+  if (!d.ok) { sh.querySelector(".cm-in").innerHTML = `<div class="card">${esc(d.error || "לא נטען")}</div>`; return; }
+  const s = d.st, mx = Math.max(1, ...d.days.map((x) => x.n));
+  let h = `<div class="sth big"><span class="av">${esc((s.name || "?").slice(0, 1))}</span><div class="nm"><h2 style="margin:0">${esc(s.name)}</h2><div class="mu sm">${s.lv ? LV_HE[s.lv] + " · " : ""}${s.src.map((x) => SRC_HE[x]).filter(Boolean).join(" · ")}</div></div></div>
+    <div class="stats s4"><div class="stat"><b>${s.streak}</b><span>ימים ברצף</span></div><div class="stat"><b>${s.week}</b><span>החלטות השבוע</span></div><div class="stat"><b>${s.total}</b><span>החלטות בסך הכול</span></div><div class="stat"><b>${s.sessions}</b><span>אימונים איתך</span></div></div>
+    <div class="sec">14 הימים האחרונים</div><div class="days">${d.days.map((x) => `<div title="${x.d}"><i style="height:${Math.round((100 * x.n) / mx)}%"></i><span>${x.d.slice(0, 2)}</span></div>`).join("")}</div>`;
+  const prods = Object.keys(PROD).filter((k) => s.prod[k] && s.prod[k].n);
+  if (prods.length) h += `<div class="sec">ציון לפי מוצר</div><div class="pgrid">${prods.map((k) => `<div class="card pg"><span>${PROD[k].he}</span>${ring(s.prod[k].score)}<span class="mu sm">${s.prod[k].n} החלטות</span></div>`).join("")}</div>`;
+  if (d.topics.length) h += `<div class="sec">לפי תרגיל</div><div class="tlist">${d.topics.map((t) => `<div><span>${drillHe(t.m)}</span><span class="mu sm">${t.n} החלטות</span><span class="bar"><i style="width:${t.rate}%"></i></span><b>${t.rate}% טעויות</b></div>`).join("")}</div>`;
+  if (s.repeat.length) h += `<div class="sec">טעויות שחוזרות (שבועיים)</div><div class="drills">${s.repeat.map((r) => `<span class="tag y">${spotTxt(r.m, r.k)} <bdi>×${r.n}</bdi></span>`).join("")}</div>`;
+  if (d.hw.length) h += `<div class="sec">שיעורי בית</div>${d.hw.map((x) => `<div class="hwrow"><span>${esc(x.title || drillHe(x.mod))}</span><span class="mu sm">עד ${dateTxt(x.due)}</span>${x.fin ? `<span class="tag g">הוגש${x.score != null ? " · " + x.score : ""}</span>` : `<span class="tag">${L(x.k + "/" + x.n)}</span>`}</div>`).join("")}`;
+  if (d.sess.length || d.rooms.length) h += `<div class="sec">אימונים וסיכומים</div>${d.sess.map((x) => `<div class="hwrow"><span>${esc(x.title)}</span><span class="mu sm">${esc(x.when)}</span></div>`).join("")}${d.rooms.map((r) => `<div class="hwrow"><span>סיכום חדר${r.hands ? ` · ${r.hands} ידיים` : ""}</span><span class="mu sm">${dateTxt(r.ts)}</span><a href="${esc(r.url)}" target="_blank" rel="noopener">לסיכום</a></div>`).join("")}`;
+  if (d.recent.length) h += `<div class="sec">החלטות אחרונות</div><div class="recent">${d.recent.slice(0, 12).map((r) => `<div><span class="gchip g-${r.g}">${GRADE_HE[r.g]}</span><span>${spotTxt(r.m, r.k)}</span><span class="mu sm">${agoTxt(r.t)}</span></div>`).join("")}</div>`;
+  if (!CO.admin || CO.coach) h += `<div style="margin-top:18px"><button class="btn pri full" id="stHw">שיעורי בית ל${esc(s.name)}</button></div>`;
+  sh.querySelector(".cm-in").insertAdjacentHTML("beforeend", "");
+  sh.querySelector(".cm-in").innerHTML = `<button class="x cm-x" aria-label="סגירה">✕</button>` + h;
+  sh.querySelector(".cm-x").onclick = () => sh.classList.remove("on");
+  if ($("stHw")) $("stHw").onclick = () => { sh.classList.remove("on"); CTAB = "hw"; CO.preTo = [s.uid]; CO.preMod = s.weak ? s.weak.m : null; drawCoach(); };
+}
+function tabGroup() {
+  const g = CO.group;
+  let h = "";
+  if (!g.answers) { $("cbody").innerHTML = `<div class="card empty"><h2>השבוע עוד אין החלטות בקבוצה</h2><div class="mu">אחרי שהתלמידים יתאמנו, נראה כאן במה הקבוצה טועה הכי הרבה.</div></div>`; return; }
+  h += `<div class="card"><h2>הספוטים שהקבוצה טועה בהם השבוע</h2>${g.spots.length ? `<div class="spl">${g.spots.map((x, j) => `<div class="sp"><div><b>${spotTxt(x.m, x.k)}</b><div class="mu sm">${x.players} ${x.players === 1 ? "שחקן" : "שחקנים"} · ${x.bad} טעויות מתוך ${x.n} (${x.rate}%)</div></div><div class="spa"><button class="btn" data-ch="${j}">אתגר</button><button class="btn" data-hw="${j}">שיעורי בית</button></div></div>`).join("")}</div>` : '<div class="mu sm">אין ספוט שחזר על עצמו עם טעויות השבוע.</div>'}</div>`;
+  h += `<div class="card" style="margin-top:14px"><h2>לפי תרגיל</h2><div class="tlist">${g.drills.map((t) => `<div><span>${drillHe(t.m)}</span><span class="mu sm">${t.players} שחקנים · ${t.n} החלטות</span><span class="bar ok"><i style="width:${t.score}%"></i></span><b>ציון ${t.score}</b></div>`).join("")}</div></div>`;
+  $("cbody").innerHTML = h;
+  $("cbody").querySelectorAll("[data-ch]").forEach((b) => (b.onclick = () => { CB = { mod: g.spots[+b.dataset.ch].m, spots: [], cur: null }; CTAB = "mk"; drawCoach(); }));
+  $("cbody").querySelectorAll("[data-hw]").forEach((b) => (b.onclick = () => { const x = g.spots[+b.dataset.hw]; CO.preMod = x.m; CO.preTo = null; CTAB = "hw"; drawCoach(); }));
+}
+const drillOpts = (sel) => Object.keys(DRILLS).map((d) => `<option value="${d}" ${d === sel ? "selected" : ""}>${DRILLS[d].he}</option>`).join("");
+function shareBox(url, text) {
+  const wa = "https://wa.me/?text=" + encodeURIComponent(text + " " + url);
+  return `<div class="out">${esc(url)}</div><div class="shr"><button class="btn" data-copy="${esc(url)}">העתקה</button><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">שליחה בוואטסאפ</a></div>`;
+}
+function bindCopy(root) { root.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy).then(() => toast("הקישור הועתק")); })); }
+function tabMake() {
+  if (!CB) CB = { mod: "push", spots: [], cur: null };
+  if (!CB.cur || CB.cur.mod !== CB.mod) CB.cur = { mod: CB.mod, p: DRILLS[CB.mod].gen(Math.random) };
+  const canMake = !CO.admin || CO.coach;
+  let h = `<div class="mk2">`;
+  if (canMake) {
+    const Q = DRILLS[CB.cur.mod].build(CB.cur.p);
+    h += `<div class="card"><h2>אתגר ספוט</h2>
+      <div class="frm"><select id="chMod" class="inp">${drillOpts(CB.mod)}</select><input class="inp" id="chT" maxlength="60" placeholder="שם האתגר" value="${esc(CB.title || "")}"></div>
+      <div class="chprev"><div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}<span class="tag y"><bdi>${esc(skOf(CB.cur.mod, CB.cur.p))}</bdi></span></div>${tableHTML(Q.T)}<div class="prompt"><div class="q">${Q.q}</div><div class="a">${Q.sub}</div></div></div>
+      <div class="shr"><button class="btn" id="chNew">ספוט אחר</button><button class="btn" id="chAdd" ${CB.spots.length >= 5 ? "disabled" : ""}>הוספה לאתגר</button></div>
+      ${CB.spots.length ? `<div class="chsel">${CB.spots.map((x, j) => `<span class="tag g">${j + 1}. <bdi>${esc(skOf(x.mod, x.p))}</bdi> <button class="xx" data-rm="${j}" aria-label="הסרה">✕</button></span>`).join("")}</div>` : ""}
+      <button class="btn pri full" id="chGo" ${CB.spots.length ? "" : "disabled"}>יצירת אתגר${CB.spots.length ? ` (${CB.spots.length} ${CB.spots.length > 1 ? "ספוטים" : "ספוט"})` : ""}</button><div id="chOut"></div></div>`;
+    h += `<div class="card"><h2>קישור לתרגיל</h2><div class="frm"><select id="cbMod" class="inp">${drillOpts("push")}</select><select id="cbN" class="inp">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? "selected" : ""} value="${n}">${n} שאלות</option>`).join("")}</select><input class="inp" id="cbT" maxlength="60" placeholder="כותרת"></div>
+      <button class="btn pri full" id="cbGo">יצירת קישור</button><div id="cbOut"></div></div>`;
+  }
+  h += `</div><div class="sec">האתגרים שלך</div>`;
+  h += CO.challenges.length ? `<div class="mkl">${CO.challenges.map((c) => `<div class="card"><div class="mkh"><div><b>${esc(c.title || drillHe(c.mod))}</b><div class="mu sm">${drillHe(c.mod)} · ${c.spots.length} ${c.spots.length > 1 ? "ספוטים" : "ספוט"} · ${dateTxt(c.ts)}${c.coach ? " · " + esc(c.coach) : ""}</div></div><span class="tag g">${c.players} שיחקו</span></div>
+    ${c.board.length ? `<div class="board">${c.board.slice(0, 5).map((r) => `<div class="br"><span class="ps">${r.pos}</span><span class="nm">${esc(r.name)}</span><span class="mu sm">${L(r.k + "/" + c.spots.length)}</span><b>${r.score}</b></div>`).join("")}</div>` : ""}
+    <details class="more"><summary>קישור לשליחה</summary>${shareBox(c.url, (c.title || "אתגר ספוט") + " - אתגר ב-OUTPLAY:")}</details></div>`).join("")}</div>` : `<div class="mu sm">עוד לא יצרת אתגר.</div>`;
+  h += `<div class="sec">הקישורים שלך</div>`;
+  h += CO.links.length ? `<div class="mkl">${CO.links.map((l) => `<div class="card"><div class="mkh"><div><b>${esc(l.title || drillHe(l.mod))}</b><div class="mu sm">${drillHe(l.mod)} · ${l.n} שאלות · ${dateTxt(l.ts)}${l.coach ? " · " + esc(l.coach) : ""}</div></div><span class="tag g">${l.uses} נכנסו</span></div>
+    ${l.res.length ? `<div class="board">${l.res.slice(0, 6).map((r) => `<div class="br"><span class="nm">${esc(r.name)}</span><span class="mu sm">${r.k} החלטות</span><b>${r.score}</b></div>`).join("")}</div>` : ""}
+    <details class="more"><summary>קישור לשליחה</summary>${shareBox(l.url, (l.title || drillHe(l.mod)) + " - תרגיל ב-OUTPLAY:")}</details></div>`).join("")}</div>` : `<div class="mu sm">עוד לא יצרת קישור.</div>`;
+  $("cbody").innerHTML = h; bindCopy($("cbody"));
+  if (!canMake) return;
+  $("chMod").onchange = (e) => { CB = { mod: e.target.value, spots: CB.mod === e.target.value ? CB.spots : [], cur: null, title: $("chT").value }; tabMake(); };
+  $("chT").oninput = (e) => (CB.title = e.target.value);
+  $("chNew").onclick = () => { CB.cur = null; tabMake(); };
+  $("chAdd").onclick = () => { if (CB.spots.length < 5) { CB.spots.push(CB.cur); CB.cur = null; tabMake(); } };
+  $("cbody").querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { CB.spots.splice(+b.dataset.rm, 1); tabMake(); }));
+  $("chGo").onclick = async () => {
+    const d = await api("/api/lab/challenge", { mod: CB.mod, title: $("chT").value, spots: CB.spots.map((x) => x.p) });
+    if (!d.ok) return toast(d.error || "יצירת האתגר נכשלה");
+    CB = { mod: CB.mod, spots: [], cur: null }; CO.challenges.unshift(Object.assign(d.ch, { url: d.url }));
+    tabMake(); $("chOut").innerHTML = shareBox(d.url, (d.ch.title || "אתגר ספוט") + " - אתגר ב-OUTPLAY:"); bindCopy($("chOut"));
+  };
   $("cbGo").onclick = async () => {
     const d = await api("/api/lab/link", { mod: $("cbMod").value, n: +$("cbN").value, title: $("cbT").value });
     if (!d.ok) return toast(d.error || "יצירת הקישור נכשלה");
-    const wa = "https://wa.me/?text=" + encodeURIComponent((d.link.title || DRILLS[d.link.mod].he) + " - תרגיל ב-OUTPLAY: " + d.url);
-    $("cbOut").innerHTML = `<div class="out" id="cbUrl">${esc(d.url)}</div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="cbCopy">העתקה</button><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">שליחה בוואטסאפ</a></div>`;
-    $("cbCopy").onclick = () => { navigator.clipboard && navigator.clipboard.writeText(d.url).then(() => toast("הקישור הועתק")); };
+    $("cbOut").innerHTML = shareBox(d.url, (d.link.title || drillHe(d.link.mod)) + " - תרגיל ב-OUTPLAY:"); bindCopy($("cbOut"));
+    CO.links.unshift(Object.assign(d.link, { url: d.url, ts: Date.now(), uses: 0, res: [] }));
   };
 }
-
+function tabHw() {
+  const canMake = !CO.admin || CO.coach, st = CO.students;
+  const sessions = (CO.sessions || []).filter((x) => x.players.length);
+  if (CO.preSess) { const ss = sessions.find((x) => x.id === CO.preSess); if (ss) { CO.preTo = ss.players.map((p) => p.uid); CO.hwSess = ss.id; } CO.preSess = null; }
+  const sel = new Set(CO.preTo || []);
+  const due = new Date(Date.now() + 7 * 86400000), dueV = due.getFullYear() + "-" + String(due.getMonth() + 1).padStart(2, "0") + "-" + String(due.getDate()).padStart(2, "0");
+  let h = "";
+  if (canMake) {
+    h += `<div class="card"><h2>שיעורי בית חדשים</h2>
+      <div class="frm"><select id="hwMod" class="inp">${drillOpts(CO.preMod || "push")}</select><select id="hwN" class="inp">${[5, 10, 15, 20, 30].map((n) => `<option value="${n}" ${n === 10 ? "selected" : ""}>${n} החלטות</option>`).join("")}</select><label class="dl2"><span class="mu sm">להגיש עד</span><input type="date" class="inp" id="hwDue" value="${dueV}"></label></div>
+      <div class="frm"><input class="inp" id="hwT" maxlength="60" placeholder="כותרת"><input class="inp" id="hwNote" maxlength="200" placeholder="הערה לתלמידים"></div>
+      ${sessions.length ? `<div class="sec" style="margin-top:12px">מאימון</div><div class="chips">${sessions.slice(0, 8).map((x) => `<button class="chip ${CO.hwSess === x.id ? "on" : ""}" data-ss="${esc(x.id)}">${esc(x.title)} · ${esc(x.when)}</button>`).join("")}</div>` : ""}
+      <div class="sec" style="margin-top:12px">למי</div>
+      <div class="chips"><button class="chip" data-all="0">כל התלמידים</button>${[1, 2, 3].filter((l) => st.some((s) => s.lv === l)).map((l) => `<button class="chip" data-all="${l}">קבוצת ${LV_HE[l]}</button>`).join("")}<button class="chip" data-all="-1">ניקוי</button></div>
+      <div class="pick">${st.map((s) => `<label class="pk"><input type="checkbox" value="${esc(s.uid)}" ${sel.has(s.uid) ? "checked" : ""}><span>${esc(s.name)}</span>${s.lv ? `<span class="tag">${LV_HE[s.lv]}</span>` : ""}</label>`).join("") || '<span class="mu sm">עוד אין תלמידים בקבוצה</span>'}</div>
+      <button class="btn pri full" id="hwGo">שליחה</button></div>`;
+  }
+  h += `<div class="sec">שיעורי בית ששלחת</div>`;
+  h += CO.homework.length ? `<div class="mkl">${CO.homework.map((x) => { const fin = x.to.filter((t) => t.fin).length; return `<div class="card"><div class="mkh"><div><b>${esc(x.title || drillHe(x.mod))}</b><div class="mu sm">${drillHe(x.mod)} · ${x.n} החלטות · עד ${dateTxt(x.due)}${x.sessTitle ? " · " + esc(x.sessTitle) : ""}${x.coach ? " · " + esc(x.coach) : ""}</div></div><span class="tag ${fin === x.to.length ? "g" : ""}">${L(fin + "/" + x.to.length)} הגישו</span></div>
+    <div class="who2">${x.to.map((t) => `<span class="tag ${t.fin ? "g" : t.k ? "y" : ""}">${esc(t.name)}${t.fin ? (t.score != null ? " · " + t.score : "") : t.k ? " · " + L(t.k + "/" + x.n) : ""}</span>`).join("")}</div>
+    ${canMake ? `<button class="lnk" data-off="${esc(x.id)}">הסרה</button>` : ""}</div>`; }).join("")}</div>` : `<div class="mu sm">עוד לא שלחת שיעורי בית.</div>`;
+  $("cbody").innerHTML = h;
+  CO.preTo = null; CO.preMod = null;
+  if (!canMake) return;
+  const boxes = () => [...$("cbody").querySelectorAll(".pick input")];
+  $("cbody").querySelectorAll("[data-all]").forEach((b) => (b.onclick = () => { const l = +b.dataset.all; boxes().forEach((i) => { const s = st.find((x) => x.uid === i.value); i.checked = l === -1 ? false : !l || (s && s.lv === l); }); }));
+  $("cbody").querySelectorAll("[data-ss]").forEach((b) => (b.onclick = () => { const ss = sessions.find((x) => x.id === b.dataset.ss); CO.hwSess = CO.hwSess === ss.id ? null : ss.id; const u = new Set(ss.players.map((p) => p.uid)); $("cbody").querySelectorAll("[data-ss]").forEach((c) => c.classList.toggle("on", c.dataset.ss === CO.hwSess)); if (CO.hwSess) { boxes().forEach((i) => (i.checked = u.has(i.value))); if (!$("hwT").value) $("hwT").value = "אחרי " + ss.title; } }));
+  $("cbody").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => { if (!confirm("להסיר את שיעורי הבית?")) return; const d = await api("/api/lab/hw/off", { id: b.dataset.off }); if (d.ok) { CO.homework = CO.homework.filter((x) => x.id !== b.dataset.off); tabHw(); } }));
+  $("hwGo").onclick = async () => {
+    const to = boxes().filter((i) => i.checked).map((i) => i.value);
+    if (!to.length) return toast("צריך לבחור לפחות שחקן אחד");
+    const dv = $("hwDue").value.split("-").map(Number), dueMs = new Date(dv[0], dv[1] - 1, dv[2], 23, 59).getTime();
+    const d = await api("/api/lab/hw", { mod: $("hwMod").value, n: +$("hwN").value, due: dueMs, title: $("hwT").value, note: $("hwNote").value, to, sess: CO.hwSess || "" });
+    if (!d.ok) return toast(d.error || "השליחה נכשלה");
+    CO.homework.unshift(d.hw); CO.hwSess = null;
+    toast(d.mailed ? `נשלח ל-${to.length} שחקנים, ${d.mailed} קיבלו מייל` : `נשלח ל-${to.length} שחקנים`);
+    tabHw();
+  };
+}
+// a challenge already played: straight to the leaderboard
+function sumChallenge(c) {
+  APP.innerHTML = `<div class="sum"><div class="mu">${esc(c.title || "אתגר ספוט")}</div><h1 style="margin-top:8px">כבר שיחקת באתגר הזה</h1><div class="card" style="text-align:right;margin-top:14px">${boardHTML(c)}</div><div style="display:grid;gap:10px;margin-top:18px"><button class="btn full" id="sHome">לדף הבית</button></div></div>`;
+  $("sHome").onclick = () => { history.pushState({}, "", "/lab"); route(); };
+}
 /* ---------- routing ---------- */
 async function route() {
   const m = location.pathname.match(/^\/lab\/x\/([a-f0-9]{8,16})$/);
@@ -450,6 +667,15 @@ async function route() {
     history.replaceState({}, "", "/lab");
     const me = await api("/api/lab/me"); if (me.signedIn) ME = me;
     return startRun({ mod: d.link.mod, n: d.link.n, seed: d.link.seed, link: d.link, title: d.link.title });
+  }
+  const cm = location.pathname.match(/^\/lab\/c\/([a-f0-9]{8,16})$/);
+  if (cm) {
+    const d = await api("/api/lab/c/" + cm[1]);
+    if (!d.ok) { history.replaceState({}, "", "/lab"); toast("האתגר לא נמצא"); return route(); }
+    if (!ME.signedIn) return loginView(null, d.ch);
+    history.replaceState({}, "", "/lab");
+    if (d.ch.mine.length >= d.ch.spots.length) { sumChallenge(d.ch); return; }
+    return startRun({ ch: d.ch, skip: d.ch.mine });
   }
   if (!ME.signedIn) return loginView(null);
   const me = await api("/api/lab/me"); if (me.signedIn) ME = me;

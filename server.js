@@ -479,7 +479,7 @@ async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('
  +'<div class="kv"><div>תוקף מנוי<b>'+(a.expires?fd(a.expires):'ללא הגבלה')+'</b></div><div>חדרים פעילים<b>'+a.rooms+' / '+(a.maxRooms?a.maxRooms:'∞')+'</b></div></div>'
  +'<div class="kv"><div>אימונים קרובים<b>'+O.upcoming+' · '+O.booked+' שריונים</b></div><div>האימון הבא<b>'+(O.next?esc(O.next):'-')+'</b></div></div>'
  +'<div class="chips">'+pc('host','אירוח')+pc('library','ספרייה')+pc('review','סקירה')+pc('export','ייצוא')+'</div>'
- +'<div class="act"><button class="b g" onclick="window.open(\\'/coach/sessions?coach=\\'+encodeURIComponent(\\''+U+'\\'))">לוח אימונים</button><button class="b" onclick="ext(\\''+U+'\\',30)">+30 יום</button><button class="b" onclick="tog(\\''+U+'\\')">'+(a.disabled?'הפעל':'עצור')+'</button><details><summary class="b">עוד ▾</summary><div class="menu"><button onclick="setexp(\\''+U+'\\')">קביעת תאריך סיום</button><button onclick="pw(\\''+U+'\\')">סיסמה חדשה</button><button onclick="rooms(\\''+U+'\\','+a.maxRooms+')">מגבלת חדרים</button><button onclick="rn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button class="r" onclick="del(\\''+U+'\\')">מחיקה</button></div></details></div></div>'}).join('')||'<div class="sm">עדיין אין מאמנים</div>'}
+ +'<div class="act"><button class="b g" onclick="window.open(\\'/coach/sessions?coach=\\'+encodeURIComponent(\\''+U+'\\'))">לוח אימונים</button><button class="b" onclick="window.open(\\'/lab?coach=\\'+encodeURIComponent(\\'u:'+U+'\\'))">תלמידים</button><button class="b" onclick="ext(\\''+U+'\\',30)">+30 יום</button><button class="b" onclick="tog(\\''+U+'\\')">'+(a.disabled?'הפעל':'עצור')+'</button><details><summary class="b">עוד ▾</summary><div class="menu"><button onclick="setexp(\\''+U+'\\')">קביעת תאריך סיום</button><button onclick="pw(\\''+U+'\\')">סיסמה חדשה</button><button onclick="rooms(\\''+U+'\\','+a.maxRooms+')">מגבלת חדרים</button><button onclick="rn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button class="r" onclick="del(\\''+U+'\\')">מחיקה</button></div></details></div></div>'}).join('')||'<div class="sm">עדיין אין מאמנים</div>'}
 async function loadPlayers(){const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
  $('plinks').innerHTML='<h2>קישורי הרשמה לפי רמה</h2>'+(d.links.length?d.links.map(l=>'<div class="ln"><b>'+esc(l.he)+'</b><span class="ex" style="flex:1;margin:0 10px">'+esc(l.url)+'</span><button class="b" onclick="cp(\\''+A(l.url)+'\\')">העתקה</button></div>').join(''):'<div class="sm">ההרשמה דרך קישורי רמה סגורה</div>')
   +'<div class="sm" style="margin-top:8px">ימי ניסיון לנרשם חדש: '+(d.trial.days?d.trial.days+(d.trial.max?' · נוצלו '+d.trial.used+' מתוך '+d.trial.max:''):'אין')+'</div>';
@@ -994,6 +994,12 @@ function hwList(d) {
   if (L) T.push(["יעד לסשן הבא", L.kpi]);
   return T;
 }
+// homework the coach sent in the practice lab (/lab), under the coach's feedback on this session
+function labHwBlock(d) {
+  const L = Array.isArray(d.labHw) ? d.labHw : []; if (!L.length) return "";
+  const dt = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(ms));
+  return `<div class="card" style="border-right:4px solid #22D160"><h2>תרגול מהמאמן במעבדה</h2><ol class="hw">${L.map((x) => `<li><b>${escH(x.title || "שיעורי בית")}</b> · ${x.n} החלטות · להגיש עד \u2066${dt(x.due)}\u2069</li>`).join("")}</ol><p style="margin:10px 0 0"><a href="/lab" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:12px">לתרגול</a></p></div>`;
+}
 function hwBlock(d) {
   const T = hwList(d);
   return `<div class="card" style="border-right:4px solid #F0B43C"><h2>שיעורי הבית שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">נבנו מהנתונים והידיים שלך באימון הזה.</p><ol class="hw">${T.map((x) => `<li><b>${escH(x[0])}</b>${escH(x[1])}</li>`).join("")}</ol></div>`;
@@ -1152,7 +1158,7 @@ function summaryPage(d) {
 ${B.score}${B.insights}${B.curve}${B.mistakes}
 ${lessonBlock(d)}<div class="card"><h2>סגנון המשחק שלך</h2><p class="style">${escH(d.style.label)}</p><p style="margin:0">${escH(d.style.desc)}</p>${d.style.tips.length ? "<ul class=tips>" + d.style.tips.map((t) => "<li>" + escH(t) + "</li>").join("") + "</ul>" : ""}</div>
 ${B.stats}${B.positions}${B.progress}
-<div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">הידיים עם התנודה הגדולה ביותר בסשן. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[d.lesson] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[d.lesson].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}
+<div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">הידיים עם התנודה הגדולה ביותר בסשן. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[d.lesson] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[d.lesson].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}${labHwBlock(d)}
 <div class="ft">OUTPLAY POKER LAB · הסיכום נוצר אוטומטית בסיום האימון</div></div>
 <script>const KEY=${json};const VID=${JSON.stringify((d.vid || []).map((v, i) => (v && d.tok ? "/v/" + d.tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") : null)))};const SU={s:"♠",h:"♥",d:"♦",c:"♣"};
 function cd(c,back){if(back||!c)return'<div class="cd bk">.</div>';const r=c[0]==='T'?'10':c[0];return'<div class="cd '+((c[1]==='h'||c[1]==='d')?'r':'')+'"><span>'+r+'</span><span>'+SU[c[1]]+'</span></div>'}
@@ -1312,7 +1318,21 @@ const booking = require("./booking.js")({
 const lab = require("./lab.js")({
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, googleClientId: GOOGLE_CLIENT_ID, siteUrl: SITE_URL, whatsappUrl: WHATSAPP_URL,
   players: () => PLAYERS, playersSaveNow, cleanName, plCookie: (a) => setAccess("pl", a.user, 90), identOf, accessOf, coachFromReq, isAdmin,
-  sendJSON, jsonBody, limited, baseUrl,
+  sendJSON, jsonBody, limited, baseUrl, coachName,
+  // the coach home: who booked a coach's sessions, who played in his rooms, his sessions, and the coaches (for the admin)
+  coachBooked: (ck) => (!ck ? booking.coachBooked(null) : ck.startsWith("u:") ? booking.coachBooked(ck.slice(2)) : []),
+  coachSessions: (ck) => (!ck ? booking.coachSessions(null) : ck.startsWith("u:") ? booking.coachSessions(ck.slice(2)) : []),
+  coachRooms: (ck) => { const out = []; for (const pl of Object.values(PLAYERS)) for (const r of pl.summaries || []) if (r.ck && (!ck || r.ck === ck)) out.push({ user: pl.user, tok: r.tok, ts: r.ts, score: r.score, hands: r.hands }); return out; },
+  coachList: () => Object.values(ACCTS).filter((a) => !a.disabled).map((a) => ({ ck: "u:" + a.user, name: a.name })).concat([...COACHES].map(([code, name]) => ({ ck: code, name }))),
+  hwNotify: async (H, users, base) => {
+    let n = 0; const due = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(H.due));
+    for (const u of users) { const pl = PLAYERS[u]; if (!pl || !pl.google) continue;
+      const r = await booking.notifyStudent({ email: String(pl.google).toLowerCase(), user: pl.user }, "שיעורי בית מהמאמן - OUTPLAY",
+        [`${escH(H.byName || "המאמן")} שלח לך תרגול: <b>${escH(H.title || "שיעורי בית")}</b>.`, `${H.n} החלטות, להגיש עד ${escH(due)}.${H.note ? " " + escH(H.note) : ""}`], ["לתרגול", base + "/lab"],
+        `${H.byName || "המאמן"} שלח לך שיעורי בית ב-OUTPLAY: ${H.title || ""} (${H.n} החלטות, עד ${due}). ${base}/lab`);
+      if (r && r.mail) n++; }
+    return n;
+  },
 });
 
 const server = http.createServer(async (req, res) => {
@@ -1340,7 +1360,7 @@ const server = http.createServer(async (req, res) => {
       }
       res.writeHead(200, { "Content-Type": type, "Content-Length": total, "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex" }); res.end(buf); return;
     } }
-    { const sm = /^\/s\/([a-f0-9]{16,40})\/?$/.exec(p); if (sm) { const raw = await rGet("outplay_sum:" + sm[1]); if (!raw) { res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" }); res.end("<meta charset=utf-8><body style=\"font-family:sans-serif;text-align:center;padding:60px\" dir=rtl>הסיכום לא נמצא"); return; } let dd = null; try { dd = JSON.parse(raw); } catch {} if (!dd) { res.writeHead(404); res.end(); return; } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }); dd.tok = sm[1]; res.end(summaryPage(dd)); return; } }
+    { const sm = /^\/s\/([a-f0-9]{16,40})\/?$/.exec(p); if (sm) { const raw = await rGet("outplay_sum:" + sm[1]); if (!raw) { res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" }); res.end("<meta charset=utf-8><body style=\"font-family:sans-serif;text-align:center;padding:60px\" dir=rtl>הסיכום לא נמצא"); return; } let dd = null; try { dd = JSON.parse(raw); } catch {} if (!dd) { res.writeHead(404); res.end(); return; } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }); dd.tok = sm[1]; { const owner = Object.values(PLAYERS).find((x) => (x.summaries || []).some((r) => r.tok === sm[1])); dd.labHw = owner ? lab.hwOpen(owner.user, dd.ck || null) : []; } res.end(summaryPage(dd)); return; } }
     /* sign-up link per level: /join/basic, /join/advanced, /join/top (optional ?q=<quiz id> from the site).
        A new student signs in with Google and gets that level; someone already signed in just goes in. */
     { const jm = /^\/join\/([A-Za-z0-9]{1,12})\/?$/.exec(p); if (jm) {

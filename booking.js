@@ -103,17 +103,17 @@ module.exports = function makeBooking(D) {
     } catch { return false; }
   }
   const OUTBOX = []; // last notifications, for the admin view and tests
-  function mailHTML(title, lines, btn) {
+  function mailHTML(title, lines, btn, foot) {
     return `<div dir="rtl" style="background:#060807;padding:24px;font-family:Heebo,Arial,sans-serif;color:#F3F6F4"><div style="max-width:520px;margin:0 auto;background:#101513;border:1px solid #222C28;border-radius:14px;padding:22px">
       <div style="font-weight:900;font-size:13px;letter-spacing:.08em;color:#22D160">OUTPLAY POKER LAB</div><h2 style="margin:10px 0 12px;font-size:20px">${esc(title)}</h2>
       ${lines.map((l) => `<p style="margin:0 0 10px;font-size:15px;line-height:1.6;color:#F3F6F4">${l}</p>`).join("")}
       ${btn ? `<p style="margin:18px 0 4px"><a href="${esc(btn[1])}" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;padding:12px 20px;border-radius:12px">${esc(btn[0])}</a></p>` : ""}
-      <p style="margin:16px 0 0;font-size:12px;color:#A3AFA9">ההודעה נשלחה כי נרשמת לאימון ב-OUTPLAY.</p></div></div>`;
+      <p style="margin:16px 0 0;font-size:12px;color:#A3AFA9">${esc(foot || "ההודעה נשלחה כי נרשמת לאימון ב-OUTPLAY.")}</p></div></div>`;
   }
-  async function notify(to, kind, subject, lines, btn, waText) {
+  async function notify(to, kind, subject, lines, btn, waText, foot) {
     OUTBOX.push({ t: now(), to: to.email, kind, subject }); if (OUTBOX.length > 300) OUTBOX.shift();
     const out = { mail: false, wa: false };
-    try { if (D.mailOn()) out.mail = !!(await D.sendMail({ to: to.email, subject, html: mailHTML(subject, lines, btn) })).ok; } catch {}
+    try { if (D.mailOn()) out.mail = !!(await D.sendMail({ to: to.email, subject, html: mailHTML(subject, lines, btn, foot) })).ok; } catch {}
     if (waText) out.wa = await wa(to.email, to.user, kind, waText);
     return out;
   }
@@ -355,7 +355,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     const coaches = admin ? Object.values(D.accts()).filter((a) => !a.disabled).map((a) => [a.user, a.name]) : [];
     if (admin && !co && coaches.length) { const a = D.accts()[coaches[0][0]]; co = { user: a.user, name: a.name, roomCode: a.roomCode }; }
     const tpl = co ? DB.templates[co.user] || [] : [], cm = co ? DB.coachMail[co.user] || "" : "", W = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
-    h += `<div class="card"><div class="row"><h1 style="margin:0">ניהול אימונים${co ? " · " + esc(co.name) : ""}</h1>${D.whatsappUrl ? `<a class="ghost" style="width:auto;margin:0;padding:9px 14px;text-decoration:none" href="${esc(D.whatsappUrl)}" target="_blank" rel="noopener">צריך עזרה?</a>` : ""}</div>
+    h += `<div class="card"><div class="row"><h1 style="margin:0">ניהול אימונים${co ? " · " + esc(co.name) : ""}</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="ghost" style="width:auto;margin:0;padding:9px 14px;text-decoration:none" href="/lab">${admin ? "הקבוצות במעבדה" : "התלמידים שלי"}</a>${D.whatsappUrl ? `<a class="ghost" style="width:auto;margin:0;padding:9px 14px;text-decoration:none" href="${esc(D.whatsappUrl)}" target="_blank" rel="noopener">צריך עזרה?</a>` : ""}</div></div>
       <details style="margin-top:10px"><summary style="cursor:pointer;color:#22D160;font-weight:700">איך זה עובד (דקה קריאה)</summary><ol class="mut" style="line-height:1.8;padding-inline-start:20px;margin:10px 0 0">
       <li>פעם בחודש או בשבועיים פותחים את הלוח: בוחרים ימים בלוח השנה, או ממלאים מהתבנית השבועית, או מעתיקים את השבועיים האחרונים קדימה.</li>
       <li>האימונים מופיעים לבד באתר. שחקנים משריינים ומשלמים שם, ושום דבר לא צריך לעשות ידנית.</li>
@@ -387,6 +387,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       <div class="mut">${esc(s.when)} · ${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} · ביטול עד ${esc(s.deadline)}${s.series ? " · סדרה שבועית" : ""}</div>
       ${s.players.length ? `<table><tr><th>שחקן</th><th>מייל</th><th>מצב</th></tr>${s.players.map((p) => `<tr><td>${esc(p.name)}${p.fromWait ? ' <span class="pill">מהמתנה</span>' : ""}</td><td dir="ltr">${esc(p.email)}</td><td>${{ booked: "שמור", cancelled: "ביטל", refunded: "הוחזר" }[p.status] || esc(p.status)}</td></tr>`).join("")}</table>` : ""}
       ${s.waitlist.length ? `<p class="mut">המתנה: ${s.waitlist.map((w) => esc(w.name) + " (" + ({ waiting: "ממתין", offered: "קיבל הצעה עד " + (w.until || ""), expired: "לא אישר בזמן", accepted: "אישר", left: "יצא", closed: "נסגר" }[w.status] || w.status) + ")").join(", ")}</p>` : ""}
+      ${!admin && s.status !== "cancelled" && s.players.some((p) => p.status === "booked") ? `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/lab?hw=${encodeURIComponent(s.id)}">שיעורי בית מהאימון</a></div>` : ""}
       ${s.status !== "cancelled" && Date.parse(s.start) > Date.now() ? `<div class="btns"><button class="ghost" onclick="if(confirm('לבטל את האימון? כל השחקנים יקבלו את האימון בחזרה לכרטיסייה והודעה'))act('/api/coach/sessions/cancel',{id:'${s.id}'},$('m_${s.id}'))">ביטול האימון</button>${s.series ? `<button class="ghost" onclick="if(confirm('לבטל את כל האימונים הבאים בסדרה?'))act('/api/coach/sessions/cancel',{id:'${s.id}',series:true},$('m_${s.id}'))">ביטול הסדרה מכאן והלאה</button>` : ""}</div><div class="msg" id="m_${s.id}"></div>` : ""}</div>`).join("") : '<p class="mut">עוד אין אימונים.</p>'}</div>`;
     return h + CLIENT + FOOT;
   }
@@ -666,5 +667,13 @@ draw();times();info()})();
     const txns = Object.values(DB.txns || {}); const lastPay = txns.reduce((m, x) => Math.max(m, x.t || 0), 0);
     return { sessions, cards, cardTotals: tot, pay: { on: !!PAY_SECRET, urls: [1, 2, 3].filter((l) => PAY_URL[l]).length, txns: txns.length, last: lastPay || 0 }, templates: Object.keys(DB.templates || {}).length };
   }
-  return { handle, seatGate, signupOk, tick, cardsOf, nextOpen, adminData, _db: () => DB };
+  // the coach home in /lab: a coach's sessions and who booked them, and a note to a student (homework)
+  function coachBooked(user) { const out = []; for (const s of Object.values(DB.sessions)) if ((!user || s.coach === user) && s.status !== "cancelled") for (const b of s.bk) if (b.status === "booked" && b.user) out.push({ user: b.user, id: s.id, title: s.title || "אימון " + LV[s.level], when: whenTxt(s.start), start: s.start }); return out; }
+  function coachSessions(user) {
+    const t = now();
+    return Object.values(DB.sessions).filter((s) => (!user || s.coach === user) && s.status !== "cancelled" && endOf(s) > t - 21 * DAY && s.start < t + 14 * DAY).sort((a, b) => b.start - a.start).slice(0, 30)
+      .map((s) => ({ id: s.id, title: s.title || "אימון " + LV[s.level], level: s.level, when: whenTxt(s.start), start: s.start, past: endOf(s) < t, coach: s.coachName, players: live(s).filter((b) => b.user).map((b) => ({ uid: "p:" + b.user, name: b.name })) }));
+  }
+  const notifyStudent = (to, subject, lines, btn, waText) => notify(to, "hw", subject, lines, btn, waText, "ההודעה נשלחה כי המאמן שלך ב-OUTPLAY שלח לך תרגול.");
+  return { handle, seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
 };
