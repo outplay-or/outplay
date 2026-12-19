@@ -25,7 +25,30 @@ module.exports = function makeLab(D) {
     ranges: { he: "בניית טווחים בפריפלופ", lv: [1, 2, 3] },
   };
   // drill -> product (the page knows how to build each drill)
-  const DRILLS = { push: "icm", call: "icm", resteal: "icm", bbdef: "ranges", open: "ranges", odds: "odds" };
+  const DRILLS = { push: "icm", call: "icm", resteal: "icm", ftcall: "icm", bbdef: "ranges", open: "ranges", odds: "odds", prohand: "pro", hq: "hand" };
+  /* hand content for "play like a pro" (content/pro-hands.json, levels 2-3) and "hand by hand"
+     (level 1 from the HQ_HANDS list in index.html, levels 2-3 from content/hq-hands.json): sent by the account's tier */
+  const HANDS = { pro: [], hq: [] };
+  try { HANDS.pro = JSON.parse(fs.readFileSync(path.join(__dirname, "content", "pro-hands.json"), "utf8")).filter((h) => h && h.lv >= 1 && h.lv <= 3).map((h, i) => Object.assign({ id: "p" + i }, h)); } catch (e) { console.error("lab: pro hands not loaded", e.message); }
+  try {
+    const s = fs.readFileSync(path.join(__dirname, "index.html"), "utf8"), a = s.indexOf("const HQ_HANDS=["), b = s.indexOf("\n];", a);
+    const lv1 = a > 0 && b > a ? JSON.parse("[" + s.slice(s.indexOf("\n", a) + 1, b) + "]").filter((h) => h && h.lvl === 1) : [];
+    const more = JSON.parse(fs.readFileSync(path.join(__dirname, "content", "hq-hands.json"), "utf8")).filter((h) => h && h.id && h.lvl >= 2 && h.lvl <= 3);
+    HANDS.hq = lv1.concat(more);
+  } catch (e) { console.error("lab: hand-by-hand hands not loaded", e.message); }
+  // the weekly challenge: the same 5 spots for everyone, from the week's seed (the page builds the spots)
+  const WEEK_MODS = ["push", "call", "odds", "open", "resteal", "bbdef"];
+  function weekly() {
+    const t = Date.now(), wk = Math.floor((t + 3 * 86400000) / (7 * 86400000)); // weeks start on Sunday
+    const id = crypto.createHash("sha256").update("outplay-week-" + wk).digest("hex").slice(0, 12);
+    if (!DB.ch[id]) {
+      const seed = parseInt(id.slice(0, 8), 16);
+      DB.ch[id] = { id, by: "", byName: "OUTPLAY", title: "האתגר השבועי", mod: WEEK_MODS[wk % WEEK_MODS.length], spots: [], weekly: { seed, n: 5, wk }, ts: t, res: {} };
+      for (const k in DB.ch) if (DB.ch[k].weekly && DB.ch[k].weekly.wk < wk - 8) delete DB.ch[k];
+      save();
+    }
+    return DB.ch[id];
+  }
   const PTS = { best: 100, good: 90, inacc: 65, mistake: 30, blunder: 0 };
 
   /* ---------- storage: one JSON document (Upstash key, or a file next to DATA_FILE) ---------- */
@@ -171,7 +194,7 @@ module.exports = function makeLab(D) {
     const rows = Object.entries(C.res).map(([u, x]) => { const v = Object.values(x.a); return { me: u === uid, name: x.name, k: v.length, score: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : 0, t: x.t || 0 }; })
       .filter((r) => r.k).sort((a, b) => b.score - a.score || b.k - a.k || a.t - b.t);
     const mine = uid && C.res[uid] ? Object.keys(C.res[uid].a).map(Number) : [];
-    return { id: C.id, title: C.title, mod: C.mod, spots: C.spots, by: C.byName || "", ts: C.ts, board: rows.slice(0, 30).map((r, i) => Object.assign(r, { pos: i + 1 })), players: rows.length, mine };
+    return { id: C.id, title: C.title, mod: C.mod, spots: C.spots, weekly: C.weekly || null, by: C.byName || "", ts: C.ts, board: rows.slice(0, 30).map((r, i) => Object.assign(r, { pos: i + 1 })), players: rows.length, mine };
   }
   function hwOut(H) {
     const P = D.players();
@@ -327,7 +350,7 @@ module.exports = function makeLab(D) {
         const ch = /^[a-f0-9]{8,16}$/.test(String(b.ch || "")) ? DB.ch[b.ch] : null;
         if (ch && ch.mod === m) {
           const j = Math.round(+b.chi), x = (ch.res[id.uid] = ch.res[id.uid] || { name: id.name, a: {} });
-          if (j >= 0 && j < ch.spots.length && !(j in x.a)) { x.a[j] = PTS[g]; x.t = now; x.name = id.name; }
+          if (j >= 0 && j < (ch.weekly ? ch.weekly.n : ch.spots.length) && !(j in x.a)) { x.a[j] = PTS[g]; x.t = now; x.name = id.name; }
           if (!pr.ch) pr.ch = []; if (!pr.ch.includes(ch.id)) { pr.ch.push(ch.id); if (pr.ch.length > 30) pr.ch.shift(); }
         }
       }
@@ -344,6 +367,14 @@ module.exports = function makeLab(D) {
       }
       save();
       return D.sendJSON(res, 200, { ok: true, progress: summary(id) }), true;
+    }
+    // the hands of "play like a pro" and "hand by hand", by what the account has open
+    if (p === "/api/lab/content" && req.method === "GET") {
+      const acc = access(id), tier = acc.tier;
+      return D.sendJSON(res, 200, { ok: true, pro: acc.products.pro ? HANDS.pro.filter((h) => h.lv <= tier) : [], hq: acc.products.hand ? HANDS.hq.filter((h) => h.lvl <= tier) : [] }), true;
+    }
+    if (p === "/api/lab/weekly" && req.method === "GET") {
+      const C = weekly(); return D.sendJSON(res, 200, { ok: true, ch: chOut(C, id.uid), url: D.baseUrl(req) + "/lab/c/" + C.id }), true;
     }
     if (p === "/api/lab/review" && req.method === "GET") {
       const pr = progOf(id.uid), now = Date.now(), acc = access(id);
