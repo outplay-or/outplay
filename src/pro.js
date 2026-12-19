@@ -2058,12 +2058,31 @@ function lockHTML(a) {
   return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>חדר הכושר והספרייה סגורים כרגע</b>
   <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הגישה שלך הסתיימה."} כדי להמשיך להתאמן ברמת ${lv}, מצטרפים למנוי באתר והגישה נפתחת מחדש.</p>
   <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">להצטרפות למנוי</a>
-  <span>המשחק מול הבוטים והחדרים עם המאמן נשארים פתוחים.</span></div>`;
+  <span>${a.bots && a.bots.open ? "המשחק מול הבוטים והאימונים עם המאמן נשארים פתוחים." : "האימונים עם המאמן נשארים פתוחים."}</span></div>`;
+}
+// the bots are their own monthly subscription: without it the "vs bots" mode is closed (playing all seats by hand stays open)
+function botsLockHTML(b) {
+  const was = b && b.until ? "ב-" + dayHe(b.until) : "";
+  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>המשחק מול הבוטים סגור כרגע</b>
+  <p>${was ? `המנוי לבוטים הסתיים ${was}.` : "המשחק מול הבוטים הוא מנוי חודשי נפרד."} מצטרפים באתר והמשחק נפתח מחדש.</p>
+  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">למנוי הבוטים</a></div>`;
+}
+function applyBots(acc) {
+  const closed = !!(isStudent() && acc && acc.bots && acc.bots.open === false);
+  document.body.classList.toggle("nobots", closed);
+  const sel = document.getElementById("soloBots"), tf = document.getElementById("tabFree");
+  if (sel) { const o = [...sel.options].find((x) => x.value === "1"); if (o) o.disabled = closed; if (closed && sel.value === "1") { sel.value = "0"; try { renderPlayers(); } catch (e) {} } }
+  let lk = document.getElementById("opBotsLock");
+  if (closed && tf) { if (!lk) { lk = document.createElement("div"); lk.id = "opBotsLock"; tf.prepend(lk); } lk.innerHTML = botsLockHTML(acc.bots); }
+  else if (lk) lk.remove();
+  // a student with only the bots: open on the bots table, not on the closed lab
+  if (!applyBots.moved && isStudent() && acc && acc.locked && acc.bots && acc.bots.open && document.body.classList.contains("student")) { applyBots.moved = 1; try { switchTab("free"); } catch (e) {} }
 }
 OPRO.setAccess = (acc, plan, site) => {
   if (site) PLAN.site = site;
   const key = JSON.stringify([acc || null, plan || null]); if (key === PLAN.key) return;
   PLAN.key = key; PLAN.acc = acc || null; PLAN.plan = plan || null;
+  try { applyBots(acc); } catch (e) {}
   // first time the server tells the student's level: the gym opens there
   const lv = acc && acc.level; if (lv && !acc.locked && GYM.state && GYM.state.planLv !== lv && canLevel(lv)) { GYM.state.planLv = lv; GYM.state.level = lv; try { GYM.save(); } catch (e) {} }
   const tl = document.getElementById("tabLibrary"), locked = !!(acc && acc.locked);

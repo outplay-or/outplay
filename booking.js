@@ -386,6 +386,21 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       const sig = String(req.headers["x-outplay-signature"] || "").replace(/^sha256=/i, "").trim().toLowerCase();
       if (!D.tokEq(sig, crypto.createHmac("sha256", PAY_SECRET).update(raw).digest("hex"))) return send(401, { ok: false, error: "bad signature" });
       let b; try { b = JSON.parse(raw); } catch { return send(400, { ok: false, error: "bad json" }); }
+      const product = String(b.product || "sessions").toLowerCase();
+      // a monthly product (practice lab by level, bots, or both): days, or an end date
+      if (product === "lab" || product === "bots" || product === "both") {
+        const txn = String(b.txn || "").slice(0, 80), email = lowMail(b.email), lv = typeof b.level === "string" ? Math.max(LVKEY.indexOf(b.level), LV.indexOf(b.level), 0) : +b.level || 0;
+        const days = Math.max(0, Math.min(800, Math.round(+b.days || 0))), until = b.until ? (typeof b.until === "number" ? b.until : new Date(String(b.until).slice(0, 10) + "T23:59:59+02:00").getTime()) : 0;
+        if (!txn || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || (!days && !(until > now()))) return send(400, { ok: false, error: "missing txn, email, or days / until" });
+        if (product !== "bots" && !(lv >= 1 && lv <= 3)) return send(400, { ok: false, error: "level (1-3) is required for the lab" });
+        if (DB.txns[txn]) return send(200, { ok: true, duplicate: true });
+        const r = await D.grantProduct(email, product, product === "bots" ? 0 : lv, days, until);
+        DB.txns[txn] = { t: now(), email, product, lv, days, until: until || null, amount: b.amount || null }; await saveNow();
+        const what = product === "lab" ? `המנוי למעבדת התרגול (רמת ${LV[lv]})` : product === "bots" ? "המנוי למשחק מול הבוטים" : `המנוי למעבדת התרגול (רמת ${LV[lv]}) ולמשחק מול הבוטים`;
+        notify({ email, user: r.user || null }, "paid", "המנוי נפתח", [`התשלום התקבל. ${what} פתוח.`, r.pending ? "הכניסה עם חשבון Google של המייל הזה, והמנוי ייכנס לחשבון לבד." : ""].filter(Boolean), ["לכניסה", base + "/"]).catch(() => {});
+        return send(200, { ok: true, product, pending: !!r.pending });
+      }
+      if (product !== "sessions") return send(400, { ok: false, error: "product: sessions, lab, bots or both" });
       const txn = String(b.txn || "").slice(0, 80), email = lowMail(b.email), lv = typeof b.level === "string" ? Math.max(LVKEY.indexOf(b.level), LV.indexOf(b.level)) : +b.level, sessions = Math.floor(+b.sessions);
       if (!txn || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !(lv >= 1 && lv <= 3) || !(sessions >= 1 && sessions <= 50)) return send(400, { ok: false, error: "missing txn, email, level (1-3) or sessions (1-50)" });
       if (DB.txns[txn]) return send(200, { ok: true, duplicate: true });
@@ -482,5 +497,6 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     }
     return false;
   }
-  return { handle, seatGate, signupOk, tick, _db: () => DB };
+  const cardsOf = (email) => { const c = DB.cards[lowMail(email)]; return c ? { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 } : null; };
+  return { handle, seatGate, signupOk, tick, cardsOf, _db: () => DB };
 };

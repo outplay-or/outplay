@@ -439,7 +439,7 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div class="pane on" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 <div class="note">המאמן מקבל שם משתמש וסיסמה ראשונית, ויכול להחליף סיסמה בעצמו. לכל מאמן נוצר אוטומטית קוד חדר קבוע וקישור קבוע.</div></div>
 <div class="cg" id="rows"></div><div class="e" id="te"></div></div>
-<div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מנוי</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
+<div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מעבדה</th><th>בוטים</th><th>כרטיסייה</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
 <div class="pane" id="pn4"><div class="card"><h2>סשן חדש</h2><div class="row"><div class="f">רמה<select id="slv"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f">מועד<input id="sdt" type="datetime-local"></div><div class="f">כותרת<input id="stt" placeholder="למשל: סשן הגנה מה-BB"></div><div class="f">קישור הרשמה (ריק = האתר)<input id="sur" dir="ltr" placeholder="https://"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="sadd()">הוספה</button></div><div class="e" id="se"></div>
 <div class="note">אחרי כל סשן, התלמיד מקבל במייל הסיכום את הסשן הבא ברמה שלו עם כפתור הרשמה.</div></div><div class="card"><table><thead><tr><th>מועד</th><th>רמה</th><th>כותרת</th><th>הרשמה</th><th></th></tr></thead><tbody id="srow"></tbody></table></div></div>
 <div class="pane" id="pn5"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">ליגה חודשית</h2><div class="f" style="max-width:180px;flex:none">חודש<select id="lgm" onchange="loadLeague()"></select></div></div>
@@ -469,13 +469,20 @@ async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('
 async function loadPlayers(){const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
  $('plinks').innerHTML='<h2>קישורי הרשמה לפי רמה</h2>'+(d.subs?'':'<div class="warn" style="margin:0 0 8px">SUBS_ON כבוי: כרגע לכל התלמידים יש גישה מלאה, ותאריכי המנוי לא נאכפים.</div>')+(d.links.length?d.links.map(l=>'<div style="margin-top:8px"><b>'+esc(l.he)+'</b> <span class="sm">לחיצה מעתיקה</span><div class="ex" style="cursor:pointer" onclick="cp(\\''+A(l.url)+'\\')">'+esc(l.url)+'</div></div>').join(''):'<div class="sm">ההרשמה דרך קישורי רמה כבויה (LEVEL_SIGNUP=0)</div>')
   +'<div class="note">ניסיון: '+(d.trial.days?d.trial.days+' ימים לכל נרשם חדש'+(d.trial.max?', נוצלו '+d.trial.used+' מתוך '+d.trial.max:' ('+d.trial.used+' עד עכשיו)'):'כבוי')+' · קליטת שאלון מהאתר: '+(d.site?'פעילה':'כבויה, חסר SITE_SECRET')+' · מייל: '+(d.mail?'פעיל':'לא מוגדר')+' · ואטסאפ: '+(d.wa?'מוגדר':'חסר WHATSAPP_URL')+'</div>';
- $('prow').innerHTML=d.list.map(a=>{const U=A(a.user),q=a.quiz;return '<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+(q?' <span class="st t" title="'+esc((q.topics||[]).join(' · ')+(q.phone?' · '+q.phone:''))+'">שאלון'+(q.score?' '+esc(q.score):'')+'</span>':'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+(LV[+a.tier]||'-')+(a.via?' <span class="sm">מהקישור</span>':'')+'</td><td>'+subCell(a)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b g" onclick="pext(\\''+U+'\\')">+30 יום</button><button class="b" onclick="pexp(\\''+U+'\\','+(a.subUntil>0?a.subUntil:0)+')">תאריך סיום</button><button class="b" onclick="ptier(\\''+U+'\\','+(+a.tier||1)+')">רמה</button><details style="display:inline-block;position:relative"><summary class="b">עוד ▾</summary><div class="menu"><button onclick="ptog(\\''+U+'\\')">'+(a.disabled?'שחרור':'חסימה')+'</button><button onclick="pmail(\\''+U+'\\')">תצוגת המיילים</button><button onclick="ppw(\\''+U+'\\')">סיסמה</button><button onclick="prn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button onclick="ppromo(\\''+U+'\\')">הפוך למאמן</button><button class="r" onclick="pdel(\\''+U+'\\')">מחיקה</button></div></details></td></tr>'}).join('')||'<tr><td colspan="8" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
+ $('prow').innerHTML=d.list.map(a=>{const U=A(a.user),q=a.quiz;return '<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+(q?' <span class="st t" title="'+esc((q.topics||[]).join(' · ')+(q.phone?' · '+q.phone:''))+'">שאלון'+(q.score?' '+esc(q.score):'')+'</span>':'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+(LV[+a.tier]||'-')+(a.via?' <span class="sm">מהקישור</span>':'')+'</td><td>'+subCell(a)+'</td><td>'+botsCell(a)+'</td><td>'+cardsCell(a)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b g" onclick="pext(\\''+U+'\\')">+30 יום</button><button class="b" onclick="pexp(\\''+U+'\\','+(a.subUntil>0?a.subUntil:0)+')">תאריך סיום</button><button class="b" onclick="ptier(\\''+U+'\\','+(+a.tier||1)+')">רמה</button><details style="display:inline-block;position:relative"><summary class="b">עוד ▾</summary><div class="menu"><button onclick="bext(\\''+U+'\\')">בוטים +30 יום</button><button onclick="bexp(\\''+U+'\\','+(a.botsUntil>0?a.botsUntil:0)+')">בוטים: תאריך סיום</button><button onclick="ptog(\\''+U+'\\')">'+(a.disabled?'שחרור':'חסימה')+'</button><button onclick="pmail(\\''+U+'\\')">תצוגת המיילים</button><button onclick="ppw(\\''+U+'\\')">סיסמה</button><button onclick="prn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button onclick="ppromo(\\''+U+'\\')">הפוך למאמן</button><button class="r" onclick="pdel(\\''+U+'\\')">מחיקה</button></div></details></td></tr>'}).join('')||'<tr><td colspan="10" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
 const LV=['','בסיס','מתקדמים','טופ'];
 function subCell(a){const c=a.acc||{};if(a.subUntil===null)return '<span class="sm">ללא תאריך סיום</span>';
  if(c.sub)return '<span class="st a">'+(a.subUntil===0?'ללא תאריך סיום':'עד '+fd(a.subUntil))+'</span>';
  if(c.trial)return '<span class="st t">ניסיון עד '+fd(a.trialUntil)+'</span>';
  const end=Math.max(a.subUntil>0?a.subUntil:0,a.trialUntil||0);return '<span class="st x">'+(end?'הסתיים '+fd(end):'אין מנוי')+'</span>'}
 const pext=u=>run('/api/admin/player/extend',{user:u,days:30},'pe');
+// bots: its own subscription. "כמו המעבדה" = an account from before the split, whose bots still follow its lab subscription
+function botsCell(a){const b=a.bots||{};const tag=a.botsUntil===null?' <span class="sm">כמו המעבדה</span>':'';
+ if(b.open&&b.noEnd)return '<span class="st a">ללא תאריך סיום</span>'+tag;if(b.open&&b.sub)return '<span class="st a">עד '+fd(b.until)+'</span>'+tag;
+ if(b.open&&b.trial)return '<span class="st t">ניסיון עד '+fd(b.until)+'</span>'+tag;return '<span class="st x">'+(b.until?'הסתיים '+fd(b.until):'אין מנוי')+'</span>'+tag}
+function cardsCell(a){const c=a.cards;if(!c||!(c[1]||c[2]||c[3]))return '<span class="sm">-</span>';return [1,2,3].filter(l=>c[l]).map(l=>'<span class="st t">'+LV[l]+': '+c[l]+'</span>').join(' ')}
+const bext=u=>run('/api/admin/player/bots/extend',{user:u,days:30},'pe');
+function bexp(u,t){const v=prompt('תאריך סיום מנוי הבוטים ל-'+u+' (YYYY-MM-DD)\\n0 = ללא תאריך סיום, ריק = סגירת המנוי',t?new Date(t).toISOString().slice(0,10):'');if(v!==null)run('/api/admin/player/bots/setexpiry',{user:u,date:v},'pe')}
 const pmail=u=>window.open('/api/admin/preview?user='+encodeURIComponent(u));
 function pexp(u,t){const v=prompt('תאריך סיום מנוי ל-'+u+' (YYYY-MM-DD)\\n0 = ללא תאריך סיום, ריק = סגירת המנוי',t?new Date(t).toISOString().slice(0,10):'');if(v!==null)run('/api/admin/player/setexpiry',{user:u,date:v},'pe')}
 async function loadSched(){const d=await aget('/api/admin/sched');if(!d.ok)return;
@@ -682,25 +689,50 @@ const SITE_URL = String(process.env.SITE_URL || "https://outplaylab.co.il").trim
 const WHATSAPP_URL = String(process.env.WHATSAPP_URL || "").trim();
 const trialsUsed = () => Object.values(PLAYERS).filter((a) => a.trialStart).length;
 function accessOf(id) {
-  if (!SUBS_ON) return { subs: false, locked: false, tier: 3 };
-  if (!id) return { subs: true, locked: false, tier: 1, guest: true };
-  if (id.kind === "coach") return { subs: true, locked: false, tier: 3, coach: true };
-  const a = id.rec, lv = Math.max(1, Math.min(3, +a.tier || 1)), now = Date.now();
-  if (a.subUntil === undefined || a.subUntil === null) return { subs: true, locked: false, tier: lv, level: lv, sub: true, noEnd: true };
+  if (!SUBS_ON) return { subs: false, locked: false, tier: 3, bots: { open: true } };
+  if (!id) return { subs: true, locked: false, tier: 1, guest: true, bots: { open: true } };
+  if (id.kind === "coach") return { subs: true, locked: false, tier: 3, coach: true, bots: { open: true } };
+  const a = id.rec, lv = Math.max(1, Math.min(3, +a.tier || 1)), now = Date.now(), bots = botsOf(a);
+  if (a.subUntil === undefined || a.subUntil === null) return { subs: true, locked: false, tier: lv, level: lv, sub: true, noEnd: true, bots };
   const sub = a.subUntil === 0 || a.subUntil > now, trial = !sub && (a.trialUntil || 0) > now;
   return { subs: true, locked: !(sub || trial), tier: sub || trial ? lv : 1, level: lv, sub, trial, noEnd: a.subUntil === 0,
-    until: sub ? a.subUntil : trial ? a.trialUntil : Math.max(a.subUntil > 0 ? a.subUntil : 0, a.trialUntil || 0) };
+    until: sub ? a.subUntil : trial ? a.trialUntil : Math.max(a.subUntil > 0 ? a.subUntil : 0, a.trialUntil || 0), bots };
 }
 // a new student who came through a level link: the level, no subscription yet, and the trial (while trials are left)
 function startPlan(a, lv) {
-  a.tier = lv; a.viaLink = LEVEL_KEY[lv]; a.subUntil = -1;
+  splitBots(a); a.tier = lv; a.viaLink = LEVEL_KEY[lv]; a.subUntil = -1; if (!(a.botsUntil > 0 || a.botsUntil === 0)) a.botsUntil = -1;
   if (!a.level) a.level = lv === 1 ? "basic" : "adv";
   if (TRIAL_DAYS > 0 && !a.trialStart && (!TRIAL_MAX || trialsUsed() < TRIAL_MAX)) { a.trialStart = Date.now(); a.trialUntil = Date.now() + TRIAL_DAYS * 86400000; }
 }
 // an account that already exists and opens a level link: only one that has no plan and no level gets one
 // a student with a plan (level link, subscription or a level set in /admin) gets the training lab: gym, library and the bots.
 // Students of a coach's room with no plan stay as before: join a room only.
-const hasPlan = (a) => !!a && ((a.subUntil !== undefined && a.subUntil !== null) || !!a.tier || !!a.trialStart);
+/* products, each with its own entitlement:
+   - practice lab: monthly, by level. rec.tier + rec.subUntil (as before).
+   - bots: monthly. rec.botsUntil, same values as subUntil (0 = no end, >0 = until, -1 = none).
+     An account from before the split has no botsUntil: its bots follow its lab subscription, as they always did,
+     and the first change to either product freezes that into its own botsUntil.
+   - remote sessions with a coach: a punch card per level (booking.js).
+   A trial (trialUntil) opens both lab and bots, as before. */
+function botsOf(a) {
+  if (!a) return { open: false };
+  const now = Date.now(), v = a.botsUntil === undefined ? a.subUntil : a.botsUntil;
+  if (v === undefined || v === null) return { open: true, sub: true, noEnd: true };
+  const sub = v === 0 || v > now, trial = !sub && (a.trialUntil || 0) > now;
+  return { open: sub || trial, sub, trial, noEnd: v === 0, until: sub ? v : trial ? a.trialUntil : Math.max(v > 0 ? v : 0, a.trialUntil || 0), own: a.botsUntil !== undefined };
+}
+// before the lab or the bots change on an account from before the split, the bots keep what they had
+function splitBots(a) { if (a && a.botsUntil === undefined) a.botsUntil = a.subUntil === undefined || a.subUntil === null ? 0 : a.subUntil; }
+// a subscription paid for one product: days added to what is left, or an end date (ms). level only for the lab.
+function grantSub(a, product, lv, days, untilIn) {
+  const now = Date.now(), set = (cur) => (untilIn > now ? untilIn : Math.max(cur > 0 ? cur : 0, now) + days * 86400000);
+  splitBots(a);
+  if (product === "lab" || product === "both") { if (lv) a.tier = lv; else if (!a.tier) a.tier = 1; a.subUntil = set(a.subUntil); }
+  if (product === "bots" || product === "both") a.botsUntil = set(a.botsUntil);
+  a.disabled = false;
+}
+const PRODUCTS = ["lab", "bots", "both"];
+const hasPlan = (a) => !!a && ((a.subUntil !== undefined && a.subUntil !== null) || !!a.tier || !!a.trialStart || a.botsUntil !== undefined);
 function applyLink(a, lv) { if ((a.subUntil === undefined || a.subUntil === null) && !a.tier) startPlan(a, lv); }
 function joinOf(req) {
   const c = verify(cookieOf(req, "op_join")); if (!c || c.kind !== "join") return null;
@@ -768,7 +800,17 @@ async function subPending(a, email) {
   const em = String(email || "").toLowerCase(); if (!em) return false;
   const r = await rGet("outplay_subpend:" + em); if (!r) return false;
   let x = null; try { x = JSON.parse(r); } catch {} if (!x) return false;
-  if (x.level) a.tier = x.level; a.subUntil = x.until; await rDel("outplay_subpend:" + em); return true;
+  if (x.lab || x.bots) { splitBots(a); if (x.lab) { if (x.lab.level) a.tier = x.lab.level; else if (!a.tier) a.tier = 1; a.subUntil = x.lab.until; } if (x.bots) a.botsUntil = x.bots.until; if (x.lab && !x.bots && a.botsUntil === undefined) a.botsUntil = -1; if (x.bots && !x.lab && (a.subUntil === undefined || a.subUntil === null)) a.subUntil = -1; }
+  else { if (x.level) a.tier = x.level; a.subUntil = x.until; } // from before the split: one subscription for both
+  await rDel("outplay_subpend:" + em); return true;
+}
+async function subPendAdd(email, product, lv, days, untilIn) {
+  const key = "outplay_subpend:" + email; let x = {}; try { const r = await rGet(key); x = r ? JSON.parse(r) : {}; } catch {}
+  if (x.until && !x.lab && !x.bots) x = { lab: { level: x.level || 0, until: x.until }, bots: { until: x.until } };
+  const now = Date.now(), set = (cur) => (untilIn > now ? untilIn : Math.max(cur > 0 ? cur : 0, now) + days * 86400000);
+  if (product === "lab" || product === "both") x.lab = { level: lv || (x.lab && x.lab.level) || 0, until: set(x.lab && x.lab.until) };
+  if (product === "bots" || product === "both") x.bots = { until: set(x.bots && x.bots.until) };
+  x.ts = now; await rSet(key, JSON.stringify(x)); return x;
 }
 const siteSigOk = (req, raw) => { const sig = String(req.headers["x-outplay-signature"] || "").replace(/^sha256=/i, "").trim().toLowerCase(); return !!SITE_SECRET && tokEq(sig, crypto.createHmac("sha256", SITE_SECRET).update(raw).digest("hex")); };
 
@@ -1222,6 +1264,12 @@ const booking = require("./booking.js")({
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, publicUrl: PUBLIC_URL, googleClientId: GOOGLE_CLIENT_ID,
   accts: () => ACCTS, players: () => PLAYERS, identOf, coachFromReq, isAdmin, sign, verify, tokEq, sendJSON, jsonBody, limited, baseUrl,
   sendMail, mailOn: () => MAIL_ON, baseCss: BASE_CSS, logo: LOGO_SVG,
+  // a monthly product paid through the clearing hook: the account by e-mail, or kept until that e-mail signs in
+  grantProduct: async (email, product, lv, days, until) => {
+    const pl = Object.values(PLAYERS).find((x) => String(x.google || "").toLowerCase() === email);
+    if (!pl) { await subPendAdd(email, product, lv, days, until); return { pending: true }; }
+    grantSub(pl, product, lv, days, until); await playersSaveNow(); return { user: pl.user, lab: pl.subUntil, bots: pl.botsUntil };
+  },
 });
 
 const server = http.createServer(async (req, res) => {
@@ -1279,7 +1327,7 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { ok: true, list, persistent: !!UP_URL, players: Object.keys(PLAYERS).length, google: !!GOOGLE_CLIENT_ID });
       }
       if (p === "/api/admin/players") {
-        const list = Object.values(PLAYERS).map((a) => ({ user: a.user, name: a.name, google: a.google || "", disabled: !!a.disabled, created: a.created || 0, last: a.last || 0, hasAv: !!a.avV, tier: a.tier || 1, acc: accessOf({ kind: "player", rec: a }), subUntil: a.subUntil === undefined ? null : a.subUntil, trialUntil: a.trialUntil || 0, via: a.viaLink || "", quiz: a.intake ? { topics: (planOut(a) || { topics: [] }).topics.map((t) => t.he), phone: a.intake.phone || "", level: a.intake.level, score: a.intake.scoreText || (a.intake.score == null ? "" : String(a.intake.score)) } : null, hands: (statsPersonal(a).h || statsPersonal(a).hands || 0) }));
+        const list = Object.values(PLAYERS).map((a) => ({ user: a.user, name: a.name, google: a.google || "", disabled: !!a.disabled, created: a.created || 0, last: a.last || 0, hasAv: !!a.avV, tier: a.tier || 1, acc: accessOf({ kind: "player", rec: a }), bots: botsOf(a), botsUntil: a.botsUntil === undefined ? null : a.botsUntil, cards: a.google ? booking.cardsOf(a.google) : null, subUntil: a.subUntil === undefined ? null : a.subUntil, trialUntil: a.trialUntil || 0, via: a.viaLink || "", quiz: a.intake ? { topics: (planOut(a) || { topics: [] }).topics.map((t) => t.he), phone: a.intake.phone || "", level: a.intake.level, score: a.intake.scoreText || (a.intake.score == null ? "" : String(a.intake.score)) } : null, hands: (statsPersonal(a).h || statsPersonal(a).hands || 0) }));
         list.sort((x, y) => (y.last || 0) - (x.last || 0));
         const base = baseUrl(req), links = [1, 2, 3].map((l) => ({ level: l, he: LEVEL_HE[l], url: base + "/join/" + LEVEL_KEY[l] }));
         return sendJSON(res, 200, { ok: true, list, subs: SUBS_ON, links: LEVEL_SIGNUP ? links : [], trial: { days: TRIAL_DAYS, max: TRIAL_MAX, used: trialsUsed() }, site: !!SITE_SECRET, mail: MAIL_ON, wa: !!WHATSAPP_URL });
@@ -1336,8 +1384,10 @@ const server = http.createServer(async (req, res) => {
         const u = normUser(b.user), a = PLAYERS[u]; if (!a) return sendJSON(res, 404, { ok: false, error: "תלמיד לא נמצא" });
         if (p === "/api/admin/player/toggle") a.disabled = !a.disabled;
         else if (p === "/api/admin/player/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt); }
-        else if (p === "/api/admin/player/extend") { const base = Math.max(a.subUntil > 0 ? a.subUntil : 0, Date.now()); a.subUntil = base + Math.max(1, Math.min(800, Math.round(+b.days || 30))) * 86400000; if (!a.tier) a.tier = 1; a.disabled = false; }
-        else if (p === "/api/admin/player/setexpiry") { const v = String(b.date == null ? "" : b.date).trim(); if (v === "0") a.subUntil = 0; else if (v === "" || v === "-") a.subUntil = -1; else { const t = new Date(v.slice(0, 10) + "T23:59:59+02:00").getTime(); if (!isFinite(t)) return sendJSON(res, 400, { ok: false, error: "תאריך לא תקין (YYYY-MM-DD)" }); a.subUntil = t; } if (!a.tier) a.tier = 1; }
+        else if (p === "/api/admin/player/bots/extend") { splitBots(a); a.botsUntil = Math.max(a.botsUntil > 0 ? a.botsUntil : 0, Date.now()) + Math.max(1, Math.min(800, Math.round(+b.days || 30))) * 86400000; a.disabled = false; }
+        else if (p === "/api/admin/player/bots/setexpiry") { const v = String(b.date == null ? "" : b.date).trim(); if (v === "0") a.botsUntil = 0; else if (v === "" || v === "-") a.botsUntil = -1; else { const t = new Date(v.slice(0, 10) + "T23:59:59+02:00").getTime(); if (!isFinite(t)) return sendJSON(res, 400, { ok: false, error: "תאריך לא תקין (YYYY-MM-DD)" }); a.botsUntil = t; } }
+        else if (p === "/api/admin/player/extend") { splitBots(a); const base = Math.max(a.subUntil > 0 ? a.subUntil : 0, Date.now()); a.subUntil = base + Math.max(1, Math.min(800, Math.round(+b.days || 30))) * 86400000; if (!a.tier) a.tier = 1; a.disabled = false; }
+        else if (p === "/api/admin/player/setexpiry") { splitBots(a); const v = String(b.date == null ? "" : b.date).trim(); if (v === "0") a.subUntil = 0; else if (v === "" || v === "-") a.subUntil = -1; else { const t = new Date(v.slice(0, 10) + "T23:59:59+02:00").getTime(); if (!isFinite(t)) return sendJSON(res, 400, { ok: false, error: "תאריך לא תקין (YYYY-MM-DD)" }); a.subUntil = t; } if (!a.tier) a.tier = 1; }
         else if (p === "/api/admin/player/tier") { const t = Math.round(+b.tier); if (!(t >= 1 && t <= 3)) return sendJSON(res, 400, { ok: false, error: "מנוי: 1, 2 או 3" }); a.tier = t; }
         else if (p === "/api/admin/player/rename") a.name = cleanName(b.name || a.name).slice(0, 30) || a.name;
         else if (p === "/api/admin/player/delete") { delete PLAYERS[u]; await rDel("outplay_avatar:p:" + u); }
@@ -1470,7 +1520,9 @@ const server = http.createServer(async (req, res) => {
       let a = PLAYERS[user], isNew = false;
       const jn = LEVEL_SIGNUP ? joinOf(req) : null;
       if (!a && !joinCodeValid(b.code) && !jn && !booking.signupOk(b.book)) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה דרך קישור ההרשמה מהאתר או הקישור שקיבלת מהמאמן" });
-      if (!a) { isNew = true; a = PLAYERS[user] = { user, name: cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; if (jn) startPlan(a, jn.lv); }
+      if (!a) { isNew = true; a = PLAYERS[user] = { user, name: cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; if (jn) startPlan(a, jn.lv);
+        // signed up from a session's booking page: the punch card only. The lab and the bots open when bought.
+        else if (!joinCodeValid(b.code)) { a.subUntil = -1; a.botsUntil = -1; } }
       else if (jn) applyLink(a, jn.lv);
       try { await subPending(a, info.email); } catch {}
       try { await claimQuiz(a, { q: (jn && jn.q) || String(b.q || "").replace(/[^a-f0-9]/g, "").slice(0, 32), email: info.email, name: info.name }); } catch (e) { console.error("quiz claim", e.message); }
@@ -1515,15 +1567,17 @@ const server = http.createServer(async (req, res) => {
       const days = Math.max(0, Math.min(800, Math.round(+b.days || 0)));
       const untilIn = typeof b.until === "number" ? b.until : b.until ? new Date(String(b.until).slice(0, 10) + "T23:59:59+02:00").getTime() : 0;
       if (!days && !(untilIn > Date.now())) return sendJSON(res, 400, { ok: false, error: "days or until is required" });
+      // product: "lab" (practice lab, by level), "bots", or "both". Without it: both, as the site sent until now.
+      const product = b.product == null || b.product === "" ? "both" : String(b.product).toLowerCase();
+      if (!PRODUCTS.includes(product)) return sendJSON(res, 400, { ok: false, error: "product: lab, bots or both" });
+      const iso = (t) => (t > 0 ? new Date(t).toISOString() : t === 0 ? "no end" : null);
       if (!pl) {
-        const until = untilIn > Date.now() ? untilIn : Date.now() + days * 86400000;
-        await rSet("outplay_subpend:" + email, JSON.stringify({ level: lv || 0, until, ts: Date.now() }));
-        return sendJSON(res, 200, { ok: true, pending: true, until: new Date(until).toISOString() });
+        const x = await subPendAdd(email, product, lv, days, untilIn);
+        return sendJSON(res, 200, { ok: true, pending: true, product, until: iso((product === "bots" ? x.bots : x.lab).until), lab: x.lab ? iso(x.lab.until) : null, bots: x.bots ? iso(x.bots.until) : null });
       }
-      if (lv) pl.tier = lv;
-      pl.subUntil = untilIn > Date.now() ? untilIn : Math.max(pl.subUntil > 0 ? pl.subUntil : 0, Date.now()) + days * 86400000;
+      grantSub(pl, product, lv, days, untilIn);
       try { await playersSaveNow(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "save failed" }); }
-      return sendJSON(res, 200, { ok: true, user: pl.user, level: LEVEL_KEY[+pl.tier || 1], until: new Date(pl.subUntil).toISOString() });
+      return sendJSON(res, 200, { ok: true, user: pl.user, product, level: LEVEL_KEY[+pl.tier || 1], until: iso(product === "bots" ? pl.botsUntil : pl.subUntil), lab: iso(pl.subUntil), bots: iso(pl.botsUntil) });
     }
     /* ---- paid content by tier: level 2-3 pro hands leave the server only for accounts with that tier.
        SUBS_ON=1 turns the check on; until then everyone gets tier 3 (as today). Coaches always get 3. ---- */
@@ -1563,10 +1617,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === "/api/me/league" && req.method === "POST") {
         if (id.kind !== "player") return sendJSON(res, 200, { ok: true, none: true });
-        if (accessOf(id).locked) return sendJSON(res, 403, { ok: false, error: "locked" });
+        const ac = accessOf(id), botsOpen = !ac.bots || ac.bots.open;
+        if (ac.locked && !botsOpen) return sendJSON(res, 403, { ok: false, error: "locked" });
         if (limited(req, "league", 90, 60000)) return sendJSON(res, 429, { ok: false });
         const lb = await jsonBody(req, res, 8000); if (!lb) return;
-        const items = (Array.isArray(lb.items) ? lb.items : []).slice(0, 30);
+        // each product counts only while it is open: bot sessions (play:) need the bots, exercises need the lab
+        const items = (Array.isArray(lb.items) ? lb.items : []).slice(0, 30).filter((it) => { const isPlay = String((it && it.k) || "").startsWith("play:"); return isPlay ? botsOpen : !ac.locked; });
         return sendJSON(res, 200, Object.assign({ ok: true }, await lgAdd(rec, items)));
       }
       if (p === "/api/me" && req.method === "GET") {
