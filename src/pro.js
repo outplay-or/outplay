@@ -786,20 +786,26 @@ function personaCheck(d, hero) {
   const has = (i, per) => personaOf(i) === per;
   if (d.spotId === "open" && d.dir === "loose") {
     // stealing: everyone left to act folds too much
-    if (live.length && live.every((i) => has(i, "overfold") || has(i, "nit"))) { v = live[0]; why = `${live.length === 1 ? nm(v) + " מקפל" : "השחקנים שנשארו מקפלים"} יותר מדי מול פתיחה, אז פתיחה רחבה יותר מרוויחה מיד.`; }
+    if (live.length && live.every((i) => has(i, "overfold") || has(i, "nit") || has(i, "blindfold"))) { v = live[0]; why = `${live.length === 1 ? nm(v) + " מקפל" : "השחקנים שנשארו מקפלים"} יותר מדי מול פתיחה, אז פתיחה רחבה יותר מרוויחה מיד.`; }
   } else if (d.spotId === "cbet" && live.length === 1) {
     const x = live[0];
-    if (d.dir === "loose" && has(x, "overfold")) { v = x; why = `${nm(x)} מקפל יותר מדי מול c-bet, אז הימור קטן עם יותר ידיים מרוויח.`; }
+    if (d.dir === "loose" && (has(x, "overfold") || has(x, "cbetfold"))) { v = x; why = `${nm(x)} מקפל יותר מדי מול c-bet, אז הימור קטן עם יותר ידיים מרוויח.`; }
     if (d.dir === "tight" && has(x, "station")) { v = x; why = `${nm(x)} משלם כמעט הכל, אז בלוף מולו לא עובד וצ'ק עם יד חלשה הוא ניצול נכון.`; }
   } else if (d.spotId === "vsopen" && raisers.length && d.dir === "loose") {
     const o = raisers[0].i; if (has(o, "loose")) { v = o; why = `${nm(o)} פותח רחב מדי, אז מגינים מולו עם יותר ידיים.`; }
   } else if (d.spotId === "facebet" && d.type === "fold") {
     const st = acts.filter((a) => a.st === G.street && (a.t === "bet" || a.t === "raise")), b = st.length ? st[st.length - 1].i : null;
     if (b != null && has(b, "nit")) { v = b; why = `${nm(b)} מהמר כמעט רק עם יד חזקה, אז פולד עם יד בינונית מולו הוא ניצול נכון.`; }
+    else if (b != null && has(b, "honest") && (d.street || G.street) === "RIVER") { v = b; why = `${nm(b)} כמעט לא מבלף בריבר, אז פולד עם יד בינונית מול הימור שלו הוא ניצול נכון.`; }
+  } else if (d.spotId === "push" && d.dir === "loose") {
+    if (live.length && live.every((i) => has(i, "shortnit") || has(i, "overfold"))) { v = live.find((i) => has(i, "shortnit")); if (v == null) v = live[0]; why = `${live.length === 1 ? nm(v) + " משלם" : "השחקנים שנשארו משלמים"} פוש צר מדי, אז פוש רחב יותר מרוויח מהקיפולים.`; }
+  } else if (d.spotId === "vs3bet" && raisers.length >= 2 && d.type === "fold") {
+    const t = raisers[raisers.length - 1].i; if (has(t, "flatter")) { v = t; why = `${nm(t)} כמעט לא עושה 3-bet, אז כשהוא עושה זו בדרך כלל יד חזקה, ופולד מולו נכון.`; }
   }
   if (!why) return;
   const P = PERSONAS[personaOf(v)], who = [...new Set(P.src.map((x) => x[1]))].join(", ");
-  d.exploit = `${why} (זו טענה של מקצוענים - ${who} - על שחקני לייב, לא פתרון. בודקים אותה על הידיים שלך.)`;
+  d.exploit = P.kind === "data" ? `${why} (נמדד על כ-24,000 ידיים של OUTPLAY ב-GG אונליין, לא פתרון. בלייב זו נקודת התחלה, בודקים על הידיים שלך.)`
+    : `${why} (זו טענה של מקצוענים - ${who} - על שחקני לייב, לא פתרון. בודקים אותה על הידיים שלך.)`;
   d.gtoBest = d.best; d.lvl = "good"; d.score = 85; d.grade = "good"; d.diff = 1.2;
 }
 function newAgg() { return { n: 0, sw: 0, ss: 0, triv: 0, dsum: 0, expl: 0, lv: { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }, src: {}, spot: {}, bb: 0, pctPool: 0 }; }
@@ -1115,10 +1121,10 @@ function exploit(seat, d) {
   }
   return d;
 }
-/* ---- 4a2. LIVE TABLE: each bot carries one common live leak ----
-   The leaks come from pro claims in data/research/youtube_pros.psv (rows tagged "bots").
-   They are hypotheses about how many live players play, not solver output: the coach says so
-   whenever it credits an exploit of one, and names the source. */
+/* ---- 4a2. LIVE TABLE: each bot carries one common leak ----
+   Two kinds. The first four come from pro claims in data/research/youtube_pros.psv (rows tagged "bots"):
+   hypotheses about live players, not solver output. The kind "data" ones below are measured on
+   OUTPLAY's own GG hands. The coach says which kind whenever it credits an exploit of one, and names the source. */
 const PERSONAS = {
   overfold: { he: "מקפל יותר מדי", tip: "גונבים ממנו יותר, עושים c-bet הרבה, ובלוף גדול בריבר עובד מולו.",
     src: [["YT2-024", "Jonathan Little"], ["YT2-025", "Jonathan Little"], ["YT2-034", "Garrett Adelstein"]] },
@@ -1129,21 +1135,101 @@ const PERSONAS = {
   loose:    { he: "פותח רחב ולא עושה 3-bet", tip: "מגינים מולו רחב יותר, וכשהוא רק משלם הטווח שלו מוגבל.",
     src: [["YT2-013", "Upswing"], ["YT2-016", "Upswing"], ["YT2-004", "Matt Affleck"]] },
 };
-const PERSONA_ORDER = ["overfold", "station", "nit", "loose"];
+// Measured on OUTPLAY's own hands (about 24,000 GG online MTT hands): how often the field does it in that spot.
+// How often is data; which hands make up that share is our approximation (by hand strength). Online, so for live tables
+// it is a starting point to check on the player's own hands. bounty plays only in a bounty (PKO) tournament.
+const GG = "ידיים של OUTPLAY מ-GG";
+Object.assign(PERSONAS, {
+  blindfold: { kind: "data", he: "מקפל בביג מול מין-רייז", tip: "פותחים מולו רחב יותר מה-CO וה-BTN, במיוחד ב-15-25 בליינדים: הוא מקפל בערך 32% מול מין-רייז, והסולבר רק 10%.", src: [["GG-BB", GG]] },
+  shortnit:  { kind: "data", he: "סטאק קצר שמשחק צר", tip: "כשהוא קצר הוא עושה פוש צר ומשלם פוש צר (ב-6 בליינדים משלם מה-BB רק 46%). עושים מולו פוש רחב יותר.", src: [["GG-SHORT", GG]] },
+  flatter:   { kind: "data", he: "משלם הרבה, מעט 3-bet", tip: "כשהוא רק משלם הטווח שלו רחב ומוגבל. מול 3-bet קטן הוא ממשיך הרבה, אז עושים 3-bet גדול יותר.", src: [["GG-FLAT", GG]] },
+  cbetfold:  { kind: "data", he: "מקפל מול c-bet קטן", tip: "c-bet קטן (שליש קופה) עובד מולו עם הרבה ידיים, במיוחד בבורד עם A או K: הוא מקפל בערך 43%.", src: [["GG-CBET", GG]] },
+  honest:    { kind: "data", he: "לא מבלף בריבר", tip: "הימור גדול שלו בריבר הוא כמעט תמיד יד (בלוף רק ב-24%). משלמים מולו רק עם ידיים חזקות.", src: [["GG-RIVER", GG]] },
+  bounty:    { kind: "data", he: "משלם רחב בבאונטי", tip: "בטורניר באונטי, כשהוא מכסה אותך הוא משלם אול-אין רחב יותר: עושים פוש לואליו ופחות בלופים.", src: [["GG-PKO", GG]] },
+});
+const PERSONA_ORDER = ["overfold", "blindfold", "station", "shortnit", "nit", "cbetfold", "loose", "honest", "flatter", "bounty"];
 function liveOn() { return G && G.botLevel === "live"; }
 function personaOf(seat) {
   if (!liveOn()) return null;
   const hero = soloHero(); if (seat === hero) return null;
   G.persona = G.persona || {};
   if (!G.persona[seat]) {
-    // spread the four leaks around the table, starting from a random one each session
+    // spread the leaks around the table, starting from a random one each session (bounty only in a bounty tournament)
     if (G.personaBase == null) G.personaBase = Math.floor(Math.random() * PERSONA_ORDER.length);
     const bots = G.p.map((x, i) => i).filter((i) => i !== hero), k = bots.indexOf(seat);
-    G.persona[seat] = PERSONA_ORDER[(G.personaBase + Math.max(0, k)) % PERSONA_ORDER.length];
+    const ord = PERSONA_ORDER.filter((x) => x !== "bounty" || G.bountyOn);
+    G.persona[seat] = ord[(G.personaBase + Math.max(0, k)) % ord.length];
   }
   return G.persona[seat];
 }
 OPRO.personaOf = personaOf; OPRO.PERSONAS = PERSONAS;
+const lerpN = (x, a, fa, b, fb) => (x <= a ? fa : x >= b ? fb : fa + ((fb - fa) * (x - a)) / (b - a));
+// preflop, the measured profiles: a hand plays when its strength rank (GTO.p, 0 = best) is inside the measured share
+function personaData(per, seat, d, o) {
+  const { acts, c, bb, p, stackBB } = o, pos = GTO.pos(seat), cat = pos.cat;
+  const raises = acts.filter((a) => a.t === "raise" || a.t === "bet"), calls = acts.filter((a) => a.t === "call");
+  const oc = raises.length ? GTO.pos(raises[0].i).cat : null, late = oc === "CO" || oc === "BTN" || oc === "SB";
+  const isAgg = d.type === "raise" || d.type === "jam";
+  if (per === "blindfold" && cat === "BB" && raises.length === 1 && !calls.length && c > 0 && stackBB >= 15 && stackBB <= 60 && G.maxBet <= bb * 2.6) {
+    // fold vs a min-raise: late 15-25BB 31.8%, early 20-32BB 43.9%, middle 30-55BB 41.8%; 3-bet vs middle 3.3%
+    const cont = late ? 0.682 : stackBB > 30 ? 0.582 : 0.561;
+    if (p > cont) return { type: "fold" };
+    if (!late && isAgg && p > 0.033) return { type: "call" };
+    return d.type === "fold" ? { type: "call" } : d;
+  }
+  if (per === "shortnit" && stackBB >= 4 && stackBB <= 12) {
+    if (!raises.length && !calls.length && cat !== "BB") {
+      // first in: shove 5BB BTN 43.9%, CO 34.6%, SB 65.8%; BTN 10BB 39.3% (others scaled from our Nash table by the BTN ratio)
+      const shrink = lerpN(stackBB, 5, 1, 10, 0.393 / 0.439);
+      const t = cat === "BTN" ? 0.439 * shrink : cat === "CO" ? 0.346 * shrink : cat === "SB" ? 0.658 * shrink : GTO.pushPct(cat, stackBB) * 0.7;
+      return p < t ? { type: "jam" } : { type: "fold" };
+    }
+    if (cat === "BB" && raises.length === 1 && G.p[raises[0].i].allin && GTO.pos(raises[0].i).cat === "SB" && !calls.length) {
+      // BB vs the SB's shove: calls 46.4% at 6BB, 31.2% at 10BB
+      return p < lerpN(stackBB, 6, 0.464, 10, 0.312) ? { type: "call" } : { type: "fold" };
+    }
+    return null;
+  }
+  if (per === "flatter" && stackBB >= 25) {
+    if (raises.length === 1 && !calls.length && c > 0) {
+      if (cat === "BB" && isAgg && p > 0.061) return { type: "call" }; // BB 3-bets 6.1%
+      if (cat === "BTN") { if (isAgg && p > 0.03) return { type: "call" }; if (d.type === "fold" && p < 0.167) return { type: "call" }; } // BTN flats 16.7%
+      return null;
+    }
+    if (raises.length === 2 && raises[0].i === seat && c > 0) {
+      // the opener vs a 3-bet: small 3-bet fold 32.2% / call 48.1% / 4-bet 19.8%; big 3-bet 48.2% / 36.6% / 15.2%
+      const big = G.maxBet / Math.max(bb, raises[0].to || bb * 2) > 3.2, rel = p / Math.max(0.08, GTO.openPct(cat, pos.m));
+      const f4 = big ? 0.152 : 0.198, fc = big ? 0.518 : 0.679;
+      return rel < f4 ? GTO.raiseTo(seat, G.maxBet * 2.3) : rel < fc ? { type: "call" } : { type: "fold" };
+    }
+    return null;
+  }
+  if (per === "bounty" && G.bountyOn && c > 0 && d.type === "fold" && stackBB >= 8 && stackBB <= 25 && raises.length) {
+    // covering an all-in in a bounty tournament: calls 17.4% (12.4% without a bounty)
+    const sh = raises[raises.length - 1].i; if (G.p[sh].allin && q0(seat) >= q0(sh) && p < 0.174) return { type: "call" };
+  }
+  return null;
+}
+const q0 = (i) => G.p[i].stack + G.p[i].bet;
+// postflop, the measured profiles
+function personaPost(per, seat, d, o) {
+  const { c, bb, made, potBefore, r } = o, cat = GTO.pos(seat).cat;
+  if (per === "cbetfold" && G.street === "FLOP" && c > 0 && cat === "BB" && c <= potBefore * 0.4) {
+    // vs a small c-bet: folds 42.6% (51% on A/K-high boards), raises 13.4%; which hands - our approximation by strength
+    const hi = G.board.some((x) => x[0] === "A" || x[0] === "K");
+    if (made < 0.26) return r < (hi ? 0.9 : 0.8) ? { type: "fold" } : d;
+    if (made < 0.41) return r < (hi ? 0.45 : 0.3) ? { type: "fold" } : { type: "call" };
+    if ((d.type === "raise" || d.type === "jam") && made < 0.62) return { type: "call" };
+    if (made >= 0.62 && d.type === "call" && r < 0.6) return GTO.raiseTo(seat, G.maxBet * 3);
+    return null;
+  }
+  if (per === "honest" && G.street === "RIVER") {
+    // bluffs only 14.5% of small and 23.8% of big river bets; folds 68.8% vs a big river bet
+    if (c === 0 && (d.type === "raise" || d.type === "jam" || d.type === "bet") && made < 0.3 && r < 0.65) return { type: "call" };
+    if (c > 0 && c >= potBefore * 0.66 && made < 0.62 && d.type !== "fold" && r < 0.9) return { type: "fold" };
+  }
+  return null;
+}
 function personaAdjust(seat, d) {
   const per = personaOf(seat); if (!per || !d) return d;
   const q = G.p[seat], c = callAmt(seat), bb = G.bb, p = GTO.p(q.hole), r = Math.random();
@@ -1151,6 +1237,7 @@ function personaAdjust(seat, d) {
   if (G.street === "PREFLOP") {
     const acts = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "PREFLOP" && a.t !== "fold");
     const opened = acts.some((a) => a.t === "raise" || a.t === "bet");
+    const dd = personaData(per, seat, d, { acts, c, bb, p, stackBB }); if (dd) return dd;
     if (per === "overfold" && c > 0 && opened && d.type === "call" && p > 0.12 && r < 0.55) return { type: "fold" };
     if (per === "overfold" && c > 0 && opened && (d.type === "raise" || d.type === "jam") && p > 0.06 && r < 0.6) return { type: "fold" };
     if (per === "station" && c > 0 && d.type === "fold" && c <= bb * 4 && p < 0.6 && r < 0.65) return { type: "call" };
@@ -1160,6 +1247,7 @@ function personaAdjust(seat, d) {
     return d;
   }
   const made = GTO.made(q.hole, G.board), potBefore = Math.max(bb, G.pot - 0);
+  const dp = personaPost(per, seat, d, { c, bb, made, potBefore, r }); if (dp) return dp;
   if (c > 0) {
     const big = c >= potBefore * 0.6;
     if (per === "overfold" && d.type === "call" && made < 0.55 && (big || r < 0.45)) return { type: "fold" };
