@@ -41,3 +41,17 @@ for (const lv of [2, 3]) {
   fs.writeFileSync(path.join(root, "content", `gym-${lv}.js`), src);
 }
 console.log(`index.html updated: pro module ${(js.length / 1024).toFixed(0)}KB, data ${(JSON.stringify(data).length / 1024).toFixed(0)}KB, total ${(html.length / 1024).toFixed(0)}KB`);
+
+// the new practice lab (/lab): shell + css + the engine blocks of src/pro.js (@engine:start .. @engine:end) + the app
+{
+  const re = /\/\* @engine:start[^\n]*\n([\s\S]*?)\n\/\* @engine:end \*\//g;
+  let m, engine = "";
+  while ((m = re.exec(js))) engine += m[1] + "\n";
+  if (!engine) throw new Error("no @engine blocks in src/pro.js");
+  const app = fs.readFileSync(path.join(root, "src", "lab", "app.js"), "utf8");
+  const lcss = fs.readFileSync(path.join(root, "src", "lab", "lab.css"), "utf8");
+  if (/<\/script/i.test(app + engine)) throw new Error("the lab code must not contain a closing script tag");
+  const shell = fs.readFileSync(path.join(root, "src", "lab", "shell.html"), "utf8");
+  const out = shell.replace("/*@CSS*/", () => lcss).replace("/*@DATA*/", () => JSON.stringify(data)).replace("/*@ENGINE*/", () => engine).replace("/*@APP*/", () => app);
+  fs.writeFileSync(path.join(root, "lab.html"), out);
+}

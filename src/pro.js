@@ -7,6 +7,7 @@
    ===================================================================== */
 (function () {
 const OPRO = (window.OPRO = { off: false });
+/* @engine:start - also built into the new lab page (tools/build-index.js) */
 const RK = "23456789TJQKA";
 const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -18,11 +19,13 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
 const CLOSE = 0.05; // EV gap (bb) under which both actions count as correct
+/* @engine:end */
 const say = (m) => { try { toast(m); } catch (e) {} };
 
 /* =====================================================================
    1. SOLVER DATA  (equity matrix + push/fold Nash, built offline)
    ===================================================================== */
+/* @engine:start - also built into the new lab page (tools/build-index.js) */
 const D = window.OP_SOLVER_DATA;
 const S = (OPRO.solver = {});
 S.classes = D.classes.split(",");
@@ -126,6 +129,7 @@ S.evCall = (j, behind, st, ante, cb, widen) => {
   return { ev: eq * final - st, fold: -cb, eq, need: (st - cb) / final, rangePct: S.rangePct(R) };
 };
 S.cell = (i) => ({ row: Math.floor(i / 13), col: i % 13 });
+/* @engine:end */
 
 
 /* =====================================================================
@@ -1067,6 +1071,7 @@ function exploit(seat, d) {
    Ranges approximate published 6-max 100bb solutions (2.5x opens, 3x IP / 4x OOP 3-bets)
    and are adjusted for depth: <=40bb (jam-or-fold re-raises, fewer set-mines),
    100bb (baseline), 150bb+ (more suited/pair calls, fewer light 4-bets/5-bets, 5-bet = AA/KK). */
+/* @engine:start - also built into the new lab page (tools/build-index.js) */
 const DR = (() => {
   const R = "23456789TJQKA";
   const key = (a, b, s) => { let x = R.indexOf(a), y = R.indexOf(b); if (x < y) { const t = x; x = y; y = t; } return x === y ? R[x] + R[x] : R[x] + R[y] + (s ? "s" : "o"); };
@@ -1311,6 +1316,7 @@ const BBD = (() => {
   return { weights, of, target, SRC, FOLD, R3 };
 })();
 OPRO.bbd = BBD;
+/* @engine:end */
 function roll(w) { return w >= 1 || Math.random() < w; }
 // deepSpot: the solver-style recommendation for a deep preflop spot, as weights.
 // { spot, agg (raise/jam weight), call (weight), aggAct() -> engine action, aggName, sizeTxt } or null

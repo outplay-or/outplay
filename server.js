@@ -700,6 +700,7 @@ function accessOf(id) {
 }
 // a new student who came through a level link: the level, no subscription yet, and the trial (while trials are left)
 function startPlan(a, lv) {
+  delete a.labLinkOnly; // a level link opens the full lab of that level
   splitBots(a); a.tier = lv; a.viaLink = LEVEL_KEY[lv]; a.subUntil = -1; if (!(a.botsUntil > 0 || a.botsUntil === 0)) a.botsUntil = -1;
   if (!a.level) a.level = lv === 1 ? "basic" : "adv";
   if (TRIAL_DAYS > 0 && !a.trialStart && (!TRIAL_MAX || trialsUsed() < TRIAL_MAX)) { a.trialStart = Date.now(); a.trialUntil = Date.now() + TRIAL_DAYS * 86400000; }
@@ -727,13 +728,13 @@ function splitBots(a) { if (a && a.botsUntil === undefined) a.botsUntil = a.subU
 function grantSub(a, product, lv, days, untilIn) {
   const now = Date.now(), set = (cur) => (untilIn > now ? untilIn : Math.max(cur > 0 ? cur : 0, now) + days * 86400000);
   splitBots(a);
-  if (product === "lab" || product === "both") { if (lv) a.tier = lv; else if (!a.tier) a.tier = 1; a.subUntil = set(a.subUntil); }
+  if (product === "lab" || product === "both") { if (lv) a.tier = lv; else if (!a.tier) a.tier = 1; a.subUntil = set(a.subUntil); delete a.labLinkOnly; }
   if (product === "bots" || product === "both") a.botsUntil = set(a.botsUntil);
   a.disabled = false;
 }
 const PRODUCTS = ["lab", "bots", "both"];
 const hasPlan = (a) => !!a && ((a.subUntil !== undefined && a.subUntil !== null) || !!a.tier || !!a.trialStart || a.botsUntil !== undefined);
-function applyLink(a, lv) { if ((a.subUntil === undefined || a.subUntil === null) && !a.tier) startPlan(a, lv); }
+function applyLink(a, lv) { if (a.labLinkOnly || ((a.subUntil === undefined || a.subUntil === null) && !a.tier)) startPlan(a, lv); }
 function joinOf(req) {
   const c = verify(cookieOf(req, "op_join")); if (!c || c.kind !== "join") return null;
   const [l, q] = String(c.val).split("~"), lv = lvOf(l); return lv ? { lv, q: String(q || "").replace(/[^a-f0-9]/g, "").slice(0, 32) } : null;
@@ -1296,6 +1297,13 @@ const booking = require("./booking.js")({
   },
 });
 
+/* ---------- the new practice lab (lab.js, /lab) ---------- */
+const lab = require("./lab.js")({
+  dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, googleClientId: GOOGLE_CLIENT_ID, siteUrl: SITE_URL, whatsappUrl: WHATSAPP_URL,
+  players: () => PLAYERS, playersSaveNow, cleanName, plCookie: (a) => setAccess("pl", a.user, 90), identOf, accessOf, coachFromReq, isAdmin,
+  sendJSON, jsonBody, limited, baseUrl,
+});
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://x");
@@ -1304,6 +1312,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
     await READY;
     if (await booking.handle(req, res, p, url)) return;
+    if (await lab.handle(req, res, url)) return;
 
     { const vm = /^\/v\/([a-f0-9]{16,40})\/([01])\.(mp4|webm)$/.exec(p); if (vm) {
       const raw = await rGet("outplay_sum:" + vm[1]); let dd = null; try { dd = raw ? JSON.parse(raw) : null; } catch {}
