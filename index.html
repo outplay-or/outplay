@@ -6977,7 +6977,7 @@ function capture(type, target) {
   const label = type === "fold" ? "פולד" : type === "call" ? (c ? "קול" : "צ'ק") : type === "jam" ? "אול-אין" : (G.maxBet > 0 ? "רייז" : "הימור");
   const d = { hand: G.hand, street: G.street, type, label, c, pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: GTO.pos(hero).cat };
   try { grade(d, hero, q, c, bb, type, target); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
-  try { rate(d); exploitCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
+  try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
   try { trackShove(d); } catch (e) {}
   if (!C.hand || C.hand.hand !== G.hand) C.hand = { hand: G.hand, decisions: [], exploits: [] };
   C.hand.decisions.push(d);
@@ -7278,6 +7278,33 @@ function exploitCheck(d, hero) {
   if (!why) return;
   d.exploit = why; d.gtoBest = d.best; d.lvl = "good"; d.score = 90; d.grade = "good"; d.diff = 1.3;
 }
+// live table: a deviation that targets the known leak of the bot it is aimed at is credited as an exploit.
+// Only edge decisions (inaccuracy / mistake by the base line) qualify, and the note names the source and says it is a pro claim.
+function personaCheck(d, hero) {
+  if (!liveOn() || d.exploit || !d.lvl || (d.lvl !== "inacc" && d.lvl !== "mistake")) return;
+  const acts = (G.hs && G.hs.acts) || [], pre = acts.filter((a) => a.st === "PREFLOP"), raisers = pre.filter((a) => a.t === "raise" || a.t === "bet");
+  const live = G.p.map((x, i) => i).filter((i) => i !== hero && !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
+  const nm = (i) => String((G.p[i] || {}).name || "הבוט");
+  let v = null, why = null;
+  const has = (i, per) => personaOf(i) === per;
+  if (d.spotId === "open" && d.dir === "loose") {
+    // stealing: everyone left to act folds too much
+    if (live.length && live.every((i) => has(i, "overfold") || has(i, "nit"))) { v = live[0]; why = `${live.length === 1 ? nm(v) + " מקפל" : "השחקנים שנשארו מקפלים"} יותר מדי מול פתיחה, אז פתיחה רחבה יותר מרוויחה מיד.`; }
+  } else if (d.spotId === "cbet" && live.length === 1) {
+    const x = live[0];
+    if (d.dir === "loose" && has(x, "overfold")) { v = x; why = `${nm(x)} מקפל יותר מדי מול c-bet, אז הימור קטן עם יותר ידיים מרוויח.`; }
+    if (d.dir === "tight" && has(x, "station")) { v = x; why = `${nm(x)} משלם כמעט הכל, אז בלוף מולו לא עובד וצ'ק עם יד חלשה הוא ניצול נכון.`; }
+  } else if (d.spotId === "vsopen" && raisers.length && d.dir === "loose") {
+    const o = raisers[0].i; if (has(o, "loose")) { v = o; why = `${nm(o)} פותח רחב מדי, אז מגינים מולו עם יותר ידיים.`; }
+  } else if (d.spotId === "facebet" && d.type === "fold") {
+    const st = acts.filter((a) => a.st === G.street && (a.t === "bet" || a.t === "raise")), b = st.length ? st[st.length - 1].i : null;
+    if (b != null && has(b, "nit")) { v = b; why = `${nm(b)} מהמר כמעט רק עם יד חזקה, אז פולד עם יד בינונית מולו הוא ניצול נכון.`; }
+  }
+  if (!why) return;
+  const P = PERSONAS[personaOf(v)], who = [...new Set(P.src.map((x) => x[1]))].join(", ");
+  d.exploit = `${why} (זו טענה של מקצוענים - ${who} - על שחקני לייב, לא פתרון. בודקים אותה על הידיים שלך.)`;
+  d.gtoBest = d.best; d.lvl = "good"; d.score = 85; d.grade = "good"; d.diff = 1.2;
+}
 function newAgg() { return { n: 0, sw: 0, ss: 0, triv: 0, dsum: 0, expl: 0, lv: { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }, src: {}, spot: {}, bb: 0, pctPool: 0 }; }
 function aggAdd(A, d) {
   if (!d.lvl) return;
@@ -7381,14 +7408,15 @@ function renderCoach() {
   if (!C.cfg.on || hero == null || !G || G.ended) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement("div"); el.id = "opCoach"; document.body.appendChild(el); }
   const ss = sess(), rec = C.last, prof = ss.prof, leaks = OPRO.leaks(prof);
-  const lvl = G.botLevel === "pro" ? '<span class="opb pro">בוטים: מקצוען</span>' : '<span class="opb info">בוטים: רגיל</span>';
+  const lvl = G.botLevel === "pro" ? '<span class="opb pro">בוטים: מקצוען</span>' : G.botLevel === "live" ? '<span class="opb pro">בוטים: לייב</span>' : '<span class="opb info">בוטים: רגיל</span>';
   let body = "";
   if (C.cfg.open) {
     const A = ss.agg, sc = A.n >= 3 ? aggScore(A) : null, bad = A.lv.mistake + A.lv.blunder;
     body = `<div class="opc-sum"><div><b class="${scoreCls(sc)}">${sc == null ? "-" : sc}</b><span>ציון הסשן</span></div><div><b>${ss.hands}</b><span>ידיים</span></div><div><b>${bad}</b><span>טעויות</span></div></div>` +
       `<button type="button" class="opc-rv" onclick="OPRO.sessionReview()">סיכום הסשן: ציון, דליפות ומשוב</button>` +
+      (liveOn() ? `<div class="opc-leaks"><div class="opc-t">היריבים בשולחן</div>${G.p.map((x, i) => i).filter((i) => i !== hero && !G.p[i].busted).map((i) => { const P = PERSONAS[personaOf(i)]; return P ? `<div class="opc-leak"><b>${esc(G.p[i].name)}</b> - ${esc(P.he)}. ${esc(P.tip)}</div>` : ""; }).join("")}</div>` : "") +
       (rec ? `<div class="opc-last" onclick="OPRO.closeModal();OPRO.openReview()"><div class="opc-lh">יד #${rec.hand} <span class="ltr">${rec.hole && rec.hole.length ? rec.hole.map(cardHTML).join("") : ""}</span></div><div>${handSummary(rec)}</div>${rec.decisions.slice(0, 3).map((d) => `<div class="opc-d">${lvlBadge(d)} <span>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}: ${esc(d.label)}</span>${d.loss ? ` <em>${ISO("-" + d.loss.toFixed(2) + "BB")}</em>` : ""}</div>`).join("")}<div class="opc-more">לניתוח המלא</div></div>` : '<div class="opc-empty">אחרי כל יד יופיע כאן ניתוח של ההחלטות שלך.</div>') +
-      (G.botLevel === "pro" ? `<div class="opc-leaks"><div class="opc-t">מה הבוטים למדו עליך</div>${leaks.length ? leaks.map((l) => `<div class="opc-leak">${esc(l.he)} <em>${pct(l.rate)} מ-${l.n}</em></div>`).join("") : '<div class="opc-empty">עדיין אין מספיק ידיים. הבוטים עוקבים אחרי הדפוסים שלך.</div>'}</div>` : "") +
+      (G.botLevel === "pro" || G.botLevel === "live" ? `<div class="opc-leaks"><div class="opc-t">מה הבוטים למדו עליך</div>${leaks.length ? leaks.map((l) => `<div class="opc-leak">${esc(l.he)} <em>${pct(l.rate)} מ-${l.n}</em></div>`).join("") : '<div class="opc-empty">עדיין אין מספיק ידיים. הבוטים עוקבים אחרי הדפוסים שלך.</div>'}</div>` : "") +
       `<label class="opc-tg"><input type="checkbox" ${C.cfg.pauseOnMistake ? "checked" : ""} onchange="OPRO.coach.cfg.pauseOnMistake=this.checked;OPRO.coach.save()"> לעצור את המשחק אחרי טעות</label>`;
   }
   const dot = rec ? (rec.decisions.some((d) => d.grade === "mistake") ? "bad" : rec.decisions.some((d) => d.grade === "warn" || d.grade === "inaccuracy") ? "warn" : "good") : "";
@@ -7508,7 +7536,7 @@ OPRO.closeModal = () => { const m = document.getElementById("opModal"); if (m) m
 /* =====================================================================
    4. PRO BOTS  (Nash push/fold + exploitation of the hero's leaks)
    ===================================================================== */
-function proOn() { return !OPRO.off && G && G.botLevel === "pro" && !(typeof remoteMode !== "undefined" && remoteMode); }
+function proOn() { return !OPRO.off && G && (G.botLevel === "pro" || G.botLevel === "live") && !(typeof remoteMode !== "undefined" && remoteMode); }
 function tag(t) { if (!G._opExploit || G._opExploit.hand !== G.hand) G._opExploit = { hand: G.hand, tags: [] }; G._opExploit.tags.push(t); }
 function nashPre(seat, base) {
   const q = G.p[seat], bb = G.bb, ante = anteOn();
@@ -7588,6 +7616,63 @@ function exploit(seat, d) {
       if (d.type === "call" && made >= 0.42) { tag("value"); return GTO.raiseTo(seat, Math.max(bb, Math.round(G.pot * 0.7))); }
     }
   }
+  return d;
+}
+/* ---- 4a2. LIVE TABLE: each bot carries one common live leak ----
+   The leaks come from pro claims in data/research/youtube_pros.psv (rows tagged "bots").
+   They are hypotheses about how many live players play, not solver output: the coach says so
+   whenever it credits an exploit of one, and names the source. */
+const PERSONAS = {
+  overfold: { he: "מקפל יותר מדי", tip: "גונבים ממנו יותר, עושים c-bet הרבה, ובלוף גדול בריבר עובד מולו.",
+    src: [["YT2-024", "Jonathan Little"], ["YT2-025", "Jonathan Little"], ["YT2-034", "Garrett Adelstein"]] },
+  station:  { he: "משלם יותר מדי", tip: "מהמרים לואליו דק וגדול יותר, ולא מבלפים אותו.",
+    src: [["YT2-030", "Bart Hanson"], ["YT2-033", "Garrett Adelstein"], ["YT2-038", "bencb"]] },
+  nit:      { he: "מהמר רק עם יד", tip: "כשהוא מהמר גדול או עושה צ'ק-רייז בטרן, זוג אחד הוא בדרך כלל פולד.",
+    src: [["YT2-029", "Bart Hanson"], ["YT2-032", "Garrett Adelstein"], ["YT2-057", "Patrick Leonard + bencb"]] },
+  loose:    { he: "פותח רחב ולא עושה 3-bet", tip: "מגינים מולו רחב יותר, וכשהוא רק משלם הטווח שלו מוגבל.",
+    src: [["YT2-013", "Upswing"], ["YT2-016", "Upswing"], ["YT2-004", "Matt Affleck"]] },
+};
+const PERSONA_ORDER = ["overfold", "station", "nit", "loose"];
+function liveOn() { return G && G.botLevel === "live"; }
+function personaOf(seat) {
+  if (!liveOn()) return null;
+  const hero = soloHero(); if (seat === hero) return null;
+  G.persona = G.persona || {};
+  if (!G.persona[seat]) {
+    // spread the four leaks around the table, starting from a random one each session
+    if (G.personaBase == null) G.personaBase = Math.floor(Math.random() * PERSONA_ORDER.length);
+    const bots = G.p.map((x, i) => i).filter((i) => i !== hero), k = bots.indexOf(seat);
+    G.persona[seat] = PERSONA_ORDER[(G.personaBase + Math.max(0, k)) % PERSONA_ORDER.length];
+  }
+  return G.persona[seat];
+}
+OPRO.personaOf = personaOf; OPRO.PERSONAS = PERSONAS;
+function personaAdjust(seat, d) {
+  const per = personaOf(seat); if (!per || !d) return d;
+  const q = G.p[seat], c = callAmt(seat), bb = G.bb, p = GTO.p(q.hole), r = Math.random();
+  const stackBB = (q.stack + q.bet) / bb;
+  if (G.street === "PREFLOP") {
+    const acts = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "PREFLOP" && a.t !== "fold");
+    const opened = acts.some((a) => a.t === "raise" || a.t === "bet");
+    if (per === "overfold" && c > 0 && opened && d.type === "call" && p > 0.12 && r < 0.55) return { type: "fold" };
+    if (per === "overfold" && c > 0 && opened && (d.type === "raise" || d.type === "jam") && p > 0.06 && r < 0.6) return { type: "fold" };
+    if (per === "station" && c > 0 && d.type === "fold" && c <= bb * 4 && p < 0.6 && r < 0.65) return { type: "call" };
+    if (per === "nit" && !opened && (d.type === "raise" || d.type === "jam") && p > 0.14 && stackBB > 15) return c > 0 ? { type: "fold" } : { type: "call" };
+    if (per === "loose" && !opened && d.type === "fold" && p < 0.48 && stackBB > 15 && r < 0.7) return GTO.raiseTo(seat, bb * 2.5);
+    if (per === "loose" && opened && (d.type === "raise" || d.type === "jam") && p > 0.04 && r < 0.8) return { type: "call" };
+    return d;
+  }
+  const made = GTO.made(q.hole, G.board), potBefore = Math.max(bb, G.pot - 0);
+  if (c > 0) {
+    const big = c >= potBefore * 0.6;
+    if (per === "overfold" && d.type === "call" && made < 0.55 && (big || r < 0.45)) return { type: "fold" };
+    if (per === "station" && d.type === "fold" && made >= 0.12 && r < 0.7) return { type: "call" };
+    if (per === "station" && (d.type === "raise" || d.type === "jam") && made < 0.55) return { type: "call" };
+    if (per === "nit" && (d.type === "raise" || d.type === "jam") && made < 0.6) return made >= 0.3 ? { type: "call" } : { type: "fold" };
+    return d;
+  }
+  if (per === "nit" && (d.type === "raise" || d.type === "jam") && made < 0.5) return { type: "call" };
+  if (per === "station" && (d.type === "raise" || d.type === "jam") && made < 0.3) return { type: "call" };
   return d;
 }
 /* ---- 4b. DEEP-STACK PREFLOP: solver-style range tables by position and depth ----
@@ -8109,6 +8194,7 @@ function proDecide(seat, base) {
   let d = base;
   try { if (G.street === "PREFLOP") d = nashPre(seat, d); } catch (e) { console.warn("nash", e); }
   try { d = exploit(seat, d); } catch (e) { console.warn("exploit", e); }
+  try { d = personaAdjust(seat, d); } catch (e) { console.warn("persona", e); }
   return d;
 }
 
@@ -8236,7 +8322,7 @@ function lobby() {
   const note = document.getElementById("botNote");
   if (!note || document.getElementById("botLevel")) return;
   const lv = LS.get("op_bot_level", "pro");
-  note.innerHTML = `<div class="oplv"><label for="botLevel">רמת הבוטים</label><select id="botLevel"><option value="pro"${lv === "pro" ? " selected" : ""}>מקצוען: נאש בפוש/פולד ומנצלים את הדליפות שלך</option><option value="std"${lv === "std" ? " selected" : ""}>רגיל: משחק סטנדרטי לתרגול קצב</option></select></div>
+  note.innerHTML = `<div class="oplv"><label for="botLevel">רמת הבוטים</label><select id="botLevel"><option value="pro"${lv === "pro" ? " selected" : ""}>מקצוען: נאש בפוש/פולד ומנצלים את הדליפות שלך</option><option value="live"${lv === "live" ? " selected" : ""}>לייב: לכל בוט דליפה נפוצה של שחקני לייב</option><option value="std"${lv === "std" ? " selected" : ""}>רגיל: משחק סטנדרטי לתרגול קצב</option></select></div>
    <div class="oplv-t">במצב מקצוען הבוטים משחקים פוש/פולד לפי טבלאות נאש מחושבות, עוקבים אחרי הדפוסים שלך ומנצלים אותם. אחרי כל יד המאמן מראה לך איפה טעית ובכמה BB.</div>`;
   document.getElementById("botLevel").addEventListener("change", (e) => LS.set("op_bot_level", e.target.value));
 }
