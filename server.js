@@ -743,6 +743,7 @@ function grantSub(a, product, lv, days, untilIn) {
   a.disabled = false;
 }
 const PRODUCTS = ["lab", "bots", "both"];
+const TABLE_PREF_KEYS = ["qb", "hs", "deck", "size", "rng", "unit", "pre", "post", "theme", "bg", "face", "back", "anim", "sound", "preact", "hud4"];
 const hasPlan = (a) => !!a && ((a.subUntil !== undefined && a.subUntil !== null) || !!a.tier || !!a.trialStart || a.botsUntil !== undefined);
 function applyLink(a, lv) { if (a.labLinkOnly || ((a.subUntil === undefined || a.subUntil === null) && !a.tier)) startPlan(a, lv); }
 function joinOf(req) {
@@ -1690,10 +1691,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === "/api/me" && req.method === "GET") {
         const st = id.kind === "player" ? statsPersonal(rec) : null;
-        return sendJSON(res, 200, { ok: true, uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), stats: st, google: !!rec.google, roomCode: rec.roomCode || null, since: rec.created || 0, tier: tierOf(id), access: accessOf(id), plan: id.kind === "player" ? planOut(rec) : null });
+        return sendJSON(res, 200, { ok: true, uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), stats: st, google: !!rec.google, roomCode: rec.roomCode || null, since: rec.created || 0, tier: tierOf(id), access: accessOf(id), plan: id.kind === "player" ? planOut(rec) : null, prefs: rec.prefs || null });
       }
       const b = await jsonBody(req, res, 200000); if (!b) return;
       if (p === "/api/me/profile") {
+        // table settings, saved per player: short values for known keys only
+        if (b.prefs && typeof b.prefs === "object") { const P = {}; for (const k of TABLE_PREF_KEYS) if (b.prefs[k] != null) { const v = String(b.prefs[k]).replace(/[^\w.,#-]/g, "").slice(0, 40); if (v) P[k] = v; } rec.prefs = P; }
         if (b.name !== undefined) { const nm = cleanName(b.name).slice(0, 30); if (nm.length < 2) return sendJSON(res, 400, { ok: false, error: "שם קצר מדי" }); rec.name = nm; }
         if (b.avatar === null) { rec.avV = 0; await rDel("outplay_avatar:" + id.uid); }
         else if (typeof b.avatar === "string") {

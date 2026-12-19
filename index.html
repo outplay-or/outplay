@@ -1816,7 +1816,7 @@ function act(type,target){if(G.paused||G.ended||G.current==null||revealSeat!==G.
  if(type==='fold'){q.fold=true;mark(i);G.log.push(`${q.name} folds`);G.actionLabel[i]='FOLD';recAct(i,'fold',_before,_prevMax)}
  if(type==='call'){let x=contrib(i,c,true);G.log.push(c?`${q.name} calls ${fmt(x)}${q.allin?' all-in':''}`:`${q.name} checks`);mark(i);G.actionLabel[i]=c?(q.allin?'ALL-IN':'CALL'):'CHECK';recAct(i,c?'call':'check',_before,_prevMax)}
  if(type==='jam'){let all=q.bet+q.stack;if(all<=G.maxBet){let x=contrib(i,c,true);G.log.push(`${q.name} calls ${fmt(x)} all-in`);mark(i);G.actionLabel[i]='ALL-IN';recAct(i,'call',_before,_prevMax)}else{let v=validateRaise(i,all);if(!v.ok)return;if(v.full){G.lastFullRaise=v.inc;G.fullSeq++;G.acted=new Set()}contrib(i,v.target-q.bet,true);G.maxBet=q.bet;mark(i);G.log.push(`${q.name} all-in to ${fmt(q.bet)}`);G.actionLabel[i]='ALL-IN';recAct(i,_prevMax>0?'raise':'bet',_before,_prevMax)}}
- if(type==='raise'){let v=validateRaise(i,target);if(!v.ok){toast('Raise לא חוקי');return}if(v.full){G.lastFullRaise=v.inc;G.fullSeq++;G.acted=new Set()}contrib(i,v.target-q.bet,true);G.maxBet=q.bet;mark(i);let isRaise=_prevMax>0;G.log.push(`${q.name} ${isRaise?'raises to':'bets'} ${fmt(q.bet)}`);G.actionLabel[i]=q.allin?'ALL-IN':(isRaise?'RAISE':'BET');recAct(i,isRaise?'raise':'bet',_before,_prevMax)}
+ if(type==='raise'){let v=validateRaise(i,target);if(!v.ok){toast('רייז לא חוקי');return}if(v.full){G.lastFullRaise=v.inc;G.fullSeq++;G.acted=new Set()}contrib(i,v.target-q.bet,true);G.maxBet=q.bet;mark(i);let isRaise=_prevMax>0;G.log.push(`${q.name} ${isRaise?'raises to':'bets'} ${fmt(q.bet)}`);G.actionLabel[i]=q.allin?'ALL-IN':(isRaise?'RAISE':'BET');recAct(i,isRaise?'raise':'bet',_before,_prevMax)}
  revealSeat=null;advance()
 }
 function actors(){return G.p.map((q,i)=>({q,i})).filter(x=>!x.q.fold&&!x.q.allin&&x.q.stack>0)}function liveIds(){return G.p.map((q,i)=>!q.fold?i:null).filter(x=>x!==null)}
@@ -4415,7 +4415,7 @@ function handFrames(h,name){
  const fr=idxs.map(ix=>{const S=replayStateAt(H,ix),e=H.events[ix];let c='';
   if(e.k==='post')c='פתיחת היד';
   else if(e.k==='board')c=({FLOP:'פלופ',TURN:'טרן',RIVER:'ריבר'})[e.st]||e.st;
-  else if(e.k==='act'){c=nm(e.i)+': '+(e.t==='fold'?'Fold':e.t==='check'?'Check':e.ai?'All-In '+u(e.to)+' BB':e.t==='call'?'Call '+u(e.d)+' BB':(e.t==='bet'?'Bet ':'Raise ')+u(e.to)+' BB')}
+  else if(e.k==='act'){c=nm(e.i)+': '+(e.t==='fold'?'פולד':e.t==='check'?"צ'ק":e.ai?'אול-אין '+u(e.to)+' BB':e.t==='call'?'משלם '+u(e.d)+' BB':(e.t==='bet'?'הימור ':'רייז ל-')+u(e.to)+' BB')}
   else if(e.k==='uncalled')c='הימור שלא נענה חוזר';else if(e.k==='result')c='סיום היד';
   return {b:S.board.slice(),pot:u(S.pot),s:seats.map(i=>[u(S.stack[i]),u(S.bet[i]),S.folded[i]?1:0,S.win[i]?u(S.win[i]):0,S.allin[i]?1:0]),c,d:S.done?1:0}});
  const fin=replayStateAt(H,H.events.length-1);
@@ -4633,7 +4633,7 @@ function posLabels(n,inHand,sbSeat,bbSeat){
 }
 function stackText(v){return liveShowBB&&G&&G.bb?`${(v/G.bb).toFixed(1)}<small>BB</small>`:fmt(v)}
 function amtText(v){return fmtChip(v)}
-const ACT_TXT={FOLD:'Fold',CALL:'Call',CHECK:'Check',RAISE:'Raise',BET:'Bet','ALL-IN':'All-In'};
+const ACT_TXT={FOLD:'פולד',CALL:'משלם',CHECK:"צ'ק",RAISE:'רייז',BET:'הימור','ALL-IN':'אול-אין'};
 const ACT_CLS={FOLD:'fold',CALL:'call',CHECK:'check',RAISE:'raise',BET:'bet','ALL-IN':'allin'};
 function topbarHTML(){
  const alive=G.preStacks?G.p.filter((q,i)=>G.preStacks[i]>0).length:aliveIds().length,P=(l,v,c,id)=>`<span class="pill ${c||''} pk-${id||(l==='בליינדים'?'bl':l==='יד'?'hand':l==='רמה'?'lvl':'pl')}"><span>${l}</span><b${id?` id="${id}"`:''} class="num">${v}</b></span>`;
@@ -4649,16 +4649,16 @@ function renderLogPanel(){
  if($('logpanel').classList.contains('hidden')||!G.hs)return;
  const hs=G.hs,pos=posLabels(G.n,hs.inHand,hs.sbSeat,hs.bbSeat),nm=i=>esc(G.p[i].name);
  const bubble=(t,txt)=>`<span class="a ${t}">${txt}</span>`;
- let html=`<div class="lg-st">BLINDS <em></em></div>`;
- hs.posts.forEach(p=>{html+=`<div class="lg-row"><span class="pos">${pos[p.i]}</span><span class="who">${nm(p.i)}</span>${bubble('post',(p.t==='ante'?'Ante ':p.t==='sb'?'SB ':'BB ')+amtText(p.v))}</div>`});
+ let html=`<div class="lg-st">בליינדים <em></em></div>`;
+ hs.posts.forEach(p=>{html+=`<div class="lg-row"><span class="pos">${pos[p.i]}</span><span class="who">${nm(p.i)}</span>${bubble('post',(p.t==='ante'?'אנטה ':p.t==='sb'?'SB ':'BB ')+amtText(p.v))}</div>`});
  let st='';
  hs.acts.forEach(a=>{
-  if(a.st!==st){st=a.st;html+=`<div class="lg-st">${st==='PREFLOP'?'PRE-FLOP':st}</div>`}
-  let t=a.ai?'allin':a.t,txt=a.t==='fold'?'Fold':a.t==='check'?'Check':a.t==='call'?'Call '+amtText(a.d):a.t==='bet'?'Bet '+amtText(a.to):'Raise '+amtText(a.to);
-  if(a.ai)txt='All-In '+amtText(a.to);
+  if(a.st!==st){st=a.st;html+=`<div class="lg-st">${({PREFLOP:'פריפלופ',FLOP:'פלופ',TURN:'טרן',RIVER:'ריבר'})[st]||st}</div>`}
+  let t=a.ai?'allin':a.t,txt=a.t==='fold'?'פולד':a.t==='check'?"צ'ק":a.t==='call'?'משלם '+amtText(a.d):a.t==='bet'?'הימור '+amtText(a.to):'רייז ל-'+amtText(a.to);
+  if(a.ai)txt='אול-אין '+amtText(a.to);
   html+=`<div class="lg-row"><span class="pos">${pos[a.i]}</span><span class="who">${nm(a.i)}</span>${bubble(t,txt)}</div>`;
  });
- const _vb=(G.revealCount!=null&&G.revealCount<G.board.length)?G.board.slice(0,G.revealCount):G.board;if(_vb.length)html+=`<div class="lg-st">BOARD <em>${_vb.map(c=>(c[0]==='T'?'10':c[0])+SUIT_CH[c[1]]).join(' ')}</em></div>`;
+ const _vb=(G.revealCount!=null&&G.revealCount<G.board.length)?G.board.slice(0,G.revealCount):G.board;if(_vb.length)html+=`<div class="lg-st">בורד <em>${_vb.map(c=>(c[0]==='T'?'10':c[0])+SUIT_CH[c[1]]).join(' ')}</em></div>`;
  $('logHand').textContent='#'+G.hand;
  const b=$('logbody');b.innerHTML=html;b.scrollTop=b.scrollHeight;
 }
@@ -4676,7 +4676,7 @@ function updateSizingUI(){
  const dv=unitFmt(v);
  $('raiseTo').value=dv;if($('raiseRange'))$('raiseRange').value=dv;
  const lbl=$('raiseLbl'),sub=$('raiseSub');
- if(lbl)lbl.textContent=v>=max?'ALL-IN':(G.maxBet?'RAISE':'BET');
+ if(lbl)lbl.textContent=v>=max?'אול-אין':(G.maxBet?'רייז':'הימור');
  if(sub)sub.textContent=raiseSubText(v>=max?max:v);
  document.querySelectorAll('.presets button').forEach(b=>b.classList.toggle('active',b.dataset.k===lastPresetClicked));
 }
@@ -4697,7 +4697,7 @@ function onRaiseInput(src){
  const other=src.id==='raiseTo'?$('raiseRange'):$('raiseTo');
  if(other)other.value=unitFmt(raiseCurrentVal);
  const lbl=$('raiseLbl'),sub=$('raiseSub');
- if(lbl)lbl.textContent=raiseCurrentVal>=max?'ALL-IN':(G.maxBet?'RAISE':'BET');if(sub)sub.textContent=raiseSubText(raiseCurrentVal);
+ if(lbl)lbl.textContent=raiseCurrentVal>=max?'אול-אין':(G.maxBet?'רייז':'הימור');if(sub)sub.textContent=raiseSubText(raiseCurrentVal);
  document.querySelectorAll('.presets button').forEach(b=>b.classList.remove('active'));
 }
 function stepRaise(dir){
@@ -4714,7 +4714,7 @@ function doRaise(){
 function dockHTML(x){
  const {mine,i,q,c,min,max,canR,showPre}=x;
  const OP=window.OPS||{};const ql=G.street==='PREFLOP'?['min'].concat((OP.pre||'2.2,2.5,3').split(',').map(x=>x.trim()).filter(x=>x&&!isNaN(x))):['min'].concat((OP.post||'33,50,75').split(',').map(x=>x.trim()).filter(x=>x&&!isNaN(x)),['pot']);
- const lab=k=>k==='min'?'Min':k==='pot'?'Pot':G.street==='PREFLOP'?k+'x':k+'%';
+ const lab=k=>k==='min'?'מינ׳':k==='pot'?'קופה':G.street==='PREFLOP'?k+'x':k+'%';
  const dis=mine?'':'disabled';
  let st='';
  if(G.ended)st='הסשן הסתיים';
@@ -4723,23 +4723,23 @@ function dockHTML(x){
  else if(G.current==null)st='';
  else if(mine)st=`<span>התור שלך לפעול</span>${c?` · <span>לשלם</span> <bdi><b class="num">${fmtChip(c)}</b></bdi>`:''} · <span>קופה</span> <bdi><b class="num">${fmtChip(G.pot)}</b></bdi> <bdi><b id="dockClock" class="num">${G.decision?G.turnLeft+'s':''}</b></bdi>`;
  else st=`<span>ממתינים לשחקן</span> <bdi><b>${esc(G.p[G.current].name)}</b></bdi> <bdi><b id="dockClock" class="num">${G.decision?G.turnLeft+'s':''}</b></bdi>`;
- let pre=showPre?`<div class="preaction-row"><button type="button" class="preaction-chip ${preActionType==='fold'?'active':''}" onclick="setPreAction('fold')"><span class="preaction-box">${preActionType==='fold'?'✓':''}</span>Fold</button><button type="button" class="preaction-chip ${preActionType==='checkfold'?'active':''}" onclick="setPreAction('checkfold')"><span class="preaction-box">${preActionType==='checkfold'?'✓':''}</span>Check/Fold</button></div>`:'';
+ let pre=showPre?`<div class="preaction-row"><button type="button" class="preaction-chip ${preActionType==='fold'?'active':''}" onclick="setPreAction('fold')"><span class="preaction-box">${preActionType==='fold'?'✓':''}</span>פולד</button><button type="button" class="preaction-chip ${preActionType==='checkfold'?'active':''}" onclick="setPreAction('checkfold')"><span class="preaction-box">${preActionType==='checkfold'?'✓':''}</span>צ'ק/פולד</button></div>`:'';
  const rv=raiseCurrentVal!=null?Math.max(min||0,Math.min(max||0,raiseCurrentVal)):min;
  const us=unitSz(),dv=unitFmt(rv||0),dmin=unitFmt(min||0),dmax=unitFmt(max||0);
  const step=sizeUnit==='CH'?String(Math.max(1,G.sb||1)):'0.5';
- const callLbl=!mine||!q?'CHECK':(c?(c>=q.stack?'CALL ALL-IN':'CALL'):'CHECK'),callSub=mine&&q&&c?fmtChip(Math.min(c,q.stack)):'';
+ const callLbl=!mine||!q?"צ'ק":(c?(c>=q.stack?'משלם אול-אין':'משלם'):"צ'ק"),callSub=mine&&q&&c?fmtChip(Math.min(c,q.stack)):'';
  let minor='';
  if(mine&&G.decision&&G.timeBankChips&&G.timeBankChips[i]>0)minor+=`<button type="button" class="btn sm" onclick="useTimeBank()">בנק זמן +30s (${G.timeBankChips[i]})</button>`;
  if(G.street==='SHOWDOWN'&&!G.auto&&!G.ended)minor+=`<button type="button" class="btn gold sm" onclick="nextManual()">${G.isSpot?'סיכום התרגיל':'היד הבאה'}</button>`;
  return `<div class="dock">${pre}<div class="dock-status">${st}${minor?` <span class="minorinline">${minor}</span>`:''}</div>
   <div class="sizing" ${mine?'':'style="opacity:.45;pointer-events:none"'}>
-   <div class="presets">${ql.map(k=>`<button type="button" data-k="${k}" class="${lastPresetClicked===k?'active':''}" ${dis} onclick="preset('${k}')">${lab(k)}</button>`).join('')}<button type="button" data-k="allin" class="${lastPresetClicked==='allin'?'active':''}" ${dis} onclick="preset('allin')">All-in</button></div>
+   <div class="presets">${ql.map(k=>`<button type="button" data-k="${k}" class="${lastPresetClicked===k?'active':''}" ${dis} onclick="preset('${k}')">${lab(k)}</button>`).join('')}<button type="button" data-k="allin" class="${lastPresetClicked==='allin'?'active':''}" ${dis} onclick="preset('allin')">אול-אין</button></div>
    <div class="sizerow" onwheel="wheelAdjustRaise(event)"><button type="button" class="stepbtn" ${dis} onclick="stepRaise(-1)">−</button><input id="raiseRange" type="range" min="${dmin}" max="${dmax}" step="${step}" value="${dv}" ${dis} oninput="onRaiseInput(this)"><button type="button" class="stepbtn" ${dis} onclick="stepRaise(1)">+</button><input id="raiseTo" type="number" inputmode="decimal" min="${dmin}" max="${dmax}" step="${step}" value="${dv}" ${dis} oninput="onRaiseInput(this)"></div>
   </div>
   <div class="acts">
-   <button type="button" class="abtn fold" ${dis} ${(mine&&c===0)?'style="visibility:hidden" tabindex="-1" aria-hidden="true"':''} onclick="submitAction('fold')">FOLD</button>
+   <button type="button" class="abtn fold" ${dis} ${(mine&&c===0)?'style="visibility:hidden" tabindex="-1" aria-hidden="true"':''} onclick="submitAction('fold')">פולד</button>
    <button type="button" class="abtn call" ${dis} onclick="submitAction('call')">${callLbl}<small>${callSub}</small></button>
-   <button type="button" class="abtn raise" id="raiseBtn" ${(!mine||!canR)?'disabled':''} onclick="doRaise()"><span id="raiseLbl">${G.maxBet?'RAISE':'BET'}</span><small id="raiseSub">${raiseSubText(rv||0)}</small></button>
+   <button type="button" class="abtn raise" id="raiseBtn" ${(!mine||!canR)?'disabled':''} onclick="doRaise()"><span id="raiseLbl">${G.maxBet?'רייז':'הימור'}</span><small id="raiseSub">${raiseSubText(rv||0)}</small></button>
   </div>
   </div>`;
 }
@@ -4846,7 +4846,7 @@ function _renderImpl(){
   const ep=G.equityBySeat&&G.equityBySeat[k]!=null?G.equityBySeat[k]:null;
   const eq=ep!=null?`<div class="eqbadge ${ep>=50?'lead':''}">${ep.toFixed(1)}%</div>`:'';
   let lab='',al=G.actionLabel&&G.actionLabel[k];
-  if(won)lab=`<div class="alabel win">WIN ${amtText(payNow[k])}</div>`;
+  if(won)lab=`<div class="alabel win">זוכה ${amtText(payNow[k])}</div>`;
   else if(al&&!sdAll)lab=`<div class="alabel ${ACT_CLS[al]||''}">${ACT_TXT[al]||al}</div>`;
   const stkv=(G.pendingReveal&&G.preStacks)?G.preStacks[k]:q.stack,stk=q.busted?'-':((q.allin&&stkv<=0&&!q.fold&&(!sdAll||G.pendingReveal))?'<span style="color:#ff7b80">All-In</span>':stackText(stkv));
   const bnty=G.bountyOn?` <span class="bounty">$${G.bounty[k]||0}</span>`:'';
@@ -4868,7 +4868,7 @@ function _renderImpl(){
    return `<div class="brow ${ri===cur&&G.pendingReveal?'cur':''}"><span class="rlab">RUN ${ri+1}</span><span class="rcards">${cs.map(cc=>card(cc,true,'')).join('')}</span>${win}</div>`}).join('');
  }
  if(sdAll&&G.rabbitShown&&G.rabbit&&G.rabbit.length){boardHTML+=`<span class="rabbitwrap"><span class="rabbitlab">🐇</span>${G.rabbit.map(cc=>card(cc,true,'rabbit')).join('')}</span>`}
- const potHTML=(pot>0&&(!sdAll||G.pendingReveal))?`<div class="potwrap">${chipStack(pot,G.bb,1.15)}<div class="potpill">Total Pot<b class="num">${amtText(pot)}</b></div>${pb?`<div class="potbreak">${esc(pb)}</div>`:''}</div>`:(sdAll&&G.handResult?'':'');
+ const potHTML=(pot>0&&(!sdAll||G.pendingReveal))?`<div class="potwrap">${chipStack(pot,G.bb,1.15)}<div class="potpill">סה"כ קופה<b class="num">${amtText(pot)}</b></div>${pb?`<div class="potbreak">${esc(pb)}</div>`:''}</div>`:(sdAll&&G.handResult?'':'');
  const resHTML=(sdAll&&G.handResult&&!G.pendingReveal)?`<div class="resultbar">${esc(G.handResult)}${Object.keys(handNameBy).length?' - <b>'+esc([...new Set(Object.values(handNameBy))].join(' · '))+'</b>':''}</div>`:(G.paused?'<div class="resultbar pausebar">⏸ המשחק מושהה</div>':((G.street==='WAITING'&&G.lastPay)?(()=>{const pay=G.lastPay,w=pay.map((v,i)=>v>0&&G.p[i]?`${esc(G.p[i].name)} +${fmtChip(v)}`:'').filter(Boolean);return w.length?`<div class="resultbar">🏆 היד האחרונה: ${w.join(' · ')}</div>`:''})():''));
  $('table').innerHTML=`<div class="felt-mark"><svg><use href="#op-chip"/></svg><small>OUTPLAY · POKER LAB</small></div><div class="${boardCls}">${boardHTML}</div>${potHTML}${resHTML}${betsHTML}${seatsHTML}`;
  fitSeats();
@@ -5205,8 +5205,8 @@ function drawStillTable(c,H,o){
  const W=o.W,Hh=o.H,hero=o.hero,u=o.u,F='Heebo,system-ui,-apple-system,Segoe UI,Arial,sans-serif';
  const steps=vidSteps(H),S=replayStateAt(H,steps[steps.length-1].k);
  const rr=(x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
- const card=(cd,x,y,w,h)=>{const r=cd[0]==='T'?'10':cd[0],red=cd[1]==='h'||cd[1]==='d';c.fillStyle='#f4efe3';rr(x,y,w,h,w*.1);c.fill();c.strokeStyle='rgba(0,0,0,.25)';c.lineWidth=1;c.stroke();c.fillStyle=red?'#d4262d':'#15191d';c.textAlign='center';c.font=`800 ${Math.round(w*.54)}px ${F}`;c.fillText(r,x+w/2,y+h*.45);c.font=`700 ${Math.round(w*.5)}px ${F}`;c.fillText(SUIT_CH[cd[1]],x+w/2,y+h*.84)};
- const back=(x,y,w,h)=>{c.fillStyle='#0f2a1d';rr(x,y,w,h,w*.1);c.fill();c.strokeStyle='#22D160';c.lineWidth=2;rr(x+4,y+4,w-8,h-8,w*.07);c.stroke();c.fillStyle='rgba(34,209,96,.35)';c.font=`900 ${Math.round(w*.42)}px Montserrat,${F}`;c.textAlign='center';c.fillText('O',x+w/2,y+h*.62)};
+ const card=(cd,x,y,w,h)=>opCvCard(c,cd,x,y,w,h,F);
+ const back=(x,y,w,h)=>opCvBack(c,x,y,w,h);
  const PAL=['#6cc5ff','#ff9a4a','#b48cff','#7be0a0','#ff7b9c','#f3e24a','#4fd1c5','#ff6b6b','#a0aec0'];
  const seats=[];for(let i=0;i<H.n;i++)if(H.inHand[i])seats.push(i);
  const m=seats.length,cx=W/2,cy=Hh/2,tw=W-210,th=Hh-270;
@@ -5255,9 +5255,21 @@ function drawStillTable(c,H,o){
   c.fillStyle=won?'#22D160':'#A3AFA9';c.font=`800 18px ${F}`;c.fillText(u(S.stack[i]),sx,py+44);
   c.globalAlpha=1;
   // WIN badge above the avatar (never over the cards)
-  if(won){const wt='WIN '+u(H.collect[i]);c.font=`900 17px ${F}`;const ww=c.measureText(wt).width+24,wy=Math.max(2,sy-AV-30);c.fillStyle='#22D160';rr(sx-ww/2,wy,ww,26,13);c.fill();c.fillStyle='#03140A';c.textAlign='center';c.fillText(wt,sx,wy+19)}
+  if(won){const wt='זוכה +'+u(H.collect[i]);c.font=`900 17px ${F}`;const ww=c.measureText(wt).width+24,wy=Math.max(2,sy-AV-30);c.fillStyle='#22D160';rr(sx-ww/2,wy,ww,26,13);c.fill();c.fillStyle='#03140A';c.textAlign='center';c.fillText(wt,sx,wy+19)}
  });
 }
+/* Hebrew text on a canvas: draw it right-to-left and keep each amount ("2.5 BB", "+7") one unit */
+function opCvBidi(c){if(c.__bidi)return c;const ft=c.fillText.bind(c),st=c.strokeText.bind(c),HE=/[\u0590-\u05FF]/,fix=t=>String(t).replace(/((?<![\u0590-\u05FF])[+\-−#])?\d[\d.,/]*(?:\s*(?:BB|bb|%))?/g,'\u200E$&');
+ const wrap=f=>(t,x,y,m)=>{if(HE.test(t)){c.save();c.direction='rtl';f(fix(t),x,y,m);c.restore()}else f(t,x,y,m)};
+ c.fillText=wrap(ft);c.strokeText=wrap(st);c.__bidi=1;return c}
+/* one card look for every exported picture and video: same faces and backs as the table */
+function opCvRR(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function opCvSuitCol(s){const d2=document.body.classList.contains('deck2');return d2?({h:'#D23A3A',d:'#D23A3A'})[s]||'#121715':({s:'#121715',h:'#D23A3A',d:'#2468D8',c:'#169B4A'})[s]||'#121715'}
+function opCvCard(c,cd,x,y,w,h,F){const r=cd[0]==='T'?'10':cd[0],col=opCvSuitCol(cd[1]);c.save();c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=Math.max(4,w*.12);c.shadowOffsetY=Math.max(2,w*.04);c.fillStyle='#FBFCFB';opCvRR(c,x,y,w,h,w*.1);c.fill();c.restore();
+ c.save();c.direction='ltr';c.fillStyle=col;c.textAlign='left';c.textBaseline='alphabetic';c.font=`800 ${Math.round(w*.42)}px ${F}`;c.fillText(r,x+w*.09,y+h*.36);c.font=`700 ${Math.round(w*.28)}px ${F}`;c.fillText(SUIT_CH[cd[1]],x+w*.1,y+h*.6);c.textAlign='right';c.font=`700 ${Math.round(w*.62)}px ${F}`;c.fillText(SUIT_CH[cd[1]],x+w*.94,y+h*.95);c.restore()}
+function opCvBack(c,x,y,w,h){const BK=(window.OPS&&OPS.back)||'g',P={g:['#0D1411','rgba(34,209,96,.45)'],r:['#2a0d12','rgba(200,54,60,.6)'],b:['#0c1628','rgba(59,123,224,.6)'],k:['#121315','rgba(154,163,160,.45)']}[BK]||['#0D1411','rgba(34,209,96,.45)'];
+ c.save();c.fillStyle=P[0];opCvRR(c,x,y,w,h,w*.1);c.fill();opCvRR(c,x,y,w,h,w*.1);c.clip();c.strokeStyle=P[1];c.lineWidth=Math.max(1.2,w*.035);const st=Math.max(5,w*.12);for(let k=-h;k<w+h;k+=st){c.beginPath();c.moveTo(x+k,y);c.lineTo(x+k-h,y+h);c.stroke()}c.restore();
+ c.save();c.lineWidth=Math.max(1.5,w*.045);c.strokeStyle='#F3F6F4';opCvRR(c,x+c.lineWidth/2,y+c.lineWidth/2,w-c.lineWidth,h-c.lineWidth,w*.09);c.stroke();c.restore()}
 function handToCanvas(H,opts){
  opts=opts||{};const hero=opts.hero||heroName(),all=coachView()&&!!opts.all,unitBB=(opts.bb!=null)?opts.bb:(typeof replayShowBB!=='undefined'&&replayShowBB);
  const u=v=>unitBB&&H.bb?(v/H.bb).toFixed(1).replace(/\.0$/,'')+' BB':fmt(v);
@@ -5268,9 +5280,9 @@ function handToCanvas(H,opts){
  // ---- columns model ----
  const cols=[];
  const blindsEntries=[];
- if(H.bba)blindsEntries.push({kind:'ante',txt:'All Ante '+u(H.bba)});
+ if(H.bba)blindsEntries.push({kind:'ante',txt:'אנטה '+u(H.bba)});
  H.posts.filter(p=>p.t==='sb'||p.t==='bb').forEach(p=>blindsEntries.push({kind:p.t,i:p.i,txt:(p.t==='sb'?'SB ':'BB ')+u(p.v)}));
- cols.push({title:'Blinds (Ante)',pot:null,entries:blindsEntries,cards:[]});
+ cols.push({title:H.bba?'בליינדים ואנטה':'בליינדים',pot:null,entries:blindsEntries,cards:[]});
  const need={PREFLOP:0,FLOP:3,TURN:4,RIVER:5};
  let lastActCol=null;
  for(const st of['PREFLOP','FLOP','TURN','RIVER']){
@@ -5279,14 +5291,14 @@ function handToCanvas(H,opts){
   else{const bi=ev.findIndex(e=>e.k==='board'&&e.st===st);if(bi<0)break;pot=replayStateAt(H,bi).pot}
   const entries=ev.filter(e=>e.k==='act'&&e.st===st).map(e=>{
    const t=e.ai?'allin':e.t;
-   const txt=e.t==='fold'?'Fold':e.t==='check'?'Check':e.ai?'All-In '+u(e.to):e.t==='call'?'Call '+u(e.d):e.t==='bet'?'Bet '+u(e.to):'Raise '+u(e.to);
+   const txt=e.t==='fold'?'פולד':e.t==='check'?"צ'ק":e.ai?'אול-אין '+u(e.to):e.t==='call'?'משלם '+u(e.d):e.t==='bet'?'הימור '+u(e.to):'רייז ל-'+u(e.to);
    return {kind:t,i:e.i,txt};
   });
   const cards=st==='PREFLOP'?[]:(st==='FLOP'?H.board.slice(0,3):st==='TURN'?H.board.slice(3,4):H.board.slice(4,5));
-  const col={title:st==='PREFLOP'?'Pre-Flop':st[0]+st.slice(1).toLowerCase(),pot,entries,cards};
+  const col={title:({PREFLOP:'פריפלופ',FLOP:'פלופ',TURN:'טרן',RIVER:'ריבר'})[st],pot,entries,cards};
   cols.push(col);if(entries.length)lastActCol=col;
  }
- if(H.uncalled&&lastActCol)lastActCol.entries.push({kind:'unc',i:H.uncalled.i,txt:'Uncalled '+u(H.uncalled.v)+' returned'});
+ if(H.uncalled&&lastActCol)lastActCol.entries.push({kind:'unc',i:H.uncalled.i,txt:'הוחזרו '+u(H.uncalled.v)});
  const lastCol=cols[cols.length-1];
  const winners=H.names.map((n,i)=>H.collect[i]>0?i:-1).filter(i=>i>=0);
  const shownIdx=H.showdown?[...new Set([...winners,...(H.contenders||[])])].filter(i=>H.hole[i]&&H.hole[i].length===2&&(all||H.names[i]===hero||H.contenders.includes(i))):winners;
@@ -5298,36 +5310,36 @@ function handToCanvas(H,opts){
  const hI=H.names.indexOf(hero),hasHero=hI>=0&&H.inHand[hI]&&H.hole[hI]&&H.hole[hI].length===2,STRIP=hasHero?120:0;
  const HEAD=96+STRIP,TBL=700,plH=70+playersRows*PL_H+20,FOOT=56;
  const Ht=HEAD+TBL+colsH+plH+FOOT;
- const cv=document.createElement('canvas');cv.width=W*sc;cv.height=Ht*sc;const c=cv.getContext('2d');c.scale(sc,sc);
+ const cv=document.createElement('canvas');cv.width=W*sc;cv.height=Ht*sc;const c=opCvBidi(cv.getContext('2d'));c.scale(sc,sc);
  const rr=(x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
  const g=c.createLinearGradient(0,0,0,Ht);g.addColorStop(0,'#0d1511');g.addColorStop(1,'#060807');c.fillStyle=g;c.fillRect(0,0,W,Ht);
- const card=(cd,x,y,w,h)=>{const r=cd[0]==='T'?'10':cd[0],red=cd[1]==='h'||cd[1]==='d';c.fillStyle='#fff';rr(x,y,w,h,w*.12);c.fill();c.fillStyle=red?'#d4262d':'#111';c.textAlign='center';c.font=`800 ${Math.round(w*.52)}px ${F}`;c.fillText(r,x+w/2,y+h*.46);c.font=`700 ${Math.round(w*.5)}px ${F}`;c.fillText(SUIT_CH[cd[1]],x+w/2,y+h*.84)};
- const back=(x,y,w,h)=>{c.save();const g=c.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#22D160');g.addColorStop(1,'#11803a');c.fillStyle=g;rr(x,y,w,h,w*.12);c.fill();c.strokeStyle='rgba(3,20,10,.55)';c.lineWidth=2;rr(x+4,y+4,w-8,h-8,w*.08);c.stroke();c.fillStyle='rgba(3,20,10,.5)';c.font=`900 ${Math.round(w*.5)}px ${F}`;c.textAlign='center';c.fillText('♠',x+w/2,y+h/2+w*.18);c.restore()};
+ const card=(cd,x,y,w,h)=>opCvCard(c,cd,x,y,w,h,F);
+ const back=(x,y,w,h)=>opCvBack(c,x,y,w,h);
  const showHole=i=>H.hole[i]&&H.hole[i].length===2&&(all||H.names[i]===hero||(H.showdown&&H.contenders.includes(i)));
  // ---- header ----
  c.fillStyle='#101513';c.fillRect(0,0,W,96);c.fillStyle='#222C28';c.fillRect(0,95,W,1);c.fillStyle='#22D160';c.fillRect(0,0,W,4);
  c.textAlign='left';c.font=`900 italic 34px Montserrat,${F}`;c.fillStyle='#22D160';c.fillText('OUTPLAY',36,50);const lw=c.measureText('OUTPLAY').width;
- c.font=`800 15px ${F}`;c.fillStyle='#F3F6F4';c.fillText('POKER LAB  ·  HAND REVIEW',36+lw+14,49);
- c.fillStyle='#A3AFA9';c.font=`600 19px ${F}`;const dts=H.ts?new Date(H.ts).toLocaleDateString('en-GB'):'';c.fillText(`Hand #${H.hand}  ·  Blinds ${fmt(H.sb)}/${fmt(H.bb)}${H.bba?' ('+fmt(H.bba)+')':''}  ·  ${players.length} players${dts?'  ·  '+dts:''}`,36,80);
- c.textAlign='right';c.fillStyle='#A3AFA9';c.font=`700 14px ${F}`;c.fillText('TOTAL POT',W-36,40);c.fillStyle='#F3F6F4';c.font=`900 30px ${F}`;c.fillText(u(H.totalPot),W-36,74);
+ c.font=`800 15px ${F}`;c.fillStyle='#F3F6F4';c.fillText('POKER LAB  ·  סקירת יד',36+lw+14,49);
+ c.fillStyle='#A3AFA9';c.font=`600 19px ${F}`;const dts=H.ts?new Date(H.ts).toLocaleDateString('en-GB'):'';c.fillText(`יד #${H.hand}  ·  בליינדים ${fmt(H.sb)}/${fmt(H.bb)}${H.bba?' ('+fmt(H.bba)+')':''}  ·  ${players.length} שחקנים${dts?'  ·  '+dts:''}`,36,80);
+ c.textAlign='right';c.fillStyle='#A3AFA9';c.font=`700 14px ${F}`;c.fillText('סה"כ קופה',W-36,40);c.fillStyle='#F3F6F4';c.font=`900 30px ${F}`;c.fillText(u(H.totalPot),W-36,74);
  // ---- hero strip: your hand, how it ended, net result ----
  if(hasHero){
   const y=104,h=STRIP-16,net=H.collect[hI]-(H.live[hI]||0)-(H.ante[hI]||0);
   c.fillStyle='#101513';rr(24,y,W-48,h,16);c.fill();c.lineWidth=2;c.strokeStyle=net>0?'#22D160':'#222C28';c.stroke();
   card(H.hole[hI][0],44,y+12,56,h-24);card(H.hole[hI][1],106,y+12,56,h-24);
   const fa=(H.acts||[]).find(a=>a.i===hI&&a.t==='fold');
-  const SN={PREFLOP:'Pre-Flop',FLOP:'Flop',TURN:'Turn',RIVER:'River'};
-  let how=fa?'Folded on the '+(SN[fa.st]||fa.st):(H.showdown&&H.contenders.includes(hI))?(H.collect[hI]>0?'Won at showdown':'Lost at showdown'):(H.collect[hI]>0?'Won the pot':'');
+  const SN={PREFLOP:'פריפלופ',FLOP:'פלופ',TURN:'טרן',RIVER:'ריבר'};
+  let how=fa?'פולד ב'+(SN[fa.st]||fa.st):(H.showdown&&H.contenders.includes(hI))?(H.collect[hI]>0?'זכה בשואודאון':'הפסיד בשואודאון'):(H.collect[hI]>0?'לקח את הקופה':'');
   let dsc='';try{if(H.board.length>=3)dsc=describeHandCategory(best7([...H.hole[hI],...H.board]));if(/[֐-׿]/.test(dsc))dsc=''}catch(e){}
-  c.textAlign='left';c.fillStyle='#A3AFA9';c.font=`800 14px ${F}`;c.fillText('YOUR HAND',186,y+30);
+  c.textAlign='left';c.fillStyle='#A3AFA9';c.font=`800 14px ${F}`;c.fillText('היד שלך',186,y+30);
   c.fillStyle='#F3F6F4';c.font=`800 24px ${F}`;let nm=hero;while(c.measureText(nm).width>300&&nm.length>3)nm=nm.slice(0,-2);c.fillText(nm,186,y+60);const nw=c.measureText(nm).width;
   c.fillStyle='#16201b';rr(196+nw,y+40,46,26,7);c.fill();c.fillStyle='#22D160';c.font=`800 14px ${F}`;c.textAlign='center';c.fillText(H.pos[hI]||'',196+nw+23,y+58);
   c.textAlign='left';c.fillStyle='#A3AFA9';c.font=`600 17px ${F}`;c.fillText([how,dsc].filter(Boolean).join('  ·  '),186,y+88);
-  c.textAlign='right';c.fillStyle='#A3AFA9';c.font=`800 14px ${F}`;c.fillText('RESULT',W-48,y+30);
+  c.textAlign='right';c.fillStyle='#A3AFA9';c.font=`800 14px ${F}`;c.fillText('תוצאה',W-48,y+30);
   c.font=`900 38px ${F}`;c.fillStyle=net>0?'#22D160':net<0?'#ff7b80':'#A3AFA9';c.fillText(net>0?'+'+u(net):net<0?'-'+u(-net):'0',W-48,y+74);
  }
  // ---- table (same renderer as the video, final frame) ----
- const tmp=document.createElement('canvas');tmp.width=W*sc;tmp.height=TBL*sc;const tc=tmp.getContext('2d');tc.scale(sc,sc);
+ const tmp=document.createElement('canvas');tmp.width=W*sc;tmp.height=TBL*sc;const tc=opCvBidi(tmp.getContext('2d'));tc.scale(sc,sc);
  drawStillTable(tc,H,{W:W,H:TBL,hero,all,u});
  c.drawImage(tmp,0,HEAD,W,TBL);
  // ---- street columns (GG PokerCraft style) ----
@@ -5372,14 +5384,14 @@ function handToCanvas(H,opts){
    const w=H.collect[i]>0;c.fillStyle=w?'#22D160':'#1b2420';rr(x+8,yy,colW-16,RES-10,12);c.fill();
    c.fillStyle=w?'#03140A':'#F3F6F4';c.textAlign='left';c.font=`900 18px ${F}`;let nm=H.names[i];while(c.measureText(nm).width>colW-40&&nm.length>3)nm=nm.slice(0,-2);c.fillText(nm,x+20,yy+26);
    let dsc='';try{if(H.board.length===5)dsc=describeHandCategory(best7([...H.hole[i],...H.board]))}catch(e){}if(/[֐-׿]/.test(dsc))dsc='';
-   c.font=`900 ${w?21:17}px ${F}`;c.fillText(w?'Wins '+u(H.collect[i]):(dsc||'Shows'),x+20,yy+52);if(w&&dsc){c.font=`700 14px ${F}`;c.fillText(dsc,x+20,yy+RES-18)}
+   c.font=`900 ${w?21:17}px ${F}`;c.fillText(w?'זוכה '+u(H.collect[i]):(dsc||'מראה'),x+20,yy+52);if(w&&dsc){c.font=`700 14px ${F}`;c.fillText(dsc,x+20,yy+RES-18)}
    if(H.hole[i]&&H.hole[i].length===2&&showHole(i)){const cw=26,chh=36;let cx2=x+20;H.hole[i].forEach(cd=>{card(cd,cx2,yy+60,cw,chh);cx2+=cw+3});}
    yy+=RES;
   });
  }
  // ---- players list ----
  let py=y0+colsH+10;
- c.textAlign='left';c.fillStyle='#22D160';c.font=`900 20px ${F}`;c.fillText('PLAYERS',36,py+28);
+ c.textAlign='left';c.fillStyle='#22D160';c.font=`900 20px ${F}`;c.fillText('שחקנים',36,py+28);
  py+=44;
  players.forEach((i,k)=>{
   const colx=k%2===0?24:W/2+8,rowy=py+Math.floor(k/2)*PL_H,w=W/2-32,won=H.collect[i]>0;
@@ -5394,7 +5406,7 @@ function handToCanvas(H,opts){
   c.textAlign='right';
   if(net>0){c.fillStyle='#22D160';c.font=`900 21px ${F}`;c.fillText('+'+u(net),colx+w-14,rowy+36)}else if(net<0){c.fillStyle='#ff7b80';c.font=`800 20px ${F}`;c.fillText(u(net).replace(/^-?/,'−'),colx+w-14,rowy+36)}else{c.fillStyle='#8fa3b5';c.font=`700 18px ${F}`;c.fillText('0',colx+w-14,rowy+36)}
  });
- c.fillStyle='#22D160';c.fillRect(0,Ht-4,W,4);c.textAlign='center';c.fillStyle='#6F7C76';c.font=`600 16px ${F}`;c.fillText('OUTPLAY POKER LAB - poker training platform',W/2,Ht-22);
+ c.fillStyle='#22D160';c.fillRect(0,Ht-4,W,4);c.textAlign='center';c.fillStyle='#6F7C76';c.font=`600 16px ${F}`;c.fillText('OUTPLAY POKER LAB',W/2,Ht-22);
  return cv;
 }
 function downloadHandImage(idx,all){
@@ -5442,6 +5454,7 @@ function rpEq(H,S,e){
  if(!H._eq[key]){const r=calcEquity(alive.map(i=>({seat:i,hole:H.hole[i]})),S.board);const m={};r.forEach(x=>m[x.seat]=x.pct);H._eq[key]=m}
  return H._eq[key];
 }
+const RP_HE={Fold:'פולד',Check:"צ'ק",Call:'משלם',Bet:'הימור',Raise:'רייז','All-In':'אול-אין'};
 function rpLabelCls(l){return l==='All-In'?'allin':l.toLowerCase()}
 function renderReplay(){
  const H=rp.H,h=H.src,hero=heroName();
@@ -5470,12 +5483,12 @@ function rpRefresh(){
   const tg=tagOf(H.names[si]),tagc=tg&&tg.c!=null?TAG_COLORS[tg.c]:null;
   const eqm=rpEq(H,S,rp.idx),ep=eqm&&eqm[si]!=null?eqm[si]:null;
   const eq=ep!=null?`<div class="eqbadge ${ep>=50?'lead':''}">${ep.toFixed(2)}%</div>`:'';
-  let lab='';if(won)lab=`<div class="alabel win">WIN +${u(H.collect[si])}</div>`;else if(S.label[si]&&!S.done)lab=`<div class="alabel ${rpLabelCls(S.label[si])}">${S.label[si]}</div>`;
+  let lab='';if(won)lab=`<div class="alabel win">זוכה +${u(H.collect[si])}</div>`;else if(S.label[si]&&!S.done)lab=`<div class="alabel ${rpLabelCls(S.label[si])}">${RP_HE[S.label[si]]||S.label[si]}</div>`;
   const cards=known?hole.map(c=>card(c,showCards)).join(''):'';
   seatsH+=seatMarkup({x,y,cls:`${folded?'fold':''} ${won?'win':''} ${showCards?'sd':''}`,cards:known&&!(folded&&!(coachView()&&rp.showAll)&&!isHero)?(folded&&isHero?hole.map(c=>card(c,true,'ghostc')).join(''):cards):'',eq,label:lab,av:avatarSVG(H.names[si]),ringc:won?'#4fe08a':(tagc||'#2a3b4b'),dbtn:si===H.button,pos:H.pos[si],tagc,name:H.names[si],stack:replayShowBB?`${(S.stack[si]/bb).toFixed(1)}<small>BB</small>`:fmt(S.stack[si]),hud:hudHTML(H.names[si]),click:''});
   if(S.bet[si]>0){const b=betXY(x,y);betsH+=`<div class="betspot ${S.allin[si]?'allin':''}" style="left:${b[0].toFixed(1)}%;top:${b[1].toFixed(1)}%">${chipStack(S.bet[si],bb,.9)}<div class="amt num">${u(S.bet[si])}</div></div>`}
  });
- const potChips=S.pot>0?`<div class="potwrap">${chipStack(S.pot,bb,1)}<div class="potpill">Total Pot<b class="num">${u(S.pot)}</b></div></div>`:'';
+ const potChips=S.pot>0?`<div class="potwrap">${chipStack(S.pot,bb,1)}<div class="potpill">סה"כ קופה<b class="num">${u(S.pot)}</b></div></div>`:'';
  tbl.innerHTML=`<div class="rail"><div class="table" id="rpTbl" style="--avs:${avs}px;--hcw:${hcw}px;--herocw:${hcw*1.1}px;--showcw:${hcw}px;--bw:${kind==='port'?Math.max(26,Math.min(34,w*.085)):Math.max(24,Math.min(36,w*.048))}px;--nmfs:${kind==='port'?10:11}px;--stkfs:${kind==='port'?11.5:13}px"><div class="felt-mark">OUTPLAY</div><div class="board">${S.board.map(c=>card(c,true)).join('')}</div>${potChips}${betsH}${seatsH}</div></div>`;
  // shrink seats until none overlap
  const t=$('rpTbl'),box=el=>seatBox(el);
@@ -5558,7 +5571,7 @@ function rpResultHTML(H,u){
  const row=win.map(i=>{const hand=H.showdown&&H.hole[i].length===2&&H.board.length===5?describeHandCategory(best7([...H.hole[i],...H.board])):(H.showdown?'':'ללא שואודאון');
   return `<div class="rr-w"><div class="mini" style="width:26px;height:26px;border-radius:50%;overflow:hidden">${avatarSVG(H.names[i])}</div><b>${esc(H.names[i])}</b><span class="rr-pos">${esc(H.pos[i]||'')}</span>${hand?`<span class="rr-h">${esc(hand)}</span>`:''}<span class="rr-amt">+${u(H.collect[i])}</span></div>`}).join('');
  const runsH=(H.src.runs&&H.src.runRes)?`<div class="rr-runs">${H.src.runs.map((b,ri)=>{const r=H.src.runRes[ri];return `<div class="rr-run"><b>RUN ${ri+1}</b> <span class="rr-board">${b.map(c=>card(c,true)).join('')}</span> ${r?'🏆 '+esc(r.w.map(i=>H.names[i]).join(', '))+(r.h?' · '+esc(r.h):''):''}</div>`}).join('')}</div>`:'';
- return `<div class="rp-result">${runsH}<div class="rr-top"><span>Total Pot <b class="num">${u(H.totalPot)}</b></span>${H.board.length?`<span class="rr-board">${H.board.map(c=>card(c,true)).join('')}</span>`:''}</div>${row}</div>`;
+ return `<div class="rp-result">${runsH}<div class="rr-top"><span>סה"כ קופה <b class="num">${u(H.totalPot)}</b></span>${H.board.length?`<span class="rr-board">${H.board.map(c=>card(c,true)).join('')}</span>`:''}</div>${row}</div>`;
 }
 function closeModal(id){clearInterval(rp.timer);rp.playing=false;$(id).classList.remove('open')}
 /* ================= chrome helpers ================= */
@@ -5688,24 +5701,25 @@ function vidSteps(H){
 }
 function vidDuration(H){return vidSteps(H).reduce((a,s)=>a+s.hold,0)}
 function drawVideoFrame(c,H,step,t,opts){
+ opCvBidi(c);
  const W=opts.W||VID_W,Hh=opts.H||VID_H,land=W>Hh,F='Heebo,system-ui,-apple-system,Segoe UI,Arial,sans-serif';
  const S=replayStateAt(H,step.k),hero=opts.hero,all=opts.all,u=v=>opts.bb&&H.bb?(v/H.bb).toFixed(1).replace(/\.0$/,'')+' BB':fmt(v);
  const rr=(x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
  const g=c.createLinearGradient(0,0,0,Hh);g.addColorStop(0,'#0d1511');g.addColorStop(1,'#060807');c.fillStyle=g;c.fillRect(0,0,W,Hh);
  // header
  if(!opts.noHead){c.textAlign='center';c.font=`900 italic 32px Montserrat,${F}`;const lw=c.measureText('OUTPLAY').width;c.font=`800 18px ${F}`;const pw=c.measureText('POKER LAB').width,lx=W/2-(lw+12+pw)/2;c.textAlign='left';c.font=`900 italic 32px Montserrat,${F}`;c.fillStyle='#22D160';c.fillText('OUTPLAY',lx,54);c.fillStyle='#F3F6F4';c.font=`800 18px ${F}`;c.fillText('POKER LAB',lx+lw+12,54);c.textAlign='center';
- c.fillStyle='#A3AFA9';c.font=`600 22px ${F}`;c.fillText(`Hand #${H.hand}  ·  ${fmt(H.sb)}/${fmt(H.bb)}${H.bba?' ('+fmt(H.bba)+')':''}`,W/2,88);}
+ c.fillStyle='#A3AFA9';c.font=`600 22px ${F}`;c.save();c.direction='rtl';c.fillText(`יד #${H.hand}  ·  ${fmt(H.sb)}/${fmt(H.bb)}${H.bba?' ('+fmt(H.bba)+')':''}`,W/2,88);c.restore();}
  // felt
  const cx=W/2,cy=land?Hh/2+6:650,rx=land?W/2-120:300,ry=land?Hh/2-92:470;
- c.save();c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);const fg=c.createRadialGradient(cx,cy,60,cx,cy,ry);fg.addColorStop(0,'#145034');fg.addColorStop(1,'#0a2418');c.fillStyle=fg;c.fill();c.lineWidth=14;c.strokeStyle='#101513';c.stroke();c.lineWidth=2.5;c.strokeStyle='rgba(34,209,96,.6)';c.stroke();c.restore();
- const card=(cd,x,y,w,h)=>{const r=cd[0]==='T'?'10':cd[0],red=cd[1]==='h'||cd[1]==='d';c.fillStyle='#fff';rr(x,y,w,h,w*.12);c.fill();c.fillStyle=red?'#d4262d':'#111';c.textAlign='center';c.font=`800 ${Math.round(w*.52)}px ${F}`;c.fillText(r,x+w/2,y+h*.46);c.font=`700 ${Math.round(w*.5)}px ${F}`;c.fillText(SUIT_CH[cd[1]],x+w/2,y+h*.84)};
- const back=(x,y,w,h)=>{c.save();const g=c.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#22D160');g.addColorStop(1,'#11803a');c.fillStyle=g;rr(x,y,w,h,w*.12);c.fill();c.strokeStyle='rgba(3,20,10,.55)';c.lineWidth=2;rr(x+4,y+4,w-8,h-8,w*.08);c.stroke();c.fillStyle='rgba(3,20,10,.5)';c.font=`900 ${Math.round(w*.5)}px ${F}`;c.textAlign='center';c.fillText('♠',x+w/2,y+h/2+w*.18);c.restore()};
+ c.save();c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);const fg=c.createRadialGradient(cx,cy-ry*.15,40,cx,cy,Math.max(rx,ry));fg.addColorStop(0,'#23794F');fg.addColorStop(.55,'#17603D');fg.addColorStop(1,'#0C3E27');c.fillStyle=fg;c.fill();c.lineWidth=22;c.strokeStyle='#161A19';c.stroke();c.lineWidth=1.5;c.strokeStyle='#2A3430';c.beginPath();c.ellipse(cx,cy,rx+11,ry+11,0,0,Math.PI*2);c.stroke();c.beginPath();c.ellipse(cx,cy,rx-11,ry-11,0,0,Math.PI*2);c.lineWidth=2;c.strokeStyle='rgba(34,209,96,.35)';c.stroke();c.restore();
+ const card=(cd,x,y,w,h)=>opCvCard(c,cd,x,y,w,h,F);
+ const back=(x,y,w,h)=>opCvBack(c,x,y,w,h);
  // board + pot
  const CW=70,CHt=98,bw=5*CW+4*10,bx=(W-bw)/2,by=cy-CHt/2+10;
  for(let k=0;k<5;k++){const x=bx+k*(CW+10);if(S.board[k])card(S.board[k],x,by,CW,CHt);else{c.fillStyle='rgba(255,255,255,.06)';rr(x,by,CW,CHt,8);c.fill()}}
  c.textAlign='center';c.fillStyle='#dff3e8';c.font=`800 26px ${F}`;
  const potShown=S.done?H.totalPot:S.pot+S.bet.reduce((a,b)=>a+b,0)*0;
- c.fillText('POT '+u(S.done?H.totalPot:S.pot),cx,by-24);
+ {const pt=u(S.done?H.totalPot:S.pot);c.save();c.font=`800 24px ${F}`;const tw=c.measureText('קופה '+pt).width+40;c.fillStyle='rgba(6,8,7,.75)';rr(cx-tw/2,by-58,tw,40,20);c.fill();c.lineWidth=1.5;c.strokeStyle='rgba(34,209,96,.45)';c.stroke();c.direction='rtl';c.fillStyle='#F3F6F4';c.textAlign='center';c.fillText('קופה '+pt,cx,by-29);c.restore()}
  // seats
  const seats=[];for(let i=0;i<H.n;i++)if(H.inHand[i])seats.push(i);
  let heroIdx=seats.findIndex(i=>H.names[i]===hero);if(heroIdx<0)heroIdx=0;
@@ -5728,17 +5742,17 @@ function drawVideoFrame(c,H,step,t,opts){
    if(fold&&isShow(i)){const fb=below&&!side;c.save();c.globalAlpha=1;c.fillStyle='rgba(6,8,7,.22)';rr(cxx,cyy,2*cw+4,ch,6);c.fill();c.fillStyle='#101513';rr(cxx+cw+2-25,(fb?cyy+ch-8:cyy-12),50,20,10);c.fill();c.lineWidth=1.5;c.strokeStyle='#A3AFA9';c.stroke();c.fillStyle='#F3F6F4';c.font=`900 11px ${F}`;c.textAlign='center';c.fillText('FOLD',cxx+cw+2,(fb?cyy+ch+6:cyy+2));c.restore()}
   }
   c.fillStyle=won?'rgba(34,209,96,.22)':'rgba(16,21,19,.96)';rr(x,y,bwid,bhei,14);c.fill();
-  c.lineWidth=acting?5:(isH?3:2);c.strokeStyle=won?'#22D160':acting?col:(isH?'#F3F6F4':'#222C28');rr(x,y,bwid,bhei,14);c.stroke();
+  c.lineWidth=acting?4:(isH?3:2);c.strokeStyle=won?'#22D160':acting?'#22D160':(isH?'#F3F6F4':'#222C28');rr(x,y,bwid,bhei,14);c.stroke();
   c.textAlign='center';
   // top row: action pill (if any) else position
   if(S.label[i]&&!S.done){
    const a=(step.kind==='act'&&S.last===i)?Math.min(1,t/0.25):1;
-   const lc={Fold:'#8fa3b5',Check:'#6cc5ff',Call:'#7be0a0',Bet:'#2bd46a',Raise:'#ff9a4a','All-In':'#ff5a5f'}[S.label[i]]||'#fff';
-   c.save();c.globalAlpha*=a;c.fillStyle=lc;rr(sx-44,y+5,88,22,11);c.fill();c.fillStyle='#0b141c';c.font=`900 14px ${F}`;c.fillText(S.label[i].toUpperCase(),sx,y+21);c.restore();
+   const lc={Fold:'#2E3A35',Check:'#F3F6F4',Call:'#F3F6F4',Bet:'#22D160',Raise:'#22D160','All-In':'#C8363C'}[S.label[i]]||'#fff',ltc={Fold:'#A3AFA9','All-In':'#fff'}[S.label[i]]||'#03140A';
+   c.save();c.globalAlpha*=a;c.fillStyle=lc;rr(sx-44,y+5,88,22,11);c.fill();c.fillStyle=ltc;c.font=`800 15px ${F}`;c.direction='rtl';c.fillText(RP_HE[S.label[i]]||S.label[i],sx,y+21);c.restore();
   }else{c.fillStyle='#8fa3b5';c.font=`800 15px ${F}`;c.fillText(H.pos[i]||'',sx,y+20)}
   c.fillStyle='#F3F6F4';c.font=`700 21px ${F}`;let nm=H.names[i];while(c.measureText(nm).width>bwid-16&&nm.length>3)nm=nm.slice(0,-2);c.fillText(nm,sx,y+46);
   c.fillStyle=won?'#22D160':'#A3AFA9';c.font=`800 19px ${F}`;c.fillText(u(S.stack[i]),sx,y+69);
-  if(i===H.button){c.fillStyle='#2bd46a';c.beginPath();c.arc(x+bwid-4,y+4,13,0,7);c.fill();c.fillStyle='#111';c.font=`900 14px ${F}`;c.fillText('D',x+bwid-4,y+9)}
+  if(i===H.button){c.fillStyle='#F4C430';c.beginPath();c.arc(x+bwid-4,y+4,13,0,7);c.fill();c.fillStyle='#111';c.font=`900 14px ${F}`;c.fillText('D',x+bwid-4,y+9)}
   c.globalAlpha=1;
   // bet: a real-looking stack of casino chips in front of the seat + amount
   const tx=Math.min(bwid/2/(Math.abs(dx)||1e-6),bhei/2/(Math.abs(dy)||1e-6))+46,bxp=sx+dx*tx,byp=sy+dy*tx;
@@ -5747,24 +5761,24 @@ function drawVideoFrame(c,H,step,t,opts){
    if(step.kind==='act'&&S.last===i){const q=Math.min(1,t/0.35),e=1-Math.pow(1-q,3);ax=sx+(bxp-sx)*e;ay=sy+(byp-sy)*e}
    vidChips(c,ax,ay-8,S.bet[i],(H.sb||H.bb/2||5)/5);
    const label=u(S.bet[i]);c.font=`900 20px ${F}`;const tw=c.measureText(label).width,pw=tw+22;
-   c.fillStyle='rgba(0,0,0,.78)';rr(ax-pw/2,ay+18,pw,30,15);c.fill();c.lineWidth=2.5;c.strokeStyle=col;rr(ax-pw/2,ay+18,pw,30,15);c.stroke();
+   c.fillStyle='rgba(0,0,0,.78)';rr(ax-pw/2,ay+18,pw,30,15);c.fill();c.lineWidth=1.5;c.strokeStyle='rgba(243,246,244,.18)';rr(ax-pw/2,ay+18,pw,30,15);c.stroke();
    c.fillStyle='#fff';c.textAlign='center';c.fillText(label,ax,ay+39);
   }
   if(won){c.font=`900 24px ${F}`;c.lineWidth=5;c.strokeStyle='#06101a';c.strokeText('+'+u(S.win[i]),bxp,byp+8);c.fillStyle='#2bd46a';c.fillText('+'+u(S.win[i]),bxp,byp+8)}
  });
  // street label + result banner
- c.textAlign='center';c.fillStyle='rgba(255,255,255,.55)';c.font=`800 18px ${F}`;if(!S.done)c.fillText(S.street==='PREFLOP'?'PRE-FLOP':S.street,cx,cy+ry*0.34);
+ c.textAlign='center';c.fillStyle='rgba(255,255,255,.55)';c.font=`800 18px ${F}`;if(!S.done){c.save();c.direction='rtl';c.fillText(({PREFLOP:'פריפלופ',FLOP:'פלופ',TURN:'טרן',RIVER:'ריבר'})[S.street]||S.street,cx,cy+ry*0.34);c.restore()}
  if(S.done){
   const w=H.names.map((n,i)=>H.collect[i]>0?i:-1).filter(i=>i>=0);
   if(w.length){const i=w[0];let d='';try{d=H.showdown&&H.hole[i].length===2&&H.board.length===5?describeHandCategory(best7([...H.hole[i],...H.board])):''}catch(e){}
    const a=Math.min(1,t/0.4);c.globalAlpha=a;c.fillStyle='rgba(16,21,19,.94)';rr(cx-150,cy+78,300,d?88:58,18);c.fill();c.lineWidth=2;c.strokeStyle='#22D160';c.stroke();
-   c.fillStyle='#22D160';c.font=`900 25px ${F}`;let wt=`${H.names[i]} wins ${u(H.collect[i])}`;while(c.measureText(wt).width>280&&wt.length>8)wt=wt.slice(0,-2);c.fillText(wt,cx,cy+116);
+   c.fillStyle='#22D160';c.font=`900 25px ${F}`;let wt=`${H.names[i]} זוכה ב-${u(H.collect[i])}`;c.save();c.direction='rtl';while(c.measureText(wt).width>280&&wt.length>8)wt=wt.slice(0,-2);c.fillText(wt,cx,cy+116);c.restore();
    if(d){c.save();c.fillStyle='#dff3e8';c.font=`700 20px ${F}`;if(/[֐-׿]/.test(d))c.direction='rtl';while(c.measureText(d).width>284&&d.length>6)d=d.slice(0,-2);c.fillText(d,cx,cy+148);c.restore()}
    c.globalAlpha=1}
  }
  // progress
  if(!opts.noFoot){c.fillStyle='#101513';c.fillRect(0,Hh-8,W,8);c.fillStyle='#22D160';c.fillRect(0,Hh-8,W*(opts.prog||0),8);
- c.textAlign='center';c.fillStyle='#6F7C76';c.font=`600 15px ${F}`;c.fillText('OUTPLAY POKER LAB - poker training platform',cx,Hh-22);}
+ c.textAlign='center';c.fillStyle='#6F7C76';c.font=`600 15px ${F}`;c.fillText('OUTPLAY POKER LAB',cx,Hh-22);}
 }
 
 function vidChips(c,x,y,amount,unit){
@@ -5957,7 +5971,7 @@ function openRecDialog(){
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto;flex:none;margin:0" id="recMic" ${recLS('op_rec_mic','1')==='1'?'checked':''}> להקליט גם את המיקרופון שלי (הסברים בקול)</label>
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto;flex:none;margin:0" id="recTab" ${recLS('op_rec_tab','0')==='1'?'checked':''}> להקליט גם את אודיו הלשונית</label>
   <label style="display:flex;gap:8px;align-items:center">איכות
-   <select id="recQ" style="flex:1;background:#101513;color:#F3F6F4;border:1px solid #2a3b32;border-radius:8px;padding:8px"><option value="sd" ${recLS('op_rec_q','sd')==='sd'?'selected':''}>רגילה (קובץ קטן, מומלץ)</option><option value="hd" ${recLS('op_rec_q','sd')==='hd'?'selected':''}>גבוהה</option></select></label>
+   <select id="recQ" style="flex:1;background:#101513;color:#F3F6F4;border:1px solid #2a3b32;border-radius:8px;padding:8px"><option value="sd" ${recLS('op_rec_q','hd')==='sd'?'selected':''}>רגילה (קובץ קטן)</option><option value="hd" ${recLS('op_rec_q','hd')==='hd'?'selected':''}>גבוהה (מומלץ)</option></select></label>
   ${window.CFG&&CFG.drive?`<div style="border:1px solid #22D160;border-radius:10px;padding:10px;line-height:1.6"><div style="font-weight:700;margin-bottom:4px">שמירה אוטומטית בדרייב של Outplay ✓</div><div class="muted" style="font-size:13px">בסיום נוצר גם סרטון היילייטס של הידיים הגדולות</div></div>`:(window.CFG&&CFG.google?`<div style="border:1px solid #222C28;border-radius:10px;padding:10px"><div style="font-weight:700;margin-bottom:6px">העלאה ישירה ל-Google Drive</div>
    <button type="button" class="btn ghost sm" onclick="driveConnect()">חיבור ל-Google Drive</button> <span id="recDrv" class="muted" style="font-size:13px">${driveReady()?'מחובר ל-Drive ✓':'לא מחובר'}</span>
 </div>`:'')}
@@ -6000,7 +6014,8 @@ async function startScreenRec(){
   }else if(micStream){out=new MediaStream([stream.getVideoTracks()[0],micStream.getAudioTracks()[0]])}
  }catch(e){out=stream}
  screenRec.mic=micStream;
- const mime=vidMime(),mbps=q==='hd'?3000000:1800000;
+ const mime=vidMime(),mbps=q==='hd'?6000000:2800000;
+ try{const vt=stream.getVideoTracks()[0];if(vt&&'contentHint' in vt)vt.contentHint='detail'}catch(e){}
  let rec;try{rec=new MediaRecorder(out,Object.assign({videoBitsPerSecond:mbps},mime?{mimeType:mime}:{}))}catch(e){try{stream.getTracks().forEach(t=>t.stop())}catch(_){}toast('ההקלטה לא התחילה');return}
  const type=(rec.mimeType||mime||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm';
  if(window.COACH_PEEK){window.COACH_PEEK=false;try{render()}catch(e){}toast('הצגת הקלפים של כולם כובתה כדי שלא תיכנס להקלטה',4000)}
@@ -6120,7 +6135,7 @@ tryResumeSession();
 (function(){
  const LS=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}};
  const SS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
- window.OPS={qb:LS('op_qb','0')==='1',hs:LS('op_hs','1')==='1',deck:LS('op_deck','4'),size:LS('op_csize','m'),rng:LS('op_rng','0')==='1',unit:LS('op_unit','BB'),pre:LS('op_pre','2.2,2.5,3'),post:LS('op_post','33,50,75'),theme:LS('op_theme','g'),bg:LS('op_bg','d')};try{sizeUnit=OPS.unit==='CH'?'CH':'BB';liveShowBB=sizeUnit==='BB'}catch(e){}
+ window.OPS={qb:LS('op_qb','0')==='1',hs:LS('op_hs','1')==='1',deck:LS('op_deck','4'),size:LS('op_csize','m'),rng:LS('op_rng','0')==='1',unit:LS('op_unit','BB'),pre:LS('op_pre','2.2,2.5,3'),post:LS('op_post','33,50,75'),theme:LS('op_theme','g'),bg:LS('op_bg','d'),face:LS('op_face','w'),back:LS('op_back','g'),anim:LS('op_anim','n'),preact:LS('op_preact','1'),sound:soundOn?'1':'0'};try{sizeUnit=OPS.unit==='CH'?'CH':'BB';liveShowBB=sizeUnit==='BB'}catch(e){}
  const css=document.createElement('style');css.textContent=`
  body.deck2 .card.s-d{background:linear-gradient(160deg,#ee6058,var(--c-h) 55%,#b02a27)}
  body.deck2 .card.s-c{background:linear-gradient(160deg,#444750,var(--c-s) 55%,#0e0f12)}
@@ -6145,45 +6160,57 @@ tryResumeSession();
  #hsPill{position:absolute;left:50%;top:60%;transform:translateX(-50%);z-index:6;background:rgba(0,0,0,.72);border:1px solid rgba(43,212,106,.6);color:#fff;border-radius:999px;padding:3px 12px;font-size:clamp(11px,1.6vw,15px);font-weight:700;pointer-events:none;white-space:nowrap}
  .hq-rng{display:inline-block;margin:6px 0;padding:4px 12px;border:1px dashed #2bd46a;border-radius:999px;color:#2bd46a;font-weight:800}
  `;document.head.appendChild(css);
- const THEMES={g:['#1c8a57','#0e5636','#093a26'],b:['#2a5fa8','#183c72','#0f2850'],r:['#a02f3c','#6c1824','#4a0f18'],k:['#3b4249','#22272c','#14171a'],p:['#6a45a8','#43297a','#2c1a54'],t:['#1a6d62','#115049','#0a3532']};
+ const THEMES={g:['#23794F','#17603D','#0C3E27'],d:['#223029','#172019','#0B110E'],b:['#2a5fa8','#183c72','#0f2850'],r:['#a02f3c','#6c1824','#4a0f18'],k:['#3b4249','#22272c','#14171a'],p:['#6a45a8','#43297a','#2c1a54'],t:['#1a6d62','#115049','#0a3532']};
  const BGS={d:['#0f1a14','#060807'],s:['#3a4b5c','#1b2632'],f:['#1f5a40','#0a1d14'],w:['#5a2433','#1c0a10'],m:['#7a8793','#454f59']};
  function applyBg(){document.body.dataset.bg=OPS.bg||'d'}
  function applyTheme(){const t=THEMES[OPS.theme]||THEMES.g,r=document.documentElement.style;r.setProperty('--felt1',t[0]);r.setProperty('--felt2',t[1]);r.setProperty('--felt3',t[2])}
- function apply(){applyTheme();applyBg();document.body.classList.toggle('deck2',OPS.deck==='2');document.body.classList.remove('csz-l','csz-s');if(OPS.size!=='m')document.body.classList.add('csz-'+OPS.size)}
- function save(){SS('op_qb',OPS.qb?'1':'0');SS('op_hs',OPS.hs?'1':'0');SS('op_deck',OPS.deck);SS('op_csize',OPS.size);SS('op_rng',OPS.rng?'1':'0');SS('op_theme',OPS.theme);SS('op_bg',OPS.bg);SS('op_unit',OPS.unit);SS('op_pre',OPS.pre);SS('op_post',OPS.post);apply()}
+ function apply(){applyTheme();applyBg();const B=document.body.classList;B.toggle('deck2',OPS.deck==='2');B.remove('csz-l','csz-s');if(OPS.size!=='m')B.add('csz-'+OPS.size);B.toggle('face-c',OPS.face==='c');B.toggle('face-w',OPS.face!=='c');['g','r','b','k'].forEach(k=>B.toggle('back-'+k,OPS.back===k));B.toggle('anim-fast',OPS.anim==='f');B.toggle('anim-off',OPS.anim==='o');B.toggle('nopre',OPS.preact==='0')}
+ function save(){SS('op_qb',OPS.qb?'1':'0');SS('op_hs',OPS.hs?'1':'0');SS('op_deck',OPS.deck);SS('op_csize',OPS.size);SS('op_rng',OPS.rng?'1':'0');SS('op_theme',OPS.theme);SS('op_bg',OPS.bg);SS('op_unit',OPS.unit);SS('op_pre',OPS.pre);SS('op_post',OPS.post);SS('op_face',OPS.face);SS('op_back',OPS.back);SS('op_anim',OPS.anim);SS('op_preact',OPS.preact);apply()}
+ // per player: the server keeps the same settings on the account, so they follow the player to any device
+ const PK=['qb','hs','deck','size','rng','unit','pre','post','theme','bg','face','back','anim','sound','preact'];
+ function pushPrefs(){try{const o={};PK.forEach(k=>o[k]=typeof OPS[k]==='boolean'?(OPS[k]?'1':'0'):String(OPS[k]));fetch('/api/me/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefs:o})}).catch(()=>{})}catch(e){}}
+ function pullPrefs(){try{fetch('/api/me').then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.ok||!d.prefs)return;const P=d.prefs;PK.forEach(k=>{if(P[k]==null)return;OPS[k]=(k==='qb'||k==='hs'||k==='rng')?P[k]==='1':P[k]});if(OPS.sound!==(soundOn?'1':'0'))try{toggleSound()}catch(e){}save();try{setSizeUnit(OPS.unit)}catch(e){}}).catch(()=>{})}catch(e){}}
  // settings work on a draft (D): nothing changes until "שמירה"
  let D=null;
  const normSizes=(v,kind)=>{const out=String(v||'').replace(/[;\s/|]+/g,',').replace(/[x%×]/gi,'').split(',').map(t=>t.trim()).filter(Boolean).map(Number).filter(n=>isFinite(n)&&(kind==='pre'?n>=1&&n<=20:n>=5&&n<=300));return [...new Set(out)].sort((a,b)=>a-b).slice(0,5).join(',')};
  const dirty=()=>D&&Object.keys(D).some(k=>String(D[k])!==String(OPS[k]));
- function panel(){const p=document.getElementById('opsPanel');if(!D)D=Object.assign({},OPS);const ch=dirty();p.innerHTML=`<h4>הגדרות תצוגה ומשחק</h4>
- <div class="r"><span>הצגת סכומים</span><span><button class="t ${D.unit!=='CH'?'on':''}" onclick="opsSet('unit','BB')">BB</button> <button class="t ${D.unit==='CH'?'on':''}" onclick="opsSet('unit','CH')">צ'יפים</button></span></div>
- <div class="r"><span>גדלי הימור פריפלופ (x)</span><input class="t" id="opsPre" dir="ltr" inputmode="decimal" style="width:120px" value="${D.pre}" oninput="opsSet('pre',this.value,1)"></div>
- <div class="r"><span>גדלי הימור פוסט-פלופ (%)</span><input class="t" id="opsPost" dir="ltr" inputmode="decimal" style="width:120px" value="${D.post}" oninput="opsSet('post',this.value,1)"></div>
- <div class="hint" id="opsHint">עד 5 גדלים מופרדים בפסיק. פריפלופ: פי ה-BB (למשל 2.2,2.5,3). פוסט-פלופ: אחוז מהקופה (למשל 33,50,75).</div>
- <div class="r"><span>הימור בלחיצה אחת</span><button class="t ${D.qb?'on':''}" onclick="opsSet('qb',${!D.qb})">${D.qb?'פעיל':'כבוי'}</button></div>
- <div class="r"><span>חיווי עוצמת יד</span><button class="t ${D.hs?'on':''}" onclick="opsSet('hs',${!D.hs})">${D.hs?'פעיל':'כבוי'}</button></div>
- <div class="r"><span>חפיסה</span><span><button class="t ${D.deck==='4'?'on':''}" onclick="opsSet('deck','4')">4 צבעים</button> <button class="t ${D.deck==='2'?'on':''}" onclick="opsSet('deck','2')">קלאסית</button></span></div>
- <div class="r deckprev"><span></span><span class="dp">${[['A','s'],['K','h'],['Q','d'],['J','c']].map(([r,su])=>`<i class="dpc ${D.deck==='2'?'d2':''} s-${su}">${r}<b>${({s:'♠',h:'♥',d:'♦',c:'♣'})[su]}</b></i>`).join('')}</span></div>
- <div class="r"><span>רקע המסך</span><span class="thm">${Object.entries(BGS).map(([k,v])=>`<button type="button" class="sw ${D.bg===k?'on':''}" style="background:linear-gradient(135deg,${v[0]},${v[1]})" onclick="opsSet('bg','${k}')" aria-label="רקע המסך"></button>`).join('')}</span></div>
- <div class="r"><span>צבע שולחן</span><span class="thm">${Object.entries(THEMES).map(([k,v])=>`<button type="button" class="sw ${D.theme===k?'on':''}" style="background:${v[0]}" onclick="opsSet('theme','${k}')" aria-label="צבע שולחן"></button>`).join('')}</span></div>
- <div class="r"><span>גודל קלפים</span><span><button class="t ${D.size==='s'?'on':''}" onclick="opsSet('size','s')">S</button> <button class="t ${D.size==='m'?'on':''}" onclick="opsSet('size','m')">M</button> <button class="t ${D.size==='l'?'on':''}" onclick="opsSet('size','l')">L</button></span></div>
- ${document.body.classList.contains('joinonly')?'':`<div class="r"><span>מספר RNG בספרייה</span><button class="t ${D.rng?'on':''}" onclick="opsSet('rng',${!D.rng})">${D.rng?'פעיל':'כבוי'}</button></div>`}
- <div class="opsfoot"><span id="opsDirty" class="${ch?'on':''}">${ch?'יש שינויים שלא נשמרו':'אין שינויים'}</span><button type="button" class="t" onclick="opsCancel()">ביטול</button><button type="button" class="t save" id="opsSaveBtn" ${ch?'':'disabled'} onclick="opsCommit()">שמירה</button></div>`}
- window.opsSet=function(k,v,typing){if(!D)D=Object.assign({},OPS);D[k]=v;if(typing){const ch=dirty(),d=document.getElementById('opsDirty'),b=document.getElementById('opsSaveBtn');if(d){d.textContent=ch?'יש שינויים שלא נשמרו':'אין שינויים';d.className=ch?'on':''}if(b)b.disabled=!ch;return}panel()};
- window.opsCancel=function(){D=null;document.getElementById('opsPanel').classList.remove('open')};
+ let TAB='table';
+ const seg=(k,opts)=>`<span class="seg">${opts.map(([v,l])=>`<button type="button" class="${String(D[k])===String(v)?'on':''}" onclick="opsSet('${k}',${typeof v==='boolean'?v:`'${v}'`})">${l}</button>`).join('')}</span>`;
+ const row=(l,ctl,sub)=>`<div class="r"><span><b>${l}</b>${sub?`<small>${sub}</small>`:''}</span>${ctl}</div>`;
+ const onoff=k=>seg(k,[[true,'פעיל'],[false,'כבוי']]);
+ const BACKS={g:['#0D1411','#22D160'],r:['#2a0d12','#c8363c'],b:['#0c1628','#3b7be0'],k:['#121315','#9aa3a0']};
+ function panel(){const p=document.getElementById('opsPanel');if(!D)D=Object.assign({},OPS);const ch=dirty();
+  const sw=(k,map,lbl)=>`<span class="thm">${Object.entries(map).map(([v,c])=>`<button type="button" class="sw ${D[k]===v?'on':''}" style="background:${Array.isArray(c)?`linear-gradient(135deg,${c[0]},${c[c.length-1]})`:c}" onclick="opsSet('${k}','${v}')" aria-label="${lbl}"></button>`).join('')}</span>`;
+  const cardPrev=`<span class="dp">${[['A','s'],['K','h'],['Q','d'],['J','c']].map(([r,su])=>`<i class="dpc ${D.face!=='c'?'w':''} ${D.deck==='2'?'d2':''} s-${su}">${r}<b>${({s:'♠',h:'♥',d:'♦',c:'♣'})[su]}</b></i>`).join('')}<i class="dpc back" style="--b1:${BACKS[D.back||'g'][0]};--b2:${BACKS[D.back||'g'][1]}"></i></span>`;
+  const T={table:'שולחן',cards:'קלפים',play:'משחק',sound:'צלילים ותנועה'};
+  let body='';
+  if(TAB==='table')body=row('צבע הלבד','',null)+`<div class="r">${sw('theme',THEMES,'צבע הלבד')}</div>`+row('רקע המסך','',null)+`<div class="r">${sw('bg',BGS,'רקע המסך')}</div>`+row('הצגת סכומים',seg('unit',[['BB','BB'],['CH',"צ'יפים"]]));
+  else if(TAB==='cards')body=`<div class="r prev">${cardPrev}</div>`+row('חפיסה',seg('deck',[['4','4 צבעים'],['2','2 צבעים']]))+row('פני הקלף',seg('face',[['w','קלאסי לבן'],['c','צבעוני מלא']]))+row('גב הקלף',sw('back',BACKS,'גב הקלף'))+row('גודל קלפים',seg('size',[['s','S'],['m','M'],['l','L']]));
+  else if(TAB==='play')body=row('גדלי הימור פריפלופ',`<input class="t" id="opsPre" dir="ltr" inputmode="decimal" value="${D.pre}" oninput="opsSet('pre',this.value,1)">`,'פי ה-BB, עד 5')+row('גדלי הימור אחרי הפלופ',`<input class="t" id="opsPost" dir="ltr" inputmode="decimal" value="${D.post}" oninput="opsSet('post',this.value,1)">`,'אחוז מהקופה, עד 5')+`<div class="hint" id="opsHint"></div>`+row('הימור בלחיצה אחת',onoff('qb'),'לחיצה על גודל שולחת את ההימור')+row('פעולה מוקדמת',seg('preact',[['1','פעיל'],['0','כבוי']]),'פולד או צ\'ק/פולד לפני התור')+row('חיווי עוצמת יד',onoff('hs'))+(document.body.classList.contains('joinonly')?'':row('מספר RNG בספרייה',onoff('rng')));
+  else body=row('צלילים',seg('sound',[['1','פעיל'],['0','כבוי']]))+row('מהירות אנימציה',seg('anim',[['n','רגילה'],['f','מהירה'],['o','בלי']]));
+  p.innerHTML=`<div class="oph"><h4>הגדרות</h4><button type="button" class="x" onclick="opsCancel()" aria-label="סגירה">✕</button></div>
+  <div class="optabs" role="tablist">${Object.entries(T).map(([k,l])=>`<button type="button" role="tab" class="${TAB===k?'on':''}" onclick="opsTab('${k}')">${l}</button>`).join('')}</div>
+  <div class="opbody">${body}</div>
+  <div class="opsfoot"><span id="opsDirty" class="${ch?'on':''}">${ch?'יש שינויים שלא נשמרו':''}</span><button type="button" class="t" onclick="opsCancel()">ביטול</button><button type="button" class="t save" id="opsSaveBtn" ${ch?'':'disabled'} onclick="opsCommit()">שמירה</button></div>`;
+  const bd=document.getElementById('opsShade');if(bd)bd.classList.add('open')}
+ window.opsTab=function(k){TAB=k;panel()};
+ window.opsSet=function(k,v,typing){if(!D)D=Object.assign({},OPS);D[k]=v;if(typing){const ch=dirty(),d=document.getElementById('opsDirty'),b=document.getElementById('opsSaveBtn');if(d){d.textContent=ch?'יש שינויים שלא נשמרו':'';d.className=ch?'on':''}if(b)b.disabled=!ch;return}panel()};
+ window.opsCancel=function(){D=null;document.getElementById('opsPanel').classList.remove('open');const bd=document.getElementById('opsShade');if(bd)bd.classList.remove('open')};
  window.opsCommit=function(){
   if(!D)return;const pre=normSizes(D.pre,'pre'),post=normSizes(D.post,'post');
   if(!pre||!post){const h=document.getElementById('opsHint');if(h){h.classList.add('err');h.textContent=!pre?'גדלי פריפלופ לא תקינים - מספרים בין 1 ל-20, מופרדים בפסיק':'גדלי פוסט-פלופ לא תקינים - אחוזים בין 5 ל-300, מופרדים בפסיק'}return}
-  D.pre=pre;D.post=post;const unitCh=D.unit!==OPS.unit;Object.assign(OPS,D);D=null;save();
+  D.pre=pre;D.post=post;const unitCh=D.unit!==OPS.unit,sndCh=D.sound!==OPS.sound;Object.assign(OPS,D);D=null;save();pushPrefs();try{if(sndCh&&(OPS.sound==='1')!==soundOn)toggleSound()}catch(e){}
   try{if(unitCh)setSizeUnit(OPS.unit)}catch(e){}
   try{lastPresetClicked=null;lastDockKey=null;if(G)render()}catch(e){}
   try{if(window.HQ&&HQ.view==='play')hqRender()}catch(e){}
-  document.getElementById('opsPanel').classList.remove('open');try{toast('ההגדרות נשמרו')}catch(e){}
+  document.getElementById('opsPanel').classList.remove('open');const bd=document.getElementById('opsShade');if(bd)bd.classList.remove('open');try{toast('ההגדרות נשמרו')}catch(e){}
  };
- window.opsToggle=function(){const p=document.getElementById('opsPanel');if(p.classList.contains('open')){opsCancel();return}D=null;panel();p.classList.add('open')};
+ window.opsToggle=function(){const p=document.getElementById('opsPanel');if(p.classList.contains('open')){opsCancel();return}D=null;OPS.sound=soundOn?'1':'0';panel();p.classList.add('open')};
  window.opsSave=function(){save();D=null;panel();try{lastDockKey=null;if(G)render()}catch(e){}try{if(window.HQ&&HQ.view==='play')hqRender()}catch(e){}};
  const b=document.createElement('button');b.id='opsBtn';b.type='button';b.textContent='⚙';b.onclick=()=>opsToggle();
- const pn=document.createElement('div');pn.id='opsPanel';document.body.appendChild(b);document.body.appendChild(pn);apply();
+ const pn=document.createElement('div');pn.id='opsPanel';pn.setAttribute('role','dialog');pn.setAttribute('aria-label','הגדרות');const sh=document.createElement('div');sh.id='opsShade';sh.onclick=()=>opsCancel();document.body.appendChild(b);document.body.appendChild(sh);document.body.appendChild(pn);apply();pullPrefs();
+ // the gear on the table itself (like the big poker sites); the toolbar gear stays too
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&pn.classList.contains('open'))opsCancel()});
  // one-tap sizing
  const _p=window.preset;window.preset=function(k){_p.apply(this,arguments);if(OPS.qb){try{if(G&&G.current!=null&&!G.paused&&typeof doRaise==='function')doRaise()}catch(e){}}};
  // hand-strength pill
@@ -9285,4 +9312,116 @@ if (document.readyState === "loading") document.addEventListener("DOMContentLoad
 
 </script>
 <!--OP-PRO-END-->
+<style id="tableV2">
+/* ---------- table v2: the OUTPLAY table look (rail, felt, cards, chips, seats, action bar, settings drawer) ---------- */
+body .rail{background:#161A19!important;border:1px solid #2A3430;box-shadow:0 40px 90px rgba(0,0,0,.75),inset 0 2px 0 rgba(255,255,255,.07),inset 0 -6px 14px rgba(0,0,0,.6)!important}
+body .rail::before{border-color:rgba(243,246,244,.05)!important}
+body .rail .table{background:repeating-radial-gradient(circle at 30% 30%,rgba(255,255,255,.022) 0 1px,transparent 1px 4px),radial-gradient(ellipse 75% 70% at 50% 42%,var(--felt1) 0%,var(--felt2) 48%,var(--felt3) 100%)!important;box-shadow:inset 0 0 0 2px rgba(34,209,96,.35),inset 0 0 70px rgba(0,0,0,.65),inset 0 -20px 50px rgba(0,0,0,.25)!important}
+body .rail .table::before{border:1.5px solid rgba(243,246,244,.07)!important}
+.felt-mark{top:66%!important;color:rgba(255,255,255,.2)!important;display:flex;align-items:center;gap:.3em;font-family:Montserrat,Heebo,sans-serif;font-size:clamp(13px,1.9vw,22px)!important;letter-spacing:.14em!important}
+.felt-mark svg{width:1.5em;height:1.5em;opacity:.9}
+.felt-mark small{display:none!important}
+/* pot and board */
+.potpill{background:rgba(6,8,7,.72)!important;border:1px solid rgba(34,209,96,.35)!important;color:#F3F6F4!important;font-weight:700;padding:5px 16px!important}
+.potpill b{color:#22D160!important}
+.potbreak{color:#A3AFA9!important}
+.betspot .amt{background:rgba(6,8,7,.8)!important;border:1px solid rgba(243,246,244,.1);color:#F3F6F4!important;font-weight:700!important;padding:2px 10px!important;font-size:13px!important}
+.betspot.allin .amt{background:#8c2327!important;border-color:#c8363c}
+/* seats */
+.plate{background:#101513!important;border:1px solid #222C28!important;border-radius:10px!important;box-shadow:0 8px 18px rgba(0,0,0,.5)!important}
+.plate .nm{color:#C9D2CD!important;font-weight:500!important}
+.plate .stk{color:#22D160!important;font-weight:800!important}
+.seat.turn .plate{border-color:#22D160!important;box-shadow:0 0 0 1px #22D160,0 0 22px rgba(34,209,96,.35)!important}
+.postag{background:#060807!important;border-color:#2E3A35!important;color:#A3AFA9!important;font-weight:700!important}
+.seat.fold .avwrap,.seat.fold .below{opacity:.42!important}
+.alabel{font-weight:800!important;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+.alabel.raise,.alabel.bet{background:#22D160!important;color:#03140A!important}
+.alabel.call,.alabel.check{background:#F3F6F4!important;color:#101513!important}
+.alabel.allin{background:#C8363C!important;color:#fff!important}
+.alabel.fold{background:#1B2320!important;color:#A3AFA9!important}
+.alabel.win{background:#22D160!important;color:#03140A!important}
+.tring .fg{stroke:#22D160}.tring .fg.urgent{stroke:#F2B33D}
+/* middle of the table: pot pill and its chips side by side, board clear of the top seat and the hero cards */
+.potwrap{flex-direction:row!important;flex-wrap:nowrap!important;justify-content:center;gap:8px!important}
+.potbreak{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center}
+body[data-kind=desk] .board{top:42%!important}
+body[data-kind=desk] .potwrap{top:54.5%!important}
+body[data-kind=land] .board{top:44%!important}
+body[data-kind=land] .potwrap{top:61%!important}
+body[data-kind=land] .seat.me .up{left:calc(var(--avs,60px)*.58);z-index:3;bottom:auto;top:calc(var(--avs,60px)*-.62);transform:none}
+body[data-kind=land] .seat.me .hole .card{--cw:calc(var(--herocw,64px)*.86)}
+#hsPill{left:auto!important;right:calc(50% + 62px)!important;top:auto!important;bottom:7%!important;transform:none!important;background:#101513!important;border-color:rgba(34,209,96,.45)!important;font-size:13px!important}
+body[data-kind=desk] #hsPill{right:calc(50% + 92px)!important;bottom:5%!important;font-size:14px!important}
+body[data-kind=land] .potpill{font-size:13px!important;padding:3px 12px!important}
+body[data-kind=land] .seat.me .up{left:calc(var(--avs,60px)*.78)!important}
+/* cards: classic white face, rank and suit in the corner, big suit below */
+body.face-w .card:not(.back){background:#FBFCFB!important;box-shadow:0 5px 12px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.08)!important;color:var(--sc,#121715)!important}
+body.face-w .card.s-s{--sc:#121715}body.face-w .card.s-h{--sc:#D23A3A}body.face-w .card.s-d{--sc:#2468D8}body.face-w .card.s-c{--sc:#169B4A}
+body.face-w.deck2 .card.s-d{--sc:#D23A3A}body.face-w.deck2 .card.s-c{--sc:#121715}
+body.face-w .card:not(.back) .tl{left:.1em;top:.07em;font-size:.36em!important;font-weight:800;line-height:1;color:var(--sc)}
+body.face-w .card:not(.back) .tl i{font-size:.62em;margin-top:.08em}
+body.face-w .card:not(.back) .bg{opacity:1!important;right:.08em;bottom:.04em;font-size:.56em!important;color:var(--sc)}
+body.face-w .card:not(.back) .big{display:none}
+/* card backs */
+body .card.back{--b1:#0D1411;--b2:rgba(34,209,96,.3);background:repeating-linear-gradient(45deg,var(--b2) 0 .035em,transparent .035em .1em),var(--b1)!important;box-shadow:inset 0 0 0 .045em #F3F6F4,0 3px 8px rgba(0,0,0,.5)!important}
+body.back-r .card.back{--b1:#2a0d12;--b2:rgba(200,54,60,.45)}
+body.back-b .card.back{--b1:#0c1628;--b2:rgba(59,123,224,.45)}
+body.back-k .card.back{--b1:#121315;--b2:rgba(154,163,160,.32)}
+/* action bar */
+.actionbar{background:linear-gradient(180deg,rgba(6,8,7,0),rgba(6,8,7,.92) 30%,#060807)!important}
+.sizing{background:#0B0F0D!important;border:1px solid #222C28!important;border-radius:14px!important}
+.presets button{background:#101513!important;border:1px solid #222C28!important;color:#C9D2CD!important;border-radius:8px!important;font-weight:700!important}
+.presets button.active{border-color:#22D160!important;color:#22D160!important;background:#101513!important}
+.stepbtn{background:#101513!important;border-color:#222C28!important}
+.sizerow input[type=range]{accent-color:#22D160!important}
+#raiseTo{border-color:#222C28!important;color:#F3F6F4!important;background:#101513!important}
+.abtn{border-radius:12px!important;font-weight:800!important;box-shadow:none!important;min-height:56px}
+.abtn.fold{background:#101513!important;border:1px solid #2E3A35!important;color:#F3F6F4!important}
+.abtn.call{background:#14241B!important;border:1.5px solid #22D160!important;color:#22D160!important}
+.abtn.raise{background:#22D160!important;color:#03140A!important}
+.abtn{direction:rtl}.abtn small{direction:ltr;unicode-bidi:isolate}
+@media (max-height:500px){.potpill{padding:3px 10px!important;font-size:14px!important}}
+.preaction-chip{background:#101513!important;border-color:#222C28!important}
+.preaction-chip.active{border-color:#22D160!important;color:#22D160!important}
+body.nopre .preaction-row{display:none!important}
+.logbody{direction:rtl}
+/* animation speed */
+body.anim-fast #game .card,body.anim-fast #game .betspot,body.anim-fast #game .alabel,body.anim-fast .winfloat{animation-duration:.14s!important;transition-duration:.1s!important}
+body.anim-off #game *,body.anim-off .winfloat{animation:none!important;transition:none!important}
+/* settings drawer */
+#opsShade{position:fixed;inset:0;background:rgba(2,4,3,.55);z-index:118;opacity:0;pointer-events:none;transition:opacity .2s}
+#opsShade.open{opacity:1;pointer-events:auto}
+#opsPanel{display:flex!important;flex-direction:column;position:fixed!important;top:0!important;bottom:0!important;left:0!important;right:auto!important;width:min(380px,94vw)!important;max-height:none!important;border-radius:0 18px 18px 0!important;border:1px solid #222C28!important;border-left:0!important;background:#0B0F0D!important;padding:0!important;z-index:119!important;transform:translateX(-104%);visibility:hidden;transition:transform .22s ease,visibility .22s;box-shadow:20px 0 50px rgba(0,0,0,.6)!important;font-family:Heebo,sans-serif}
+#opsPanel.open{transform:none;visibility:visible}
+#opsPanel .oph{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 10px}
+#opsPanel .oph h4{margin:0;font-size:18px;color:#F3F6F4;font-weight:800}
+#opsPanel .oph .x{all:unset;cursor:pointer;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#A3AFA9;border:1px solid #222C28}
+#opsPanel .oph .x:hover{color:#F3F6F4;border-color:#2E3A35}
+#opsPanel .optabs{display:flex;gap:4px;padding:0 14px 10px;border-bottom:1px solid #222C28;overflow-x:auto}
+#opsPanel .optabs button{all:unset;cursor:pointer;padding:8px 12px;border-radius:9px;font-size:14px;font-weight:600;color:#A3AFA9;white-space:nowrap}
+#opsPanel .optabs button.on{background:#22D160;color:#03140A;font-weight:800}
+#opsPanel .opbody{flex:1;overflow:auto;padding:8px 18px 12px}
+#opsPanel .r{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0!important;padding:12px 0;border-bottom:1px solid #161D1A;font-size:14px}
+#opsPanel .r>span:first-child{display:flex;flex-direction:column;gap:2px}
+#opsPanel .r b{font-weight:700;color:#F3F6F4}
+#opsPanel .r small{font-size:12px;color:#A3AFA9;font-weight:400}
+#opsPanel .r.prev{justify-content:center;padding:16px 0}
+#opsPanel .seg{display:flex;background:#101513;border:1px solid #222C28;border-radius:9px;padding:3px;flex:none}
+#opsPanel .seg button{all:unset;cursor:pointer;font-size:13px;color:#A3AFA9;padding:6px 11px;border-radius:6px;white-space:nowrap}
+#opsPanel .seg button.on{background:#22D160;color:#03140A;font-weight:700}
+#opsPanel input.t{width:120px;background:#101513!important;border:1px solid #222C28!important;color:#F3F6F4!important;border-radius:8px;padding:7px 8px}
+#opsPanel .thm{display:flex;gap:8px;flex-wrap:wrap}
+#opsPanel button.sw{width:30px!important;height:30px!important;border:2px solid #2E3A35!important}
+#opsPanel button.sw.on{border-color:#fff!important;box-shadow:0 0 0 2px #22D160!important}
+#opsPanel .hint:empty{display:none}
+#opsPanel .r.prev>.dp{display:flex;flex-direction:row;gap:8px;direction:ltr}
+#opsPanel .dpc b{color:inherit!important;font-weight:400;font-size:20px}
+#opsPanel .dpc{width:44px!important;height:62px!important;border-radius:7px!important;font-size:18px!important;box-shadow:0 4px 10px rgba(0,0,0,.45)}
+#opsPanel .dpc.w{background:#FBFCFB!important;color:#121715!important}
+#opsPanel .dpc.w.s-h{color:#D23A3A!important}#opsPanel .dpc.w.s-d{color:#2468D8!important}#opsPanel .dpc.w.s-c{color:#169B4A!important}
+#opsPanel .dpc.w.d2.s-d{color:#D23A3A!important}#opsPanel .dpc.w.d2.s-c{color:#121715!important}
+#opsPanel .dpc.back{background:repeating-linear-gradient(45deg,var(--b2) 0 2px,transparent 2px 6px),var(--b1)!important;box-shadow:inset 0 0 0 2px #F3F6F4,0 4px 10px rgba(0,0,0,.45)}
+#opsPanel .opsfoot{margin:0!important;padding:12px 18px calc(14px + env(safe-area-inset-bottom))!important;border-top:1px solid #222C28!important;background:#0B0F0D}
+@media (prefers-reduced-motion:reduce){#opsPanel,#opsShade{transition:none}}
+</style>
 </body></html>
