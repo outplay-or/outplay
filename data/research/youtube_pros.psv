@@ -1,0 +1,69 @@
+# Research batch 2 - YouTube pros. Status "video-derived, not yet verified" = cross-check only; "pro claim, test on Or's hands" = hypothesis for bot profiles. Never shown as solver truth.
+id|topic|depth|level|use_for|text|creator|youtube id@timestamp|status
+YT2-001|bb-defense|100bb ante|advanced|lab|BB vs early 18% open: folds about 51% vs a 2.5x open; about 60% in the bigger-open example|Matt Affleck|yt:MhSzBMvtKmw@6:30-18:00|video-derived, not yet verified
+YT2-002|bb-defense|100bb ante|advanced|lab|Multiway (CO open, BTN call): BB defends about 67% between BB and BTN combined burden|Matt Affleck|yt:MhSzBMvtKmw@24:40|video-derived, not yet verified
+YT2-003|bb-defense|20bb|advanced|lab|At 20bb vs CO open BB folds only about 20% and continues about 80%, with more shoves using better suited and offsuit aces; under 20bb BB realizes almost all its equity|Matt Affleck|yt:MhSzBMvtKmw@26:29-28:12|video-derived, not yet verified
+YT2-004|live-leak|any|advanced|bots|Claim: in $300 live MTTs about 90-97% of players flat 97s in the BB vs a CO open and almost never 3-bet it light|Matt Affleck|yt:MhSzBMvtKmw@16:06-16:13|pro claim, test on Or's hands
+YT2-005|bb-defense|150-175bb|advanced|feedback|Big open sizes (10x at 150bb) and a caller behind: defend much tighter, fold hands like KQo|Matt Affleck|yt:MhSzBMvtKmw@36:48-37:11|video-derived, not yet verified
+YT2-006|bvb|35bb|top|lab|When SB limps around 35bb, BB raises a polarized range, not linear|Patrick Leonard|yt:kg97z2mR8mo@3:08|video-derived, not yet verified
+YT2-007|icm-final-table|deep FT|top|lab|KQs vs an open at a PKO final table: flat, not 3-bet - a 3-bet never folds out AK/AQ and gets no calls from worse (QJs, QTs, KTs)|Patrick Leonard|yt:kg97z2mR8mo@4:46-5:09|video-derived, not yet verified
+YT2-008|pko|23bb, 16k bounty|top|lab|With 23bb and a big bounty, flat aces vs an open; 3-bet shoving AA at 23bb is never great; too big a 3-bet/fold range gives others a price to 4-bet|Patrick Leonard|yt:kg97z2mR8mo@14:12-14:51|video-derived, not yet verified
+YT2-009|open-shove|16bb|advanced|lab|K9 at 16bb: open shove; limp-fold is too tight - gets called by worse and avoids isolation|Patrick Leonard|yt:kg97z2mR8mo@34:41-34:57|video-derived, not yet verified
+YT2-010|icm-final-table|FT|top|bots|FT play depends on reads: vs very tight players and first-time finalists, adjust away from pure ICM charts (steal more, defend by profile)|Patrick Leonard|yt:kg97z2mR8mo@0:56-1:30|pro claim, test on Or's hands
+YT2-011|bb-defense|any|basics|feedback|Bigger open (3x-3.5x vs 2.5x) means a narrower BB calling range|Upswing coaches|yt:tu1Gknec1wc@1:26 / 4:29|video-derived, not yet verified
+YT2-012|preflop-open|100bb cash 9-max|basics|lab|UTG opens about 17%, BTN about 45%|Upswing coaches|yt:tu1Gknec1wc@2:14|video-derived, not yet verified
+YT2-013|live-leak|any|advanced|bots|Some live players open 25-30% UTG (a CO range); defend wider vs them|Upswing coaches|yt:tu1Gknec1wc@7:14|pro claim, test on Or's hands
+YT2-014|bb-defense|40bb|advanced|lab|At 40bb vs a 2.5x BTN open, presenter folds K8o and A3o in a rake game|Upswing coaches|yt:tu1Gknec1wc@8:24|video-derived, not yet verified
+YT2-015|bb-defense|cash|advanced|feedback|Rake matters: in high-rake live cash, marginal BB calls lose; MTTs have no rake after entry so defend wider there|Upswing coaches|yt:tu1Gknec1wc@2:37-3:11|video-derived, not yet verified
+YT2-016|bb-defense|any|advanced|bots|Common leak: always flatting hands that should be in the BB 3-bet range|Upswing coaches|yt:tu1Gknec1wc@9:00|pro claim, test on Or's hands
+YT2-017|bb-defense|under 30bb|advanced|feedback|Under 30bb hands realize more equity, so BB can defend wider|Upswing coaches|yt:tu1Gknec1wc@14:45|video-derived, not yet verified
+YT2-018|icm-bubble|short stacks|top|lab|On the bubble you need about 18-35 percent more equity to call an all-in than in chip EV|Jonathan Little|yt:PJo48RsJ54E@11:05|video-derived, not yet verified
+YT2-019|icm-bubble|10bb BB vs 40bb SB|top|lab|Call 9 to win 21 needs about 42.8% equity in chip EV, before the ICM premium|Jonathan Little|yt:PJo48RsJ54E@13:25|video-derived, not yet verified
+YT2-020|icm-bubble|5bb vs 20bb+|top|feedback|Clear short stack on the bubble: others unlikely to bust first, so own ICM pressure is lower - shove more|Jonathan Little|yt:PJo48RsJ54E@6:46|video-derived, not yet verified
+YT2-021|icm-bubble|75-100bb|top|lab|75bb with bigger stacks behind on the bubble: fold normal opens/defends (K8s raise, A6o vs CO)|Jonathan Little|yt:PJo48RsJ54E@19:01-21:16|video-derived, not yet verified
+YT2-022|icm-bubble|35-40bb|top|lab|35-40bb vs a big-stack raise on the bubble: chip-EV shoves become calls or folds|Jonathan Little|yt:PJo48RsJ54E@23:31-24:19|video-derived, not yet verified
+YT2-023|icm-bubble|10bb|top|lab|10bb covering another 10bb stack: shove more freely (ATs over a raise and calls)|Jonathan Little|yt:PJo48RsJ54E@24:27-25:57|video-derived, not yet verified
+YT2-024|live-leak|bubble|basics|bots|Many live players fold too much on the bubble (35bb down to 20bb) - steal more against them|Jonathan Little|yt:PJo48RsJ54E@2:02-2:57|pro claim, test on Or's hands
+YT2-025|live-exploit|80bb|advanced|bots|Live fields defend blinds too little and fold too much to 3-bets: open wider BTN, 3-bet wider vs BTN from SB|Jonathan Little|yt:5tWqzptZ7b0@1:02-3:31|pro claim, test on Or's hands
+YT2-026|live-exploit|80bb|advanced|bots|Use big 3-bet sizes vs live players; a small 3-bet (to 7bb) gets called or 4-bet too often|Jonathan Little|yt:5tWqzptZ7b0@4:57-5:11|pro claim, test on Or's hands
+YT2-027|c-bet|any|advanced|bots|Vs overfolders: c-bet more, bluff with backdoor draws, keep barreling turns when picking up a draw|Jonathan Little|yt:5tWqzptZ7b0@6:46-9:05|pro claim, test on Or's hands
+YT2-028|river|any|top|bots|Vs a capped calling range, over-bluff the river big; a small river bet gets called by any pair|Jonathan Little|yt:5tWqzptZ7b0@10:13-10:38|pro claim, test on Or's hands
+YT2-029|live-exploit|deep cash|advanced|bots|Live opponents under-bluff turn check-raise then river jam - fold strong one-pair there|Bart Hanson|yt:Uyz1H5B-RJo@16:37-16:45|pro claim, test on Or's hands
+YT2-030|live-exploit|deep cash|basics|bots|Where people play too many hands, value-bet thinner and bigger in single-raised pots|Bart Hanson|yt:Uyz1H5B-RJo@3:46|pro claim, test on Or's hands
+YT2-031|river|deep cash|advanced|feedback|Strong flush draws need not semi-bluff raise; live players rarely turn top pair/good draws into bluffs|Bart Hanson|yt:Uyz1H5B-RJo@18:18-18:27|video-derived, not yet verified
+YT2-032|live-exploit|100-200bb pots|advanced|bots|Recreationals almost always have it when 100bb+ goes in, esp. sizing up or nonsense lines - fold bluff-catchers|Garrett Adelstein|yt:VRc2eWcffqM@7:00-7:37|pro claim, test on Or's hands
+YT2-033|live-exploit|cash|basics|bots|In position, isolate the weakest players and build bigger pots; they rarely fold preflop|Garrett Adelstein|yt:VRc2eWcffqM@13:27|pro claim, test on Or's hands
+YT2-034|live-exploit|cash|advanced|bots|Many live players overfold the river to big money - bluff overfolders, never non-folders|Garrett Adelstein|yt:VRc2eWcffqM@22:28-22:56|pro claim, test on Or's hands
+YT2-035|live-exploit|cash|basics|feedback|Vs weak players, build big pots: every mistake costs more|Garrett Adelstein|yt:VRc2eWcffqM@25:20|video-derived, not yet verified
+YT2-036|bvb|40-50bb|advanced|lab|BB vs SB limp at 40-50bb: GTO iso-raises about 40-45%|bencb (Benjamin Rolle)|yt:MzeTjswdGLs@1:30-1:55|video-derived, not yet verified
+YT2-037|bvb|40-50bb|advanced|bots|Vs a passive BB: SB raises good hands (broadways, aces, pairs, strong suited connectors), limps the rest|bencb|yt:MzeTjswdGLs@4:53-5:08|pro claim, test on Or's hands
+YT2-038|river|any|advanced|bots|Low/mid stakes: don't bluff paired/wet boards where opponent has many strong hands; population calls|bencb|yt:MzeTjswdGLs@5:08-10:16|pro claim, test on Or's hands
+YT2-039|c-bet|any|basics|bots|C-bet very often on raiser-favoring boards; population overfolds there|bencb|yt:MzeTjswdGLs@11:15|pro claim, test on Or's hands
+YT2-040|postflop-defense|100bb cash|advanced|feedback|After check-calling a flop c-bet in SRP, never lead turn (small cost simplification)|Phil Galfond|yt:Zc9ap3PGyew@1:22-1:30|video-derived, not yet verified
+YT2-041|c-bet|any|advanced|feedback|Flop bet with a hand you won't continue with later is a clear mistake - plan streets|Phil Galfond|yt:Zc9ap3PGyew@4:29|video-derived, not yet verified
+YT2-042|c-bet|any|top|feedback|Study why solver bets big vs small by board, which hands bet 2 vs 3 streets, which turns change sizing|Phil Galfond|yt:Zc9ap3PGyew@6:59-7:07|video-derived, not yet verified
+YT2-043|icm-final-table|short FT|top|lab|Short FT reshove: ATs/AJ and AQ go in one bucket|Charlie Carrel|yt:MYvd9Ag2DuQ@10:13|video-derived, not yet verified
+YT2-044|exploit|FT|advanced|lab|Vs a weaker player, check to induce: his missed high cards bluff a decent amount|Charlie Carrel|yt:MYvd9Ag2DuQ@2:37-3:24|video-derived, not yet verified
+YT2-045|icm-bubble|short|advanced|feedback|Track who is short and their orbits; big fields bust fast so you can sneak in with few BB|Chance Kornuth|yt:UHabvcku0lA@0:19-0:52|video-derived, not yet verified
+YT2-046|icm-bubble|9-18bb|advanced|lab|Near bubble, BTN opens, 18bb with 99: shove|Chance Kornuth|yt:UHabvcku0lA@0:52|video-derived, not yet verified
+YT2-047|push-fold|short|basics|feedback|Know open-shove and 3-bet-shove ranges near the money; mistakes cost real money|Chance Kornuth|yt:UHabvcku0lA@1:07-1:24|video-derived, not yet verified
+YT2-048|icm-bubble|any|basics|feedback|Zero to min-cash is the biggest pay jump; playing only for the win means bubbling more|Chance Kornuth|yt:UHabvcku0lA@1:47-1:56|video-derived, not yet verified
+YT2-049|c-bet|100bb cash|advanced|lab|CO opens ~29%; optimal BTN flats ~6% - wide vs condensed|Upswing (solver shown)|yt:fDT8ZXAuEXI@1:40 / 5:34|video-derived, not yet verified
+YT2-050|c-bet|100bb cash|advanced|lab|MP open, BTN call: solver checks whole range on unpaired 9-high and lower flops OOP vs cold caller|Upswing (solver shown)|yt:fDT8ZXAuEXI@3:28-3:40|video-derived, not yet verified
+YT2-051|c-bet|100bb cash|advanced|lab|HJ vs BTN flat: HJ equity ~48.7% on low connected boards, 47.2% on 732r|Upswing (solver shown)|yt:fDT8ZXAuEXI@4:03|video-derived, not yet verified
+YT2-052|postflop-defense|100bb cash|top|lab|732r OOP after checking: raiser check-raises ~17% vs BTN bet|Upswing (solver shown)|yt:fDT8ZXAuEXI@7:28|video-derived, not yet verified
+YT2-053|c-bet|100bb cash|advanced|lab|OOP vs cold caller middling boards c-bet ~25-35%; BTN vs BB same boards ~70-80%; middling IP 50-70%|Upswing (solver shown)|yt:fDT8ZXAuEXI@9:44-10:56|video-derived, not yet verified
+YT2-054|live-exploit|cash|advanced|bots|Live BTN flatters are much wider than 6%, so raiser can c-bet more OOP vs them|Upswing|yt:fDT8ZXAuEXI@5:39|pro claim, test on Or's hands
+YT2-055|3bet-pot|20-40bb|top|lab|3-bet pot vs a player who won't fold pair+: give up multi-street bluff, check flop|Patrick Leonard + bencb|yt:bHsMFgNnTow@0:00-2:20|video-derived, not yet verified
+YT2-056|c-bet|23bb vs 41bb|top|feedback|Pressuring hands like 97: large bet ~80-90% pot or slight overbet|Patrick Leonard + bencb|yt:bHsMFgNnTow@4:55-5:40|video-derived, not yet verified
+YT2-057|river|any|top|bots|Players rarely bluff small river bets; solver ~20% bluffs there, population far fewer|Patrick Leonard + bencb|yt:bHsMFgNnTow@16:03|pro claim, test on Or's hands
+YT2-058|postflop-defense|any|advanced|feedback|Small later-street sizes (40-50%) are capped and invite attack|Patrick Leonard + bencb|yt:bHsMFgNnTow@38:54|video-derived, not yet verified
+YT2-059|3bet|deep|basics|feedback|3-bet size ~3x open, +1x per caller, +1x OOP|Faraz Jaka|yt:KxYx0Xwzzlk@6:49|video-derived, not yet verified
+YT2-060|3bet|deep|advanced|feedback|Light 3-bet over open+flat folds out dominating hands, takes initiative, removes position problem|Faraz Jaka|yt:KxYx0Xwzzlk@5:29-5:44|video-derived, not yet verified
+YT2-061|squeeze|deep|advanced|bots|Squeeze light only vs timid callers/postflop overfolders; KJo vs open+flat usually folds; squeeze bluffs under ~5%|Faraz Jaka|yt:KxYx0Xwzzlk@7:31-7:53|pro claim, test on Or's hands
+YT2-062|3bet-pot|deep|top|lab|3-bet pots: polarized c-bets, big with backdoor hands (AJ, A9s, 98s) and strong value; check AK/AQ more|Faraz Jaka|yt:KxYx0Xwzzlk@9:00-10:00|video-derived, not yet verified
+YT2-063|live-exploit|deep|advanced|bots|WSOP ME players stack off with QQ-type hands: size up value with strong overpairs|Faraz Jaka|yt:KxYx0Xwzzlk@10:25-11:30|pro claim, test on Or's hands
+YT2-064|deep-mtt|200-300bb|advanced|feedback|Don't play 200bb with 40-60bb habits; top pair worth more at 40-50bb than at 200bb|Nick Petrangelo|yt:ra06-ozcArY@3:33-4:18|video-derived, not yet verified
+YT2-065|3bet-pot|200bb|top|lab|Deep 3-bet pot on A42: solver checks ~73% with mixed range; at 40bb c-bet often|Nick Petrangelo|yt:ra06-ozcArY@5:46-5:59|video-derived, not yet verified
+YT2-066|deep-mtt|200bb|advanced|feedback|200bb SRP vs BB: check more, don't plan to stack off overpair/good top pair as at 50-60bb|Nick Petrangelo|yt:ra06-ozcArY@9:23-9:44|video-derived, not yet verified
+YT2-067|c-bet|deep|advanced|feedback|Small bets still have a place deep; don't use only huge bets|Nick Petrangelo|yt:ra06-ozcArY@5:05|video-derived, not yet verified
