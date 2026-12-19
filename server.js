@@ -716,8 +716,9 @@ const TOPICS = {
       { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם סטאק קצר", mod: "push" }],
   2: [{ id: "bbdef", he: "הגנה מה-BB: פולד, קול או 3-bet", mod: "bbdef" }, { id: "cbet", he: "c-bet או צ'ק: מתי ממשיכים להמר אחרי הפלופ", mod: "realp" },
       { id: "vs3bet", he: "סירים עם 3-bet: מה עושים אחרי שקיבלת 3-bet", mod: "vs3bet" }, { id: "mdf", he: "MDF: כמה צריך להגן מול הימור", mod: "odds" },
-      { id: "range", he: "טווח פוש לפי עמדה", mod: "range" }, { id: "call", he: "קול מול אול-אין לפי EV", mod: "call" }],
-  3: [{ id: "solver", he: "עבודה עם סולבר: תדירויות באסטרטגיה מעורבת", mod: "mix" }, { id: "combo", he: "קומבינטוריקה ובלוקרים", mod: "combo" },
+      { id: "range", he: "טווח פוש לפי עמדה", mod: "range" }, { id: "call", he: "קול מול אול-אין לפי EV", mod: "call" },
+      { id: "resteal", he: "ריסטיל: אול-אין מה-BB מול פתיחה ב-12-25BB", mod: "resteal" }],
+  3: [{ id: "solver", he: "ICM ושולחן גמר: כשהפרסים קובעים, לא רק הצ'יפים", mod: "icm" }, { id: "combo", he: "קומבינטוריקה ובלוקרים", mod: "combo" },
       { id: "deep", he: "ניתוח עמוק של פלופ, טרן וריבר", mod: "realp" }, { id: "balance", he: "איזון טווחים: כמה ואליו מול כמה בלופים", mod: "combo" },
       { id: "pros", he: "ידיים של מקצוענים: ההחלטה המרכזית", mod: "pro" }],
 };

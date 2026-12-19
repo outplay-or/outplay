@@ -433,7 +433,7 @@ function seatsAfter(seat, foldedBefore) {
   for (let k = 1; k < n; k++) { const x = (seat + k) % n, q = G.p[x]; if (q && q.hole && q.hole.length === 2 && !(foldedBefore && foldedBefore.has(x))) out.push(x); }
   return out;
 }
-const SRC = { icm: "ICM לפי מבנה הפרסים", chip: "נאש ב-chip EV", range: "טבלת טווחים (קירוב)", approx: "הערכת אקוויטי (קירוב)", board: "כללי בורד לטורנירים (קירוב)" };
+const SRC = { icm: "ICM לפי מבנה הפרסים", chip: "נאש ב-chip EV", range: "טבלת טווחים (קירוב)", approx: "הערכת אקוויטי (קירוב)", board: "כללי בורד לטורנירים (קירוב)", math: "חישוב מדויק", theory: "עקרונות ממחקר סולבר בטורנירים (קירוב)", pro: "ניתוח של יד אמיתית" };
 function grade(d, hero, q, c, bb, type, target) {
   const acts = (G.hs && G.hs.acts) || [];
   const live = G.p.map((p, i) => i).filter((i) => !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
@@ -1613,14 +1613,14 @@ const MODS = {
   push:   { he: "פוש/פולד", icon: "⇧", desc: "אול-אין או פולד ראשון לקופה, לפי נאש", lv: [1, 2, 3] },
   call:   { he: "קול מול אול-אין", icon: "↺", desc: "לשלם או לקפל מול פוש, לפי EV", lv: [1, 2, 3] },
   odds:   { he: "מחיר קופה ו-MDF", icon: "%", desc: "כמה אקוויטי צריך, וכמה צריך להגן", lv: [1, 2, 3] },
-  equity: { he: "אקוויטי יד מול יד", icon: "≈", desc: "להרגיש מי מוביל ובכמה", lv: [1, 2] },
+  equity: { he: "אקוויטי יד מול יד", icon: "≈", desc: "להרגיש מי מוביל ובכמה, וברמה מתקדמת גם מול טווח", lv: [1, 2] },
   whybet: { he: "למה מהמרים?", icon: "?", desc: "ואליו, בלוף או צ'ק: מה המטרה של ההימור", lv: [1, 2] },
   bbdef:  { he: "הגנה מה-BB", icon: "⛨", desc: "פולד, קול או 3-bet מול פתיחה", lv: [2, 3] },
   vs3bet: { he: "מול 3-bet", icon: "⇅", desc: "פתחת וקיבלת 3-bet: פולד, קול או 4-bet", lv: [2, 3] },
-  mix:    { he: "תדירויות של סולבר", icon: "◐", desc: "באיזו תדירות משחקים יד באסטרטגיה מעורבת", lv: [3] },
   combo:  { he: "קומבינטוריקה", icon: "∑", desc: "לספור קומבינציות עם בלוקרים, ויחס ואליו מול בלופים", lv: [3] },
   range:  { he: "בניית טווח", icon: "▦", desc: "לצבוע את טווח הפוש על הטבלה", lv: [2, 3] },
   mttp:   { he: "פוסטפלופ בטורנירים 20-60BB", icon: "◇", desc: "c-bet לפי בורד, דונק, פרוב, SPR וקופות 3-bet בסטאקים של טורניר", lv: [2, 3] },
+  resteal: { he: "ריסטיל ב-12-25BB", icon: "↯", desc: "אול-אין מה-BB מול פתיחה, לפי נאש ו-ICM, עם אנטה BB", lv: [2, 3] },
   icm:    { he: "ICM: שולחן גמר ובועה", icon: "$", desc: "פוש, פולד או קול כשהפרסים קובעים, לא רק הצ'יפים", lv: [2, 3] },
   realp:  { he: "פלופ, טרן וריבר מידיים אמיתיות", icon: "♦", desc: "מול הימור אחרי הפלופ: פולד, קול או רייז", lv: [2, 3] },
   pro:    { he: "ידיים של מקצוענים", icon: "★", desc: "ההחלטה המרכזית מיד אמיתית של שחקן חזק, ומה הוא עשה", lv: [1, 2, 3] },
@@ -1733,6 +1733,14 @@ function whySpot(seed) {
   const right = call >= 0.5 ? "value" : all < 0.4 ? "bluff" : "check";
   return { hole, board, all, call, right };
 }
+// whybet mixes: value line at call-equity >= 50%, bluff line under 40% vs the whole range; near those lines both actions are played
+function whyLvl(x, c) {
+  if (c === x.right) return "best";
+  if (x.right === "value") return c === "check" ? (x.call < 0.56 ? "good" : "inacc") : "mistake";
+  if (x.right === "bluff") return c === "check" ? (x.all >= 0.35 ? "good" : "inacc") : "mistake";
+  if (c === "value") return x.call >= 0.45 ? "good" : x.call >= 0.35 ? "inacc" : "mistake";
+  return x.all < 0.44 ? "good" : "mistake";
+}
 function realPick() {
   // prefer spots where the decision is not trivial (a mixed or borderline hand)
   let best = 0, bw = -1;
@@ -1813,6 +1821,8 @@ const GEN = {
     return { mod: "odds", p: { pot, bet: Math.round(pot * frac * 10) / 10, kind } };
   },
   equity(lv) {
+    // level 2+: half the questions are a hand against a push range (Nash, by position and depth)
+    if (lv >= 2 && R() < 0.5) return { mod: "equity", p: { a: ri(0, 168), behind: pick([1, 2, 3, 5, 7]), st: pick([6, 8, 10, 12, 15]), vr: 1 } };
     let a, b, k = 0;
     do { a = ri(0, 168); b = ri(0, 168); k++; } while ((a === b || S.W[a * 169 + b] === 0) && k < 50);
     return { mod: "equity", p: { a, b } };
@@ -1865,7 +1875,7 @@ function build(sp) {
       explain(choice) {
         const thr = S.pushMax(p.ante, p.behind, p.i), diff = r.ev - r.fold, close = Math.abs(diff) < CLOSE;
         return {
-          ok: choice === right || close, loss: choice === right || close ? 0 : Math.abs(diff),
+          ok: choice === right || close, close: close && choice !== right, loss: choice === right || close ? 0 : Math.abs(diff), src: "chip",
           html: `<p>${key} מ-${pos}: ${thr ? `בטווח הפוש עד <b>${thr}BB</b>` : "<b>לא בטווח הפוש</b> בשום עומק"}. ב-${p.st}BB ${right === "jam" ? "עושים פוש" : "מקפלים"}.${close ? " <b>שתי הפעולות כמעט שוות</b>, אז שתיהן נחשבות נכונות." : ""}</p>
                  <p>אול-אין: <b>${bbf(r.ev)}</b>. פולד: <b>${bbf(r.fold)}</b>. ההפרש ${Math.abs(diff).toFixed(2)}BB.</p>
                  <p class="opr-note">מקבלים קול ב-${pct(r.pCall)} מהפעמים, ועם קול יש לך ${pct(r.eqCalled)} אקוויטי. מודל: נאש, chip EV, בלי ICM.</p>
@@ -1884,7 +1894,7 @@ function build(sp) {
       explain(choice) {
         const close = Math.abs(r.ev - r.fold) < CLOSE;
         return {
-          ok: choice === right || close, loss: choice === right || close ? 0 : Math.abs(r.ev - r.fold),
+          ok: choice === right || close, close: close && choice !== right, loss: choice === right || close ? 0 : Math.abs(r.ev - r.fold), src: "chip",
           html: `${close ? "<p><b>שתי הפעולות כמעט שוות</b>, אז שתיהן נחשבות נכונות.</p>" : ""}<p>הטווח של ${pos} ב-${p.st}BB לפי נאש: <b>${pct(r.rangePct)}</b> מהידיים. ל-${key} יש מולו <b>${pct(r.eq)}</b>.</p>
                  <p>מחיר הקופה דורש <b>${pct(r.need)}</b>. EV של קול ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.</p>
                  <div class="opr-grid"><div class="opc-t">טווח הפוש של היריב</div>${gridHTML((i) => ({ cls: (S.inPush(p.ante, p.behind, i, p.st) ? "in" : "") + (i === p.i ? " me" : "") }))}</div>`,
@@ -1905,12 +1915,27 @@ function build(sp) {
       cards: null, opts, right: String(ans),
       explain(choice) {
         return {
-          ok: choice === String(ans), loss: 0,
+          ok: choice === String(ans), loss: 0, src: "math", lvl: choice === String(ans) ? "best" : Math.abs(+choice - ans) <= 7 ? "inacc" : "mistake",
           html: p.kind === "bluff" ? `<p>היריב משלם ${p.bet} כדי לזכות ב-${(p.pot + 2 * p.bet).toFixed(1)}, אז הוא צריך ${pct(need)} כדי לשלם. כשהבלופים הם <b>${pct(need)}</b> מהטווח שלך, הקול שלו לא מרוויח ולא מפסיד.</p><p class="opr-note">זה אותו מספר כמו "כמה אקוויטי צריך" מהצד של המשלם. הימור קטן = מעט בלופים, הימור גדול = יותר בלופים.</p>`
             : p.kind === "need"
             ? `<p>משלמים ${p.bet} כדי לזכות בקופה של ${p.pot} + ${p.bet} + ${p.bet} = ${(p.pot + 2 * p.bet).toFixed(1)}. ${p.bet} חלקי ${(p.pot + 2 * p.bet).toFixed(1)} = <b>${pct(need)}</b>.</p><p class="opr-note">כלל אצבע: הימור חצי קופה דורש 25%, הימור קופה מלאה דורש 33%.</p>`
             : `<p>MDF = קופה חלקי (קופה + הימור) = ${p.pot} / ${(p.pot + p.bet).toFixed(1)} = <b>${pct(mdf)}</b>.</p><p class="opr-note">אם מקפלים יותר מזה, היריב מרוויח בבלוף עם כל שני קלפים.</p>`,
         };
+      },
+    };
+  }
+  if (sp.mod === "equity" && p.vr) {
+    const ka = S.classes[p.a], pos = posName(p.behind, p.behind >= 5 ? 9 : 6), Rg = S.rangeOf((j) => S.inPush(0, p.behind, j, p.st)), e = S.eqVs(p.a, Rg).eq, rp = S.rangePct(Rg);
+    const buckets = [[0, 0.3, "פחות מ-30%"], [0.3, 0.45, "30% עד 45%"], [0.45, 0.55, "45% עד 55%"], [0.55, 0.7, "55% עד 70%"], [0.7, 1.01, "יותר מ-70%"]];
+    const bi = buckets.findIndex((b) => e >= b[0] && e < b[1]);
+    return {
+      sp, title: "אקוויטי מול טווח",
+      ctx: `<b>${pos}</b> עושה פוש ב-<b>${p.st}BB</b> עם הטווח של נאש (${pct(rp)} מהידיים). כמה אקוויטי יש ל-<b>${ka}</b> מול כל הטווח שלו?`,
+      cards: sampleCards(ka), opts: buckets.map((b, k) => [String(k), b[2]]), right: String(bi),
+      explain(choice) {
+        return { ok: choice === String(bi), loss: 0, src: "math", lvl: choice === String(bi) ? "best" : Math.abs(+choice - bi) === 1 ? "inacc" : "mistake",
+          html: `<p>${ka} מול הטווח של ${pos} ב-${p.st}BB: <b>${pct(e, 1)}</b>.</p><p class="opr-note">מול טווח רחב, אפילו יד בינונית מחזיקה הרבה אקוויטי, כי הטווח מלא בידיים חלשות. מול יד אחת חזקה אתה רואה רק את המקרה הגרוע. ככה מחשבים קול מול פוש: מול הטווח, לא מול היד שאתה מפחד ממנה.</p>
+            <div class="opr-grid"><div class="opc-t">טווח הפוש של ${pos}</div>${gridHTML((i) => ({ cls: (Rg[i] ? "in" : "") + (i === p.a ? " me" : "") }))}</div>` };
       },
     };
   }
@@ -1923,7 +1948,7 @@ function build(sp) {
       ctx: `לפני הפלופ, אול-אין: <b>${ka}</b> מול <b>${kb}</b>. כמה אחוז מהפעמים ${ka} מנצחת?`,
       cards: sampleCards(ka), vs: sampleCards(kb), opts: buckets.map((b, k) => [String(k), b[2]]), right: String(bi),
       explain(choice) {
-        return { ok: choice === String(bi), loss: 0, html: `<p>${ka} מול ${kb}: <b>${pct(e, 1)}</b>.</p><p class="opr-note">${e > 0.75 ? "יד שולטת: אותו קלף גבוה עם קיקר טוב יותר, או זוג גדול מול זוג קטן." : e > 0.6 ? "יתרון ברור, אבל רחוק מבטוח." : e > 0.4 ? "בערך 50-50 (קוין פליפ): לרוב זוג מול שני קלפים גבוהים." : "את היד הזו כדאי לקפל מול טווח צר."}</p>` };
+        return { ok: choice === String(bi), loss: 0, src: "math", lvl: choice === String(bi) ? "best" : Math.abs(+choice - bi) === 1 ? "inacc" : "mistake", html: `<p>${ka} מול ${kb}: <b>${pct(e, 1)}</b>.</p><p class="opr-note">${e > 0.75 ? "יד שולטת: אותו קלף גבוה עם קיקר טוב יותר, או זוג גדול מול זוג קטן." : e > 0.6 ? "יתרון ברור, אבל רחוק מבטוח." : e > 0.4 ? "בערך 50-50 (קוין פליפ): לרוב זוג מול שני קלפים גבוהים." : "את היד הזו כדאי לקפל מול טווח צר."}</p>` };
       },
     };
   }
@@ -1945,7 +1970,7 @@ function build(sp) {
         else why = `<p>מול פתיחה מ-${x.op}: ${x.cat === "BB" ? (x.an && x.osz <= 2.6 ? `ב-BB עם אנטה מול פתיחה ל-${x.osz}BB אתה משלם ${(x.osz - 1).toFixed(1)}BB כדי לזכות בקופה של כ-${(x.osz * 2 + 1.5).toFixed(1)}BB, צריך רק כ-${Math.round(100 * (x.osz - 1) / (x.osz * 2 + 1.5))}% אקוויטי. לכן מגינים רחב מאוד.` : "ב-BB כבר שמת 1BB, אז המחיר זול ומגינים רחב.") : x.cat === "SB" ? "מה-SB תשחק בלי עמדה מול הפותח וגם ה-BB עוד אחריך, אז מעדיפים 3-bet או פולד ומעט קול." : "יש לך עמדה על הפותח: קול עם ידיים שמשחקות טוב אחרי הפלופ, 3-bet עם החזקות ועם חלק מהאסים החלשים בצבע."}${["EP", "HJ"].includes(x.ocat) ? " פותח מעמדה מוקדמת = טווח חזק, אז נזהרים עם ידיים שנשלטות (כמו AJo, KQo)." : ""}</p>`;
         const pl = { f: "fold", c: "call", r: "raise", j: "jam" }[x.hero];
         return {
-          ok, loss: 0,
+          ok, loss: 0, freq: mine, top: Math.max(...Object.values(x.w)), src: x.model === "nash" ? "chip" : "range",
           html: `<p>${x.k} מ-${x.pos}. לפי המודל: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " זו אסטרטגיה מעורבת, והבחירה שלך חלק ממנה." : ""}</p>${why}
                  <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>. מקור: ידיים אמיתיות מטורנירים, בלי שמות. המודל: נאש עד 25BB, טבלאות טווחים מעל 25BB (קירוב).</p>`,
         };
@@ -1959,7 +1984,7 @@ function build(sp) {
       ctx: `<span class="opr-note">${h.src}, יד אמיתית בלי שמות</span><br>${h.ctx}<br><b>${h.q}</b>`,
       explain(choice) {
         const ok = good.includes(choice);
-        return { ok, loss: 0, html: `<p>${ok && choice !== h.right ? `גם זו בחירה טובה. הבחירה המועדפת: <b>${lab[h.right]}</b>.` : !ok ? `הבחירה המועדפת: <b>${lab[h.right]}</b>${h.ok ? ` (גם ${h.ok.map((x) => lab[x]).join(", ")} בסדר)` : ""}.` : ""}</p><p>${h.exp}</p><p class="opr-note"><b>מה קרה ביד:</b> ${h.res}</p>` };
+        return { ok, loss: 0, src: "pro", lvl: choice === h.right ? "best" : ok ? "good" : "mistake", html: `<p>${ok && choice !== h.right ? `גם זו בחירה טובה. הבחירה המועדפת: <b>${lab[h.right]}</b>.` : !ok ? `הבחירה המועדפת: <b>${lab[h.right]}</b>${h.ok ? ` (גם ${h.ok.map((x) => lab[x]).join(", ")} בסדר)` : ""}.` : ""}</p><p>${h.exp}</p><p class="opr-note"><b>מה קרה ביד:</b> ${h.res}</p>` };
       },
     };
   }
@@ -1972,7 +1997,9 @@ function build(sp) {
         const why = x.right === "value" ? `מול הידיים שימשיכו (זוג ומעלה, דרואים) יש לך <b>${pct(x.call)}</b>. ידיים חלשות יותר משלמות לך, אז מהמרים כדי להרוויח.`
           : x.right === "bluff" ? `יש לך רק <b>${pct(x.all)}</b> מול כל הטווח שלו. בצ'ק כמעט לא תנצח, אבל הימור מקפל ידיים טובות משלך. זה בלוף.`
           : `יש לך <b>${pct(x.all)}</b> מול כל הטווח, אבל רק <b>${pct(x.call)}</b> מול הידיים שימשיכו. הימור מקפל ידיים חלשות ומקבל קול מחזקות. יד בינונית עושה צ'ק ומגיעה לשואודאון.`;
-        return { ok: choice === x.right, loss: 0, html: `<p>${why}</p><p class="opr-note">הכלל: מהמרים עם ידיים שמרוויחות מקול (ואליו) ועם ידיים שלא מנצחות בלי הימור (בלוף). ידיים באמצע עושות צ'ק. האחוזים הם אומדן מסימולציה מול טווח הגנה של ה-BB.</p>` };
+        // hands near a line play a mix: the second line counts as good, a far line as a mistake
+        const lv = whyLvl(x, choice), alt = lv === "good" && choice !== x.right;
+        return { ok: lv === "best" || lv === "good", lvl: lv, loss: 0, src: "approx", html: `<p>${why}</p>${alt ? `<p><b>יד על הגבול:</b> כאן גם ${L[choice]} הוא חלק מהתמהיל, אז הבחירה שלך נכונה. הקו המרכזי: ${L[x.right]}.</p>` : lv === "inacc" ? `<p>${L[choice]} כאן לא רחוק מהקו, אבל ${L[x.right]} עדיף.</p>` : ""}<p class="opr-note">הכלל: מהמרים עם ידיים שמרוויחות מקול (ואליו) ועם ידיים שלא מנצחות בלי הימור (בלוף). ידיים באמצע עושות צ'ק. האחוזים הם אומדן מסימולציה מול טווח הגנה של ה-BB.</p>` };
       },
     };
   }
@@ -1998,16 +2025,17 @@ const PATH = {
     { id: "a4", he: "למה מהמרים - מתקדם", desc: "ידיים בינוניות וצ'ק", mods: [["whybet", 10]] },
     { id: "a5", he: "אחרי הפלופ מידיים אמיתיות", desc: "פולד, קול או רייז מול הימור", mods: [["realp", 10]] },
     { id: "a7", he: "ידיים של מקצוענים", desc: "החלטות מפתח מידיים אמיתיות", mods: [["pro", 8]] },
-    { id: "a6", he: "מבחן רמה מתקדמת", desc: "15 תרגילים מכל הנושאים", mods: [["bbdef", 3], ["vs3bet", 3], ["odds", 2], ["realp", 2], ["real", 2], ["pro", 3]], exam: true },
+    { id: "a8", he: "ריסטיל ב-12-25BB", desc: "אול-אין מה-BB מול פתיחה, עם אנטה BB", mods: [["resteal", 10]] },
+    { id: "a6", he: "מבחן רמה מתקדמת", desc: "15 תרגילים מכל הנושאים", mods: [["bbdef", 2], ["vs3bet", 3], ["odds", 2], ["realp", 2], ["real", 2], ["pro", 2], ["resteal", 2]], exam: true },
   ],
   3: [
-    { id: "t1", he: "תדירויות של סולבר", desc: "אסטרטגיות מעורבות", mods: [["mix", 10]] },
+    { id: "t1", he: "ICM ופוסטפלופ בטורנירים", desc: "שולחן גמר, בועה, ופלופים בסטאקים של טורניר", mods: [["icm", 5], ["mttp", 5]] },
     { id: "t2", he: "קומבינטוריקה", desc: "בלוקרים ויחס ואליו-בלוף", mods: [["combo", 10]] },
-    { id: "t3", he: "פוש/פולד מלא", desc: "כל העומקים עד 25BB", mods: [["push", 10]] },
+    { id: "t3", he: "פוש/פולד וריסטיל", desc: "כל העומקים עד 25BB, ואול-אין מול פתיחה עם ICM", mods: [["push", 5], ["resteal", 5]] },
     { id: "t4", he: "מול 3-bet ו-4-bet בלופים", desc: "מתי 4-bet ועם מה", mods: [["vs3bet", 10]] },
     { id: "t5", he: "פוסטפלופ אמיתי", desc: "החלטות קשות מול הימור", mods: [["realp", 10]] },
     { id: "t7", he: "ידיים של מקצוענים - טופ", desc: "ריברים קשים, ואליו דק ו-bluff catching", mods: [["pro", 8]] },
-    { id: "t6", he: "מבחן רמת טופ", desc: "15 תרגילים מכל הנושאים", mods: [["mix", 3], ["combo", 3], ["push", 2], ["vs3bet", 2], ["realp", 2], ["pro", 3]], exam: true },
+    { id: "t6", he: "מבחן רמת טופ", desc: "15 תרגילים מכל הנושאים", mods: [["icm", 2], ["mttp", 1], ["combo", 2], ["push", 2], ["resteal", 1], ["vs3bet", 2], ["realp", 2], ["pro", 3]], exam: true },
   ],
 };
 const PASS = 0.8;
@@ -2154,7 +2182,7 @@ GYM.start = function (what, seed) {
   else if (what && MODS[what]) for (let k = 0; k < (what === "range" ? 3 : 10); k++) list.push(GEN[what](lv));
   else {
     GYM.dueReviews().filter((r) => hasMod(r.mod)).slice(0, 4).forEach((r) => list.push({ mod: r.mod, p: r.p, rid: r.id }));
-    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real", "whybet", "whybet", "pro"] : lv === 3 ? ["push", "call", "icm", "mttp", "odds", "mix", "mix", "combo", "combo", "vs3bet", "realp", "realp", "pro", "pro"] : ["push", "call", "icm", "mttp", "odds", "bbdef", "bbdef", "vs3bet", "vs3bet", "real", "realp", "whybet", "pro", "pro"];
+    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real", "whybet", "whybet", "pro"] : lv === 3 ? ["push", "call", "icm", "mttp", "odds", "icm", "mttp", "resteal", "combo", "combo", "vs3bet", "realp", "realp", "pro", "pro"] : ["push", "call", "icm", "mttp", "odds", "bbdef", "bbdef", "vs3bet", "vs3bet", "resteal", "real", "realp", "whybet", "pro", "pro"];
     const mixOk = mix.filter(hasMod);
     while (list.length < 15) list.push(GEN[pick(mixOk)](lv));
   }
@@ -2178,20 +2206,41 @@ function show() {
 }
 GYM._why = (sd) => whySpot(sd);
 GYM._right = () => (RUN.cur ? RUN.cur.right : null); // used by tests
+/* ---- lab grading: the same levels as the session review (best / good / inaccuracy / mistake / blunder), by how sure the answer is ---- */
+const MSRC = { push: "chip", call: "chip", range: "chip", resteal: "chip", icm: "icm", odds: "math", equity: "math", combo: "math", whybet: "approx", realp: "approx", bbdef: "range", vs3bet: "range", real: "range", mttp: "theory", pro: "pro" };
+const EXACT = { chip: 1, icm: 1, math: 1 };
+function labRate(sp, ex) {
+  const src = ex.src || MSRC[sp.mod] || "approx", exact = !!EXACT[src];
+  let lvl = ex.lvl;
+  if (!lvl) {
+    if (ex.freq != null) { const t = ex.top == null ? 1 : ex.top; lvl = ex.freq >= t - 1e-9 ? "best" : ex.freq >= 0.25 ? "good" : ex.freq > 0.05 ? "inacc" : t >= 0.85 ? "mistake" : "inacc"; }
+    else if (ex.ok) lvl = ex.close ? "good" : "best";
+    else if (src === "icm" && ex.lossPct != null) lvl = ex.lossPct < 0.5 ? "inacc" : ex.lossPct < 1.5 ? "mistake" : "blunder";
+    else if (src === "chip" && ex.loss) lvl = ex.loss <= 0.3 ? "inacc" : ex.loss <= 1.5 ? "mistake" : "blunder";
+    else lvl = "mistake";
+  }
+  if (!exact && lvl === "blunder") lvl = "mistake"; // no "blunder" when the answer itself is an approximation
+  const score = !exact && lvl === "inacc" ? 75 : !exact && lvl === "mistake" ? 50 : LV[lvl].s;
+  return { lvl, score, w: exact ? 1 : 0.6, src, ok: lvl === "best" || lvl === "good", loss: src === "icm" ? 0 : ex.loss || 0, lossPct: src === "icm" ? ex.lossPct || 0 : 0 };
+}
+GYM._rate = labRate; // used by tests
+function costTxt(rt) { return rt.lossPct ? ISO("-" + rt.lossPct.toFixed(2) + "%") + " מקופת הפרסים" : rt.loss ? ISO("-" + rt.loss.toFixed(2) + "BB") : ""; }
 GYM.answer = function (k) {
   if (RUN.answered) return; RUN.answered = true;
-  const Q = RUN.cur, ex = Q.explain(k);
-  document.querySelectorAll(".gym-opt").forEach((b) => { b.disabled = true; if (b.dataset.k === Q.right || (ex.ok && b.dataset.k === k)) b.classList.add("right"); else if (b.dataset.k === k) b.classList.add("wrong"); });
-  record(Q.sp, ex.ok, ex.loss);
-  document.getElementById("gymFb").innerHTML = `<div class="gym-fb ${ex.ok ? "ok" : "bad"}"><b>${ex.ok ? "נכון" : "לא נכון"}${ex.loss ? ` · ${ex.loss.toFixed(2)}BB` : ""}</b>${ex.html}</div><div class="gym-next"><button type="button" class="btn gold" onclick="OPRO.gym.next()">${RUN.k + 1 < RUN.list.length ? "הבא" : "לסיכום"}</button></div>`;
+  const Q = RUN.cur, ex = Q.explain(k), rt = labRate(Q.sp, ex), L = LV[rt.lvl];
+  document.querySelectorAll(".gym-opt").forEach((b) => { b.disabled = true; if (b.dataset.k === Q.right || (rt.ok && b.dataset.k === k)) b.classList.add("right"); else if (b.dataset.k === k) b.classList.add(rt.lvl === "inacc" ? "near" : "wrong"); });
+  record(Q.sp, rt.ok, rt.loss, rt);
+  const src = /opr-src/.test(ex.html) ? "" : `<p class="opr-src">מקור התשובה: <b>${SRC[rt.src]}</b></p>`;
+  const cost = costTxt(rt);
+  document.getElementById("gymFb").innerHTML = `<div class="gym-fb ${rt.ok ? "ok" : rt.lvl === "inacc" ? "mid" : "bad"}"><div class="gym-fbh"><span class="opb ${L.cls}">${L.he}</span>${cost ? `<b>${cost}</b>` : ""}</div>${ex.html}${src}</div><div class="gym-next"><button type="button" class="btn gold" onclick="OPRO.gym.next()">${RUN.k + 1 < RUN.list.length ? "הבא" : "לסיכום"}</button></div>`;
   const fb = document.getElementById("gymFb"); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  try { if (typeof sfx === "function") sfx(ex.ok ? "right" : "wrong"); } catch (e) {}
+  try { if (typeof sfx === "function") sfx(rt.ok ? "right" : "wrong"); } catch (e) {}
 };
-function record(sp, ok, loss) {
+function record(sp, ok, loss, rt) {
   const st = GYM.state, d = today();
   st.days[d] = st.days[d] || { n: 0, ok: 0 }; st.days[d].n++; if (ok) st.days[d].ok++;
   const m = (st.mods[sp.mod] = st.mods[sp.mod] || { n: 0, ok: 0, loss: 0 }); m.n++; if (ok) m.ok++; m.loss += loss || 0;
-  st.xp = (st.xp || 0) + (ok ? 10 : 2);
+  st.xp = (st.xp || 0) + (ok ? 10 : rt && rt.lvl === "inacc" ? 5 : 2);
   if (st.lastDay !== d) { const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10); st.streak = st.lastDay === y ? (st.streak || 0) + 1 : 1; st.lastDay = d; }
   // spaced repetition
   const id = sp.mod + ":" + JSON.stringify(sp.p);
@@ -2200,32 +2249,73 @@ function record(sp, ok, loss) {
   if (r) { if (ok) { r.box++; if (r.box >= gaps.length) st.review.splice(st.review.indexOf(r), 1); else r.due = Date.now() + gaps[r.box] * 86400000; } else { r.box = 0; r.due = Date.now() + 600000; } }
   else if (!ok && sp.mod !== "range") st.review.push({ id, mod: sp.mod, p: sp.p, box: 0, due: Date.now() + 600000, src: "gym" });
   if (st.review.length > 200) st.review.shift();
-  RUN.res.push({ mod: sp.mod, ok, loss: loss || 0 });
+  rt = rt || labRate(sp, { ok, loss });
+  RUN.res.push({ mod: sp.mod, ok, loss: rt.loss, lossPct: rt.lossPct, lvl: rt.lvl, score: rt.score, w: rt.w, src: rt.src });
   // league: the same exercise counts once a month (challenge-link runs count like any other exercise)
   lgPush(sp.mod + ":" + lgHash(sp.rid || id), ok, GYM.state.level);
   GYM.save();
 }
 GYM.next = () => { RUN.k++; show(); };
 GYM.quit = () => { RUN.list = []; GYM.render(); };
+// what to work on, by module: one short tip each
+const LTIP = {
+  push: "תחזור על טווחי הפוש לפי עמדה. ככל שיש יותר שחקנים אחריך, הטווח צר יותר, ובאנטה הוא רחב יותר.",
+  call: "תחשב מחיר קופה מול הטווח של מי שעשה פוש, לא מול הידיים החזקות שבו. מעמדה מאוחרת הטווח שלו רחב.",
+  icm: "ב-ICM צ'יפים שמפסידים שווים יותר מצ'יפים שמרוויחים. קול צריך להיות צר יותר מפוש, ובבועה צר עוד יותר.",
+  odds: "הנוסחה: מה שמשלמים חלקי הקופה הסופית. חצי קופה = 25%, קופה מלאה = 33%.",
+  equity: "זוג מול שני קלפים גבוהים בערך 50-50, יד שולטת בערך 70%, זוג גדול מול זוג קטן בערך 80%.",
+  combo: "זוג = 6 קומבינציות, יד לא זוג = 16 (4 סוטד, 12 אופסוט). כל קלף שרואים מוריד קומבינציות.",
+  whybet: "שאלה אחת לפני כל הימור: אילו ידיים חלשות משלמות לי, ואילו ידיים חזקות מקפלות. אם אין אף אחד מהשניים, צ'ק.",
+  bbdef: "מה-BB עם אנטה מול פתיחה קטנה מגנים רחב מאוד, כי המחיר זול. מול עמדה מוקדמת מגנים צר יותר.",
+  vs3bet: "בלי עמדה משלמים צר ומעדיפים 4-bet או פולד. בעמדה אפשר לשלם רחב יותר עם ידיים סוטד וזוגות.",
+  mttp: "בטורנירים ה-SPR נמוך: בבורד יבש c-bet קטן ותדיר, בבורד מחובר יותר צ'קים, ומה-BB כמעט לא עושים דונק.",
+  realp: "מול הימור תשווה את האקוויטי מול הטווח שמהמר כאן למחיר הקופה. הימור גדול בטרן ובריבר מכיל פחות בלופים.",
+  real: "פתיחה לפי עמדה ועומק: עד 15BB פוש/פולד, 15-25BB פתיחה קטנה או פוש, ומעל זה טבלאות הפתיחה.",
+  pro: "בידיים של מקצוענים תחפש את הסיבה: מה הטווח של היריב, ומה כל קו משיג מולו.",
+  range: "תתחיל מהידיים החזקות ותרחיב לפי עמדה. ב-BTN וב-SB הטווח רחב בהרבה ממה שנדמה.",
+  resteal: "ריסטיל טוב בא עם ידיים שלא אוהבות לשלם אבל יש להן אקוויטי מול הקול: אסים, זוגות וקלפים גבוהים. מול פתיחה מ-BTN ו-SB עושים יותר.",
+};
+function labCoach(sc, leaks, n) {
+  if (n < 5) return "עוד מעט תרגילים. תעשה עוד כמה כדי שהציון יהיה אמין.";
+  const L = leaks[0], first = L ? ` הדבר הראשון לעבוד עליו: ${MODS[L.mod].he}.` : "";
+  return sc >= 90 ? "אימון חזק מאוד. כמעט כל התשובות הן הקו החזק." + (L ? ` נשארה נקודה אחת: ${MODS[L.mod].he}.` : "")
+    : sc >= 78 ? "אימון טוב. רוב התשובות נכונות, ויש מקום אחד שחוזר." + first
+    : sc >= 62 ? "אימון סביר. יש דליפה ברורה, תתמקד בה ולא בהכול ביחד." + first
+    : "אימון קשה. שווה לחזור על ההסברים של התרגילים שטעית בהם לפני האימון הבא." + first;
+}
 function finish() {
   const root = document.getElementById("gymRoot"); if (!root) return;
-  const n = RUN.res.length, ok = RUN.res.filter((r) => r.ok).length, loss = RUN.res.reduce((a, r) => a + r.loss, 0);
+  const res = RUN.res, n = res.length, ok = res.filter((r) => r.ok).length;
+  const loss = res.reduce((a, r) => a + (r.loss || 0), 0), lossPct = res.reduce((a, r) => a + (r.lossPct || 0), 0);
+  const sw = res.reduce((a, r) => a + (r.w || 1), 0), sc = n ? Math.round(res.reduce((a, r) => a + (r.score == null ? (r.ok ? 100 : 30) : r.score) * (r.w || 1), 0) / sw) : null;
+  const lv = { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }; res.forEach((r) => { if (r.lvl && lv[r.lvl] != null) lv[r.lvl]++; });
   let unitMsg = "";
   if (RUN.what && RUN.what.startsWith("unit:") && n) {
-    const id = RUN.what.slice(5), sc = ok / n, st = GYM.state; st.units = st.units || {};
-    const was = st.units[id] || 0; st.units[id] = Math.max(was, sc); GYM.save();
+    const id = RUN.what.slice(5), sc0 = ok / n, st = GYM.state; st.units = st.units || {};
+    const was = st.units[id] || 0; st.units[id] = Math.max(was, sc0); GYM.save();
     const f = unitOf(id), nxt = f && PATH[f.l][PATH[f.l].findIndex((u) => u.id === id) + 1];
-    unitMsg = sc >= PASS ? `<p class="gym-unit-msg ok">עברת את היחידה "${f.u.he}".${nxt && was < PASS ? ` נפתחה היחידה הבאה: "${nxt.he}".` : ""}${f.u.exam && was < PASS ? " סיימת את המסלול של הרמה הזו." : ""}</p>` : `<p class="gym-unit-msg">כדי לעבור צריך 80%. נסה שוב, והתרגילים שטעית בהם יחזרו אליך.</p>`;
+    unitMsg = sc0 >= PASS ? `<p class="gym-unit-msg ok">עברת את היחידה "${f.u.he}".${nxt && was < PASS ? ` נפתחה היחידה הבאה: "${nxt.he}".` : ""}${f.u.exam && was < PASS ? " סיימת את המסלול של הרמה הזו." : ""}</p>` : `<p class="gym-unit-msg">כדי לעבור צריך 80% תשובות "טוב" ומעלה. נסה שוב, והתרגילים שטעית בהם יחזרו אליך.</p>`;
   }
-  const by = {}; RUN.res.forEach((r) => { by[r.mod] = by[r.mod] || { n: 0, ok: 0 }; by[r.mod].n++; if (r.ok) by[r.mod].ok++; });
+  const by = {};
+  res.forEach((r) => { const m = (by[r.mod] = by[r.mod] || { mod: r.mod, n: 0, ok: 0, ss: 0, sw: 0, lost: 0, bb: 0, pc: 0 }); m.n++; if (r.ok) m.ok++; const w = r.w || 1, s0 = r.score == null ? (r.ok ? 100 : 30) : r.score; m.ss += s0 * w; m.sw += w; m.lost += (100 - s0) * w; m.bb += r.loss || 0; m.pc += r.lossPct || 0; });
+  const leaks = Object.values(by).filter((m) => m.ok < m.n).sort((a, b) => b.lost - a.lost).slice(0, 3);
+  const K = ["best", "good", "inacc", "mistake", "blunder"];
+  const bar = K.map((k) => (lv[k] ? `<i class="${LV[k].cls}" style="flex:${lv[k]}" title="${LV[k].he}"></i>` : "")).join("");
+  const legend = K.map((k) => `<span><span class="opb ${LV[k].cls}">${LV[k].he}</span> ${lv[k]}</span>`).join("");
+  const cost = [lossPct ? ISO("-" + lossPct.toFixed(2) + "%") + " מקופת הפרסים" : "", loss ? ISO("-" + loss.toFixed(1) + "BB") : ""].filter(Boolean).join(" · ");
   root.innerHTML = `<div class="gym-q gym-end"><h3>סיכום האימון</h3>
-    <div class="opc-sum"><div><b>${n ? pct(ok / n) : "0%"}</b><span>הצלחה</span></div><div><b>${ok}/${n}</b><span>תשובות נכונות</span></div><div><b>${loss.toFixed(1)}</b><span>BB שהפסדת בטעויות</span></div></div>
-    ${unitMsg}${Object.keys(by).map((m) => `<div class="gym-row"><span>${MODS[m].he}</span><b>${by[m].ok}/${by[m].n}</b></div>`).join("")}
-    <p class="opr-note">${n - ok ? `${n - ok} תרגילים שטעית בהם נכנסו לחזרה. הם יחזרו בעוד 10 דקות, ואחר כך במרווחים הולכים וגדלים.` : "אין טעויות. כל הכבוד."}</p>
-    <div class="gym-cta"><button type="button" class="btn gold" onclick="OPRO.gym.start()">עוד אימון</button><button type="button" class="btn ghost" onclick="OPRO.gym.shareResult(${ok},${n})">שתף תוצאה</button><button type="button" class="btn ghost" onclick="OPRO.gym.render()">חזרה</button></div></div>`;
+    <div class="opv-top"><div class="opv-score ${scoreCls(sc)}"><b>${sc == null ? "-" : sc}</b><span>מתוך 100</span></div>
+     <div class="opv-kpi"><div><b>${ok}/${n}</b><span>טוב ומעלה</span></div><div><b>${lv.mistake + lv.blunder}</b><span>טעויות</span></div><div><b>${cost || "0"}</b><span>מה עלו הטעויות</span></div></div></div>
+    ${n ? `<div class="opv-bar">${bar}</div><div class="opv-leg">${legend}</div>` : ""}
+    <div class="opv-fb"><div class="opc-t">משוב מהמאמן</div><p>${bidi(labCoach(sc, leaks, n))}</p></div>
+    ${unitMsg}
+    ${leaks.length ? `<div class="opc-t">הדליפות הגדולות באימון</div>${leaks.map((m, i) => `<div class="opv-leak"><div class="opv-lh"><b>${i + 1}. ${bidi(MODS[m.mod].he)}</b><span>${m.n - m.ok} מתוך ${m.n} לא מדויקות · ציון ${Math.round(m.ss / m.sw)}${m.pc ? " · " + ISO("-" + m.pc.toFixed(2) + "%") : m.bb ? " · " + ISO("-" + m.bb.toFixed(1) + "BB") : ""}</span></div>${LTIP[m.mod] ? `<p>${bidi(LTIP[m.mod])}</p>` : ""}</div>`).join("")}` : ""}
+    <div class="opc-t">לפי נושא</div>${Object.values(by).map((m) => `<div class="gym-row"><span>${MODS[m.mod].he}</span><b>${m.ok}/${m.n} · <span class="${scoreCls(Math.round(m.ss / m.sw))}">${Math.round(m.ss / m.sw)}</span></b></div>`).join("")}
+    <p class="opr-note">${n - ok ? `${n - ok} תרגילים שלא היו "טוב" ומעלה נכנסו לחזרה. הם יחזרו בעוד 10 דקות, ואחר כך במרווחים הולכים וגדלים.` : "אין טעויות. כל הכבוד."} הציון: "הכי טוב" 100, "טוב" 90, "אי-דיוק" 65, "טעות" 30, "טעות חמורה" 0. תשובות שנבדקו לפי קירוב נשקלות פחות ומקבלות ציון רך יותר (אי-דיוק 75, טעות 50).</p>
+    <div class="gym-cta"><button type="button" class="btn gold" onclick="OPRO.gym.start()">עוד אימון</button><button type="button" class="btn ghost" onclick="OPRO.gym.shareResult(${ok},${n},${sc == null ? "null" : sc})">שתף תוצאה</button><button type="button" class="btn ghost" onclick="OPRO.gym.render()">חזרה</button></div></div>`;
 }
-GYM.shareResult = (ok, n) => {
-  const t = `OUTPLAY - אימון ${lvlName(GYM.state.level)}: ${ok}/${n} נכונות${RUN.seed && RUN.what === "challenge" ? ` (אתגר ${RUN.seed})` : ""}`;
+GYM.shareResult = (ok, n, sc) => {
+  const t = `OUTPLAY - אימון ${lvlName(GYM.state.level)}: ${sc != null ? `ציון ${sc}, ` : ""}${ok}/${n} נכונות${RUN.seed && RUN.what === "challenge" ? ` (אתגר ${RUN.seed})` : ""}`;
   if (navigator.share) navigator.share({ text: t }).catch(() => {}); else { try { navigator.clipboard.writeText(t); say("הועתק"); } catch (e) {} }
 };
 GYM.challenge = () => {
@@ -2257,9 +2347,9 @@ function showRange(root, Q, prog) {
       else if (inR) cells[i].classList.add("hit");
     }
     const score = Math.max(0, 1 - (miss + extra) / Math.max(1, tot));
-    const ok = score >= 0.85;
-    record(Q.sp, ok, 0);
-    document.getElementById("gymFb").innerHTML = `<div class="gym-fb ${ok ? "ok" : "bad"}"><b>דיוק ${pct(score)}</b><p>הטווח הנכון: ${pct(tot / 1326)} מהידיים. <span class="lg hit">ירוק</span> נכון, <span class="lg miss">כתום</span> חסר, <span class="lg extra">אדום</span> מיותר.</p></div><div class="gym-next"><button type="button" class="btn gold" onclick="OPRO.gym.next()">${RUN.k + 1 < RUN.list.length ? "הבא" : "לסיכום"}</button></div>`;
+    const rt = labRate(Q.sp, { src: "chip", lvl: score >= 0.95 ? "best" : score >= 0.85 ? "good" : score >= 0.7 ? "inacc" : "mistake" }), ok = rt.ok;
+    record(Q.sp, ok, 0, rt);
+    document.getElementById("gymFb").innerHTML = `<div class="gym-fb ${ok ? "ok" : rt.lvl === "inacc" ? "mid" : "bad"}"><div class="gym-fbh"><span class="opb ${LV[rt.lvl].cls}">${LV[rt.lvl].he}</span><b>דיוק ${pct(score)}</b></div><p>הטווח הנכון: ${pct(tot / 1326)} מהידיים. <span class="lg hit">ירוק</span> נכון, <span class="lg miss">כתום</span> חסר, <span class="lg extra">אדום</span> מיותר.</p></div><div class="gym-next"><button type="button" class="btn gold" onclick="OPRO.gym.next()">${RUN.k + 1 < RUN.list.length ? "הבא" : "לסיכום"}</button></div>`;
   };
 }
 

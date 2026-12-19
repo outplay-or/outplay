@@ -27,12 +27,6 @@ const comboCount = (cls, dead) => comboList(cls).filter(([x, y]) => !dead.includ
 /* ---- spot generators: each returns {mod, p} (params only, so reviews can be rebuilt) ---- */
 
 const GEN = {
-  mix(lv) {
-    const spots = [];
-    Object.keys(DR.VS).forEach((tk) => { const [a, c] = DR.VS[tk]; Object.keys(a).forEach((k) => { if (a[k] > 0.15 && a[k] < 0.9) spots.push({ t: "vs", tk, k, a: 0 }); }); Object.keys(c).forEach((k) => { if (c[k] > 0.15 && c[k] < 0.9 && !(a[k] > 0)) spots.push({ t: "vs", tk, k, a: 1 }); }); });
-    Object.keys(DR.RFI).forEach((pz) => Object.keys(DR.RFI[pz]).forEach((k) => { const w = DR.RFI[pz][k]; if (w > 0.15 && w < 0.9) spots.push({ t: "rfi", tk: pz, k }); }));
-    return { mod: "mix", p: pick(spots) };
-  },
   // level 3: combinatorics with blockers
   combo(lv) {
     const kind = pick(["count", "count", "ratio"]);
@@ -49,22 +43,6 @@ const GEN = {
   },
 };
 const BUILD = {
-  mix(sp) {
-    const p = sp.p;
-    const W = p.t === "rfi" ? DR.RFI[p.tk][p.k] : DR.VS[p.tk][p.a][p.k];
-    const buckets = [[0, 0.3, "פחות מ-30%"], [0.3, 0.5, "30%-50%"], [0.5, 0.7, "50%-70%"], [0.7, 1.01, "יותר מ-70%"]];
-    const bi = buckets.findIndex((b) => W >= b[0] && W < b[1]);
-    const [me, op] = p.t === "vs" ? p.tk.split(":") : [p.tk, ""];
-    const PN = { EP: "עמדה מוקדמת", EP9: "UTG בשולחן מלא", HJ: "HJ", CO: "CO", BTN: "BTN", SB: "SB", BB: "BB", IP: "עמדה אחרי הפותח" };
-    const act = p.t === "rfi" ? "פותח ברייז" : p.a === 0 ? "עושה " + ISO("3-bet") : "משלם";
-    return {
-      sp, title: "באיזו תדירות?", cards: sampleCards(p.k), opts: buckets.map((b, k) => [String(k), b[2]]), right: String(bi),
-      ctx: p.t === "rfi" ? `כולם קיפלו אליך ב-<b>${PN[me] || me}</b>, עומק 100BB. באיזה אחוז מהפעמים הטבלה <b>${act}</b> עם <b>${p.k}</b>?` : `<b>${op}</b> פותח ואתה ב-<b>${PN[me] || me}</b>, עומק 100BB. באיזה אחוז מהפעמים הטבלה <b>${act}</b> עם <b>${p.k}</b>?`,
-      explain(choice) {
-        return { ok: choice === String(bi), loss: 0, html: `<p>${p.k}: <b>${Math.round(W * 100)}%</b> ${act}.</p><p class="opr-note">ידיים בגבול הטווח משוחקות באסטרטגיה מעורבת: לפעמים כך ולפעמים אחרת, כדי שהיריב לא יוכל לנצל אותך. ידיים עם בלוקרים טובים (A או K) או עם יכולת לשחק אחרי הפלופ (סוטד, מחוברות) הן המועמדות הטבעיות. הטבלאות הן קירוב, לא פלט של סולבר.</p>` };
-      },
-    };
-  },
   combo(sp) {
     const p = sp.p;
     const cardsTxt = (arr) => arr.map((c) => (c[0] === "T" ? "10" : c[0]) + SUIT_CH[c[1]]).join(" ");
@@ -76,7 +54,7 @@ const BUILD = {
         sp, title: "כמה קומבינציות?", cards: p.hero, board: p.board, opts: [...set].sort((a, b) => a - b).map((x) => [String(x), String(x)]), right: String(n),
         ctx: `אתה מחזיק את הקלפים שלך, ובלוח 3 קלפים. כמה קומבינציות של <b>${ISO(nm)}</b> יכולות להיות ליריב?`,
         explain(choice) {
-          return { ok: choice === String(n), loss: 0, html: `<p>בלי בלוקרים יש ל-${ISO(p.cls)} <b>${full}</b> קומבינציות. אחרי הקלפים שרואים (שלך ושל הלוח) נשארו <b>${n}</b>.</p><p class="opr-note">זוג: 6 קומבינציות (כל קלף שרואים מאותה דרגה מוריד ל-3, ושניים ל-1). סוטד: 4. אופסוט: 12. כל קלף שרואים מוריד קומבינציות, וזה בדיוק מה שהופך בלוקרים לחשובים בבלוף ובקול.</p>` };
+          return { ok: choice === String(n), loss: 0, src: "math", lvl: choice === String(n) ? "best" : Math.abs(+choice - n) === 1 ? "inacc" : "mistake", html: `<p>בלי בלוקרים יש ל-${ISO(p.cls)} <b>${full}</b> קומבינציות. אחרי הקלפים שרואים (שלך ושל הלוח) נשארו <b>${n}</b>.</p><p class="opr-note">זוג: 6 קומבינציות (כל קלף שרואים מאותה דרגה מוריד ל-3, ושניים ל-1). סוטד: 4. אופסוט: 12. כל קלף שרואים מוריד קומבינציות, וזה בדיוק מה שהופך בלוקרים לחשובים בבלוף ובקול.</p>` };
         },
       };
     }
@@ -88,7 +66,7 @@ const BUILD = {
       sp, title: "כמה בלופים בטווח?", cards: null, board: p.board, opts: [...set].sort((a, b) => a - b).map((x) => [String(x), x + "%"]), right: String(ans),
       ctx: `ריבר. בקופה <b>${p.pot}BB</b> ואתה מהמר <b>${bet}BB</b> עם טווח מקוטב (ידיים חזקות ובלופים). איזה חלק מטווח ההימור צריך להיות בלופים כדי שהיריב יהיה אדיש בין קול לפולד?`,
       explain(choice) {
-        return { ok: choice === String(ans), loss: 0, html: `<p>היריב משלם ${bet} כדי לזכות ב-${p.pot + 2 * bet}, אז הוא צריך ${ans}% כדי לשלם. כשהבלופים הם בדיוק <b>${ans}%</b> מהטווח, הקול שלו לא מרוויח ולא מפסיד.</p><p>לדוגמה: עם ${value} קומבינציות של ואליו, מוסיפים בערך <b>${bl}</b> קומבינציות של בלוף.</p><p class="opr-note">הימור קטן = מעט בלופים. הימור בגודל הקופה = שליש בלופים. אוברבט = יותר בלופים. בוחרים בלופים עם בלוקרים לידיים שהיריב משלם איתן.</p>` };
+        return { ok: choice === String(ans), loss: 0, src: "math", lvl: choice === String(ans) ? "best" : Math.abs(+choice - ans) <= 10 ? "inacc" : "mistake", html: `<p>היריב משלם ${bet} כדי לזכות ב-${p.pot + 2 * bet}, אז הוא צריך ${ans}% כדי לשלם. כשהבלופים הם בדיוק <b>${ans}%</b> מהטווח, הקול שלו לא מרוויח ולא מפסיד.</p><p>לדוגמה: עם ${value} קומבינציות של ואליו, מוסיפים בערך <b>${bl}</b> קומבינציות של בלוף.</p><p class="opr-note">הימור קטן = מעט בלופים. הימור בגודל הקופה = שליש בלופים. אוברבט = יותר בלופים. בוחרים בלופים עם בלוקרים לידיים שהיריב משלם איתן.</p>` };
       },
     };
   },
