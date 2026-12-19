@@ -1365,7 +1365,9 @@ const POS_LANDSCAPE={
  2:[[22,50],[78,50]]
 };
 function isLandscapePhone(){return window.innerHeight<=500&&window.innerWidth>window.innerHeight}
-function isCompactLayout(){return window.innerWidth<=700||isLandscapePhone()}
+// a tablet held upright gets the tall table, not a wide desktop oval with half the screen empty
+function isTallScreen(){return window.innerWidth<=1100&&window.innerHeight>window.innerWidth*1.15}
+function isCompactLayout(){return window.innerWidth<=700||isLandscapePhone()||isTallScreen()}
 function posFor(n){
  if(isLandscapePhone()&&POS_LANDSCAPE[n])return POS_LANDSCAPE[n];
  return(isCompactLayout()&&POS_MOBILE[n])?POS_MOBILE[n]:POS[n];
@@ -4545,7 +4547,7 @@ function hudHTML(name){
  return `<div class="hud">${cells}<span class="hn">${s?s.hands:0}</span></div>`;
 }
 /* ----- geometry ----- */
-function layoutKind(){return isLandscapePhone()?'land':(window.innerWidth<=700?'port':'desk')}
+function layoutKind(){return isLandscapePhone()?'land':(window.innerWidth<=700||isTallScreen()?'port':'desk')}
 let _lastHero=0;
 function heroSeat(){
  if(!G)return 0;
@@ -4582,14 +4584,14 @@ function layoutStage(){
  let availW=Math.max(260,wrap.clientWidth-padX);
  let w,ar;
  if(kind==='desk'){ar=2.0;w=Math.min(1900,availW,availH*ar)}
- else if(kind==='land'){ar=Math.max(1.8,Math.min(3.4,availW/availH));w=Math.min(availW,availH*ar)}
+ else if(kind==='land'){ar=Math.max(1.8,Math.min(2.45,availW/availH));w=Math.min(availW,availH*ar)}
  else{w=availW;let h=availH;ar=w/h;if(ar>.95){ar=.95;w=h*ar}if(ar<.56){ar=.56}}
  rail.style.width=Math.round(w)+'px';rail.style.aspectRatio=String(ar);
  const hgt=w/ar;
  let avs,hcw,herocw,showcw,bw;
  if(kind==='desk'){avs=Math.max(58,Math.min(150,w*.078));hcw=avs*.5;herocw=avs*.68;showcw=avs*.58;bw=Math.max(34,Math.min(80,w*.042))}
  else if(kind==='land'){avs=Math.max(30,Math.min(48,hgt*.17));hcw=avs*.5;herocw=avs*.85;showcw=avs*.62;bw=Math.max(24,Math.min(34,hgt*.115))}
- else{avs=Math.max(46,Math.min(64,w*.17));hcw=avs*.5;herocw=avs*.95;showcw=avs*.64;bw=Math.max(30,Math.min(42,w*.105))}
+ else{avs=Math.max(46,Math.min(w>600?84:64,w*.17));hcw=avs*.5;herocw=avs*.95;showcw=avs*.64;bw=Math.max(30,Math.min(w>600?58:42,w*.105))}
  const st=tbl.style;
  st.setProperty('--avs',avs+'px');st.setProperty('--hcw',hcw+'px');st.setProperty('--herocw',herocw+'px');st.setProperty('--showcw',showcw+'px');st.setProperty('--bw',bw+'px');
  st.setProperty('--nmfs',Math.max(10.5,avs*.2)+'px');st.setProperty('--stkfs',Math.max(12,avs*.27)+'px');
@@ -6161,7 +6163,7 @@ tryResumeSession();
  .hq-rng{display:inline-block;margin:6px 0;padding:4px 12px;border:1px dashed #2bd46a;border-radius:999px;color:#2bd46a;font-weight:800}
  `;document.head.appendChild(css);
  const THEMES={g:['#23794F','#17603D','#0C3E27'],d:['#223029','#172019','#0B110E'],b:['#2a5fa8','#183c72','#0f2850'],r:['#a02f3c','#6c1824','#4a0f18'],k:['#3b4249','#22272c','#14171a'],p:['#6a45a8','#43297a','#2c1a54'],t:['#1a6d62','#115049','#0a3532']};
- const BGS={d:['#0f1a14','#060807'],s:['#3a4b5c','#1b2632'],f:['#1f5a40','#0a1d14'],w:['#5a2433','#1c0a10'],m:['#7a8793','#454f59']};
+ const BGS={d:['#2a3d34','#0b110e'],k:['#0b0d0c','#060807'],s:['#3a4b5c','#1b2632'],f:['#1f5a40','#0a1d14'],w:['#5a2433','#1c0a10'],m:['#7a8793','#454f59']};
  function applyBg(){document.body.dataset.bg=OPS.bg||'d'}
  function applyTheme(){const t=THEMES[OPS.theme]||THEMES.g,r=document.documentElement.style;r.setProperty('--felt1',t[0]);r.setProperty('--felt2',t[1]);r.setProperty('--felt3',t[2])}
  function apply(){applyTheme();applyBg();const B=document.body.classList;B.toggle('deck2',OPS.deck==='2');B.remove('csz-l','csz-s');if(OPS.size!=='m')B.add('csz-'+OPS.size);B.toggle('face-c',OPS.face==='c');B.toggle('face-w',OPS.face!=='c');['g','r','b','k'].forEach(k=>B.toggle('back-'+k,OPS.back===k));B.toggle('anim-fast',OPS.anim==='f');B.toggle('anim-off',OPS.anim==='o');B.toggle('nopre',OPS.preact==='0')}
@@ -9346,14 +9348,22 @@ body .rail .table::before{border:1.5px solid rgba(243,246,244,.07)!important}
 .potbreak{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center}
 body[data-kind=desk] .board{top:42%!important}
 body[data-kind=desk] .potwrap{top:54.5%!important}
-body[data-kind=land] .board{top:44%!important}
-body[data-kind=land] .potwrap{top:61%!important}
+body[data-kind=land] .board{top:47.5%!important}
+body[data-kind=land] .potwrap{top:64%!important}
 body[data-kind=land] .seat.me .up{left:calc(var(--avs,60px)*.58);z-index:3;bottom:auto;top:calc(var(--avs,60px)*-.62);transform:none}
 body[data-kind=land] .seat.me .hole .card{--cw:calc(var(--herocw,64px)*.86)}
 #hsPill{left:auto!important;right:calc(50% + 62px)!important;top:auto!important;bottom:7%!important;transform:none!important;background:#101513!important;border-color:rgba(34,209,96,.45)!important;font-size:13px!important}
 body[data-kind=desk] #hsPill{right:calc(50% + 92px)!important;bottom:5%!important;font-size:14px!important}
 body[data-kind=land] .potpill{font-size:13px!important;padding:3px 12px!important}
 body[data-kind=land] .seat.me .up{left:calc(var(--avs,60px)*.78)!important}
+/* default background: a dark room with a soft light over the table, so the table never floats in flat black */
+body[data-bg=d]{background-color:#070a09!important;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),radial-gradient(ellipse 62% 52% at 50% 46%,rgba(60,92,78,.42) 0%,rgba(34,52,44,.28) 38%,rgba(14,20,18,0) 72%),radial-gradient(ellipse 130% 100% at 50% 42%,#17221d 0%,#0e1512 50%,#070a09 82%,#050706 100%)!important;background-attachment:fixed!important;background-size:160px 160px,100% 100%,100% 100%!important}
+body[data-bg=k]{background:#060807!important}
+body.ingame .top{background:linear-gradient(180deg,rgba(7,10,9,.92),rgba(7,10,9,.55))!important;border-bottom-color:rgba(34,44,40,.7)!important;backdrop-filter:blur(6px)}
+body.ingame .actionbar{background:linear-gradient(180deg,rgba(7,10,9,0),rgba(7,10,9,.55) 40%,rgba(7,10,9,.8))!important}
+/* phone landscape: the coach chip sits under the top bar, clear of the bet slider */
+body[data-kind=land] #opCoach:not(.open){top:58px;bottom:auto;left:8px;border-radius:99px}
+body[data-kind=land] #opCoach:not(.open) .opb{display:none}
 /* cards: classic white face, rank and suit in the corner, big suit below */
 body.face-w .card:not(.back){background:#FBFCFB!important;box-shadow:0 5px 12px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.08)!important;color:var(--sc,#121715)!important}
 body.face-w .card.s-s{--sc:#121715}body.face-w .card.s-h{--sc:#D23A3A}body.face-w .card.s-d{--sc:#2468D8}body.face-w .card.s-c{--sc:#169B4A}
