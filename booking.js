@@ -52,6 +52,7 @@ module.exports = function makeBooking(D) {
       else if (fs.existsSync(FILE)) DB = JSON.parse(fs.readFileSync(FILE, "utf8") || "{}");
     } catch (e) { console.error("sessions load failed:", e.message); }
     DB.sessions = DB.sessions || {}; DB.cards = DB.cards || {}; DB.ledger = DB.ledger || []; DB.txns = DB.txns || {}; DB.phones = DB.phones || {};
+    DB.templates = DB.templates || {}; DB.coachMail = DB.coachMail || {}; DB.coachDay = DB.coachDay || {};
   }
   async function saveNow() {
     if (saveT) { clearTimeout(saveT); saveT = null; }
@@ -213,7 +214,26 @@ module.exports = function makeBooking(D) {
         s.flags.remHour = t; saveSoon();
         for (const b of live(s)) { const link = roomLink(base, s, b.email); await notify(b, "hour", "האימון מתחיל בעוד שעה", [`${esc(sessTitle(s))} מתחיל ב-${ISO(hm(s.start))}.`, "הקישור אישי: הוא נפתח רק לחשבון שלך ורק סביב שעת האימון."], ["כניסה לחדר", link], `${sessTitle(s)} מתחיל ב-${hm(s.start)}. הקישור האישי שלך: ${link}`); }
       }
+      // 30 minutes before: the platform opens the coach's room, so the booked players can sit down before the coach
+      if (!s.flags.room && s.status === "confirmed" && t >= s.start - OPEN_BEFORE && t < endOf(s) && live(s).length) {
+        s.flags.room = t; saveSoon();
+        try { const r = D.openBookedRoom(s.coach, live(s).length + waiting(s).length + 1, s.coachName); if (r) s.room = r.already ? { code: r.code, already: true } : { code: r.code, ht: r.hostToken, host: r.host }; } catch (e) { console.error("open room", e.message); }
+      }
       if (t > endOf(s) + 6 * HOUR) { s.status = "done"; saveSoon(); }
+    }
+    await coachMorning(base);
+  }
+  // each coach with an e-mail gets the day's sessions and who booked, after the 09:00 check
+  async function coachMorning(base) {
+    const t = now(), p = tzParts(t); if (p.h < 9) return;
+    const day = `${p.y}-${pad(p.m)}-${pad(p.d)}`, dayEnd = localToMs(p.y, p.m, p.d, 23, 59);
+    for (const [user, em] of Object.entries(DB.coachMail)) {
+      if (DB.coachDay[user] === day) continue;
+      const list = Object.values(DB.sessions).filter((s) => s.coach === user && s.start > t && s.start <= dayEnd && s.status !== "done").sort((a, b) => a.start - b.start);
+      DB.coachDay[user] = day; saveSoon(); if (!list.length) continue;
+      const lines = list.map((s) => s.status === "cancelled" ? `<b>${esc(hm(s.start))}</b> ${esc(s.title || "אימון " + LV[s.level])}: בוטל (פחות מ-${s.min} שחקנים)` :
+        `<b>${esc(hm(s.start))}</b> ${esc(s.title || "אימון " + LV[s.level])} · ${esc(LV[s.level])} · ${live(s).length}/${s.max}: ${live(s).map((b) => esc(b.name)).join(", ") || "אין רשומים"}${waiting(s).length ? ` (${waiting(s).length} בהמתנה)` : ""}`);
+      await notify({ email: em, user: null }, "coachday", `האימונים שלך היום (${list.filter((s) => s.status !== "cancelled").length})`, [...lines, "החדר נפתח לבד חצי שעה לפני כל אימון, והשחקנים יכולים להיכנס גם לפניך. כשנכנסים לפלטפורמה בכניסת המאמן, החדר מחכה בלשונית משחק מרחוק."], ["לפלטפורמה", base + "/"]);
     }
   }
   setInterval(() => { tick().catch((e) => console.error("booking tick", e.message)); }, MIN).unref();
@@ -262,6 +282,14 @@ module.exports = function makeBooking(D) {
       coachUser: s.coach, deadline: whenTxt(deadline(s)), series: s.series || null,
       players: s.bk.map((b) => ({ name: b.name, email: b.email, status: b.status, fromWait: !!b.fromWait })),
       waitlist: s.wl.map((w) => ({ name: w.name, email: w.email, status: w.status, until: w.until ? hm(w.until) : null })) }));
+  }
+  const cleanTitle = (t) => String(t || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 60);
+  // one session, unless it starts within the hour or clashes with the same coach's session
+  function tryCreate(co, o) {
+    if (o.start < now() + HOUR) return { past: true };
+    const clash = Object.values(DB.sessions).find((x) => x.coach === co.user && isOpen(x) && o.start < endOf(x) && x.start < o.start + o.dur * MIN);
+    if (clash) return { clash };
+    return { s: newSession(co, o) };
   }
   function newSession(co, o) {
     const id = crypto.randomBytes(6).toString("base64url").replace(/[-_]/g, "x");
@@ -325,15 +353,35 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     let h = HEAD("ניהול אימונים");
     if (!co && !admin) return h + `<div class="card"><h1>ניהול אימונים</h1><p class="mut">הדף הזה למאמנים. כניסה עם חשבון המאמן בדף הראשי, ואז חזרה לכאן.</p><p><a href="/">לדף הכניסה</a></p></div>` + FOOT;
     const coaches = admin ? Object.values(D.accts()).filter((a) => !a.disabled).map((a) => [a.user, a.name]) : [];
+    if (admin && !co && coaches.length) { const a = D.accts()[coaches[0][0]]; co = { user: a.user, name: a.name, roomCode: a.roomCode }; }
+    const tpl = co ? DB.templates[co.user] || [] : [], cm = co ? DB.coachMail[co.user] || "" : "", W = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+    h += `<div class="card"><div class="row"><h1 style="margin:0">ניהול אימונים${co ? " · " + esc(co.name) : ""}</h1>${D.whatsappUrl ? `<a class="ghost" style="width:auto;margin:0;padding:9px 14px;text-decoration:none" href="${esc(D.whatsappUrl)}" target="_blank" rel="noopener">צריך עזרה?</a>` : ""}</div>
+      <details style="margin-top:10px"><summary style="cursor:pointer;color:#22D160;font-weight:700">איך זה עובד (דקה קריאה)</summary><ol class="mut" style="line-height:1.8;padding-inline-start:20px;margin:10px 0 0">
+      <li>פעם בחודש או בשבועיים פותחים את הלוח: בוחרים ימים בלוח השנה, או ממלאים מהתבנית השבועית, או מעתיקים את השבועיים האחרונים קדימה.</li>
+      <li>האימונים מופיעים לבד באתר. שחקנים משריינים ומשלמים שם, ושום דבר לא צריך לעשות ידנית.</li>
+      <li>ב-09:00 ביום האימון נבדק המינימום (3 שחקנים). פחות מזה, האימון מתבטל והשחקנים מקבלים את האימון בחזרה לכרטיסייה.</li>
+      <li>חצי שעה לפני, הפלטפורמה פותחת את החדר הקבוע שלך. השחקנים נכנסים מהקישור האישי שלהם, גם לפניך.</li>
+      <li>אתה נכנס בכניסת המאמן, ובלשונית "משחק מרחוק" לוחץ "כניסה לחדר המוכן". זהו.</li></ol></details></div>`;
     h += `<div class="card"><h1>אימון חדש</h1><p class="mut">3 עד 8 שחקנים ומאמן, רשימת המתנה של 2. ביטול עד 09:00 ביום האימון: אז נבדק המינימום. האימונים מופיעים לבד באתר.</p>
-      ${admin ? `<label>מאמן</label><select id="co">${coaches.map(([u, n]) => `<option value="${esc(u)}"${co && co.user === u ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}
-      <label>תאריך</label><div class="cal" id="cal"></div><input id="dt" type="hidden"><div class="cal-day mut" id="calDay"></div>
+      ${admin ? `<label>מאמן</label><select id="co" onchange="location.href='?coach='+encodeURIComponent(this.value)">${coaches.map(([u, n]) => `<option value="${esc(u)}"${co && co.user === u ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}
+      <div class="row" style="margin-top:11px"><label style="margin:0">תאריך</label><label class="mut" style="margin:0;display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="calMulti" style="width:auto;margin:0"> בחירת כמה ימים</label></div><div class="cal" id="cal" style="margin-top:6px"></div><input id="dt" type="hidden"><div class="cal-day mut" id="calDay"></div>
       <div class="grid2"><div><label>שעה (שעון ישראל)</label><select id="tm" dir="ltr"></select></div>
       <div><label>משך</label><select id="du"><option value="60">שעה</option><option value="90">שעה וחצי</option><option value="120" selected>שעתיים</option><option value="150">שעתיים וחצי</option><option value="180">3 שעות</option></select></div><div><label>רמה</label><select id="lv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div></div>
       <label>שם האימון (לא חובה)</label><input id="ti" placeholder="למשל: הגנה מה-BB">
       <label>חוזר כל שבוע</label><select id="rp"><option value="1">פעם אחת</option><option value="4">4 שבועות</option><option value="8">8 שבועות</option><option value="12">12 שבועות</option></select>
-      <button class="go" onclick="act('/api/coach/sessions',{coach:($('co')||{}).value,date:$('dt').value,time:$('tm').value,level:+$('lv').value,dur:+$('du').value,title:$('ti').value,weeks:+$('rp').value},$('m1'))">יצירה</button><div class="msg" id="m1"></div></div>`;
-    const list = coachView(co || { user: "" }, admin);
+      <button class="go" onclick="act('/api/coach/sessions',{coach:($('co')||{}).value,dates:$('dt').value.split(',').filter(Boolean),time:$('tm').value,level:+$('lv').value,dur:+$('du').value,title:$('ti').value,weeks:+$('rp').value},$('m1'))">יצירה</button><div class="msg" id="m1"></div></div>`;
+    const tmOpts = (v) => { let o = ""; for (let m = 7 * 60; m <= 23 * 60 + 30; m += 30) { const x = pad(m / 60 | 0) + ":" + pad(m % 60); o += `<option${x === v ? " selected" : ""}>${x}</option>`; } return o; };
+    const tplRow = (r) => `<div class="tpl-r grid4"><select class="t-wd">${W.map((w, i) => `<option value="${i}"${r && r.wd === i ? " selected" : ""}>${w}</option>`).join("")}</select><select class="t-tm" dir="ltr">${tmOpts(r ? r.time : "12:00")}</select><select class="t-lv">${[1, 2, 3].map((l) => `<option value="${l}"${r && r.level === l ? " selected" : ""}>${LV[l]}</option>`).join("")}</select><button type="button" class="ghost" onclick="this.parentNode.remove()">הסרה</button></div>`;
+    if (co) h += `<div class="card"><h2>לוח לכמה שבועות בבת אחת</h2>
+      <p class="mut">תבנית שבועית: הימים, השעות והרמות שחוזרים כל שבוע. שומרים פעם אחת, ואז ממלאים את הלוח בלחיצה.</p>
+      <div id="tpl">${(tpl.length ? tpl : [null]).map(tplRow).join("")}</div><template id="tplNew">${tplRow(null)}</template>
+      <div class="btns"><button class="ghost" onclick="$('tpl').insertAdjacentHTML('beforeend',$('tplNew').innerHTML)">+ עוד אימון בשבוע</button><button class="ghost" onclick="act('/api/coach/template',{coach:${esc(JSON.stringify(co.user))},rows:[...document.querySelectorAll('#tpl .tpl-r')].map(r=>({wd:+r.querySelector('.t-wd').value,time:r.querySelector('.t-tm').value,level:+r.querySelector('.t-lv').value,dur:120}))},$('m2'))">שמירת התבנית</button></div>
+      <div class="btns"><select id="fw" style="width:auto"><option value="2">לשבועיים</option><option value="4" selected>ל-4 שבועות</option><option value="8">ל-8 שבועות</option></select><button class="go" onclick="act('/api/coach/sessions/fill',{coach:${esc(JSON.stringify(co.user))},weeks:+$('fw').value},$('m2'))">מילוי הלוח מהתבנית</button></div>
+      <div class="btns"><button class="ghost" onclick="act('/api/coach/sessions/copy',{coach:${esc(JSON.stringify(co.user))}},$('m2'))">העתקת השבועיים האחרונים קדימה</button></div><div class="msg" id="m2"></div></div>
+      <div class="card"><h2>סיכום בוקר במייל</h2><p class="mut">בכל בוקר שיש בו אימון, אחרי בדיקת 09:00: האימונים של היום ומי רשום לכל אחד.</p>
+      <input id="cm" type="email" dir="ltr" placeholder="name@example.com" value="${esc(cm)}"><div class="btns"><button class="ghost" onclick="act('/api/coach/mail',{coach:${esc(JSON.stringify(co.user))},email:$('cm').value},$('m3'))">שמירה</button></div><div class="msg" id="m3"></div></div>
+      <style>.grid4{display:grid;grid-template-columns:1.2fr 1fr 1.1fr auto;gap:6px;margin-top:6px}.grid4 .ghost{margin:0;width:auto;padding:8px 10px;font-size:13px}.grid4 select{padding:10px 8px}</style>`;
+    const list = coachView(co || { user: "" }, admin && !co);
     h += calendarScript(list, admin);
     h += `<div class="card"><h2>האימונים${admin ? " (כל המאמנים)" : ""}</h2>${list.length ? list.map((s) => `<div class="sess"><div class="row"><b>${esc(s.title)}${admin ? " · " + esc(s.coach) : ""}</b>${statusPill(s)}</div>
       <div class="mut">${esc(s.when)} · ${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} · ביטול עד ${esc(s.deadline)}${s.series ? " · סדרה שבועית" : ""}</div>
@@ -360,7 +408,8 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     return Object.values(DB.sessions).filter((s) => s.coach === co.user && isOpen(s) && endOf(s) > t && s.start < t + 7 * DAY).sort((a, b) => a.start - b.start).slice(0, 6).map((s) => ({
       id: s.id, title: s.title || "אימון " + LV[s.level], levelHe: LV[s.level], when: whenTxt(s.start), time: hm(s.start), today: s.start <= dayEnd, status: s.status,
       openNow: t >= s.start - OPEN_BEFORE, roomCode: co.roomCode || "", seats: { min: s.min, max: s.max, booked: live(s).length },
-      players: live(s).map((b) => b.name), waitlist: waiting(s).length }));
+      players: live(s).map((b) => b.name), waitlist: waiting(s).length,
+      room: s.room && s.room.ht && isOpen(s) && D.bookedRoomLive(s.room.code, s.room.ht) ? { code: s.room.code, hostToken: s.room.ht, host: s.room.host } : null }));
   }
   /* the "new session" calendar: a month view (Hebrew, weeks start on Sunday), past days closed, today marked,
      a dot on each day that already has a session, and the time from a list of 30-minute slots in Israel time (24h).
@@ -388,18 +437,19 @@ const SLOTS=[];for(let m=7*60;m<=23*60+30;m+=30)SLOTS.push(m);
 const okSlot=(k,m)=>k>C.today||(k===C.today&&m>=C.nowMin+60);
 const dayOk=k=>k>C.today||(k===C.today&&SLOTS.some(m=>okSlot(k,m)));
 let first=C.today;if(!dayOk(first)){const d=new Date(Date.UTC(TY,TM-1,TD+1));first=K(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate())}
-let sel=first,vy=+first.slice(0,4),vm=+first.slice(5,7);
-function times(){const tm=$('tm'),cur=tm.value||'12:00';tm.innerHTML=SLOTS.map(m=>{const v=p2(m/60|0)+':'+p2(m%60);return '<option value="'+v+'"'+(okSlot(sel,m)?'':' disabled')+'>'+v+'</option>'}).join('');
+let sel=first,many=[first],vy=+first.slice(0,4),vm=+first.slice(5,7);const multi=()=>!!($('calMulti')&&$('calMulti').checked);
+if($('calMulti'))$('calMulti').onchange=()=>{many=[sel];draw();times();info()};
+function times(){const tm=$('tm'),cur=tm.value||'12:00',d0=multi()?many.slice().sort()[0]||sel:sel;tm.innerHTML=SLOTS.map(m=>{const v=p2(m/60|0)+':'+p2(m%60);return '<option value="'+v+'"'+(okSlot(d0,m)?'':' disabled')+'>'+v+'</option>'}).join('');
  const opts=[...tm.options].filter(o=>!o.disabled);const keep=opts.find(o=>o.value===cur)||opts.find(o=>o.value>=cur)||opts[0];if(keep)tm.value=keep.value}
-function info(){const L=C.days[sel]||[],d=new Date(Date.UTC(+sel.slice(0,4),+sel.slice(5,7)-1,+sel.slice(8,10)));
+function info(){if(multi()){$('calDay').textContent=many.length?'נבחרו '+many.length+' ימים: '+many.slice().sort().map(k=>(+k.slice(8,10))+'.'+(+k.slice(5,7))).join(', '):'לא נבחר יום';return}const L=C.days[sel]||[],d=new Date(Date.UTC(+sel.slice(0,4),+sel.slice(5,7)-1,+sel.slice(8,10)));
  $('calDay').textContent='יום '+['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][d.getUTCDay()]+' '+(+sel.slice(8,10))+'.'+(+sel.slice(5,7))+(L.length?' · כבר יש ביום הזה: '+L.map(x=>x.t+' '+x.title+(x.coach?' ('+x.coach+')':'')).join(', '):'')}
 function draw(){const fd=new Date(Date.UTC(vy,vm-1,1)).getUTCDay(),nd=new Date(Date.UTC(vy,vm,0)).getUTCDate(),canPrev=vy*12+vm>TY*12+TM,canNext=vy*12+vm<TY*12+TM+12;
  let h='<div class="cal-h"><button type="button" id="calP" dir="ltr" aria-label="החודש הקודם"'+(canPrev?'':' disabled')+'>›</button><b>'+MON[vm-1]+' '+vy+'</b><button type="button" id="calN" dir="ltr" aria-label="החודש הבא"'+(canNext?'':' disabled')+'>‹</button></div><div class="cal-g">'+WD.map(w=>'<div class="cal-w">'+w+'</div>').join('');
  for(let i=0;i<fd;i++)h+='<div class="cal-e"></div>';
- for(let d=1;d<=nd;d++){const k=K(vy,vm,d),n=(C.days[k]||[]).length;h+='<button type="button" class="cal-d'+(k===C.today?' today':'')+(k===sel?' sel':'')+'" data-k="'+k+'"'+(dayOk(k)?'':' disabled')+' aria-label="'+d+' '+MON[vm-1]+(n?', '+n+' אימונים':'')+'">'+d+(n?'<i>'+'<span></span>'.repeat(Math.min(3,n))+'</i>':'')+'</button>'}
- $('cal').innerHTML=h+'</div>';$('dt').value=sel;
+ for(let d=1;d<=nd;d++){const k=K(vy,vm,d),n=(C.days[k]||[]).length;h+='<button type="button" class="cal-d'+(k===C.today?' today':'')+((multi()?many.includes(k):k===sel)?' sel':'')+'" data-k="'+k+'"'+(dayOk(k)?'':' disabled')+' aria-label="'+d+' '+MON[vm-1]+(n?', '+n+' אימונים':'')+'">'+d+(n?'<i>'+'<span></span>'.repeat(Math.min(3,n))+'</i>':'')+'</button>'}
+ $('cal').innerHTML=h+'</div>';$('dt').value=multi()?many.slice().sort().join(','):sel;
  $('calP').onclick=()=>{if(--vm<1){vm=12;vy--}draw()};$('calN').onclick=()=>{if(++vm>12){vm=1;vy++}draw()};
- $('cal').querySelectorAll('.cal-d[data-k]').forEach(b=>b.onclick=()=>{if(b.disabled)return;sel=b.dataset.k;draw();times();info()})}
+ $('cal').querySelectorAll('.cal-d[data-k]').forEach(b=>b.onclick=()=>{if(b.disabled)return;const k=b.dataset.k;if(multi()){many=many.includes(k)?many.filter(x=>x!==k):many.concat(k)}sel=k;draw();times();info()})}
 draw();times();info()})();
 </script>`;
   }
@@ -408,7 +458,7 @@ draw();times();info()})();
 
   /* ---------- HTTP ---------- */
   async function handle(req, res, p, url) {
-    const isB = p.startsWith("/sessions/") || p === "/api/coach/today" || p.startsWith("/api/book") || p.startsWith("/api/coach/sessions") || p === "/api/public/sessions" || p === "/api/pay/notify" || p === "/my" || p.startsWith("/book/") || p.startsWith("/t/") || p === "/coach/sessions" || p.startsWith("/api/booktest/");
+    const isB = p.startsWith("/sessions/") || p === "/api/coach/today" || p === "/api/coach/template" || p === "/api/coach/mail" || p.startsWith("/api/book") || p.startsWith("/api/coach/sessions") || p === "/api/public/sessions" || p === "/api/pay/notify" || p === "/my" || p.startsWith("/book/") || p.startsWith("/t/") || p === "/coach/sessions" || p.startsWith("/api/booktest/");
     if (!isB) return false;
     await READY;
     const base = D.baseUrl(req); lastBase = base;
@@ -483,7 +533,9 @@ draw();times();info()})();
       const code = (D.accts()[s.coach] || {}).roomCode;
       res.writeHead(302, { Location: "/?join=" + encodeURIComponent(code || ""), "Cache-Control": "no-store" }); res.end(); return true;
     }
-    if (p === "/coach/sessions") { const co = coachOf(req), ad = D.isAdmin(req); return html(res, coachPage(co, ad)), true; }
+    if (p === "/coach/sessions") { let co = coachOf(req); const ad = D.isAdmin(req);
+      if (ad) { const a = D.accts()[String(url.searchParams.get("coach") || "")]; if (a) co = { user: a.user, name: a.name, roomCode: a.roomCode }; }
+      return html(res, coachPage(co, ad)), true; }
 
     // student actions
     if (p === "/api/book/me" && req.method === "GET") { const who = me(req); return who ? send(200, mineView(who, base)) : send(401, { ok: false, error: "צריך להתחבר עם Google" }); }
@@ -502,26 +554,81 @@ draw();times();info()})();
     }
     // coach actions
     if (p === "/api/coach/sessions" && req.method === "GET") { const co = coachOf(req), ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false }); return send(200, { ok: true, sessions: coachView(co || { user: "" }, ad && !co) }); }
+    // who is acting: the coach, or the admin choosing a coach
+    const actor = (b) => { let co = coachOf(req); const ad = D.isAdmin(req); if (!co && !ad) return null;
+      if (ad && b && b.coach) { const a = D.accts()[String(b.coach)]; if (!a) return { err: "מאמן לא קיים" }; co = { user: a.user, name: a.name, roomCode: a.roomCode }; }
+      return co ? co : { err: "בחר מאמן" }; };
     if (p === "/api/coach/sessions" && req.method === "POST") {
-      let co = coachOf(req); const ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false, error: "למאמנים בלבד" });
-      const b = await D.jsonBody(req, res, 4000); if (!b) return true;
-      if (ad && b.coach) { const a = D.accts()[String(b.coach)]; if (!a) return send(400, { ok: false, error: "מאמן לא קיים" }); co = { user: a.user, name: a.name }; }
-      if (!co) return send(400, { ok: false, error: "בחר מאמן" });
-      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.date || "")), tm = /^(\d{2}):(\d{2})$/.exec(String(b.time || ""));
-      if (!dm || !tm) return send(400, { ok: false, error: "תאריך ושעה" });
+      const b = await D.jsonBody(req, res, 8000); if (!b) return true;
+      const co = actor(b); if (!co) return send(403, { ok: false, error: "למאמנים בלבד" }); if (co.err) return send(400, { ok: false, error: co.err });
+      // one day (date) or several days picked on the calendar (dates)
+      const dates = (Array.isArray(b.dates) ? b.dates : [b.date]).map(String).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 62), tm = /^(\d{2}):(\d{2})$/.exec(String(b.time || ""));
+      if (!dates.length || !tm) return send(400, { ok: false, error: "תאריך ושעה" });
       const level = +b.level, dur = Math.round(+b.dur || 120), weeks = Math.min(12, Math.max(1, Math.round(+b.weeks || 1)));
       if (!(level >= 1 && level <= 3) || !(dur >= 30 && dur <= 300)) return send(400, { ok: false, error: "רמה או משך לא תקינים" });
-      const title = String(b.title || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 60), series = weeks > 1 ? crypto.randomBytes(4).toString("hex") : null;
-      const made = [];
-      for (let k = 0; k < weeks; k++) {
-        const dd = new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3] + 7 * k)), start = localToMs(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate(), +tm[1], +tm[2]);
-        if (start < now() + HOUR) { if (k === 0) return send(400, { ok: false, error: "האימון צריך להתחיל לפחות שעה מעכשיו" }); continue; }
-        const clash = Object.values(DB.sessions).find((x) => x.coach === co.user && isOpen(x) && start < endOf(x) && x.start < start + dur * MIN);
-        if (clash) return send(409, { ok: false, error: `יש כבר אימון באותה שעה: ${whenTxt(clash.start)}` });
-        made.push(newSession(co, { level, start, dur, title, series }));
+      const title = cleanTitle(b.title), one = dates.length === 1 && weeks === 1;
+      const made = [], skipped = [];
+      for (const ds of dates) {
+        const dm = ds.split("-").map(Number), series = weeks > 1 ? crypto.randomBytes(4).toString("hex") : null;
+        for (let k = 0; k < weeks; k++) {
+          const dd = new Date(Date.UTC(dm[0], dm[1] - 1, dm[2] + 7 * k)), start = localToMs(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate(), +tm[1], +tm[2]);
+          const r = tryCreate(co, { level, start, dur, title, series });
+          if (r.s) made.push(r.s); else { if (one) return send(r.past ? 400 : 409, { ok: false, error: r.past ? "האימון צריך להתחיל לפחות שעה מעכשיו" : `יש כבר אימון באותה שעה: ${whenTxt(r.clash.start)}` }); skipped.push(whenTxt(start) + (r.past ? " (עבר)" : " (תפוס)")); }
+        }
+      }
+      if (!made.length) return send(409, { ok: false, error: "לא נוצר אף אימון: " + skipped.slice(0, 5).join(", ") });
+      try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
+      return send(200, { ok: true, created: made.map(pub), skipped, msg: (made.length > 1 ? `נוצרו ${made.length} אימונים` : "האימון נוצר") + (skipped.length === 1 ? `. דילגתי על מועד אחד שתפוס או שעבר: ${skipped[0]}` : skipped.length ? `. דילגתי על ${skipped.length} מועדים תפוסים או שעברו` : "") });
+    }
+    // a weekly template per coach: days + times + level; "fill" creates it for the coming weeks
+    if (p === "/api/coach/template" && req.method === "POST") {
+      const b = await D.jsonBody(req, res, 8000); if (!b) return true;
+      const co = actor(b); if (!co) return send(403, { ok: false, error: "למאמנים בלבד" }); if (co.err) return send(400, { ok: false, error: co.err });
+      const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 30).map((r) => ({ wd: Math.round(+r.wd), time: String(r.time || ""), level: Math.round(+r.level), dur: Math.round(+r.dur || 120), title: cleanTitle(r.title) }))
+        .filter((r) => r.wd >= 0 && r.wd <= 6 && /^\d{2}:\d{2}$/.test(r.time) && r.level >= 1 && r.level <= 3 && r.dur >= 30 && r.dur <= 300);
+      DB.templates[co.user] = rows; try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
+      return send(200, { ok: true, rows, msg: rows.length ? `התבנית נשמרה (${rows.length} אימונים בשבוע)` : "התבנית נמחקה" });
+    }
+    if (p === "/api/coach/sessions/fill" && req.method === "POST") {
+      const b = await D.jsonBody(req, res, 2000); if (!b) return true;
+      const co = actor(b); if (!co) return send(403, { ok: false, error: "למאמנים בלבד" }); if (co.err) return send(400, { ok: false, error: co.err });
+      const rows = DB.templates[co.user] || []; if (!rows.length) return send(400, { ok: false, error: "עוד אין תבנית שבועית. בונים אותה למטה ושומרים." });
+      const weeks = Math.min(12, Math.max(1, Math.round(+b.weeks || 2))), p0 = tzParts(now()), made = [], skipped = [];
+      for (let k = 0; k < weeks * 7; k++) {
+        const dd = new Date(Date.UTC(p0.y, p0.m - 1, p0.d + k)), wd = dd.getUTCDay();
+        for (const r of rows.filter((x) => x.wd === wd)) {
+          const [hh, mm] = r.time.split(":").map(Number), start = localToMs(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate(), hh, mm);
+          if (Object.values(DB.sessions).some((x) => x.coach === co.user && x.start === start && x.status !== "cancelled")) continue; // already there from an earlier fill
+          const t = tryCreate(co, { level: r.level, start, dur: r.dur, title: r.title, series: null });
+          if (t.s) made.push(t.s); else if (!t.past) skipped.push(whenTxt(start));
+        }
       }
       try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
-      return send(200, { ok: true, created: made.map(pub), msg: made.length > 1 ? `נוצרו ${made.length} אימונים` : "האימון נוצר" });
+      return send(200, { ok: true, created: made.map(pub), skipped, msg: made.length ? `נוצרו ${made.length} אימונים מהתבנית` + (skipped.length ? `, ${skipped.length} מועדים תפוסים דולגו` : "") : "הלוח כבר מלא לפי התבנית בתקופה הזו" });
+    }
+    // copy the coach's last 2 weeks of sessions 2 weeks forward (same days, times, levels and names)
+    if (p === "/api/coach/sessions/copy" && req.method === "POST") {
+      const b = await D.jsonBody(req, res, 2000); if (!b) return true;
+      const co = actor(b); if (!co) return send(403, { ok: false, error: "למאמנים בלבד" }); if (co.err) return send(400, { ok: false, error: co.err });
+      const mine = Object.values(DB.sessions).filter((x) => x.coach === co.user && x.status !== "cancelled").sort((a, c) => a.start - c.start);
+      if (!mine.length) return send(400, { ok: false, error: "עוד אין אימונים להעתיק" });
+      const last = mine[mine.length - 1].start, from = last - 14 * DAY + HOUR, made = [], skipped = [];
+      for (const x of mine.filter((y) => y.start >= from)) {
+        const q = tzParts(x.start), dd = new Date(Date.UTC(q.y, q.m - 1, q.d + 14)), start = localToMs(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate(), q.h, q.mi);
+        const t = tryCreate(co, { level: x.level, start, dur: x.dur, title: x.title, series: null });
+        if (t.s) made.push(t.s); else skipped.push(whenTxt(start));
+      }
+      try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
+      return send(made.length ? 200 : 409, { ok: !!made.length, created: made.map(pub), error: made.length ? undefined : "השבועיים הבאים כבר תפוסים", msg: `הועתקו ${made.length} אימונים לשבועיים הבאים` + (skipped.length ? `, ${skipped.length} דולגו` : "") });
+    }
+    // the coach's e-mail for the morning summary of the day's sessions
+    if (p === "/api/coach/mail" && req.method === "POST") {
+      const b = await D.jsonBody(req, res, 2000); if (!b) return true;
+      const co = actor(b); if (!co) return send(403, { ok: false, error: "למאמנים בלבד" }); if (co.err) return send(400, { ok: false, error: co.err });
+      const em = lowMail(b.email); if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return send(400, { ok: false, error: "מייל לא תקין" });
+      if (em) DB.coachMail[co.user] = em; else delete DB.coachMail[co.user];
+      try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
+      return send(200, { ok: true, msg: em ? "נשמר. סיכום הבוקר יישלח לכתובת הזו" : "סיכום הבוקר כבוי" });
     }
     if (p === "/api/coach/sessions/cancel" && req.method === "POST") {
       const co = coachOf(req), ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false });

@@ -3981,14 +3981,22 @@ function showRemotePane(which){if(joinOnly)which='join';
 /* booked sessions: the coach sees today's session ready, with who booked, and opens the room in one click */
 let BK_TODAY=[];
 async function loadBkToday(){try{const d=await fetch('/api/coach/today').then(r=>r.json());BK_TODAY=(d&&d.sessions)||[];renderBkToday()}catch(e){}}
-function renderBkToday(){const box=$('bkToday');if(!box)return;const L=BK_TODAY;if(!L.length){box.classList.add('hidden');return}
+function renderBkToday(){const box=$('bkToday');if(!box)return;const L=BK_TODAY;
+ if(!L.length){box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #222C28;border-radius:14px;padding:10px 14px"><span class="muted" style="font-size:13px">אין אימונים מתוכננים השבוע</span><a href="/coach/sessions" target="_blank" style="color:var(--green);font-size:13px;font-weight:700">ניהול האימונים</a></div>';box.classList.remove('hidden');return}
  const it=s=>`<div style="border:1px solid ${s.today?'#22D16077':'#222C28'};background:#101513;border-radius:14px;padding:12px 14px;margin-bottom:8px">
   <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>${s.today?'היום':esc(s.when)}${s.today?' ב-'+esc(s.time):''} · ${esc(s.title)}</b><span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;border:1px solid ${s.status==='confirmed'?'#22D16066;color:#22D160':'#F5A62366;color:#F5B84A'}">${s.status==='confirmed'?'מאושר':'ממתין לבדיקת 09:00'}</span></div>
   <div class="muted" style="font-size:13px;margin-top:4px">${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} רשומים${s.waitlist?' · '+s.waitlist+' בהמתנה':''} · חדר ${esc(s.roomCode)}</div>
   ${s.players.length?`<div style="font-size:14px;margin-top:6px">${s.players.map(esc).join(' · ')}</div>`:''}
-  ${s.today?`<button type="button" class="btn${s.openNow?'':' ghost'}" style="margin-top:10px" onclick="openBkRoom('${esc(s.id)}')">${s.openNow?'פתיחת החדר לאימון':'פתיחת החדר (השחקנים נכנסים מחצי שעה לפני)'}</button>`:''}</div>`;
+  ${s.room?`<button type="button" class="btn" style="margin-top:10px" onclick="adoptBkRoom('${esc(s.id)}')">כניסה לחדר המוכן</button><div class="muted" style="font-size:12px;margin-top:6px">הפלטפורמה פתחה את החדר חצי שעה לפני. השחקנים כבר יכולים להיכנס.</div>`
+   :s.today?`<button type="button" class="btn${s.openNow?'':' ghost'}" style="margin-top:10px" onclick="openBkRoom('${esc(s.id)}')">${s.openNow?'פתיחת החדר לאימון':'פתיחת החדר עכשיו (או שהוא ייפתח לבד חצי שעה לפני)'}</button>`:''}</div>`;
  box.innerHTML=`<div style="font-weight:800;margin-bottom:8px">האימונים שלך</div>`+L.map(it).join('')+`<a href="/coach/sessions" target="_blank" style="color:var(--green);font-size:13px">ניהול האימונים</a>`;box.classList.remove('hidden');
- const t=L.find(s=>s.today);if(t&&!window._bkToast){window._bkToast=1;toast('יש לך אימון היום ב-'+t.time+' עם '+t.seats.booked+' שחקנים רשומים. הוא מחכה בלשונית משחק מרחוק')}}
+ const t=L.find(s=>s.today);if(t&&!window._bkToast){window._bkToast=1;toast(t.room?'החדר לאימון של '+t.time+' כבר פתוח ומחכה לך בלשונית משחק מרחוק':'יש לך אימון היום ב-'+t.time+' עם '+t.seats.booked+' שחקנים רשומים. הוא מחכה בלשונית משחק מרחוק')}}
+setInterval(()=>{if(window.CFG&&CFG.isCoach&&CFG.roomCode&&!remoteMode)loadBkToday()},120000);
+// the room the platform opened for a booked session: this device becomes its host (the waiting room, as after a reload)
+async function adoptBkRoom(id){const s=BK_TODAY.find(x=>x.id===id);if(!s||!s.room)return;
+ if(remoteMode&&myRoom){toast('כבר יש לך חדר פתוח במכשיר הזה');return}
+ try{localStorage.setItem(SESSION_KEY,JSON.stringify({myRoom:s.room.code,mySeat:0,myName:s.room.host,isHost:true,hostToken:s.room.hostToken,seatToken:null}))}catch(e){}
+ const ok=await tryResumeSession();if(!ok){toast('החדר כבר לא זמין. אפשר לפתוח אותו מחדש');loadBkToday()}}
 function openBkRoom(id){const s=BK_TODAY.find(x=>x.id===id);if(!s)return;
  try{if($('rPerm'))$('rPerm').value='1';const n=$('rNum');if(n){const want=String(Math.min(9,Math.max(s.seats.booked+1,2)));if(![...n.options].some(o=>o.value===want||o.text===want)){const o=document.createElement('option');o.textContent=want;n.appendChild(o)}n.value=want}
   if(window.CFG&&CFG.coach&&$('rHostName')&&$('rHostName').value==='COACH')$('rHostName').value=CFG.coach}catch(e){}

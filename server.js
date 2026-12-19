@@ -1259,11 +1259,35 @@ async function sendWelcome(a, base) {
   if (r.ok) { a.welcomed = Date.now(); playersSaveSoon(); } else console.error("welcome mail failed", a.user, r.error);
 }
 
+/* the platform opens a coach's permanent room for a booked session (30 minutes before), with the room settings' defaults:
+   20BB, ante, levels every 10 minutes, 30-second clock, time bank 3 x 30, accounts only. Players with a booking can sit down
+   before the coach; the coach's device takes the room over as host (it gets the host token through /api/coach/today). */
+function openBookedRoom(user, seatsN, hostName) {
+  const a = ACCTS[user]; if (!a || !acctActive(a) || !a.roomCode) return null;
+  const code = a.roomCode, key = `room_${code}_meta`, ex = rooms.get(code);
+  if (ex && store.has(key)) { let m = null; try { m = JSON.parse(store.get(key)); } catch {} if (m && !m.ended) return { code, already: true }; }
+  const n = Math.max(2, Math.min(9, seatsN | 0)), seats = Array.from({ length: n }, () => null); seats[0] = cleanName(hostName || a.name).slice(0, 40) || "COACH";
+  const meta = { n, modeKey: "d20", customStack: 0, sb: 1250, bb: 2500, bba: 2500, levelMinutes: 10, clock: 30, clockPre: null, clockPost: null, timeBankChips: 3, fillBots: false, requireAccount: true,
+    seats, perms: { report: true, hud: false, tags: false, review: false, export: false, reentry: true }, started: false, ended: false, createdAt: Date.now(),
+    uids: Array.from({ length: n }, (_, i) => (i === 0 ? "c:" + a.user : null)), avs: Array.from({ length: n }, () => null), permanent: true, booked: true };
+  for (const k of [...store.keys()]) if (k.startsWith(`room_${code}_`)) { store.delete(k); createdAt.delete(k); kvBump(k); }
+  const hostToken = newToken();
+  store.set(key, JSON.stringify(meta)); createdAt.set(key, Date.now()); kvBump(key);
+  store.set(`room_${code}_queue`, "[]"); createdAt.set(`room_${code}_queue`, Date.now()); kvBump(`room_${code}_queue`);
+  rooms.set(code, { hostToken, coach: "u:" + a.user, seatTokens: [], reqs: {}, created: Date.now(), touched: Date.now() });
+  return { code, hostToken, host: seats[0], n };
+}
+// the room the platform opened is still there, not started by anyone else and not closed
+function bookedRoomLive(code, hostToken) {
+  const r = rooms.get(code); if (!r || !tokEq(String(hostToken || ""), r.hostToken)) return false;
+  try { return !JSON.parse(store.get(`room_${code}_meta`) || "{}").ended; } catch { return false; }
+}
+
 /* ---------- booking for remote coached sessions (booking.js) ---------- */
 const booking = require("./booking.js")({
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, publicUrl: PUBLIC_URL, googleClientId: GOOGLE_CLIENT_ID,
   accts: () => ACCTS, players: () => PLAYERS, identOf, coachFromReq, isAdmin, sign, verify, tokEq, sendJSON, jsonBody, limited, baseUrl,
-  sendMail, mailOn: () => MAIL_ON, baseCss: BASE_CSS, logo: LOGO_SVG,
+  sendMail, mailOn: () => MAIL_ON, baseCss: BASE_CSS, logo: LOGO_SVG, openBookedRoom, bookedRoomLive, whatsappUrl: WHATSAPP_URL,
   // a monthly product paid through the clearing hook: the account by e-mail, or kept until that e-mail signs in
   grantProduct: async (email, product, lv, days, until) => {
     const pl = Object.values(PLAYERS).find((x) => String(x.google || "").toLowerCase() === email);
