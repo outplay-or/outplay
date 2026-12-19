@@ -380,8 +380,9 @@ Object.assign(DRILLS, {
         view: handView(H.cards, H.board, hydrate(H.ctx)), tags: [H.src || "יד אמיתית", LV_HE[H.lv] || ""].filter(Boolean),
         q: hydrate(H.q), sub: "", opts: H.opts.map(([k, t]) => [k, t === "קול" ? "משלם" : t]),
         answer(a) {
-          const g = a === H.right ? { grade: "best", loss: 0 } : { grade: "mistake", loss: 0 };
-          return Object.assign(g, { right: H.right, rightTxt: names[H.right] === "קול" ? "משלם" : names[H.right], unit: "none", why: a === H.right ? "זה מה שהמקצוען עשה." : `המקצוען בחר: ${names[H.right] === "קול" ? "משלם" : names[H.right]}.`, det: `<p>${hydrate(H.exp)}</p>${H.res ? `<p><b>מה קרה:</b> ${hydrate(H.res)}</p>` : ""}`, src: "יד אמיתית של שחקן חזק, עם ההסבר שלנו" });
+          // the pro's line is one good answer; the alternatives the explanation also accepts (H.ok) count as good too
+          const ok = (H.ok || []).includes(a), g = a === H.right ? { grade: "best", loss: 0 } : ok ? { grade: "good", loss: 0 } : { grade: "mistake", loss: 0 };
+          return Object.assign(g, { right: H.right, rightTxt: names[H.right] === "קול" ? "משלם" : names[H.right], unit: "none", why: a === H.right ? "זה מה שהמקצוען עשה." : ok ? `גם זה קו טוב. המקצוען בחר: ${names[H.right] === "קול" ? "משלם" : names[H.right]} - זה מה שהוא בחר, לא הפעולה הנכונה היחידה.` : `המקצוען בחר: ${names[H.right] === "קול" ? "משלם" : names[H.right]}.`, det: `<p>${hydrate(H.exp)}</p>${H.res ? `<p><b>מה קרה:</b> ${hydrate(H.res)}</p>` : ""}`, src: "יד אמיתית של שחקן חזק, עם ההסבר שלנו" });
         },
       };
     },

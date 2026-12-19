@@ -1594,9 +1594,9 @@ function loadSpot(spot){
  (spot.preFolded||[]).forEach(i=>{G.p[i].fold=true});
  if(spot.street==='PREFLOP'){
    let {sb,bb}=currentBlindSeats();
-   if(G.bba)contrib(bb,G.bba,false);
    contrib(sb,G.sb,true);contrib(bb,G.bb,true);
-   G.maxBet=Math.max(G.p[sb].bet,G.p[bb].bet);
+   if(G.bba)contrib(bb,G.bba,false);
+   G.maxBet=Math.max(G.p[sb].bet,G.p[bb].bet,G.p[bb].allin?G.bb:0);
  }else{
    (spot.preBets||[]).forEach((amt,i)=>{if(amt)contrib(i,amt,false)});
  }
@@ -1803,9 +1803,12 @@ function newHand(){if(G.isSpot){showSpotDebrief();return}if(G.ended)return;apply
  // Structured record of the hand for export / replay / stats: stacks before any
  // chips go in, who sits where, what was posted, then every action as it happens.
  G.hs={ts:Date.now(),start:G.p.map(q=>q.stack),inHand:G.p.map(q=>q.stack>0&&!q.out),sbSeat:sb,bbSeat:bb,button:G.button,lvl:G.levelIdx||0,posts:[],acts:[]};
- if(G.bba){let v=contrib(bb,G.bba,false);G.p[bb].ante=v;G.hs.posts.push({i:bb,t:'ante',v})}
+ /* TDA big blind ante: the blind is posted first and the ante comes out of what is left; a short big blind does not
+    lower the price, the others still call the full big blind */
  {let v=contrib(sb,G.sb,true);G.hs.posts.push({i:sb,t:'sb',v})}
- {let v=contrib(bb,G.bb,true);G.hs.posts.push({i:bb,t:'bb',v})}G.maxBet=Math.max(G.p[sb].bet,G.p[bb].bet);G.current=alive.length===2?G.button:nextSeat(bb,true);G.turnLeft=G.decision=turnClockSecs();wasShown={};handPotTrail=[];render();privacy()
+ {let v=contrib(bb,G.bb,true);G.hs.posts.push({i:bb,t:'bb',v})}
+ if(G.bba){let v=contrib(bb,G.bba,false);G.p[bb].ante=v;G.hs.posts.push({i:bb,t:'ante',v})}
+ G.maxBet=Math.max(G.p[sb].bet,G.p[bb].bet,G.p[bb].allin?G.bb:0);G.current=alive.length===2?G.button:nextSeat(bb,true);G.turnLeft=G.decision=turnClockSecs();wasShown={};handPotTrail=[];render();privacy()
 }
 function callAmt(i){return Math.max(0,G.maxBet-G.p[i].bet)}function minRaiseTo(){return G.maxBet===0?G.bb:G.maxBet+G.lastFullRaise}
 function canRaise(i){let q=G.p[i],c=callAmt(i);if(q.fold||q.allin||q.stack<=c)return false;if(!G.acted.has(i))return true;if(G.lastActSeq[i]<G.fullSeq)return true;let faced=G.lastFacing[i]??G.maxBet;return(G.maxBet-faced)>=G.lastFullRaise}
@@ -2435,7 +2438,9 @@ GTO.inRange=function(p,pct,soft){soft=soft==null?0.025:soft;if(p<=pct-soft)retur
 
 // ---- position helpers
 GTO.pos=function(seat){
- const act=aliveIds();const m=act.length;
+ /* seats are counted from the players dealt into this hand, so a player who is all-in (stack 0) keeps his seat */
+ const inH=G.hs&&Array.isArray(G.hs.inHand)&&G.hs.inHand.length===G.p.length?G.hs.inHand:null;
+ const act=inH?G.p.map((q,i)=>inH[i]?i:null).filter(x=>x!==null):aliveIds();const m=act.length;
  if(m<=2)return {cat:seat===G.button?'SB':'BB',m,k:seat===G.button?1:2};
  let btn=G.button;let guard=0;while(!act.includes(btn)&&guard++<20)btn=(btn+1)%G.n;
  let ib=act.indexOf(btn),is=act.indexOf(seat);
@@ -2488,7 +2493,7 @@ GTO.betWeight=function(sc,street,s){
  if(sc<0.55&&s>1)p*=0.75;
  return p;
 };
-GTO.equity=function(seat,opps,N,cutAdj,facing){
+GTO.equity=function(seat,opps,N,cutAdj,facing,multi){
  const q=G.p[seat],board=G.board;
  const known=new Set([...q.hole,...board]);
  const rest=[];for(const s of 'shdc')for(const r of GTO.RK){const c=r+s;if(!known.has(c))rest.push(c)}
@@ -2502,11 +2507,13 @@ GTO.equity=function(seat,opps,N,cutAdj,facing){
   let cb=pool[(Math.random()*pool.length)|0];
   if(facing&&board.length>=3){for(let t=0;t<14;t++){const sc=GTO.made([cb.a,cb.b],board);if(Math.random()<GTO.betWeight(sc,G.street,facing))break;cb=pool[(Math.random()*pool.length)|0]}}
   const o1=cb.a,o2=cb.b;used.add(o1);used.add(o2);
+  /* multi: one hand for every live opponent (the coach); hero has to beat them all, a tie splits */
+  const xs=[];if(multi)for(let k=1;k<opps;k++){let h=null;for(let t=0;t<30&&!h;t++){const x=pool[(Math.random()*pool.length)|0];if(!used.has(x.a)&&!used.has(x.b))h=x}if(!h){const a=draw(),b2=draw();h={a,b:b2}}used.add(h.a);used.add(h.b);xs.push([h.a,h.b])}
   const run=[];for(let i=0;i<need;i++)run.push(draw());
   const full=board.concat(run);
-  const mine=best7(q.hole.concat(full)),theirs=best7([o1,o2].concat(full));
-  const d=cmp(mine,theirs);
-  win+=d>0?1:d===0?0.5:0;tot++;
+  const mine=best7(q.hole.concat(full));
+  let lose=false,ties=0;for(const o of [[o1,o2],...xs]){const d=cmp(mine,best7(o.concat(full)));if(d<0){lose=true;break}if(d===0)ties++}
+  win+=lose?0:ties?1/(ties+1):1;tot++;
  }
  return win/tot;
 };
@@ -7012,6 +7019,16 @@ function soloHero() { try { return typeof heroSeat === "function" ? heroSeat() :
 function startTotal(q) { return (q.stack || 0) + (q.total || 0); }
 function anteOn() { return G && G.bba > 0; }
 
+// what the player did, with the real amount: "אול-אין 3.9BB", "רייז ל-2.2BB", "משלם 1BB", "צ'ק"
+function actLabel(type, c, q, target, bb) {
+  const f = (v) => (Math.round((v / bb) * 10) / 10) + "BB";
+  if (type === "fold") return "פולד";
+  if (type === "call") return !c ? "צ'ק" : c >= q.stack ? "אול-אין " + f(q.bet + q.stack) : "משלם " + f(c);
+  if (type === "jam") return "אול-אין " + f(q.bet + q.stack);
+  return (G.maxBet > 0 ? "רייז ל-" : "הימור ") + f(target || 0);
+}
+// position of a seat in this hand: fixed when the cards were dealt, so an all-in blind or shover does not shift the seats
+function seatCat(i) { return (G._opPos && G._opPos.hand === G.hand && G._opPos.map[i]) || GTO.pos(i).cat; }
 function capture(type, target) {
   const hero = soloHero();
   if (hero == null || !G || G.paused || G.ended || G.current !== hero || revealSeat !== G.current) return;
@@ -7020,8 +7037,8 @@ function capture(type, target) {
   if (type === "check") type = "call";
   if (type === "fold" && c === 0) type = "call";
   if (type === "raise" && target >= q.bet + q.stack) type = "jam";
-  const label = type === "fold" ? "פולד" : type === "call" ? (c ? "קול" : "צ'ק") : type === "jam" ? "אול-אין" : (G.maxBet > 0 ? "רייז" : "הימור");
-  const d = { hand: G.hand, street: G.street, type, label, c, pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: GTO.pos(hero).cat };
+  const d = { hand: G.hand, street: G.street, type, label: actLabel(type, c, q, target, bb), c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(hero) };
+  if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
   try { grade(d, hero, q, c, bb, type, target); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
   try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
   try { trackShove(d); } catch (e) {}
@@ -7070,10 +7087,40 @@ function grade(d, hero, q, c, bb, type, target) {
         return;
       }
     }
+    // ---- one open, no callers, hero 25BB or less: all-in or fold, from the re-steal solve (chip EV)
+    if (raises.length === 1 && !calls.length && !heroActed && effBB <= 25 && !G.p[raises[0].i].allin) {
+      const oi = raises[0].i, og = seatCat(oi), allInCall = type === "call" && c >= q.stack, nearAll = type === "call" && !allInCall && (q.stack - c <= bb || effBB <= 3);
+      const asJam = type === "jam" || allInCall || nearAll || (type === "raise" && target >= (q.bet + q.stack) * 0.5);
+      if (["EP", "HJ", "CO", "BTN", "SB"].includes(og) && (type === "fold" || asJam)) {
+        const dealt = G.p.filter((x) => x.hole && x.hole.length === 2).length, n = Math.max(3, Math.min(9, dealt));
+        const T = Array(n).fill(startTotal(q) / bb), t = RS.table({ n, op: og, stacks: T });
+        T[t.a] = startTotal(G.p[oi]) / bb; T[t.h] = startTotal(q) / bb;
+        const osz = Math.max(2, Math.round((G.p[oi].bet / bb) * 10) / 10), sol = RS.solve({ op: og, o: osz, n, stacks: T }, null), i = S.idxOf[d.key];
+        const diff = sol.ev[i], right = diff > 0 ? "jam" : "fold", mine = type === "fold" ? "fold" : "jam", soft = d.pos !== "BB" || ICM.on() || !anteOn();
+        const close = Math.abs(diff) < 0.05;
+        d.src = "chip"; d.exact = !soft; d.margin = diff; d.best = close ? "" : right === "jam" ? "אול-אין" : "פולד";
+        d.loss = !soft && !close && mine !== right ? Math.abs(diff) : 0;
+        d.grade = close || mine === right ? "good" : soft ? "inaccuracy" : d.loss > 0.3 ? "mistake" : "inaccuracy";
+        if (soft) d.estimate = true;
+        d.text = `${d.key} מ-${d.pos} עם ${effBB.toFixed(1)}BB מול פתיחה ל-${osz}BB מ-${og}. לפי פתרון אול-אין או פולד (chip EV): אול-אין ${bbf(diff)} לעומת פולד.` +
+          ` הוא משלם בערך ${pct(1 - sol.pf[i])} מהפעמים, ומול הטווח שהוא משלם יש לך ${pct(sol.eqC[i])}.` +
+          (close ? " זה קרוב מאוד, ושתי הפעולות סבירות." : "") +
+          (d.pos !== "BB" ? " החישוב מניח שהשחקנים שאחריך מקפלים, אז זו הערכה." : "") +
+          (ICM.on() ? " החישוב בלי ICM, אז במבנה הפרסים הזה זו הערכה." : "") + (!anteOn() ? " החישוב מניח אנטה של BB, אז בלי אנטה זו הערכה." : "") +
+          (allInCall ? ` עם ${(startTotal(q) / bb).toFixed(1)}BB כל תשלום הוא אול-אין, אז זו החלטת פוש או פולד.` : nearAll ? " תשלום כאן משאיר כמעט כלום מאחור, אז הוא נבדק כמו אול-אין." : "");
+        return;
+      }
+    }
     // ---- first in
     if (!raises.length && !calls.length && !heroActed && d.pos !== "BB") {
       const behind = others.length;
-      if (effBB <= 25 && (type === "fold" || type === "jam" || (type === "raise" && target >= (q.bet + q.stack) * 0.5))) {
+      // a call of the whole stack is an all-in; a limp that leaves 1BB or less behind is graded against the all-in too
+      const allInCall = type === "call" && c > 0 && c >= q.stack, nearLimp = type === "call" && c > 0 && !allInCall && q.stack - c <= bb;
+      const xbb = (startTotal(q) / bb).toFixed(1).replace(/\.0$/, "");
+      const tail = allInCall ? ` עם ${xbb}BB כל תשלום הוא אול-אין, אז זו החלטת פוש או פולד.`
+        : nearLimp ? ` עם ${xbb}BB לימפ משאיר כמעט כלום מאחור. כאן אול-אין עדיף: הוא לוקח את הקופה כשכולם מקפלים.` : "";
+      const soften = () => { if (nearLimp && d.best === "אול-אין") { d.loss = 0; d.lossPct = 0; d.grade = "inaccuracy"; d.estimate = true; } if (tail) d.text += tail; };
+      if (effBB <= 25 && (type === "fold" || type === "jam" || allInCall || nearLimp || (type === "raise" && target >= (q.bet + q.stack) * 0.5))) {
         if (ICM.on()) {
           const order = seatsAfter(hero, new Set(G.p.map((x, k) => k).filter((k) => G.p[k].fold)));
           const sol = ICM.solve(hero, order), r = ICM.evShove(sol, q.hole), diff = r.ev - r.fold, pool = sol.pool, shove = type !== "fold";
@@ -7088,30 +7135,46 @@ function grade(d, hero, q, c, bb, type, target) {
             ` (קול ב-${pct(r.pCall)} מהפעמים${r.pOver >= 0.01 ? `, ובערך ${pct(r.pOver)} גם שחקן שני נכנס` : ""}).` +
             (chipRight !== right ? ` בלי ICM (chip EV) התשובה הייתה ${chipRight === "jam" ? "אול-אין" : "פולד"}: ${right === "fold" ? "על הבועה הסיכון להיפסל שווה יותר מהצ'יפים שתרוויח." : "כאן הלחץ של ה-ICM על היריבים עובד לטובתך."}` : " גם בלי ICM (chip EV) זו אותה תשובה.");
           if (type === "raise") d.text += " ההימור שלך גדול מחצי מהסטאק, אז נחשב אותו כמו אול-אין.";
-          return;
+          soften(); return;
         }
         const i = S.idxOf[d.key], st = Math.max(1, effBB), v = S.pushVerdict(i, behind, st, ante, CLOSE), r = v.r;
         const diff = v.d, thr = S.pushMax(ante, behind, i), shove = type !== "fold";
         const right = v.right, oc = v.oc === "cut", out = v.oc === "out";
         d.exact = !oc && !out; d.src = "chip"; d.margin = out ? -Math.abs(diff) : diff; d.ev = { shove: r.ev, fold: r.fold };
         d.best = right === "jam" ? "אול-אין" : "פולד";
-        d.loss = !oc && !out && (shove ? right === "fold" : right === "jam") && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
+        // 3BB or less: the answer leans on who calls and on the blinds next hand, so a small gap counts both ways
+        const tiny = st <= 3 && !out && Math.abs(diff) < 0.3;
+        d.loss = !oc && !out && !tiny && (shove ? right === "fold" : right === "jam") && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
         d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 || (out && shove) ? "inaccuracy" : "good";
-        if (oc || out) d.estimate = true;
+        if (oc || out || tiny) { d.estimate = true; d.exact = false; }
         d.spot = { kind: "push", behind, st, ante, i };
-        d.text = `${d.key} מ-${d.pos} עם ${st.toFixed(1)}BB ו-${behind === 1 ? "שחקן אחד" : behind + " שחקנים"} אחריך. לפי נאש: ${thr ? `עושים פוש עם היד הזו עד ${thr}BB` : "היד הזו לא בטווח הפוש בשום עומק"}. ` +
-          `EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד (מקבלים קול ב-${pct(r.pCall)} מהפעמים, ועם קול יש לך ${pct(r.eqCalled)}).` + (out ? " " + S.OC_OUT : oc ? " " + S.OC_TXT : "");
+        const who = `${d.key} מ-${d.pos} עם ${st.toFixed(1)}BB ו-${behind === 1 ? "שחקן אחד" : behind + " שחקנים"} אחריך.`;
+        d.text = out || oc
+          ? `${who} בטבלת נאש, שסופרת רק משלם אחד, היד הזו בטווח הפוש (EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד). ${out ? "עם הרבה שחקנים אחריך יש גם סיכוי לקול כפול, ולכן היד הזו מחוץ לטווח: מקפלים." : S.OC_TXT}`
+          : `${who} לפי נאש: ${thr ? `עושים פוש עם היד הזו עד ${thr}BB` : "היד הזו לא בטווח הפוש בשום עומק"}. ` +
+            `EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד (מקבלים קול ב-${pct(r.pCall)} מהפעמים, ועם קול יש לך ${pct(r.eqCalled)}).` +
+            (tiny ? " עם סטאק כזה קצר ההפרש קטן, והוא תלוי במי משלם ובבליינדים ביד הבאה, אז גם פוש וגם פולד נחשבים סבירים." : "");
         if (type === "raise") d.text += " ההימור שלך גדול מחצי מהסטאק, אז נחשב אותו כמו אול-אין.";
-        return;
+        soften(); return;
       }
       d.src = "range";
+      if (effBB <= 8 && type === "raise") {
+        d.grade = "warn"; d.best = "פוש או פולד"; d.text = `ב-${effBB.toFixed(1)}BB עדיף פוש או פולד. רייז קטן קושר אותך לקופה ומוותר על חלק מהפולד אקוויטי.`; return;
+      }
       if (effBB <= 12 && type === "raise") {
-        d.grade = "warn"; d.best = "פוש או פולד"; d.text = `ב-${effBB.toFixed(1)}BB זה בעיקר פוש או פולד. רייז קטן קושר אותך לקופה ומוותר על חלק מהפולד אקוויטי.`; return;
+        const strong = GTO.p(q.hole) <= 0.12;
+        d.grade = strong ? "good" : "inaccuracy"; d.estimate = true; d.best = strong ? "רייז קטן או אול-אין" : "אול-אין או פולד";
+        d.text = `ב-${effBB.toFixed(1)}BB אול-אין הוא הקו הנפוץ, אבל רייז קטן עם ידיים חזקות הוא גם קו מקובל. עד 8BB עדיף פוש או פולד.`; return;
       }
       const p = GTO.p(q.hole), open = GTO.openPct(d.pos, GTO.pos(hero).m);
       if (type === "fold" && p < open - 0.04) { d.grade = "warn"; d.best = "רייז"; d.text = `${d.key} נמצאת בטווח הפתיחה של ${d.pos} (בערך ${pct(open)} מהידיים). קיפול כאן מוותר על ערך.`; return; }
       if ((type === "raise" || type === "jam") && p > open + 0.1) { d.grade = "warn"; d.best = "פולד"; d.text = `${d.key} מחוץ לטווח הפתיחה של ${d.pos}, שהוא בערך ${pct(open)} מהידיים. פתיחה רחבה מדי מול בוטים שמגיבים ב-3-bet עולה כסף.`; return; }
-      if (type === "call" && c > 0) { d.grade = "warn"; d.best = "רייז או פולד"; d.text = "לימפ ראשון לקופה מפסיד בדרך כלל. עדיף לפתוח ברייז או לקפל."; return; }
+      if (type === "call" && c > 0 && d.pos === "SB" && ante && effBB >= 10) {
+        const lw = wIn(DR.SBL, d.key), fit = lw >= 0.3 ? "לימפ" : p <= open ? "רייז" : "פולד";
+        d.grade = fit === "לימפ" ? "good" : "inaccuracy"; d.estimate = true; d.best = fit === "לימפ" ? "" : fit;
+        d.text = `מה-SB עם אנטה, לימפ הוא חלק רגיל מהאסטרטגיה. היד הזו מתאימה ל${fit} לפי הטבלה (קירוב).`; return;
+      }
+      if (type === "call" && c > 0) { d.grade = "warn"; d.best = "רייז או פולד"; d.text = "לימפ ראשון לקופה הוא בדרך כלל קו חלש מהעמדה הזו. ברוב המקרים עדיף לפתוח ברייז או לקפל."; return; }
       d.grade = "good"; d.text = `${d.key} מ-${d.pos}: ההחלטה מתאימה לטווח הפתיחה (בערך ${pct(open)}).`; return;
     }
     // ---- facing a single first-in shove, nobody called yet
@@ -7135,7 +7198,7 @@ function grade(d, hero, q, c, bb, type, target) {
             d.lossPct = type !== right && lossPct >= 0.1 ? lossPct : 0;
             d.grade = d.lossPct >= 0.5 ? "mistake" : d.lossPct > 0 ? "inaccuracy" : "good";
             d.spot = { kind: "icmcall", range: sol.call[ai], i: S.idxOf[d.key], st };
-            d.text = `אול-אין של ${st.toFixed(1)}BB מ-${GTO.pos(sh).cat}, ${ICM.structure().he}. לפי ICM הטווח שלו כ-${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
+            d.text = `אול-אין של ${st.toFixed(1)}BB מ-${seatCat(sh)}, ${ICM.structure().he}. לפי ICM הטווח שלו כ-${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
               `ב-chip EV היית צריך ${pct(chipNeed)}, עם ICM צריך ${pct(Math.min(1, r.need))}` + (r.need > chipNeed + 0.005 ? ` (פרמיית סיכון של ${pct(r.need - chipNeed)}).` : ".") +
               ` קול ${pp(diff, pool)} מהפרסים לעומת פולד` + (r.pOver >= 0.01 ? `, כולל ${pct(r.pOver)} ששחקן אחריך ייכנס גם.` : ".");
             return;
@@ -7143,14 +7206,20 @@ function grade(d, hero, q, c, bb, type, target) {
         }
         if (st <= 25) {
           const cb = d.pos === "BB" ? 1 : d.pos === "SB" ? 0.5 : 0;
-          const r = S.evCall(S.idxOf[d.key], behind, st, ante, cb);
+          // his range comes from the stack he shoved with, against the biggest stack still left to act behind him;
+          // what is at risk for you is the smaller of the two stacks
+          const foldedB = new Set(pre.slice(0, idxR).filter((x) => x.t === "fold").map((x) => x.i));
+          const left = seatsAfter(sh, foldedB).map((k) => startTotal(G.p[k]));
+          const depth = Math.max(1, Math.min(startTotal(shq), left.length ? Math.max(...left) : startTotal(shq)) / bb), rd = Math.min(25, depth), wide = depth > 25;
+          const r = S.evCall(S.idxOf[d.key], behind, st, ante, cb, rd / st);
           const diff = r.ev - r.fold, right = diff > 0 ? "call" : "fold";
-          d.exact = true; d.src = "chip"; d.margin = diff; d.best = right === "call" ? "קול" : "פולד";
-          d.loss = type !== right && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
-          d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 ? "inaccuracy" : "good";
+          d.exact = !wide; d.src = "chip"; d.margin = diff; d.best = right === "call" ? "קול" : "פולד";
+          d.loss = !wide && type !== right && Math.abs(diff) >= CLOSE ? Math.abs(diff) : 0;
+          d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 || (wide && type !== right && Math.abs(diff) >= CLOSE) ? "inaccuracy" : "good";
+          if (wide) d.estimate = true;
           d.spot = { kind: "call", behind, st, ante, i: S.idxOf[d.key], cb };
-          d.text = `אול-אין של ${st.toFixed(1)}BB מ-${GTO.pos(sh).cat}. אם הוא עושה פוש לפי נאש, הטווח שלו הוא ${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
-            `צריך ${pct(r.need)} כדי לשלם. EV של קול ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.`;
+          d.text = `אול-אין מ-${seatCat(sh)}${depth > st + 0.05 ? ` עם ${depth.toFixed(1)}BB (בסיכון בשבילך ${st.toFixed(1)}BB)` : ` של ${st.toFixed(1)}BB`}. אם הוא עושה פוש לפי נאש, הטווח שלו הוא ${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
+            `צריך ${pct(r.need)} כדי לשלם. EV של קול ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.` + (wide ? " הסטאק שלו עמוק מ-25BB, אז הטווח שלו כאן הוא הערכה." : "");
           return;
         }
       }
@@ -7167,17 +7236,19 @@ function grade(d, hero, q, c, bb, type, target) {
   const opps = others.length;
   if (c > 0) {
     const potBefore = Math.max(bb, G.pot - c), s = c / potBefore;
-    const eq = GTO.equity(hero, opps, 500, -Math.min(0.1, 0.05 * s), Math.max(0.2, s));
-    const need = c / (G.pot + c);
+    const eq = GTO.equity(hero, opps, 500, -Math.min(0.1, 0.05 * s), Math.max(0.2, s), true);
+    // a bet bigger than your stack: you only call what you have, and the part you cannot match goes back to him
+    const c2 = Math.min(c, q.stack), excess = c - c2;
+    const need = c2 / Math.max(c2, G.pot - excess + c2);
     const margin = G.street === "RIVER" ? 0.06 : G.street === "TURN" ? 0.08 : 0.1;
     d.eq = eq; d.need = need;
-    const evCall = eq * (G.pot + c) - c;
+    const evCall = eq * (G.pot - excess + c2) - c2, vsTxt = opps > 1 ? "מול הטווחים המשוערים של היריבים" : "מול הטווח המשוער של היריב";
     // the equity is an estimate against an assumed range, so only a clear gap counts as a mistake; a small one is an inaccuracy
     const gap = type === "fold" ? eq - need : type === "call" ? need - eq : 0;
     d.src = "approx";
     if ((type === "fold" || type === "call") && gap > margin) {
       d.grade = gap > 2 * margin ? "mistake" : "inaccuracy"; d.loss = Math.abs(evCall) / bb; d.best = type === "fold" ? "קול" : "פולד";
-      d.text = type === "fold" ? `קיפלת עם בערך ${pct(eq)} אקוויטי מול הטווח המשוער של היריב, כשמחיר הקופה דורש ${pct(need)}.` : `שילמת עם בערך ${pct(eq)} אקוויטי, ומחיר הקופה דורש ${pct(need)}. בלי סיכוי לשפר בהמשך, הקול הזה מפסיד.`;
+      d.text = type === "fold" ? `קיפלת עם בערך ${pct(eq)} אקוויטי ${vsTxt}, כשמחיר הקופה דורש ${pct(need)}.` : `שילמת עם בערך ${pct(eq)} אקוויטי ${vsTxt}, ומחיר הקופה דורש ${pct(need)}. האקוויטי כבר כולל את הקלפים שיבואו, והוא נמוך מהמחיר. הקול הזה מפסיד, אלא אם תרוויח הרבה בהמשך כשתשפר.`;
       if (d.grade === "inaccuracy") d.text += " הפער לא גדול, והאקוויטי הוא הערכה, אז זו לא טעות חמורה.";
     }
     else if (type === "fold" || type === "call") { d.grade = "good"; d.text = `אקוויטי משוער ${pct(eq)} מול ${pct(need)} שמחיר הקופה דורש.` + (Math.abs(eq - need) <= margin ? " זה קרוב, ושתי הפעולות סבירות." : " ההחלטה בכיוון הנכון."); }
@@ -7186,7 +7257,7 @@ function grade(d, hero, q, c, bb, type, target) {
     return;
   }
   if (boardGrade(d, hero, q, type, target)) return;
-  const eq = GTO.equity(hero, opps, 400, 0, 0);
+  const eq = GTO.equity(hero, opps, 400, 0, 0, true);
   d.eq = eq; d.estimate = true; d.src = "approx";
   if (type === "call") { d.grade = "info"; d.text = `צ'ק עם אקוויטי משוער של ${pct(eq)}.` + (eq > 0.7 && G.street === "RIVER" ? " ביד חזקה כזו בריבר כדאי בדרך כלל להמר לואליו." : ""); }
   else { d.grade = "info"; d.text = eq >= 0.6 ? `הימור לואליו (${pct(eq)} אקוויטי משוער).` : eq <= 0.33 ? `בלוף או סמי-בלוף (${pct(eq)} אקוויטי משוער). מול בוט שמשלם הרבה, בלופים צריכים להיות נדירים.` : `הימור עם יד בינונית (${pct(eq)}). לשקול צ'ק כדי לשלוט בגודל הקופה.`; }
@@ -7259,7 +7330,7 @@ function spotIdOf(d) {
 function rate(d) {
   const g = d.grade; d.lvl = null;
   if (!["good", "inaccuracy", "mistake", "warn"].includes(g)) return;
-  const exact = d.src === "icm" || d.src === "chip";
+  const exact = (d.src === "icm" || d.src === "chip") && !d.estimate;
   d.soft = !exact;
   if (exact) {
     if (g === "good") d.lvl = "best";
@@ -7418,13 +7489,16 @@ function captureStudent(type, target) {
   if (type === "check") type = "call";
   if (type === "fold" && c === 0) type = "call";
   if (type === "raise" && target >= q.bet + q.stack) type = "jam";
-  const label = type === "fold" ? "פולד" : type === "call" ? (c ? "קול" : "צ'ק") : type === "jam" ? "אול-אין" : (G.maxBet > 0 ? "רייז" : "הימור");
-  const d = { hand: G.hand, street: G.street, type, label, c, pot: G.pot, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: GTO.pos(seat).cat };
-  try { grade(d, seat, q, c, bb, type, target); } catch (e) { return; }
-  const g = d.grade === "warn" ? "inaccuracy" : d.grade;
-  if (g !== "good" && g !== "inaccuracy" && g !== "mistake") return;
+  const label = actLabel(type, c, q, target, bb);
+  const d = { hand: G.hand, street: G.street, type, label, c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(seat) };
+  if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
+  try { grade(d, seat, q, c, bb, type, target); rate(d); } catch (e) { return; }
+  if (!d.lvl || d.trivial) return;
+  // same scale as the solo coach: an estimate (table, rule or approximation) is never counted as a clear mistake
+  const g = d.lvl === "best" || d.lvl === "good" ? "good" : d.lvl === "inacc" || d.soft ? "inaccuracy" : "mistake";
   const r = stuOf(q.name), pre = G.street === "PREFLOP";
   r.n++; if (g === "good") r.good++; else if (g === "inaccuracy") r.inacc++; else r.mist++;
+  if (g !== "good" && d.soft) r.est = (r.est || 0) + 1;
   r.loss += d.loss || 0;
   const pp = pre ? r.pre : r.post; pp[0]++; if (g === "good") pp[1]++;
   if (g !== "good") { r.log.push({ h: G.hand, st: G.street, k: d.key, hole: d.hole, pos: d.pos, lab: label, best: d.best || "", txt: String(d.text || "").replace(/[\u2066-\u2069]/g, ""), loss: Math.round((d.loss || 0) * 100) / 100, g: g === "mistake" ? "m" : "i" }); if (r.log.length > 80) r.log.shift(); }
@@ -7433,7 +7507,7 @@ OPRO.studentReport = function (name) {
   const r = STU.sid === (G && G.sessionId) ? STU.d[name] : null; if (!r || !r.n) return null;
   const score = Math.round(100 * (r.good + 0.5 * r.inacc) / r.n);
   const top = r.log.slice().sort((a, b) => (a.g === b.g ? b.loss - a.loss : a.g === "m" ? -1 : 1)).slice(0, 6);
-  return { score, n: r.n, good: r.good, inacc: r.inacc, mist: r.mist, loss: Math.round(r.loss * 10) / 10, pre: r.pre, post: r.post, top };
+  return { score, n: r.n, good: r.good, inacc: r.inacc, mist: r.mist, est: r.est || 0, loss: Math.round(r.loss * 10) / 10, pre: r.pre, post: r.post, top };
 };
 
 // league: every 10 scored decisions vs the bots go to the league as one item, weighted by their score (the server caps it)
@@ -7442,7 +7516,12 @@ function playBlock(ss, final) {
   const sc = aggScore(b); ss.blkNo++; ss.blk = newAgg();
   try { lgPush("play:" + lgHash(String(ss.sid)) + ":" + ss.blkNo, true, ss.d || 1, { kind: "play", w: sc / 100, n: b.n, h: Math.round(100 * b.dsum / b.n) / 100 }); } catch (e) {}
 }
-function lvlBadge(d) { const L = LV[d.lvl]; return L ? `<span class="opb ${L.cls}">${L.he}</span>` : gradeBadge(d.grade); }
+// a grade from a table, rule or approximation says so on the badge
+function lvlBadge(d) {
+  const L = LV[d.lvl]; if (!L) return gradeBadge(d.grade);
+  const he = d.soft && !d.exploit ? ({ good: "קו טוב (הערכה)", inacc: "אי-דיוק (הערכה)", mistake: "כנראה טעות (הערכה)" }[d.lvl] || L.he) : L.he;
+  return `<span class="opb ${L.cls}">${he}</span>`;
+}
 function gradeBadge(g) {
   return { good: '<span class="opb good">נכון</span>', inaccuracy: '<span class="opb warn">לא מדויק</span>', mistake: '<span class="opb bad">טעות</span>', warn: '<span class="opb warn">שים לב</span>', info: '<span class="opb info">מידע</span>' }[g] || "";
 }
@@ -7488,12 +7567,12 @@ OPRO.toggleCoach = () => {
 function decisionBlock(d) {
   const bbv = d.bbv || (G && G.bb) || 1, off = d.lvl && d.lvl !== "best" && d.lvl !== "good";
   const cost = d.src === "icm" ? (d.lossPct ? ISO("-" + d.lossPct.toFixed(2) + "%") : "") : off && d.loss ? ISO("-" + d.loss.toFixed(2) + "BB") : "";
-  let h = `<div class="opr-d ${d.grade} ${d.lvl || ""}"><div class="opr-dh">${lvlBadge(d)} <b>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}</b> <span>${esc(d.pos)} · ${esc(d.label)}${d.c ? ` (${(d.c / bbv).toFixed(1)}BB לקול)` : ""}</span>${cost ? `<em>${cost}</em>` : ""}</div>`;
+  let h = `<div class="opr-d ${d.grade} ${d.lvl || ""}"><div class="opr-dh">${lvlBadge(d)} <b>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}</b> <span>${esc(d.pos)} · ${esc(d.label)}${d.c && d.type === "fold" ? ` (${(d.c / bbv).toFixed(1)}BB לקול)` : ""}</span>${cost ? `<em>${cost}</em>` : ""}</div>`;
   if (d.board && d.board.length) h += `<div class="opr-board ltr">${d.board.map(cardHTML).join("")}</div>`;
   if (d.lvl) h += `<p class="opr-best">מה עשית: <b class="me">${esc(d.label)}</b>${d.exploit ? " · סטייה מנצלת נכונה" : d.best && d.lvl !== "best" ? ` · הקו החזק: <b>${esc(d.best)}</b>` : d.lvl === "best" ? " · זה הקו החזק" : ""}</p>`;
   h += `<p>${d.exploit ? "<b>לפי האסטרטגיה הבסיסית: </b>" : d.lvl ? "<b>למה: </b>" : ""}${esc(d.text || "")}</p>`;
   if (!d.lvl && d.best && d.grade !== "good") h += `<p class="opr-best">הפעולה הטובה יותר: <b>${esc(d.best)}</b></p>`;
-  if (off) h += `<p class="opr-note"><b>העלות: </b>${d.src === "icm" ? `${ISO((d.lossPct || 0).toFixed(2) + "%")} מקופת הפרסים` : d.src === "chip" ? `${ISO((d.loss || 0).toFixed(2) + "BB")} לפי נאש` : d.loss ? `בערך ${ISO(d.loss.toFixed(2) + "BB")} (הערכה)` : "בלי מספר מדויק: המצב נבדק לפי טבלה או כלל, ולכן הציון רך יותר"}.</p>`;
+  if (off) h += `<p class="opr-note"><b>העלות: </b>${d.src === "icm" && !d.soft ? `${ISO((d.lossPct || 0).toFixed(2) + "%")} מקופת הפרסים` : d.src === "chip" && !d.soft ? `${ISO((d.loss || 0).toFixed(2) + "BB")} לפי נאש` : d.loss ? `בערך ${ISO(d.loss.toFixed(2) + "BB")} (הערכה)` : "בלי מספר מדויק: המצב נבדק לפי טבלה או כלל, ולכן הציון רך יותר"}.</p>`;
   if (d.exploit) h += `<p class="opr-expl"><span class="opb best">ניצול נכון</span> ${esc(d.exploit)}${d.gtoBest ? ` הקו של האסטרטגיה הבסיסית: <b>${esc(d.gtoBest)}</b>.` : ""}</p>`;
   if (d.trivial) h += '<p class="opr-note">פולד קל: ההחלטה מוצגת, אבל לא נכנסת לציון.</p>';
   if (d.estimate && d.src === "approx") h += '<p class="opr-note">האקוויטי מחושב מול טווח משוער של היריב, לא מול הקלפים שלו בפועל.</p>';
