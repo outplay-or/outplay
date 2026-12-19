@@ -4013,7 +4013,8 @@ async function joinRoom(){
    }
    if(data.seat<0){
      if(data.reason==='started'||data.reason==='exists')return rejoinRoom(code,name,data.reason);
-     $('joinError').textContent=data.reason==='ended'?'החדר נסגר.':data.reason==='needaccount'?'המאמן דורש כניסה עם חשבון. התחברו או הירשמו ונסו שוב.':data.reason==='host'?'את/ה המארח/ת של החדר הזה. פתחו אותו מהמכשיר של המאמן.':'החדר מלא.';
+     $('joinError').textContent=data.reason==='ended'?'החדר נסגר.':data.reason==='needaccount'?'המאמן דורש כניסה עם חשבון. התחברו או הירשמו ונסו שוב.':data.reason==='host'?'את/ה המארח/ת של החדר הזה. פתחו אותו מהמכשיר של המאמן.':data.reason==='notbooked'?'האימון הזה פתוח רק למי ששריין בו מקום. הכניסה היא דרך הקישור האישי שנשלח במייל, עם אותו חשבון Google.':data.reason==='booking'?'החדר הזה פתוח רק בזמן אימון שנקבע מראש.':'החדר מלא.';
+     if(data.reason==='notbooked'||data.reason==='booking'){$('joinError').innerHTML+=' <a href="/my" style="color:var(--green)">האימונים שלי</a>'}
      if(data.reason==='needaccount'){$('joinError').innerHTML+=' <a href="/?join='+code+'" style="color:var(--green)" onclick="fetch(\'/api/logout\').then(()=>{})">למסך הכניסה</a>'}
      return;
    }

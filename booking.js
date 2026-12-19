@@ -1,0 +1,446 @@
+"use strict";
+/* OUTPLAY - booking for remote coached sessions (live sessions with a coach, joined by link).
+   - No fixed code: a student signs in with Google and books with a punch card for the session's level.
+   - Punch cards are credited by e-mail from the clearing company's payment notification (POST /api/pay/notify).
+     Clearing is not connected yet: without PAY_SECRET the endpoint answers 503 and nothing is credited.
+   - Each booking has a personal room link, tied to the account and to that session only, open only around session time.
+   - 3-8 players + coach, a waitlist of 2, alternatives beyond that. Cancellation until 09:00 (Israel time) on session day;
+     at 09:00 a session under the minimum is cancelled and credits go back. A freed seat is offered to the waitlist (30 minutes each).
+   - Reminders: the evening before (20:00) and 1 hour before, with the personal link.
+   - One schedule: coaches create sessions here; GET /api/public/sessions lets Daniel's site list them.
+   server.js passes its helpers in (D) and calls handle() / seatGate() / signupOk(). */
+const crypto = require("crypto"), fs = require("fs"), path = require("path");
+
+module.exports = function makeBooking(D) {
+  const TZ = "Asia/Jerusalem", MIN = 60000, HOUR = 3600000, DAY = 86400000;
+  const LV = [null, "בסיס", "מתקדמים", "טופ"], LVKEY = [null, "basic", "advanced", "top"];
+  const OPEN_BEFORE = 30 * MIN, OFFER_MS = 30 * MIN, BOOK_CLOSE = 15 * MIN;
+  const PAY_SECRET = String(process.env.PAY_SECRET || "").trim();
+  const WA_TOKEN = String(process.env.WA_TOKEN || "").trim(), WA_PHONE_ID = String(process.env.WA_PHONE_ID || "").trim();
+  const WA_LANG = String(process.env.WA_TEMPLATE_LANG || "he").trim();
+  const SITE_ORIGINS = String(process.env.SITE_ORIGIN || "").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
+  const TEST = process.env.BOOK_TEST === "1";
+  let clockOff = 0; const now = () => Date.now() + clockOff;
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ISO = (t) => `<span dir="ltr" style="unicode-bidi:isolate">${esc(t)}</span>`;
+  const lowMail = (e) => String(e || "").trim().toLowerCase();
+
+  /* ---------- time (Israel) ---------- */
+  const fmtParts = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" });
+  function tzParts(ms) { const o = {}; for (const p of fmtParts.formatToParts(new Date(ms))) o[p.type] = p.value; return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour, mi: +o.minute, wd: o.weekday }; }
+  function tzOffset(ms) { const o = tzParts(ms); return Date.UTC(o.y, o.m - 1, o.d, o.h, o.mi) - Math.floor(ms / MIN) * MIN; }
+  function localToMs(y, m, d, h, mi) { const g = Date.UTC(y, m - 1, d, h, mi); let t = g - tzOffset(g); const o2 = tzOffset(t); if (g - o2 !== t) t = g - o2; return t; }
+  const WD = { Sun: "ראשון", Mon: "שני", Tue: "שלישי", Wed: "רביעי", Thu: "חמישי", Fri: "שישי", Sat: "שבת" };
+  const pad = (n) => String(n).padStart(2, "0");
+  const hm = (ms) => { const p = tzParts(ms); return `${pad(p.h)}:${pad(p.mi)}`; };
+  const dayTxt = (ms) => { const p = tzParts(ms); return `יום ${WD[p.wd]} ${p.d}.${p.m}`; };
+  const whenTxt = (ms) => `${dayTxt(ms)} בשעה ${hm(ms)}`;
+  // cancellation closes at 09:00 on session day (or 2 hours before, for a session that starts earlier)
+  function deadline(s) { const p = tzParts(s.start); return Math.min(localToMs(p.y, p.m, p.d, 9, 0), s.start - 2 * HOUR); }
+  function eveningBefore(s) { const p = tzParts(s.start), t = new Date(Date.UTC(p.y, p.m - 1, p.d - 1)); return localToMs(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), 20, 0); }
+  const endOf = (s) => s.start + (s.dur || 120) * MIN;
+
+  /* ---------- storage: one JSON document (Upstash key, or a file next to DATA_FILE) ---------- */
+  let DB = { sessions: {}, cards: {}, ledger: [], txns: {}, phones: {} }, saveT = null;
+  const FILE = path.join(D.dataDir, "sessions.json"), KEY = "outplay_sessions";
+  async function load() {
+    try {
+      if (D.upUrl) { const r = await fetch(D.upUrl, { method: "POST", headers: { Authorization: "Bearer " + D.upTok }, body: JSON.stringify(["GET", KEY]) }); const d = await r.json(); if (d && d.result) DB = JSON.parse(d.result); }
+      else if (fs.existsSync(FILE)) DB = JSON.parse(fs.readFileSync(FILE, "utf8") || "{}");
+    } catch (e) { console.error("sessions load failed:", e.message); }
+    DB.sessions = DB.sessions || {}; DB.cards = DB.cards || {}; DB.ledger = DB.ledger || []; DB.txns = DB.txns || {}; DB.phones = DB.phones || {};
+  }
+  async function saveNow() {
+    if (saveT) { clearTimeout(saveT); saveT = null; }
+    const v = JSON.stringify(DB);
+    if (D.upUrl) { const r = await fetch(D.upUrl, { method: "POST", headers: { Authorization: "Bearer " + D.upTok }, body: JSON.stringify(["SET", KEY, v]) }); const d = await r.json(); if (!d || d.error) throw new Error((d && d.error) || "db write failed"); }
+    else fs.writeFileSync(FILE, v);
+  }
+  function saveSoon() { if (saveT) return; saveT = setTimeout(() => { saveT = null; saveNow().catch((e) => console.error("sessions save failed:", e.message)); }, 800); }
+  const READY = load();
+
+  /* ---------- punch cards (by e-mail, so a payment can arrive before the account exists) ---------- */
+  const card = (email) => (DB.cards[lowMail(email)] = DB.cards[lowMail(email)] || { 1: 0, 2: 0, 3: 0 });
+  function credit(email, lv, n, why, ref) {
+    const c = card(email); c[lv] = Math.max(0, (c[lv] || 0) + n);
+    DB.ledger.push({ t: now(), email: lowMail(email), lv, n, why, ref: ref || null });
+    if (DB.ledger.length > 5000) DB.ledger.splice(0, DB.ledger.length - 5000);
+  }
+
+  /* ---------- who ---------- */
+  function me(req) {
+    const id = D.identOf(req); if (!id || id.kind !== "player" || !id.rec.google) return null;
+    return { email: lowMail(id.rec.google), user: id.user, name: id.name, rec: id.rec };
+  }
+  function coachOf(req) {
+    const c = D.coachFromReq(req); if (!c || !c.startsWith("u:")) return null;
+    const a = D.accts()[c.slice(2)]; return a ? { user: a.user, name: a.name, roomCode: a.roomCode } : null;
+  }
+  const live = (s) => s.bk.filter((b) => b.status === "booked");
+  const waiting = (s) => s.wl.filter((w) => w.status === "waiting" || w.status === "offered");
+  const seatsLeft = (s) => Math.max(0, s.max - live(s).length);
+  const isOpen = (s) => s.status === "open" || s.status === "confirmed";
+
+  /* ---------- notifications: e-mail, and WhatsApp once it is connected ---------- */
+  function phoneOf(email, user) {
+    const p = DB.phones[lowMail(email)] || ((D.players()[user] || {}).intake || {}).phone || "";
+    let d = String(p).replace(/[^0-9]/g, ""); if (!d) return null;
+    if (d.startsWith("0")) d = "972" + d.slice(1);
+    return d.length >= 11 && d.length <= 13 ? d : null;
+  }
+  // WhatsApp Cloud API: business-initiated messages need approved templates (WA_TPL_<KIND>), each with one text parameter.
+  async function wa(email, user, kind, text) {
+    const tpl = String(process.env["WA_TPL_" + kind.toUpperCase()] || "").trim(), to = phoneOf(email, user);
+    if (!WA_TOKEN || !WA_PHONE_ID || !tpl || !to) return false;
+    try {
+      const r = await fetch(`https://graph.facebook.com/v20.0/${WA_PHONE_ID}/messages`, { method: "POST", headers: { Authorization: "Bearer " + WA_TOKEN, "Content-Type": "application/json" },
+        body: JSON.stringify({ messaging_product: "whatsapp", to, type: "template", template: { name: tpl, language: { code: WA_LANG }, components: [{ type: "body", parameters: [{ type: "text", text: String(text).slice(0, 900) }] }] } }), signal: AbortSignal.timeout(10000) });
+      return r.ok;
+    } catch { return false; }
+  }
+  const OUTBOX = []; // last notifications, for the admin view and tests
+  function mailHTML(title, lines, btn) {
+    return `<div dir="rtl" style="background:#060807;padding:24px;font-family:Heebo,Arial,sans-serif;color:#F3F6F4"><div style="max-width:520px;margin:0 auto;background:#101513;border:1px solid #222C28;border-radius:14px;padding:22px">
+      <div style="font-weight:900;font-size:13px;letter-spacing:.08em;color:#22D160">OUTPLAY POKER LAB</div><h2 style="margin:10px 0 12px;font-size:20px">${esc(title)}</h2>
+      ${lines.map((l) => `<p style="margin:0 0 10px;font-size:15px;line-height:1.6;color:#F3F6F4">${l}</p>`).join("")}
+      ${btn ? `<p style="margin:18px 0 4px"><a href="${esc(btn[1])}" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;padding:12px 20px;border-radius:12px">${esc(btn[0])}</a></p>` : ""}
+      <p style="margin:16px 0 0;font-size:12px;color:#A3AFA9">ההודעה נשלחה כי נרשמת לאימון ב-OUTPLAY.</p></div></div>`;
+  }
+  async function notify(to, kind, subject, lines, btn, waText) {
+    OUTBOX.push({ t: now(), to: to.email, kind, subject }); if (OUTBOX.length > 300) OUTBOX.shift();
+    const out = { mail: false, wa: false };
+    try { if (D.mailOn()) out.mail = !!(await D.sendMail({ to: to.email, subject, html: mailHTML(subject, lines, btn) })).ok; } catch {}
+    if (waText) out.wa = await wa(to.email, to.user, kind, waText);
+    return out;
+  }
+  const sessTitle = (s) => `${s.title || "אימון " + LV[s.level]} עם ${s.coachName}`;
+
+  /* ---------- personal room link ---------- */
+  const b64 = (s) => Buffer.from(s).toString("base64url");
+  function roomLink(base, s, email) { return `${base}/t/${encodeURIComponent(D.sign(`bk|${s.id}~${b64(lowMail(email))}|${endOf(s) + HOUR}`))}`; }
+
+  /* ---------- core actions ---------- */
+  function alternatives(s, email) {
+    return Object.values(DB.sessions).filter((x) => x.id !== s.id && x.level === s.level && isOpen(x) && x.start > now() + BOOK_CLOSE && seatsLeft(x) > 0 && !x.bk.some((b) => b.email === email && b.status === "booked"))
+      .sort((a, b) => a.start - b.start).slice(0, 4);
+  }
+  function book(s, who) {
+    if (!isOpen(s)) return { ok: false, error: "האימון הזה בוטל" };
+    if (s.start - now() < BOOK_CLOSE) return { ok: false, error: "ההרשמה לאימון הזה נסגרה" };
+    if (s.bk.some((b) => b.email === who.email && b.status === "booked")) return { ok: false, error: "כבר שריינת מקום באימון הזה" };
+    if (seatsLeft(s) <= 0) {
+      if (s.wl.some((w) => w.email === who.email && (w.status === "waiting" || w.status === "offered"))) return { ok: false, error: "אתה כבר ברשימת ההמתנה" };
+      if (waiting(s).length < s.wait) { s.wl.push({ email: who.email, user: who.user, name: who.name, at: now(), status: "waiting" }); saveSoon(); return { ok: true, waitlist: true, place: waiting(s).length }; }
+      return { ok: false, full: true, error: "האימון מלא וגם רשימת ההמתנה מלאה", alt: alternatives(s, who.email).map(pub) };
+    }
+    const c = card(who.email);
+    if ((c[s.level] || 0) < 1) return { ok: false, nocredit: true, error: `אין לך אימונים פנויים בכרטיסייה של רמת ${LV[s.level]}` };
+    credit(who.email, s.level, -1, "book", s.id);
+    s.bk.push({ email: who.email, user: who.user, name: who.name, at: now(), status: "booked" });
+    s.wl = s.wl.filter((w) => w.email !== who.email || w.status === "accepted");
+    saveSoon(); return { ok: true, booked: true };
+  }
+  async function cancel(s, who, base) {
+    const b = s.bk.find((x) => x.email === who.email && x.status === "booked");
+    if (!b) { const w = s.wl.find((x) => x.email === who.email && (x.status === "waiting" || x.status === "offered")); if (w) { w.status = "left"; saveSoon(); await offerNext(s, base); return { ok: true, left: true }; } return { ok: false, error: "לא נמצא שריון שלך באימון הזה" }; }
+    if (now() >= deadline(s)) return { ok: false, error: `אפשר לבטל עד ${hm(deadline(s))} ביום האימון. אחרי זה האימון נשאר בכרטיסייה כמנוצל. אפשר לפנות למאמן.` };
+    b.status = "cancelled"; b.cancelledAt = now(); credit(who.email, s.level, +1, "cancel", s.id);
+    saveSoon(); await offerNext(s, base); return { ok: true, refunded: true };
+  }
+  // a free seat goes to the first one waiting: 30 minutes to accept, then the next
+  async function offerNext(s, base) {
+    if (!isOpen(s) || seatsLeft(s) <= 0 || waiting(s).some((w) => w.status === "offered")) return;
+    const limit = s.start - BOOK_CLOSE; if (now() >= limit) return;
+    const w = s.wl.find((x) => x.status === "waiting"); if (!w) return;
+    w.status = "offered"; w.until = Math.min(now() + OFFER_MS, limit); saveSoon();
+    const url = `${base}/book/${s.id}`;
+    await notify(w, "offer", "התפנה לך מקום באימון", [`התפנה מקום ב<b>${esc(sessTitle(s))}</b>, ${esc(whenTxt(s.start))}.`, `המקום שמור לך עד ${ISO(hm(w.until))}. אחרי זה הוא עובר לבא בתור. האישור מוריד אימון אחד מהכרטיסייה.`], ["לאישור המקום", url],
+      `התפנה לך מקום ב${sessTitle(s)}, ${whenTxt(s.start)}. שמור לך עד ${hm(w.until)}: ${url}`);
+  }
+  function accept(s, who) {
+    const w = s.wl.find((x) => x.email === who.email && x.status === "offered");
+    if (!w) return { ok: false, error: "אין לך הצעה פתוחה באימון הזה" };
+    if (now() > w.until) return { ok: false, error: "זמן ההצעה עבר" };
+    const c = card(who.email); if ((c[s.level] || 0) < 1) return { ok: false, nocredit: true, error: `אין לך אימונים פנויים בכרטיסייה של רמת ${LV[s.level]}` };
+    credit(who.email, s.level, -1, "book", s.id);
+    w.status = "accepted"; s.bk.push({ email: who.email, user: who.user, name: who.name, at: now(), status: "booked", fromWait: true });
+    saveSoon(); return { ok: true, booked: true };
+  }
+  async function cancelSession(s, why, base) {
+    s.status = "cancelled"; s.cancelReason = why; saveSoon();
+    for (const b of live(s)) {
+      b.status = "refunded"; credit(b.email, s.level, +1, why === "min" ? "min" : "coach", s.id);
+      const alt = alternatives(s, b.email), url = `${base}/my`;
+      await notify(b, "cancel", "האימון בוטל, האימון חזר לכרטיסייה", [
+        `${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל${why === "min" ? " כי לא הגיע מספר המשתתפים המינימלי" : " על ידי המאמן"}.`,
+        "האימון חזר לכרטיסייה שלך.",
+        alt.length ? `אימונים עם מקום פנוי באותה רמה: ${alt.map((x) => esc(whenTxt(x.start))).join(", ")}.` : "כרגע אין אימון אחר פתוח באותה רמה. נעדכן כשייפתח."], ["לבחירת אימון אחר", url],
+        `${sessTitle(s)} ${whenTxt(s.start)} בוטל. האימון חזר לכרטיסייה. לבחירת אימון אחר: ${url}`);
+    }
+    for (const w of waiting(s)) { w.status = "closed"; await notify(w, "cancel", "האימון שחיכית לו בוטל", [`${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל.`], ["לאימונים אחרים", `${base}/my`]); }
+  }
+
+  /* ---------- the clock: deadline check, offers that ran out, reminders ---------- */
+  let lastBase = "";
+  async function tick(base) {
+    base = base || lastBase || D.publicUrl || ""; await READY;
+    const t = now();
+    for (const s of Object.values(DB.sessions)) {
+      if (!isOpen(s)) continue;
+      s.flags = s.flags || {};
+      for (const w of s.wl) if (w.status === "offered" && t > w.until) { w.status = "expired"; saveSoon(); }
+      if (!waiting(s).some((w) => w.status === "offered")) await offerNext(s, base);
+      if (!s.flags.checked && t >= deadline(s)) {
+        s.flags.checked = t; saveSoon();
+        if (live(s).length < s.min) { await cancelSession(s, "min", base); continue; }
+        s.status = "confirmed";
+      }
+      if (!s.flags.remEve && t >= eveningBefore(s) && t < s.start - 2 * HOUR) {
+        s.flags.remEve = t; saveSoon();
+        for (const b of live(s)) await notify(b, "remind", "תזכורת: אימון מחר", [`מחר ${esc(whenTxt(s.start))}: ${esc(sessTitle(s))}.`, `אפשר לבטל עד ${ISO(hm(deadline(s)))} מחר בבוקר. אחרי זה האימון נשאר בכרטיסייה כמנוצל.`], ["האימונים שלי", `${base}/my`],
+          `תזכורת: מחר ${whenTxt(s.start)} ${sessTitle(s)}. ביטול עד ${hm(deadline(s))}.`);
+      }
+      if (!s.flags.remHour && t >= s.start - HOUR && t < s.start) {
+        s.flags.remHour = t; saveSoon();
+        for (const b of live(s)) { const link = roomLink(base, s, b.email); await notify(b, "hour", "האימון מתחיל בעוד שעה", [`${esc(sessTitle(s))} מתחיל ב-${ISO(hm(s.start))}.`, "הקישור אישי: הוא נפתח רק לחשבון שלך ורק סביב שעת האימון."], ["כניסה לחדר", link], `${sessTitle(s)} מתחיל ב-${hm(s.start)}. הקישור האישי שלך: ${link}`); }
+      }
+      if (t > endOf(s) + 6 * HOUR) { s.status = "done"; saveSoon(); }
+    }
+  }
+  setInterval(() => { tick().catch((e) => console.error("booking tick", e.message)); }, MIN).unref();
+
+  /* ---------- the room: during a session window only booked players get a seat ---------- */
+  function windowSessions(roomCode) {
+    const accts = D.accts(), t = now();
+    return Object.values(DB.sessions).filter((s) => isOpen(s) && (accts[s.coach] || {}).roomCode === roomCode && t >= s.start - OPEN_BEFORE && t <= endOf(s));
+  }
+  // null = allowed; otherwise a reason for /api/kv/claim-seat
+  function seatGate(roomCode, id) {
+    const ws = windowSessions(roomCode);
+    if (!ws.length) return null; // outside session times the coach's room works as before
+    if (!id || id.kind !== "player" || !id.rec.google) return "notbooked";
+    const e = lowMail(id.rec.google);
+    return ws.some((s) => live(s).some((b) => b.email === e)) ? null : "notbooked";
+  }
+  // a new Google account may be created from a booking page (someone who came from Daniel's site)
+  function signupOk(bookId) { const s = DB.sessions[String(bookId || "")]; return !!(s && isOpen(s)); }
+
+  /* ---------- public view ---------- */
+  function pub(s) {
+    const left = seatsLeft(s);
+    return { id: s.id, level: s.level, levelKey: LVKEY[s.level], levelHe: LV[s.level], title: s.title || "אימון " + LV[s.level], coach: s.coachName,
+      start: new Date(s.start).toISOString(), end: new Date(endOf(s)).toISOString(), when: whenTxt(s.start), status: s.status,
+      seats: { min: s.min, max: s.max, booked: live(s).length, left }, waitlistOpen: left === 0 && waiting(s).length < s.wait, url: `${D.publicUrl || lastBase}/book/${s.id}` };
+  }
+  function cors(req) {
+    const o = String(req.headers.origin || "").replace(/\/$/, "");
+    if (!SITE_ORIGINS.length) return { "Access-Control-Allow-Origin": "*" };
+    return SITE_ORIGINS.includes(o) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : {};
+  }
+  function mineView(who, base) {
+    const c = card(who.email), t = now();
+    const my = Object.values(DB.sessions).filter((s) => s.bk.some((b) => b.email === who.email) || s.wl.some((w) => w.email === who.email)).filter((s) => endOf(s) > t - DAY).sort((a, b) => a.start - b.start)
+      .map((s) => { const b = s.bk.find((x) => x.email === who.email && x.status === "booked"), w = s.wl.find((x) => x.email === who.email && (x.status === "waiting" || x.status === "offered"));
+        return Object.assign(pub(s), { mine: b ? "booked" : w ? w.status : (s.bk.find((x) => x.email === who.email) || {}).status || "none", place: w ? waiting(s).indexOf(w) + 1 : 0, offerUntil: w && w.until ? hm(w.until) : null,
+          canCancel: !!b && t < deadline(s) && isOpen(s), deadline: hm(deadline(s)), link: b && isOpen(s) ? roomLink(base, s, who.email) : null, linkOpen: b && t >= s.start - OPEN_BEFORE && t <= endOf(s) }); });
+    const open = Object.values(DB.sessions).filter((s) => isOpen(s) && s.start > t + BOOK_CLOSE && !my.some((m) => m.id === s.id)).sort((a, b) => a.start - b.start).slice(0, 30).map(pub);
+    return { ok: true, name: who.name, email: who.email, cards: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, mine: my, open, phone: DB.phones[who.email] || "" };
+  }
+  function coachView(co, all) {
+    const t = now();
+    return Object.values(DB.sessions).filter((s) => (all || s.coach === co.user) && endOf(s) > t - 7 * DAY).sort((a, b) => a.start - b.start).map((s) => Object.assign(pub(s), {
+      coachUser: s.coach, deadline: whenTxt(deadline(s)), series: s.series || null,
+      players: s.bk.map((b) => ({ name: b.name, email: b.email, status: b.status, fromWait: !!b.fromWait })),
+      waitlist: s.wl.map((w) => ({ name: w.name, email: w.email, status: w.status, until: w.until ? hm(w.until) : null })) }));
+  }
+  function newSession(co, o) {
+    const id = crypto.randomBytes(6).toString("base64url").replace(/[-_]/g, "x");
+    const s = { id, coach: co.user, coachName: co.name, level: o.level, title: o.title || "", start: o.start, dur: o.dur, min: 3, max: 8, wait: 2, status: "open", created: now(), series: o.series || null, bk: [], wl: [], flags: {} };
+    DB.sessions[id] = s; return s;
+  }
+
+  /* ---------- pages ---------- */
+  const HEAD = (title) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} - OUTPLAY Poker Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@1,700;1,900&display=swap" rel="stylesheet">
+<style>${D.baseCss}
+.wrap{max-width:640px;margin:0 auto;padding:22px 16px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}.top .lg{height:34px;width:auto}
+.card{background:#101513;border:1px solid #222C28;border-radius:16px;padding:18px;margin-bottom:14px}h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:0 0 10px}
+.mut{color:#A3AFA9;font-size:14px}.row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid #222C28;background:#0B0F0D}
+.pill.g{color:#22D160;border-color:#22D16066}.pill.y{color:#F5B84A;border-color:#F5A62366}.pill.r{color:#ff6b70;border-color:#E5484D66}
+.bal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bal div{background:#0B0F0D;border:1px solid #222C28;border-radius:12px;padding:10px;text-align:center}.bal b{display:block;font-size:22px}.bal span{font-size:12px;color:#A3AFA9}
+.sess{border-top:1px solid #222C28;padding:12px 0}.sess:first-child{border-top:0}.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns .go,.btns .ghost{width:auto;margin:0;padding:10px 16px;font-size:14px}
+a{color:#22D160}.seats{font-variant-numeric:tabular-nums}.msg{margin-top:10px;font-size:14px;min-height:20px}.msg.e{color:#ff8a78}.msg.ok{color:#22D160}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid #222C28;text-align:right}th{color:#A3AFA9;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.grid2{grid-template-columns:1fr}}</style></head><body><div class="wrap"><div class="top">${D.logo}<a class="mut" href="/my">האימונים שלי</a></div>`;
+  const FOOT = `</div></body></html>`;
+  const signIn = (bookId) => D.googleClientId ? `<div class="card"><h2>כניסה עם Google</h2><p class="mut">השריון נשמר בחשבון לפי המייל, וכך גם הכרטיסייה.</p><div id="gbtn" style="margin-top:10px"></div><div class="msg e" id="ge"></div></div>
+<script src="https://accounts.google.com/gsi/client" async onload="google.accounts.id.initialize({client_id:${JSON.stringify(D.googleClientId)},callback:async r=>{const d=await fetch('/api/player/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:r.credential,book:${JSON.stringify(bookId || "")}})}).then(x=>x.json()).catch(()=>({}));if(d.ok)location.reload();else document.getElementById('ge').textContent=d.error||'הכניסה נכשלה'}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})"></script>`
+    : `<div class="card"><p class="mut">כניסה עם Google עוד לא הוגדרה בשרת.</p></div>`;
+  const CLIENT = `<script>
+const $=(i)=>document.getElementById(i);
+async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='...';const d=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).catch(()=>({ok:false,error:'שגיאת רשת'}));
+ if(d.ok){m.className='msg ok';m.textContent=d.msg||'בוצע';setTimeout(()=>location.reload(),900)}else{m.className='msg e';m.innerHTML=(d.error||'שגיאה')+(d.alt&&d.alt.length?'<br>אימונים עם מקום פנוי: '+d.alt.map(a=>'<a href="/book/'+a.id+'">'+a.when+'</a>').join(' · '):'')}return d}
+</script>`;
+  const statusPill = (s) => s.status === "cancelled" ? '<span class="pill r">בוטל</span>' : s.status === "confirmed" ? '<span class="pill g">מאושר</span>' : s.seats.left ? `<span class="pill g">${s.seats.left} מקומות פנויים</span>` : s.waitlistOpen ? '<span class="pill y">מלא, יש רשימת המתנה</span>' : '<span class="pill r">מלא</span>';
+  function bookPage(s, who, base) {
+    const p = pub(s);
+    let h = HEAD(p.title) + `<div class="card"><div class="row"><h1>${esc(p.title)}</h1>${statusPill(p)}</div><p>${esc(p.when)} · ${esc(s.coachName)} · רמת ${esc(p.levelHe)}</p>
+      <p class="mut seats">${p.seats.booked} מתוך ${p.seats.max} שחקנים. האימון יוצא לפועל מ-${p.seats.min} שחקנים. אפשר לבטל עד ${ISO(hm(deadline(s)))} ביום האימון.</p></div>`;
+    if (!who) return h + signIn(s.id) + FOOT;
+    const v = mineView(who, base), m = v.mine.find((x) => x.id === s.id), c = v.cards[s.level];
+    h += `<div class="card"><div class="row"><h2>הכרטיסייה שלך</h2><span class="mut">${esc(who.email)}</span></div><div class="bal">${[1, 2, 3].map((l) => `<div${l === s.level ? ' style="border-color:#22D16077"' : ""}><b>${v.cards[l]}</b><span>${LV[l]}</span></div>`).join("")}</div></div><div class="card">`;
+    if (!isOpen(s)) h += `<p>האימון הזה בוטל.</p><p><a href="/my">לאימונים אחרים</a></p>`;
+    else if (m && m.mine === "booked") h += `<p><span class="pill g">המקום שלך שמור</span></p>${m.linkOpen ? `<div class="btns"><a class="go" style="text-decoration:none;text-align:center" href="${esc(m.link)}">כניסה לחדר</a></div>` : `<p class="mut">קישור הכניסה לחדר נפתח ${ISO(hm(s.start - OPEN_BEFORE))} ביום האימון, ונשלח גם במייל שעה לפני.</p>`}
+      ${m.canCancel ? `<div class="btns"><button class="ghost" onclick="if(confirm('לבטל את השריון? האימון יחזור לכרטיסייה'))act('/api/book/cancel',{id:'${s.id}'})">ביטול השריון</button></div>` : `<p class="mut">הביטול נסגר ב-${ISO(m.deadline)}.</p>`}`;
+    else if (m && m.mine === "offered") h += `<p><span class="pill y">התפנה לך מקום</span> שמור לך עד ${ISO(m.offerUntil)}.</p><div class="btns"><button class="go" onclick="act('/api/book/accept',{id:'${s.id}'})">אישור המקום (אימון אחד מהכרטיסייה)</button><button class="ghost" onclick="act('/api/book/cancel',{id:'${s.id}'})">לא תודה</button></div>`;
+    else if (m && m.mine === "waiting") h += `<p><span class="pill y">ברשימת ההמתנה, מקום ${m.place}</span></p><p class="mut">אם יתפנה מקום תקבל הודעה, ויהיו לך 30 דקות לאשר.</p><div class="btns"><button class="ghost" onclick="act('/api/book/cancel',{id:'${s.id}'})">יציאה מרשימת ההמתנה</button></div>`;
+    else if (p.seats.left) h += c > 0 ? `<div class="btns"><button class="go" onclick="act('/api/book',{id:'${s.id}',phone:($('ph')||{}).value})">שריון מקום (אימון אחד מהכרטיסייה)</button></div>` : `<p>אין לך אימונים פנויים בכרטיסייה של רמת ${esc(p.levelHe)}.</p><p class="mut">אחרי רכישת כרטיסייה האימונים נכנסים לחשבון לבד, לפי המייל.</p>`;
+    else if (p.waitlistOpen) h += `<p>האימון מלא. אפשר להיכנס לרשימת ההמתנה: אם יתפנה מקום תקבל הודעה ו-30 דקות לאשר.</p><div class="btns"><button class="go" onclick="act('/api/book',{id:'${s.id}',phone:($('ph')||{}).value})">כניסה לרשימת ההמתנה</button></div>`;
+    else { const alt = alternatives(s, who.email); h += `<p>האימון מלא וגם רשימת ההמתנה מלאה.</p>${alt.length ? `<p>אימונים עם מקום פנוי באותה רמה:</p>${alt.map((a) => `<p><a href="/book/${a.id}">${esc(whenTxt(a.start))} · ${esc(a.coachName)}</a></p>`).join("")}` : '<p class="mut">כרגע אין אימון אחר פתוח באותה רמה.</p>'}`; }
+    if (isOpen(s) && !(m && m.mine === "booked") && !v.phone) h += `<label>טלפון לעדכונים בוואטסאפ (לא חובה)</label><input id="ph" inputmode="tel" dir="ltr" placeholder="05X-XXXXXXX">`;
+    return h + `<div class="msg" id="m"></div></div>` + CLIENT + FOOT;
+  }
+  function myPage(who, base) {
+    let h = HEAD("האימונים שלי");
+    if (!who) return h + `<div class="card"><h1>האימונים שלי</h1><p class="mut">כניסה עם החשבון שאיתו נרשמת.</p></div>` + signIn("") + FOOT;
+    const v = mineView(who, base), sItem = (x, extra) => `<div class="sess"><div class="row"><b>${esc(x.title)}</b>${extra || statusPill(x)}</div><div class="mut">${esc(x.when)} · ${esc(x.coach)} · ${esc(x.levelHe)}</div>`;
+    h += `<div class="card"><div class="row"><h1>שלום ${esc(who.name)}</h1><span class="mut">${esc(who.email)}</span></div><div class="bal">${[1, 2, 3].map((l) => `<div><b>${v.cards[l]}</b><span>${LV[l]}</span></div>`).join("")}</div><p class="mut" style="margin-top:10px">אימונים פנויים בכרטיסייה לפי רמה.</p></div>`;
+    h += `<div class="card"><h2>השריונים שלי</h2>${v.mine.length ? v.mine.map((x) => sItem(x, x.mine === "booked" ? '<span class="pill g">שמור</span>' : x.mine === "offered" ? '<span class="pill y">התפנה מקום</span>' : x.mine === "waiting" ? `<span class="pill y">המתנה ${x.place}</span>` : x.status === "cancelled" ? '<span class="pill r">בוטל</span>' : '<span class="pill">בוטל על ידך</span>')
+      + `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/book/${x.id}">פרטים</a>${x.linkOpen ? `<a class="go" style="text-decoration:none;text-align:center" href="${esc(x.link)}">כניסה לחדר</a>` : ""}</div></div>`).join("") : '<p class="mut">עוד אין שריונים.</p>'}</div>`;
+    h += `<div class="card"><h2>אימונים פתוחים</h2>${v.open.length ? v.open.map((x) => sItem(x) + `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/book/${x.id}">לשריון</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים.</p>'}</div>`;
+    return h + FOOT;
+  }
+  function coachPage(co, admin) {
+    let h = HEAD("ניהול אימונים");
+    if (!co && !admin) return h + `<div class="card"><h1>ניהול אימונים</h1><p class="mut">הדף הזה למאמנים. כניסה עם חשבון המאמן בדף הראשי, ואז חזרה לכאן.</p><p><a href="/">לדף הכניסה</a></p></div>` + FOOT;
+    const coaches = admin ? Object.values(D.accts()).filter((a) => !a.disabled).map((a) => [a.user, a.name]) : [];
+    h += `<div class="card"><h1>אימון חדש</h1><p class="mut">3 עד 8 שחקנים ומאמן, רשימת המתנה של 2. ביטול עד 09:00 ביום האימון: אז נבדק המינימום. האימונים מופיעים לבד באתר.</p>
+      ${admin ? `<label>מאמן</label><select id="co">${coaches.map(([u, n]) => `<option value="${esc(u)}"${co && co.user === u ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}
+      <div class="grid2"><div><label>תאריך</label><input id="dt" type="date" dir="ltr"></div><div><label>שעה (שעון ישראל)</label><input id="tm" type="time" dir="ltr" value="12:00"></div>
+      <div><label>רמה</label><select id="lv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div><label>משך (דקות)</label><input id="du" type="number" dir="ltr" value="120" min="30" max="300"></div></div>
+      <label>שם האימון (לא חובה)</label><input id="ti" placeholder="למשל: הגנה מה-BB">
+      <label>חוזר כל שבוע</label><select id="rp"><option value="1">פעם אחת</option><option value="4">4 שבועות</option><option value="8">8 שבועות</option><option value="12">12 שבועות</option></select>
+      <button class="go" onclick="act('/api/coach/sessions',{coach:($('co')||{}).value,date:$('dt').value,time:$('tm').value,level:+$('lv').value,dur:+$('du').value,title:$('ti').value,weeks:+$('rp').value},$('m1'))">יצירה</button><div class="msg" id="m1"></div></div>`;
+    const list = coachView(co || { user: "" }, admin);
+    h += `<div class="card"><h2>האימונים${admin ? " (כל המאמנים)" : ""}</h2>${list.length ? list.map((s) => `<div class="sess"><div class="row"><b>${esc(s.title)}${admin ? " · " + esc(s.coach) : ""}</b>${statusPill(s)}</div>
+      <div class="mut">${esc(s.when)} · ${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} · ביטול עד ${esc(s.deadline)}${s.series ? " · סדרה שבועית" : ""}</div>
+      ${s.players.length ? `<table><tr><th>שחקן</th><th>מייל</th><th>מצב</th></tr>${s.players.map((p) => `<tr><td>${esc(p.name)}${p.fromWait ? ' <span class="pill">מהמתנה</span>' : ""}</td><td dir="ltr">${esc(p.email)}</td><td>${{ booked: "שמור", cancelled: "ביטל", refunded: "הוחזר" }[p.status] || esc(p.status)}</td></tr>`).join("")}</table>` : ""}
+      ${s.waitlist.length ? `<p class="mut">המתנה: ${s.waitlist.map((w) => esc(w.name) + " (" + ({ waiting: "ממתין", offered: "קיבל הצעה עד " + (w.until || ""), expired: "לא אישר בזמן", accepted: "אישר", left: "יצא", closed: "נסגר" }[w.status] || w.status) + ")").join(", ")}</p>` : ""}
+      ${s.status !== "cancelled" && Date.parse(s.start) > Date.now() ? `<div class="btns"><button class="ghost" onclick="if(confirm('לבטל את האימון? כל השחקנים יקבלו את האימון בחזרה לכרטיסייה והודעה'))act('/api/coach/sessions/cancel',{id:'${s.id}'},$('m_${s.id}'))">ביטול האימון</button>${s.series ? `<button class="ghost" onclick="if(confirm('לבטל את כל האימונים הבאים בסדרה?'))act('/api/coach/sessions/cancel',{id:'${s.id}',series:true},$('m_${s.id}'))">ביטול הסדרה מכאן והלאה</button>` : ""}</div><div class="msg" id="m_${s.id}"></div>` : ""}</div>`).join("") : '<p class="mut">עוד אין אימונים.</p>'}</div>`;
+    return h + CLIENT + FOOT;
+  }
+  function linkPage(title, lines) { return HEAD(title) + `<div class="card"><h1>${esc(title)}</h1>${lines.map((l) => `<p>${l}</p>`).join("")}</div>` + FOOT; }
+  const html = (res, body, status) => { res.writeHead(status || 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "SAMEORIGIN" }); res.end(body); };
+
+  /* ---------- HTTP ---------- */
+  async function handle(req, res, p, url) {
+    const isB = p.startsWith("/api/book") || p.startsWith("/api/coach/sessions") || p === "/api/public/sessions" || p === "/api/pay/notify" || p === "/my" || p.startsWith("/book/") || p.startsWith("/t/") || p === "/coach/sessions" || p.startsWith("/api/booktest/");
+    if (!isB) return false;
+    await READY;
+    const base = D.baseUrl(req); lastBase = base;
+    const send = (st, o, h) => { D.sendJSON(res, st, o, h); return true; };
+
+    // Daniel's site lists the schedule from here (public info only, no student names)
+    if (p === "/api/public/sessions") {
+      if (req.method === "OPTIONS") { res.writeHead(204, Object.assign({ "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" }, cors(req))); res.end(); return true; }
+      const lv = +url.searchParams.get("level") || 0, coach = String(url.searchParams.get("coach") || "");
+      const list = Object.values(DB.sessions).filter((s) => isOpen(s) && s.start > now() + BOOK_CLOSE && (!lv || s.level === lv) && (!coach || s.coach === coach)).sort((a, b) => a.start - b.start).slice(0, 60).map(pub);
+      return send(200, { ok: true, tz: TZ, sessions: list }, Object.assign({ "Cache-Control": "public, max-age=60" }, cors(req)));
+    }
+    // the clearing company tells us about a payment: credit the punch card by e-mail (not connected yet)
+    if (p === "/api/pay/notify" && req.method === "POST") {
+      if (!PAY_SECRET) return send(503, { ok: false, error: "clearing not connected" });
+      const chunks = []; let n = 0; for await (const ch of req) { n += ch.length; if (n > 20000) return send(413, { ok: false }); chunks.push(ch); }
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const sig = String(req.headers["x-outplay-signature"] || "").replace(/^sha256=/i, "").trim().toLowerCase();
+      if (!D.tokEq(sig, crypto.createHmac("sha256", PAY_SECRET).update(raw).digest("hex"))) return send(401, { ok: false, error: "bad signature" });
+      let b; try { b = JSON.parse(raw); } catch { return send(400, { ok: false, error: "bad json" }); }
+      const txn = String(b.txn || "").slice(0, 80), email = lowMail(b.email), lv = typeof b.level === "string" ? Math.max(LVKEY.indexOf(b.level), LV.indexOf(b.level)) : +b.level, sessions = Math.floor(+b.sessions);
+      if (!txn || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !(lv >= 1 && lv <= 3) || !(sessions >= 1 && sessions <= 50)) return send(400, { ok: false, error: "missing txn, email, level (1-3) or sessions (1-50)" });
+      if (DB.txns[txn]) return send(200, { ok: true, duplicate: true });
+      DB.txns[txn] = { t: now(), email, lv, n: sessions, amount: b.amount || null };
+      credit(email, lv, sessions, "pay", txn); await saveNow();
+      const pl = Object.values(D.players()).find((x) => lowMail(x.google) === email);
+      notify({ email, user: pl ? pl.user : null }, "paid", "הכרטיסייה נטענה", [`נטענו <b>${sessions}</b> אימונים לכרטיסייה של רמת ${LV[lv]}.`, "אפשר לשריין מקום באימון הקרוב."], ["לשריון אימון", `${base}/my`]).catch(() => {});
+      return send(200, { ok: true, credited: sessions, level: lv });
+    }
+    if (p === "/my") return html(res, myPage(me(req), base)), true;
+    if (p.startsWith("/book/")) {
+      const s = DB.sessions[p.slice(6)]; if (!s) return html(res, linkPage("האימון לא נמצא", ['<a href="/my">לאימונים הפתוחים</a>']), 404), true;
+      return html(res, bookPage(s, me(req), base)), true;
+    }
+    if (p.startsWith("/t/")) {
+      const v = D.verify(decodeURIComponent(p.slice(3)));
+      if (!v || v.kind !== "bk") return html(res, linkPage("הקישור לא תקין או שפג תוקפו", ['<a href="/my">האימונים שלי</a>']), 403), true;
+      const [sid, em64] = v.val.split("~"), s = DB.sessions[sid], email = Buffer.from(em64 || "", "base64url").toString();
+      if (!s) return html(res, linkPage("האימון לא נמצא", []), 404), true;
+      const who = me(req);
+      if (!who) return html(res, HEAD("כניסה לאימון") + `<div class="card"><h1>${esc(sessTitle(s))}</h1><p class="mut">הקישור אישי. כניסה עם חשבון Google שאיתו שריינת.</p></div>` + signIn("") + FOOT), true;
+      if (who.email !== email) return html(res, linkPage("הקישור הזה אישי", [`הוא שייך לחשבון אחר. אתה מחובר כ-${ISO(who.email)}.`, '<a href="/my">האימונים שלי</a>']), 403), true;
+      if (!isOpen(s)) return html(res, linkPage("האימון בוטל", ["האימון חזר לכרטיסייה שלך.", '<a href="/my">לאימונים אחרים</a>'])), true;
+      if (!live(s).some((b) => b.email === email)) return html(res, linkPage("אין לך שריון באימון הזה", ['<a href="/book/' + s.id + '">לדף האימון</a>']), 403), true;
+      const t = now();
+      if (t < s.start - OPEN_BEFORE) return html(res, linkPage("החדר עוד לא נפתח", [`${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}.`, `הקישור נפתח ב-${ISO(hm(s.start - OPEN_BEFORE))}.`])), true;
+      if (t > endOf(s)) return html(res, linkPage("האימון הסתיים", ['<a href="/my">האימונים שלי</a>'])), true;
+      const code = (D.accts()[s.coach] || {}).roomCode;
+      res.writeHead(302, { Location: "/?join=" + encodeURIComponent(code || ""), "Cache-Control": "no-store" }); res.end(); return true;
+    }
+    if (p === "/coach/sessions") { const co = coachOf(req), ad = D.isAdmin(req); return html(res, coachPage(co, ad)), true; }
+
+    // student actions
+    if (p === "/api/book/me" && req.method === "GET") { const who = me(req); return who ? send(200, mineView(who, base)) : send(401, { ok: false, error: "צריך להתחבר עם Google" }); }
+    if ((p === "/api/book" || p === "/api/book/cancel" || p === "/api/book/accept") && req.method === "POST") {
+      if (D.limited(req, "book", 30, 60000)) return send(429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד דקה" });
+      const who = me(req); if (!who) return send(401, { ok: false, error: "צריך להתחבר עם Google" });
+      const b = await D.jsonBody(req, res, 2000); if (!b) return true;
+      const s = DB.sessions[String(b.id || "")]; if (!s) return send(404, { ok: false, error: "האימון לא נמצא" });
+      if (b.phone && String(b.phone).replace(/[^0-9]/g, "").length >= 9) DB.phones[who.email] = String(b.phone).replace(/[^0-9+]/g, "").slice(0, 16);
+      let r;
+      if (p === "/api/book") { r = book(s, who); if (r.ok) r.msg = r.waitlist ? `נכנסת לרשימת ההמתנה (מקום ${r.place})` : "המקום שלך שמור"; }
+      else if (p === "/api/book/accept") { r = accept(s, who); if (r.ok) r.msg = "המקום שלך שמור"; }
+      else { r = await cancel(s, who, base); if (r.ok) r.msg = r.refunded ? "השריון בוטל והאימון חזר לכרטיסייה" : "יצאת מרשימת ההמתנה"; }
+      try { await saveNow(); } catch (e) { return send(500, { ok: false, error: "שמירה נכשלה" }); }
+      return send(r.ok ? 200 : 409, r);
+    }
+    // coach actions
+    if (p === "/api/coach/sessions" && req.method === "GET") { const co = coachOf(req), ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false }); return send(200, { ok: true, sessions: coachView(co || { user: "" }, ad && !co) }); }
+    if (p === "/api/coach/sessions" && req.method === "POST") {
+      let co = coachOf(req); const ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false, error: "למאמנים בלבד" });
+      const b = await D.jsonBody(req, res, 4000); if (!b) return true;
+      if (ad && b.coach) { const a = D.accts()[String(b.coach)]; if (!a) return send(400, { ok: false, error: "מאמן לא קיים" }); co = { user: a.user, name: a.name }; }
+      if (!co) return send(400, { ok: false, error: "בחר מאמן" });
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.date || "")), tm = /^(\d{2}):(\d{2})$/.exec(String(b.time || ""));
+      if (!dm || !tm) return send(400, { ok: false, error: "תאריך ושעה" });
+      const level = +b.level, dur = Math.round(+b.dur || 120), weeks = Math.min(12, Math.max(1, Math.round(+b.weeks || 1)));
+      if (!(level >= 1 && level <= 3) || !(dur >= 30 && dur <= 300)) return send(400, { ok: false, error: "רמה או משך לא תקינים" });
+      const title = String(b.title || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 60), series = weeks > 1 ? crypto.randomBytes(4).toString("hex") : null;
+      const made = [];
+      for (let k = 0; k < weeks; k++) {
+        const dd = new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3] + 7 * k)), start = localToMs(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate(), +tm[1], +tm[2]);
+        if (start < now() + HOUR) { if (k === 0) return send(400, { ok: false, error: "האימון צריך להתחיל לפחות שעה מעכשיו" }); continue; }
+        const clash = Object.values(DB.sessions).find((x) => x.coach === co.user && isOpen(x) && start < endOf(x) && x.start < start + dur * MIN);
+        if (clash) return send(409, { ok: false, error: `יש כבר אימון באותה שעה: ${whenTxt(clash.start)}` });
+        made.push(newSession(co, { level, start, dur, title, series }));
+      }
+      try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
+      return send(200, { ok: true, created: made.map(pub), msg: made.length > 1 ? `נוצרו ${made.length} אימונים` : "האימון נוצר" });
+    }
+    if (p === "/api/coach/sessions/cancel" && req.method === "POST") {
+      const co = coachOf(req), ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false });
+      const b = await D.jsonBody(req, res, 2000); if (!b) return true;
+      const s = DB.sessions[String(b.id || "")]; if (!s || (!ad && s.coach !== co.user)) return send(404, { ok: false, error: "האימון לא נמצא" });
+      const list = b.series && s.series ? Object.values(DB.sessions).filter((x) => x.series === s.series && x.start >= s.start && isOpen(x)) : [s];
+      for (const x of list) if (isOpen(x) && x.start > now()) await cancelSession(x, "coach", base);
+      try { await saveNow(); } catch {}
+      return send(200, { ok: true, msg: list.length > 1 ? `בוטלו ${list.length} אימונים` : "האימון בוטל" });
+    }
+    // tests only (BOOK_TEST=1 and admin): move the clock and run the scheduler
+    if (TEST && p === "/api/booktest/clock" && req.method === "POST" && D.isAdmin(req)) {
+      const b = await D.jsonBody(req, res, 2000); if (!b) return true;
+      if (b.set != null) clockOff = +b.set - Date.now(); if (b.add) clockOff += +b.add;
+      await tick(base); return send(200, { ok: true, now: now(), outbox: OUTBOX.slice(-40), cards: DB.cards });
+    }
+    return false;
+  }
+  return { handle, seatGate, signupOk, tick, _db: () => DB };
+};

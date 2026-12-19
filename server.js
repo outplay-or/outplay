@@ -1217,6 +1217,13 @@ async function sendWelcome(a, base) {
   if (r.ok) { a.welcomed = Date.now(); playersSaveSoon(); } else console.error("welcome mail failed", a.user, r.error);
 }
 
+/* ---------- booking for remote coached sessions (booking.js) ---------- */
+const booking = require("./booking.js")({
+  dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, publicUrl: PUBLIC_URL, googleClientId: GOOGLE_CLIENT_ID,
+  accts: () => ACCTS, players: () => PLAYERS, identOf, coachFromReq, isAdmin, sign, verify, tokEq, sendJSON, jsonBody, limited, baseUrl,
+  sendMail, mailOn: () => MAIL_ON, baseCss: BASE_CSS, logo: LOGO_SVG,
+});
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://x");
@@ -1224,6 +1231,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
     await READY;
+    if (await booking.handle(req, res, p, url)) return;
 
     { const vm = /^\/v\/([a-f0-9]{16,40})\/([01])\.(mp4|webm)$/.exec(p); if (vm) {
       const raw = await rGet("outplay_sum:" + vm[1]); let dd = null; try { dd = raw ? JSON.parse(raw) : null; } catch {}
@@ -1461,7 +1469,7 @@ const server = http.createServer(async (req, res) => {
       const user = "g" + String(info.sub).replace(/[^0-9a-z]/gi, "").slice(0, 28).toLowerCase();
       let a = PLAYERS[user], isNew = false;
       const jn = LEVEL_SIGNUP ? joinOf(req) : null;
-      if (!a && !joinCodeValid(b.code) && !jn) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה דרך קישור ההרשמה מהאתר או הקישור שקיבלת מהמאמן" });
+      if (!a && !joinCodeValid(b.code) && !jn && !booking.signupOk(b.book)) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה דרך קישור ההרשמה מהאתר או הקישור שקיבלת מהמאמן" });
       if (!a) { isNew = true; a = PLAYERS[user] = { user, name: cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; if (jn) startPlan(a, jn.lv); }
       else if (jn) applyLink(a, jn.lv);
       try { await subPending(a, info.email); } catch {}
@@ -1968,6 +1976,7 @@ const server = http.createServer(async (req, res) => {
         if (mine > 0) { room.seatTokens[mine] = newToken(); return sendJSON(res, 200, { ok: true, seat: mine, token: room.seatTokens[mine], value: JSON.stringify(meta), back: true, name: meta.seats[mine] }); }
         if (meta.uids[0] === id.uid) return sendJSON(res, 200, { ok: true, seat: -1, reason: "host" });
       }
+      { const why = booking.seatGate(m[1], id); if (why) return sendJSON(res, 200, { ok: true, seat: -1, reason: why }); }
       const nm = name.trim();
       if (meta.seats.some((s) => s && s.toLowerCase() === nm.toLowerCase())) return sendJSON(res, 200, { ok: true, seat: -1, reason: "exists" });
       const seat = meta.seats.findIndex((s, i) => i > 0 && s === null);
