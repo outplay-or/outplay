@@ -657,9 +657,14 @@ function scheduleMail(key, toks, base, ms) {
 // subscriptions: tier 1 basic, 2 advanced, 3 top (players carry rec.tier, set by the admin)
 const SUBS_ON = String(process.env.SUBS_ON || "0") === "1";
 const tierOf = (id) => accessOf(id).tier;
+// a coach who came in with a coach code has no account: count them as top level, like a coach account
+const tierOfReq = (req) => (SUBS_ON && coachFromReq(req) ? 3 : tierOf(identOf(req)));
 let PRO_HANDS = [];
 try { PRO_HANDS = JSON.parse(fs.readFileSync(path.join(__dirname, "content", "pro-hands.json"), "utf8")).filter((h) => h && h.lv >= 1 && h.lv <= 3); } catch (e) { console.error("content/pro-hands.json not loaded:", e.message); }
 // selected hands for levels 2-3: sent only to accounts whose tier opens them (level 1 ships inside index.html)
+// practice-lab code for levels 2-3 (built from src/gym-2.js, src/gym-3.js): served only to accounts whose tier opens it
+const GYM_CODE = {};
+for (const lv of [2, 3]) { try { GYM_CODE[lv] = fs.readFileSync(path.join(__dirname, "content", `gym-${lv}.js`), "utf8"); } catch (e) { console.error(`content/gym-${lv}.js not loaded:`, e.message); } }
 let HQ_EXTRA = [];
 try { HQ_EXTRA = JSON.parse(fs.readFileSync(path.join(__dirname, "content", "hq-hands.json"), "utf8")).filter((h) => h && h.id && h.lvl >= 2 && h.lvl <= 3); } catch (e) { console.error("content/hq-hands.json not loaded:", e.message); }
 /* ---------- student plans: a sign-up link per level, a subscription end date per student, a trial, and the quiz from the site ----------
@@ -1500,8 +1505,15 @@ const server = http.createServer(async (req, res) => {
     }
     /* ---- paid content by tier: level 2-3 pro hands leave the server only for accounts with that tier.
        SUBS_ON=1 turns the check on; until then everyone gets tier 3 (as today). Coaches always get 3. ---- */
+    const gm = /^\/api\/content\/gym\/([23])\.js$/.exec(p);
+    if (gm && req.method === "GET") {
+      const lv = +gm[1], tier = tierOfReq(req);
+      const ok = tier >= lv && GYM_CODE[lv];
+      res.writeHead(ok ? 200 : tier >= lv ? 503 : 403, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+      return res.end(ok ? GYM_CODE[lv] : "/* level " + lv + " is not open for this account */");
+    }
     if (p === "/api/content/pro" && req.method === "GET") {
-      const id = identOf(req), tier = tierOf(id);
+      const id = identOf(req), tier = tierOfReq(req);
       res.setHeader("Cache-Control", "private, no-store");
       const acc = accessOf(id);
       return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, access: acc, plan: id && id.kind === "player" ? planOut(id.rec) : null, site: SITE_URL, trialDays: TRIAL_DAYS, hands: PRO_HANDS.filter((h) => h.lv <= tier), hq: HQ_EXTRA.filter((h) => h.lvl <= tier) });

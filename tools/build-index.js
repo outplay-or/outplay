@@ -35,4 +35,9 @@ else {
   html = html.slice(0, end) + block + html.slice(end);
 }
 fs.writeFileSync(file, html);
+// level 2-3 lab modules: not in the page; the server serves them by tier from content/
+for (const lv of [2, 3]) {
+  const src = fs.readFileSync(path.join(root, "src", `gym-${lv}.js`), "utf8");
+  fs.writeFileSync(path.join(root, "content", `gym-${lv}.js`), src);
+}
 console.log(`index.html updated: pro module ${(js.length / 1024).toFixed(0)}KB, data ${(JSON.stringify(data).length / 1024).toFixed(0)}KB, total ${(html.length / 1024).toFixed(0)}KB`);
