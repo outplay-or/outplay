@@ -313,7 +313,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;b
   const FOOT = `</div></body></html>`;
   const signIn = (bookId, q) => D.googleClientId ? `<div class="card"><h2>כניסה עם Google</h2><p class="mut">השריון נשמר בחשבון לפי המייל, וכך גם הכרטיסייה.</p><div id="gbtn" style="margin-top:10px"></div><div class="msg e" id="ge"></div></div>
 <script src="https://accounts.google.com/gsi/client" async onload="google.accounts.id.initialize({client_id:${JSON.stringify(D.googleClientId)},callback:async r=>{const d=await fetch('/api/player/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:r.credential,book:${JSON.stringify(bookId || "")},q:${JSON.stringify(q || "")}})}).then(x=>x.json()).catch(()=>({}));if(d.ok)location.reload();else document.getElementById('ge').textContent=d.error||'הכניסה נכשלה'}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})"></script>`
-    : `<div class="card"><p class="mut">כניסה עם Google עוד לא הוגדרה בשרת.</p></div>`;
+    : `<div class="card"><p class="mut">כניסה עם Google לא זמינה כרגע.</p></div>`;
   const CLIENT = `<script>
 const $=(i)=>document.getElementById(i);
 async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='...';const d=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).catch(()=>({ok:false,error:'שגיאת רשת'}));
@@ -648,5 +648,23 @@ draw();times();info()})();
     return false;
   }
   const cardsOf = (email) => { const c = DB.cards[lowMail(email)]; return c ? { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 } : null; };
-  return { handle, seatGate, signupOk, tick, cardsOf, _db: () => DB };
+  // the next open session at a level (for the mail after a session), with its booking page
+  function nextOpen(lv, base) {
+    const t = now(), s = Object.values(DB.sessions).filter((x) => isOpen(x) && x.start > t + BOOK_CLOSE && (!lv || x.level === lv) && seatsLeft(x) > 0).sort((a, b) => a.start - b.start)[0];
+    return s ? { ts: s.start, title: sessTitle(s), url: `${D.publicUrl || base || lastBase}/book/${s.id}` } : null;
+  }
+  // the admin center: sessions ahead (and the last day), punch-card balances, payment hook state
+  function adminData() {
+    const t = now();
+    const sessions = Object.values(DB.sessions).filter((s) => endOf(s) > t - DAY && s.start < t + 35 * DAY).sort((a, b) => a.start - b.start).map((s) => ({
+      id: s.id, level: s.level, coach: s.coachName, coachUser: s.coach, title: s.title || "אימון " + LV[s.level], start: s.start, when: whenTxt(s.start), status: s.status,
+      booked: live(s).length, min: s.min, max: s.max, wait: waiting(s).length, players: live(s).map((b) => b.name), waitlist: waiting(s).map((w) => w.name), past: endOf(s) < t }));
+    const names = {}; for (const x of Object.values(DB.sessions)) for (const y of x.bk.concat(x.wl)) if (y.email && y.name) names[y.email] = y.name;
+    for (const pl of Object.values(D.players())) if (pl.google) names[lowMail(pl.google)] = pl.name;
+    const cards = Object.entries(DB.cards).map(([email, c]) => ({ email, name: names[email] || "", c: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 } })).filter((x) => x.c[1] || x.c[2] || x.c[3]).sort((a, b) => (b.c[1] + b.c[2] + b.c[3]) - (a.c[1] + a.c[2] + a.c[3]));
+    const tot = { 1: 0, 2: 0, 3: 0 }; for (const x of cards) for (const l of [1, 2, 3]) tot[l] += x.c[l];
+    const txns = Object.values(DB.txns || {}); const lastPay = txns.reduce((m, x) => Math.max(m, x.t || 0), 0);
+    return { sessions, cards, cardTotals: tot, pay: { on: !!PAY_SECRET, urls: [1, 2, 3].filter((l) => PAY_URL[l]).length, txns: txns.length, last: lastPay || 0 }, templates: Object.keys(DB.templates || {}).length };
+  }
+  return { handle, seatGate, signupOk, tick, cardsOf, nextOpen, adminData, _db: () => DB };
 };

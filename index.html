@@ -758,20 +758,19 @@ h2{font-weight:800;letter-spacing:-.01em}
             <div class="field"><label>מצב תרגול</label><select id="soloBots" onchange="renderPlayers()"><option value="1" selected>מול בוטים</option><option value="0">ידני (כל המושבים בשליטתכם)</option></select></div>
             <div class="field" id="soloSeatField" style="display:none"><label>איזה מושב אתם</label><select id="soloSeat"></select></div>
           </div>
-          <div class="notice" id="botNote" style="display:none">הבוטים משחקים לפי היגיון בסיסי - לא פתרון GTO. טובים לחימום ותרגול קצב.</div>
+          <div id="botNote" style="display:none"></div>
         </div>
         <div class="startbar"><button type="button" class="btn gold" onclick="startSession()">התחלת סשן אימון</button></div>
       </div>
 
       <div id="tabRemote" class="hidden">
-        <div id="storageDiag" class="storage-diag checking">בודק חיבור לשרת…</div>
+        <div id="storageDiag" class="storage-diag hidden"></div>
         <div class="remote-toggle">
           <button type="button" class="chip-filter active" id="remoteToggleCreate" onclick="showRemotePane('create')">יצירת חדר</button>
           <button type="button" class="chip-filter" id="remoteToggleJoin" onclick="showRemotePane('join')">הצטרפות לחדר</button>
         </div>
         <div id="remoteCreatePane">
           <div id="bkToday" class="hidden" style="margin-top:12px"></div>
-          <div class="libnote" style="margin-top:12px">יוצרים חדר, שולחים לחברים קישור, והם נכנסים מהטלפון בלחיצה. המכשיר שיצר את החדר מנהל את המשחק, אז משאירים אותו פתוח לאורך הסשן.</div>
           <div class="form" style="margin-top:6px">
             <div class="field full"><label>השם שלך (המארח)</label><input id="rHostName" value="COACH"></div>
             <div class="field"><label>שחקנים</label><select id="rNum"><option>9</option><option>8</option><option selected>6</option><option>4</option><option>2</option></select></div>
@@ -786,7 +785,7 @@ h2{font-weight:800;letter-spacing:-.01em}
             <div class="field"><label>שיעור (לסיכום התלמידים)</label><select id="rLesson"><option value="0">ללא / תרגול חופשי</option><option value="1">1 - תכנון יד וסיבות להמר</option><option value="2">2 - הגנה מהביג ומשחק מחוץ לעמדה</option><option value="3">3 - אגרסיביות פוסט-פלופ</option><option value="4">4 - הריבר: ערך דק ופולד</option><option value="5">5 - לחץ בבועה ו-ICM</option><option value="6">6 - ניהול ערימה גדולה</option></select></div>
             <div class="field" id="rAccField" style="display:none"><label>כניסה לתלמידים</label><select id="rReqAcc"><option value="1" selected>רק עם חשבון (נשמר להם מידע)</option><option value="0">גם אורחים עם קוד</option></select></div>
           </div>
-          <div class="dl-title" style="margin-top:16px">מה מותר לשחקנים שמתחברים? <span class="muted" style="font-weight:400;font-size:12px">(אפשר לשנות גם תוך כדי משחק)</span></div>
+          <div class="dl-title" style="margin-top:16px">מה מותר לשחקנים שמתחברים?</div>
           <div class="permbox">
             <label><input type="checkbox" id="pReport" checked> דוח אישי בסוף סשן (נתונים + ידיים גדולות)</label>
             <label><input type="checkbox" id="pHud"> נתוני שחקנים על השולחן (VPIP, PFR...)</label>
@@ -794,7 +793,6 @@ h2{font-weight:800;letter-spacing:-.01em}
             <label><input type="checkbox" id="pReview"> היסטוריית ידיים וסקירה</label>
             <label><input type="checkbox" id="pExport"> הורדת Hand History</label>
             <label><input type="checkbox" id="pReentry" checked> כניסה מחדש פעם אחת באישור המאמן</label>
-            <div class="muted" style="font-size:12px;margin-top:4px">בלי סימון: השחקנים רק משחקים, והקלפים של אחרים אף פעם לא נשלחים למכשיר שלהם.</div>
           </div>
           <div id="rCustomFields" class="form hidden" style="margin-top:10px">
             <div class="field"><label>סטאק התחלתי</label><input type="number" id="rCustomStack" min="100" step="100" value="20000"></div>
@@ -850,7 +848,6 @@ h2{font-weight:800;letter-spacing:-.01em}
         </div>
         <div class="sect">
           <div class="sect-h"><h3>ספריית תרגילים</h3></div>
-          <div class="libnote">כל תרגיל בונה מצב שולחן מדויק (סטאקים, בליינדים, פעולה שכבר קרתה) וטוען אותו למנוע. הערת המאמן ניתנת לעריכה.</div>
           <div class="libfilters" id="libCatFilters"></div>
           <div class="libfilters" id="libDiffFilters" style="margin-top:6px"></div>
           <div id="libraryList" class="libgrid"></div>
@@ -866,7 +863,6 @@ h2{font-weight:800;letter-spacing:-.01em}
     <div class="box" id="playersBox">
       <h2>שחקנים</h2>
       <div id="players" class="players"></div>
-      <div class="notice">בהחלפת מושב כל שחקן מקבל את המכשיר ולוחץ "הצג קלפים". בטלפון או מול בוטים הכל קורה על המסך שלכם.</div>
     </div>
   </div>
 </div></section>
@@ -3434,7 +3430,7 @@ function showHand(handNo){
  <div class="replay-progress"><div class="replay-progress-fill" style="width:${totalSteps?Math.round(100*curStep/totalSteps):0}%"></div></div>`;
  let activeIdx=replayEverStepped?replayStepIdx:null;
  $('historyBox').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">יד #${h.hand}</h2><button class="btn ghost" style="font-size:11px;padding:6px 12px" onclick="toggleReplayUnit(${h.hand})">${replayShowBB?'✓ מציג ב-BB':'הצג ב-BB'}</button></div>
-   <div class="libnote" style="margin:6px 0 2px">לחצו ▶ כדי לצפות ביד מתקדמת שלב-שלב על גבי השולחן. הרישום המלא למטה תמיד גלוי - השורה המסומנת מראה איפה נמצאים.</div>
+
    ${renderReplayTable(h,replayEverStepped?replayStepIdx:undefined)}
    ${stepControls}
    ${renderShowdownReveal(h)}
@@ -3574,7 +3570,7 @@ function _renderImpl(){if(!G)return;let m=MODES[G.mode]||[G.spotTitle||'תרגי
  let myOwnQ=remoteMode&&mySeat!=null?G.p[mySeat]:null;
  let showPreAction=remoteMode&&!mine&&myOwnQ&&!myOwnQ.fold&&!myOwnQ.busted&&myOwnQ.hole&&myOwnQ.hole.length===2&&G.current!=null&&!G.ended;
  let preActionHtml=showPreAction?`<div class="preaction-row"><button class="preaction-chip ${preActionType==='fold'?'active':''}" onclick="setPreAction('fold')"><span class="preaction-box">${preActionType==='fold'?'✓':''}</span> Fold</button><button class="preaction-chip ${preActionType==='checkfold'?'active':''}" onclick="setPreAction('checkfold')"><span class="preaction-box">${preActionType==='checkfold'?'✓':''}</span> Check/Fold</button></div>`:'';
- $('actionbar').innerHTML=`${preActionHtml}<div class="quick">${ql.map(x=>`<button class="btn ghost ${lastPresetClicked===x?'active':''}" ${!mine?'disabled':''} onclick="preset('${x}')">${x==='min'?'מינימום':x==='pot'?'פוט':G.street==='PREFLOP'?x+'x':x+'%'}</button>`).join('')}</div>${actionPending?'<div class="sending-indicator">שולח פעולה…</div>':''}<div class="actions">${mine&&G.decision&&G.timeBankChips&&G.timeBankChips[i]>0?`<button class="btn timebank" onclick="useTimeBank()">⏱ בנק זמן +30 (${G.timeBankChips[i]})</button>`:''}<button class="btn red" ${!mine?'disabled':''} onclick="submitAction('fold')">FOLD</button><button class="btn green" ${!mine?'disabled':''} onclick="submitAction('call')">${c?c>=q.stack?'CALL ALL-IN '+fmtChip(q.stack):'CALL '+fmtChip(c):'CHECK'}</button><div><div class="raisebox" onwheel="wheelAdjustRaise(event)"><input id="raiseRange" type="range" min="${dispMin}" max="${dispMax}" step="${bbStep}" value="${dispVal}" ${!mine?'disabled':''} oninput="onRaiseInput(this)"><input id="raiseTo" type="number" min="${dispMin}" max="${dispMax}" step="${bbStep}" value="${dispVal}" ${!mine?'disabled':''} oninput="onRaiseInput(this)" onwheel="wheelAdjustRaise(event)"></div>${mine?`<div class="wheel-hint">גלגלו עם העכבר כדי לשנות מהר · לחיצה על אחוז מעדכנת את הסכום למעלה${liveShowBB?' · מוצג ב-BB':''}</div>`:''}</div><button class="btn" ${!mine||!canRaise(i)?'disabled':''} onclick="submitAction('raise',raiseCurrentVal!=null?raiseCurrentVal:min)">${G.maxBet?'RAISE':'BET'}</button><button class="btn gold" ${!mine?'disabled':''} onclick="submitAction('jam')">ALL-IN</button>${G.street==='SHOWDOWN'&&!G.auto?`<button class="btn gold" onclick="nextManual()">${G.isSpot?'סיכום התרגיל':'יד הבאה'}</button>`:''}</div>`
+ $('actionbar').innerHTML=`${preActionHtml}<div class="quick">${ql.map(x=>`<button class="btn ghost ${lastPresetClicked===x?'active':''}" ${!mine?'disabled':''} onclick="preset('${x}')">${x==='min'?'מינימום':x==='pot'?'פוט':G.street==='PREFLOP'?x+'x':x+'%'}</button>`).join('')}</div>${actionPending?'<div class="sending-indicator">שולח פעולה…</div>':''}<div class="actions">${mine&&G.decision&&G.timeBankChips&&G.timeBankChips[i]>0?`<button class="btn timebank" onclick="useTimeBank()">⏱ בנק זמן +30 (${G.timeBankChips[i]})</button>`:''}<button class="btn red" ${!mine?'disabled':''} onclick="submitAction('fold')">FOLD</button><button class="btn green" ${!mine?'disabled':''} onclick="submitAction('call')">${c?c>=q.stack?'CALL ALL-IN '+fmtChip(q.stack):'CALL '+fmtChip(c):'CHECK'}</button><div><div class="raisebox" onwheel="wheelAdjustRaise(event)"><input id="raiseRange" type="range" min="${dispMin}" max="${dispMax}" step="${bbStep}" value="${dispVal}" ${!mine?'disabled':''} oninput="onRaiseInput(this)"><input id="raiseTo" type="number" min="${dispMin}" max="${dispMax}" step="${bbStep}" value="${dispVal}" ${!mine?'disabled':''} oninput="onRaiseInput(this)" onwheel="wheelAdjustRaise(event)"></div></div><button class="btn" ${!mine||!canRaise(i)?'disabled':''} onclick="submitAction('raise',raiseCurrentVal!=null?raiseCurrentVal:min)">${G.maxBet?'RAISE':'BET'}</button><button class="btn gold" ${!mine?'disabled':''} onclick="submitAction('jam')">ALL-IN</button>${G.street==='SHOWDOWN'&&!G.auto?`<button class="btn gold" onclick="nextManual()">${G.isSpot?'סיכום התרגיל':'יד הבאה'}</button>`:''}</div>`
 }
 
 /* ================= HAND MODEL: normalize / positions / events ================= */
@@ -3959,17 +3955,17 @@ function initRemoteTab(){
 }
 async function runStorageDiag(){
  let el=$('storageDiag');if(!el)return;
- el.textContent='בודק חיבור לשרת…';el.className='storage-diag checking';
+ el.textContent='';el.className='storage-diag hidden';
  let served=false;
  try{if(/^https?:$/.test(location.protocol)){let r=await fetch('/api/kv/health');served=r.ok}}catch(e){}
  document.querySelectorAll('#remoteCreatePane .startbar .btn,#remoteJoinPane .startbar .btn').forEach(b=>b.disabled=!served);
  if(!served){el.innerHTML='משחק מרחוק עובד רק דרך האתר של OUTPLAY, לא מקובץ שנפתח מקומית. פתחו את כתובת האתר בדפדפן. משחק חופשי, בוטים, תרגילים וסקירת ידיים עובדים גם כאן.';el.className='storage-diag bad';return}
  let testKey='diag_'+Date.now();
  let setOk=await storeSet(testKey,'ping',true);
- if(!setOk){el.textContent='⚠ לא הצלחתי להתחבר לשרת: '+(lastStorageError||'לא ידוע');el.className='storage-diag bad';return}
+ if(!setOk){el.textContent='אין חיבור כרגע. נסו לרענן את הדף.';el.className='storage-diag bad';return}
  let got=await storeGet(testKey,true);
- if(got!=='ping'){el.textContent='⚠ השרת לא החזיר את מה שנכתב (קיבלתי: '+JSON.stringify(got)+')';el.className='storage-diag bad';return}
- el.textContent='✓ מחובר לשרת';el.className='storage-diag good';
+ if(got!=='ping'){el.textContent='אין חיבור כרגע. נסו לרענן את הדף.';el.className='storage-diag bad';return}
+ el.textContent='';el.className='storage-diag hidden';
 }
 function showRemotePane(which){if(joinOnly)which='join';
  $('remoteToggleCreate').classList.toggle('active',which==='create');
@@ -3987,7 +3983,7 @@ function renderBkToday(){const box=$('bkToday');if(!box)return;const L=BK_TODAY;
   <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>${s.today?'היום':esc(s.when)}${s.today?' ב-'+esc(s.time):''} · ${esc(s.title)}</b><span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;border:1px solid ${s.status==='confirmed'?'#22D16066;color:#22D160':'#F5A62366;color:#F5B84A'}">${s.status==='confirmed'?'מאושר':'ממתין לבדיקת 09:00'}</span></div>
   <div class="muted" style="font-size:13px;margin-top:4px">${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} רשומים${s.waitlist?' · '+s.waitlist+' בהמתנה':''} · חדר ${esc(s.roomCode)}</div>
   ${s.players.length?`<div style="font-size:14px;margin-top:6px">${s.players.map(esc).join(' · ')}</div>`:''}
-  ${s.room?`<button type="button" class="btn" style="margin-top:10px" onclick="adoptBkRoom('${esc(s.id)}')">כניסה לחדר המוכן</button><div class="muted" style="font-size:12px;margin-top:6px">הפלטפורמה פתחה את החדר חצי שעה לפני. השחקנים כבר יכולים להיכנס.</div>`
+  ${s.room?`<button type="button" class="btn" style="margin-top:10px" onclick="adoptBkRoom('${esc(s.id)}')">כניסה לחדר המוכן</button><div class="muted" style="font-size:12px;margin-top:6px">החדר פתוח לשחקנים</div>`
    :s.today?`<button type="button" class="btn${s.openNow?'':' ghost'}" style="margin-top:10px" onclick="openBkRoom('${esc(s.id)}')">${s.openNow?'פתיחת החדר לאימון':'פתיחת החדר עכשיו (או שהוא ייפתח לבד חצי שעה לפני)'}</button>`:''}</div>`;
  box.innerHTML=`<div style="font-weight:800;margin-bottom:8px">האימונים שלך</div>`+L.map(it).join('')+`<a href="/coach/sessions" target="_blank" style="color:var(--green);font-size:13px">ניהול האימונים</a>`;box.classList.remove('hidden');
  const t=L.find(s=>s.today);if(t&&!window._bkToast){window._bkToast=1;toast(t.room?'החדר לאימון של '+t.time+' כבר פתוח ומחכה לך בלשונית משחק מרחוק':'יש לך אימון היום ב-'+t.time+' עם '+t.seats.booked+' שחקנים רשומים. הוא מחכה בלשונית משחק מרחוק')}}
@@ -4364,7 +4360,7 @@ function openRoomPanel(keep){
  const players=G.p.map((q,i)=>({q,i})).filter(x=>x.i!==mySeat&&!/^\(מושב/.test(x.q.name)).map(({q,i})=>`<div class="reqcard"><b>${esc(q.name)}${q.busted?' (הודח/ה)':''}</b><span class="muted" style="font-size:12px">כניסות חוזרות: ${(G.reentry&&G.reentry.used[i])||0}</span>${q.removed?'<span class="muted" style="font-size:12px">מחוץ לשולחן</span>':`<button type="button" class="btn gold sm" onclick="removeFromTable(${i})">הוצא מהשולחן</button><button type="button" class="btn ghost sm" onclick="revokeSeat(${i})">ניתוק מכשיר</button>`}</div>`).join('');
  $('dlgBox').innerHTML=`<div class="mhead"><h2>ניהול החדר <span class="muted" style="font-size:14px;direction:ltr;display:inline-block">${esc(myRoom)}</span></h2><button type="button" class="iconbtn" onclick="dlgMode='';closeModal('dlgModal')">✕</button></div>${reqH}
   <div class="dl-title" style="margin-top:14px">מה מותר לשחקנים</div><div class="permbox">${cb('report','דוח אישי (נתונים + ידיים גדולות)')}${cb('hud','נתוני שחקנים על השולחן')}${cb('tags','סימון בצבעים והערות')}${cb('review','היסטוריית ידיים וסקירה')}${cb('export','הורדת Hand History')}${cb('reentry','כניסה מחדש ללא הגבלה (באישורך)')}</div>
-  <div class="muted" style="font-size:12px;margin-top:6px">בלי הרשאות, שחקן רק משחק. שינוי נכנס לתוקף מיידית אצל כולם.</div>
+
   <div class="dl-title" style="margin-top:14px">שחקנים</div>${players||'<div class="muted">אין עדיין</div>'}`;
  $('dlgModal').classList.add('open');
 }
@@ -4954,7 +4950,7 @@ function openReport(name){
   <div class="muted" style="font-size:13px">${rep.hands} ידיים · תוצאה <b class="num" style="color:${col(rep.net)}">${fx(rep.net)} BB</b> · <span class="num">${fx(rep.bb100)} BB/100</span></div></div></div>
   <div class="dl-title" style="margin-top:14px">נתונים</div>
   <table class="reptbl"><thead><tr><th>נתון</th><th>שלך</th><th>מדגם</th><th>טווח ייחוס</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="muted" style="font-size:11.5px;margin-top:6px;line-height:1.5">אפור = מדגם קטן, אין להסיק ממנו. טווח הייחוס כללי לשולחן של 6, והמאמן יפרש אותו.</div>
+  <div class="muted" style="font-size:11.5px;margin-top:6px;line-height:1.5">אפור = מדגם קטן</div>
   <div class="dl-title" style="margin-top:16px">${rep.top.length} ידיים לעבור עליהן</div>${hands||'<div class="muted">אין עדיין ידיים גדולות.</div>'}`;
  $('historyModal').classList.add('open');
 }
@@ -4976,7 +4972,7 @@ function renderPlayerDialog(){
   <div class="dl-title">סימון צבע</div><div class="swatches">${sw}</div>
   <div class="dl-title">הערה</div><div class="field"><textarea rows="3" placeholder="למשל: מקפל הרבה ל-3-bet, מבלף בריבר..." oninput="setNote(this.value)">${esc(tg.note||'')}</textarea></div>
   <div class="dl-title">סטטיסטיקות</div><div class="statgrid">${cells}</div>
-  <div class="muted" style="font-size:11.5px;margin-top:10px;line-height:1.5">ערכים אפורים = מדגם קטן. הסימון וההערה נשמרים במכשיר הזה לפי שם השחקן.</div>`;
+  <div class="muted" style="font-size:11.5px;margin-top:10px;line-height:1.5">אפור = מדגם קטן</div>`;
 }
 function setTag(k){const t=playerTags[dlgName]||{};if(k==null)delete t.c;else t.c=k;if(t.c==null&&!t.note)delete playerTags[dlgName];else playerTags[dlgName]=t;saveTags();renderPlayerDialog();render()}
 function setNote(v){const t=playerTags[dlgName]||{};t.note=v;if(!v)delete t.note;if(t.c==null&&!t.note)delete playerTags[dlgName];else playerTags[dlgName]=t;saveTags()}
@@ -5152,12 +5148,12 @@ function showEmailSummary(){
   <input type="number" min="0" max="34" placeholder="שאלון" data-qz="${esc(p.user)}" style="width:74px">
   <button type="button" class="btn ghost sm" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(p.url)}');toast('הקישור הועתק')">קישור</button><span class="sumres" data-r="${esc(p.user)}"></span></div>`).join('');
  $('dlgBox').innerHTML=`<div class="mhead"><h2>סיכום האימון נשמר</h2><button type="button" class="iconbtn" onclick="closeModal('dlgModal')">✕</button></div>
-  <p class="muted" style="line-height:1.6">לכל תלמיד נוצר עמוד סיכום אישי עם סגנון המשחק, שתי ידיים מרכזיות ושיעורי הבית. ${L.mail?'המייל נשלח לכל תלמיד אוטומטית, עם סרטוני 2 הידיים המרכזיות שלו ושיעורי הבית, ברגע שהסרטונים שלו מוכנים. ההקלטה המלאה וסרטון ההיילייטס נשמרים רק בדרייב של OUTPLAY. אפשר גם לשלוח עכשיו בכפתור למטה.':'אפשר להעתיק קישור לכל תלמיד.'}</p>
+  
   <div class="field"><label>שיעור שנלמד</label><select id="sumLesson">${LESSON_NAMES.map((n,i)=>`<option value="${i}" ${(+L.lesson||0)===i?'selected':''}>${i?i+' - ':''}${esc(n)}</option>`).join('')}</select></div>
   ${rows}
-  <div class="toolbar" style="margin-top:12px"><button type="button" class="btn ghost" onclick="saveSummaryMeta(false)">שמירה</button><button type="button" class="btn gold" onclick="saveSummaryMeta(true)" ${L.mail?'':'disabled title="שליחת מייל לא מוגדרת בשרת"'}>שמירה ושליחה למייל</button></div>
-  ${vidGenJobs().length?`<div style="border:1px solid #222C28;border-radius:12px;padding:10px;margin-top:12px"><div style="font-weight:700">סרטוני הידיים של התלמידים</div><div class="muted" style="font-size:13px;line-height:1.5;margin:4px 0 6px">הסרטונים (2 ידיים מרכזיות לכל תלמיד) מופקים אוטומטית ומתווספים לעמוד הסיכום של כל תלמיד. אם תלחצו על שליחה לפני שהם מוכנים, המייל יישלח מיד אחרי שהם יסתיימו. יש להשאיר את הלשונית פתוחה.</div><div id="vidGenSt" class="muted" style="font-size:13px">${vidGenBusy?'מפיק סרטונים...':(window._vidDone?'הסרטונים מוכנים ('+window._vidDone.ok+')':'ממתין להתחלה...')}</div><div class="toolbar" style="margin-top:6px"><button type="button" class="btn ghost sm" id="vidGenBtn" onclick="genStudentVideos()" ${vidGenBusy?'disabled':''}>הפקה מחדש</button><button type="button" class="btn ghost sm" id="vidGenCancel" style="display:${vidGenBusy?'':'none'}" onclick="vidGenCancel=true">ביטול</button></div></div>`:''}
-  ${L.mail?'':'<p class="muted" style="font-size:13px">שליחת מייל עדיין לא הוגדרה בשרת. אפשר להעתיק את הקישור לכל תלמיד ולשלוח ידנית.</p>'}`;
+  <div class="toolbar" style="margin-top:12px"><button type="button" class="btn ghost" onclick="saveSummaryMeta(false)">שמירה</button><button type="button" class="btn gold" onclick="saveSummaryMeta(true)" ${L.mail?'':'disabled title="שליחה במייל לא זמינה כרגע"'}>שמירה ושליחה למייל</button></div>
+  ${vidGenJobs().length?`<div style="border:1px solid #222C28;border-radius:12px;padding:10px;margin-top:12px"><div style="font-weight:700">סרטוני הידיים של התלמידים</div><div class="muted" style="font-size:13px;margin:4px 0 6px">יש להשאיר את הלשונית פתוחה עד הסוף</div><div id="vidGenSt" class="muted" style="font-size:13px">${vidGenBusy?'מפיק סרטונים...':(window._vidDone?'הסרטונים מוכנים ('+window._vidDone.ok+')':'ממתין להתחלה...')}</div><div class="toolbar" style="margin-top:6px"><button type="button" class="btn ghost sm" id="vidGenBtn" onclick="genStudentVideos()" ${vidGenBusy?'disabled':''}>הפקה מחדש</button><button type="button" class="btn ghost sm" id="vidGenCancel" style="display:${vidGenBusy?'':'none'}" onclick="vidGenCancel=true">ביטול</button></div></div>`:''}
+  ${L.mail?'':'<p class="muted" style="font-size:13px">שליחה במייל לא זמינה כרגע. אפשר להעתיק את הקישור לכל תלמיד.</p>'}`;
  $('dlgModal').classList.add('open');
  if(L.mail)refreshMailStatus(L);
 }
@@ -5418,7 +5414,7 @@ function openExport(idx){
    <div class="field"><label>ההירו שלכם (Dealt to)</label><select id="xHero">${names.map(n=>`<option ${n===hero?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
   </div>
   ${coachView()?`<label style="display:flex;gap:9px;align-items:center;margin:14px 0 4px;font-size:13.5px;cursor:pointer"><input type="checkbox" id="xAll"> לכלול את הקלפים של כל השחקנים (לניתוח אימון)</label>`:''}
-  <div class="muted" style="font-size:12px;line-height:1.5">בלי הסימון, כמו באתרים אמיתיים: רק קלפי ההירו, ושאר הקלפים רק בשואודאון.</div>
+
   <div class="toolbar" style="margin-top:16px">${exportIdx!=null?`<button type="button" class="btn gold" onclick="downloadHandImage(${exportIdx},($('xAll')&&$('xAll').checked))">הורדת תמונה</button><button type="button" class="btn gold" onclick="closeModal('dlgModal');recordHandVideo([${exportIdx}],{all:($('xAll')&&$('xAll').checked)})">הורדת סרטון</button>`:''}<button type="button" class="btn" onclick="doExport('file')">הורדת קובץ ‎.txt‎</button><button type="button" class="btn" onclick="doExport('copy')">העתקה ללוח</button><button type="button" class="btn ghost" onclick="exportSessionHistory()">גיבוי OUTPLAY (JSON)</button></div>`;
  $('dlgModal').classList.add('open');
 }
@@ -5891,7 +5887,7 @@ let DRV_FLUSH=4*1048576;const DRV={token:null,exp:0,client:null};
 function loadGIS(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=()=>res();s.onerror=()=>rej(new Error('gis'));document.head.appendChild(s)})}
 function driveReady(){return !!DRV.token&&Date.now()<DRV.exp}
 async function driveConnect(){
- const cid=window.CFG&&CFG.google;if(!cid){toast('Google לא מוגדר בשרת');return}
+ const cid=window.CFG&&CFG.google;if(!cid){toast('כניסה עם Google לא זמינה כרגע');return}
  try{await loadGIS()}catch(e){toast('לא ניתן לטעון את Google');return}
  if(!DRV.client)DRV.client=google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/drive.file',
   callback:r=>{if(r&&r.access_token){DRV.token=r.access_token;DRV.exp=Date.now()+(r.expires_in||3600)*1000-60000;const w=$('recDrv');if(w)w.textContent='מחובר ל-Drive ✓'}else toast('החיבור ל-Drive נכשל')},
@@ -5962,13 +5958,13 @@ function openRecDialog(){
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto;flex:none;margin:0" id="recTab" ${recLS('op_rec_tab','0')==='1'?'checked':''}> להקליט גם את אודיו הלשונית</label>
   <label style="display:flex;gap:8px;align-items:center">איכות
    <select id="recQ" style="flex:1;background:#101513;color:#F3F6F4;border:1px solid #2a3b32;border-radius:8px;padding:8px"><option value="sd" ${recLS('op_rec_q','sd')==='sd'?'selected':''}>רגילה (קובץ קטן, מומלץ)</option><option value="hd" ${recLS('op_rec_q','sd')==='hd'?'selected':''}>גבוהה</option></select></label>
-  ${window.CFG&&CFG.drive?`<div style="border:1px solid #22D160;border-radius:10px;padding:10px;line-height:1.6"><div style="font-weight:700;margin-bottom:4px">שמירה אוטומטית בדרייב של Outplay ✓</div><div class="muted" style="font-size:13px">ההקלטה עולה תוך כדי הצילום, ובסיומה הפלטפורמה מכינה סרטון היילייטס עם הידיים הגדולות של הסשן. אין צורך לחבר חשבון.</div></div>`:(window.CFG&&CFG.google?`<div style="border:1px solid #222C28;border-radius:10px;padding:10px"><div style="font-weight:700;margin-bottom:6px">העלאה ישירה ל-Google Drive</div>
+  ${window.CFG&&CFG.drive?`<div style="border:1px solid #22D160;border-radius:10px;padding:10px;line-height:1.6"><div style="font-weight:700;margin-bottom:4px">שמירה אוטומטית בדרייב של Outplay ✓</div><div class="muted" style="font-size:13px">בסיום נוצר גם סרטון היילייטס של הידיים הגדולות</div></div>`:(window.CFG&&CFG.google?`<div style="border:1px solid #222C28;border-radius:10px;padding:10px"><div style="font-weight:700;margin-bottom:6px">העלאה ישירה ל-Google Drive</div>
    <button type="button" class="btn ghost sm" onclick="driveConnect()">חיבור ל-Google Drive</button> <span id="recDrv" class="muted" style="font-size:13px">${driveReady()?'מחובר ל-Drive ✓':'לא מחובר'}</span>
-   <div class="muted" style="font-size:12px;margin-top:6px;line-height:1.5">אחרי החיבור, ההקלטה עולה ל-Drive שלך תוך כדי הצילום (תחת "הקבצים שלי"), ובסוף תקבלו קישור לשליחה לתלמידים. אפשר לשלב עם שמירה לתיקייה כגיבוי.</div></div>`:'')}
+</div>`:'')}
   ${canDisk?`<div style="border:1px solid #222C28;border-radius:10px;padding:10px"><div style="font-weight:700;margin-bottom:6px">איפה לשמור</div>
    <button type="button" class="btn ghost sm" onclick="recChooseFile()">בחירת תיקייה / שם קובץ</button>
    <div id="recWhere" class="muted" style="font-size:13px;margin-top:6px">לא נבחר - הקובץ יירד לתיקיית ההורדות בסיום</div>
-   <div class="muted" style="font-size:12px;margin-top:6px;line-height:1.5">טיפ: בחרו תיקייה שמסונכרנת עם Google Drive. הקובץ נכתב תוך כדי ההקלטה (לא נאבד גם אם הדפדפן קורס) ועולה לדרייב אוטומטית, ומשם אפשר לשלוח לתלמידים קישור.</div></div>`:`<div class="muted" style="font-size:12px;line-height:1.5">הקובץ יירד לתיקיית ההורדות בסיום ההקלטה.</div>`}
+</div>`:`<div class="muted" style="font-size:12px;line-height:1.5">הקובץ יירד לתיקיית ההורדות בסיום ההקלטה.</div>`}
   <div class="muted" style="font-size:12px;line-height:1.5">בחלון הבא בחרו את הלשונית הזו (Tab). ההקלטה נעצרת אוטומטית כשיוצאים מהחדר, והקובץ נשמר.</div>
   <button type="button" class="btn gold" onclick="startScreenRec()">התחלת הקלטה</button>
  </div>`;
@@ -6059,7 +6055,7 @@ function showRecDone(r){
   ${where?`<div style="margin-top:6px">נשמר ${where}.</div>`:''}
   ${dv?(dv.ok?`<div style="margin-top:6px;color:#22D160;font-weight:700">${dv.srv?'ההקלטה המלאה הועלתה לדרייב של Outplay ✓':'הועלה ל-Google Drive ✓'}</div>${dv.srv?(dv.hl?'<div class="muted" style="font-size:13px;margin-top:4px;line-height:1.6">הפלטפורמה מכינה עכשיו סרטון קצר עם הידיים הגדולות של הסשן ('+dv.nm+' ידיים נרשמו). הוא יעלה לאותה תיקייה (OUTPLAY Sessions) בעוד כמה דקות.</div>':'<div class="muted" style="font-size:13px;margin-top:4px">לא נרשמו ידיים בהקלטה, לכן לא נוצר סרטון היילייטס.</div>'):(dv.link?`<a class="btn gold sm" style="display:inline-block;margin-top:6px" href="${esc(dv.link)}" target="_blank" rel="noopener">פתיחה ב-Drive</a>`:'')}`:`<div style="margin-top:6px;color:#ff5a5f">ההעלאה ל-Drive לא הושלמה${dv.err?' (שגיאה '+dv.err+')':''}. ${r.disk?'הקובץ המלא שמור בתיקייה שבחרת.':'כדאי לבחור גם שמירה לתיקייה כגיבוי.'}</div>`):''}
   ${r.blobUrl?`<video src="${r.blobUrl}" controls playsinline style="width:100%;max-height:40vh;margin-top:8px;border-radius:10px;background:#000"></video>`:''}
-  ${dv&&dv.ok?'':`<div class="muted" style="font-size:13px;margin-top:8px;line-height:1.6">לשליחה לתלמידים: העלו את הקובץ ל-Google Drive (או YouTube כלא רשום) ושלחו קישור. קובץ של שעה וחצי גדול מדי למייל.</div>`}
+  
  </div>`;
  $('dlgModal').classList.add('open');
 }
