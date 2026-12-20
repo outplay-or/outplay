@@ -1938,12 +1938,18 @@ function showdown(){while(G.board.length<5)dealBoard(G.board.length===0?3:1);G.s
   const resolve=(bd,amtR,ri)=>{let br=null,w=[];for(let x of eligible){let r=best7([...x.q.hole,...bd]);if(!br||cmp(r,br)>0){br=r;w=[x.i]}else if(cmp(r,br)===0)w.push(x.i)}if(w.length){w.sort((a,b)=>((a-G.button-1+G.n)%G.n)-((b-G.button-1+G.n)%G.n));let each=Math.floor(amtR/w.length),rem=amtR-each*w.length;w.forEach((i,k)=>pay[i]+=each+(k===0?rem:0));if(ri!=null&&!G.runRes[ri]){let hn='';try{hn=describeHandCategory(br)}catch(e){}G.runRes[ri]={w:w.slice(),h:hn}}}};
   if(RUNS){const kk=RUNS.length,sh=Math.floor(amt/kk),rm=amt-sh*kk;RUNS.forEach((bd,ri)=>resolve(bd,sh+(ri===0?rm:0),ri))}else resolve(G.board,amt,null);
   prev=lev}
- G.preStacks=G.p.map(q=>q.stack);G.prePot=G.pot;G.lastPay=pay.slice();pay.forEach((x,i)=>G.p[i].stack+=x);G.log.push(pay.map((x,i)=>x?`${G.p[i].name} +${fmt(x)}`:null).filter(Boolean).join(' · '));if(RUNS&&G.runRes)G.runRes.forEach((r,ri)=>{if(r)G.log.push(`Run ${ri+1}/${RUNS.length}: ${r.w.map(i=>G.p[i].name).join(', ')}${r.h?' ('+r.h+')':''}`)});finishHand(pay)}
+ G.preStacks=G.p.map(q=>q.stack);G.prePot=G.pot;G.lastPay=pay.slice();const sdWon=wonOf(pay,uncalledOf(G.p));pay.forEach((x,i)=>G.p[i].stack+=x);G.log.push(sdWon.map((x,i)=>x?`${G.p[i].name} +${fmt(x)}`:null).filter(Boolean).join(' · '));if(RUNS&&G.runRes)G.runRes.forEach((r,ri)=>{if(r)G.log.push(`Run ${ri+1}/${RUNS.length}: ${r.w.map(i=>G.p[i].name).join(', ')}${r.h?' ('+r.h+')':''}`)});finishHand(pay)}
 function calcRabbit(){if(!G.deck||G.board.length>=5)return null;const d=G.deck.slice();let b=G.board.slice();while(b.length<5){d.pop();const nn=b.length===0?3:1;for(let k=0;k<nn;k++)b.push(d.pop())}return b.slice(G.board.length)}
-function awardFold(i){let p=G.pot;G.p[i].stack+=p;G.log.push(`${G.p[i].name} wins ${fmt(p)}`);finishHand(G.p.map((_,k)=>k===i?p:0))}
+function awardFold(i){let p=G.pot;const u=uncalledOf(G.p),net=Math.max(0,p-(u&&u.i===i?u.v:0));G.p[i].stack+=p;G.log.push(`${G.p[i].name} wins ${fmt(net)}`);finishHand(G.p.map((_,k)=>k===i?p:0))}
+/* the bet nobody called goes back to its owner: it is part of pay (for the stacks) but it is not a win.
+   won = pay minus that refund - the amount every win banner, tag and log shows, the same as the replay */
+function uncalledOf(p){const t=p.map(q=>Math.max(0,(q.total||0)-(q.ante||0)));let a=-1,b=-1;t.forEach((v,i)=>{if(a<0||v>t[a]){b=a;a=i}else if(b<0||v>t[b])b=i});return(a>=0&&b>=0&&t[a]>t[b])?{i:a,v:t[a]-t[b]}:null}
+function wonOf(pay,unc){return pay.map((v,i)=>Math.max(0,(v||0)-(unc&&unc.i===i?unc.v:0)))}
+const handWon=(h)=>h?(h.won||h.pay||null):null;
 function finishHand(pay){
- try{if(screenRec.rec&&screenRec.cur!=null){const e=(Date.now()-screenRec.t0)/1000;screenRec.marks.push({h:G.hand,s:screenRec.cur,e:e,pot:Math.round(G.pot/(G.bb||1)*10)/10});screenRec.cur=null}}catch(e){}
- history.push(JSON.parse(JSON.stringify({hand:G.hand,board:G.board,p:G.p,log:G.log,pay,button:G.button,n:G.n,sb:G.sb,bb:G.bb,bba:G.bba,hs:G.hs||null,sid:G.sessionId||0,runs:G.runs||null,runRes:G.runRes||null,mark:!!G.mark,evi:G.evInfo?{pot:G.evInfo.pot,eq:Object.fromEntries(Object.entries(G.evInfo.eq).map(([i,v])=>[G.p[i].name,v]))}:null})));
+ const unc=uncalledOf(G.p),won=wonOf(pay,unc);G.lastWon=won;
+ try{if(screenRec.rec&&screenRec.cur!=null){const e=(Date.now()-screenRec.t0)/1000;screenRec.marks.push({h:G.hand,s:screenRec.cur,e:e,pot:Math.round((G.pot-(unc?unc.v:0))/(G.bb||1)*10)/10});screenRec.cur=null}}catch(e){}
+ history.push(JSON.parse(JSON.stringify({hand:G.hand,board:G.board,p:G.p,log:G.log,pay,won,unc,button:G.button,n:G.n,sb:G.sb,bb:G.bb,bba:G.bba,hs:G.hs||null,sid:G.sessionId||0,runs:G.runs||null,runRes:G.runRes||null,mark:!!G.mark,evi:G.evInfo?{pot:G.evInfo.pot,eq:Object.fromEntries(Object.entries(G.evInfo.eq).map(([i,v])=>[G.p[i].name,v]))}:null})));
  try{if(!isCashMode()&&G.hs&&G.hs.start){/* TDA: players who bust in the same hand - the one who started it with more chips places higher */
   const nw=G.p.map((q,i)=>i).filter(i=>G.p[i].stack<=0&&!G.p[i].busted&&G.hs.start[i]>0).sort((a,b)=>G.hs.start[b]-G.hs.start[a]);
   if(nw.length){if(!G.places)G.places=Array(G.n).fill(null);const left=aliveIds().length;nw.forEach((i,k)=>{G.places[i]=left+1+k})}}}catch(e){}
@@ -1957,7 +1963,8 @@ function finalizeHandResult(pay){
  // on the finished hand - at 0.9s there was no time to read the board or the
  // opponent's cards before the next hand wiped it.
  G.preStacks=null;G.prePot=null;G.p.forEach(q=>{if(q.kickAfter){q.kickAfter=false;q.removed=true;q.stack=0}if(q.stack<=0)q.busted=true});
- let winners=pay.map((v,i)=>v>0?{i,v}:null).filter(Boolean);
+ const W=(history.length&&history[history.length-1].won)||pay;G.lastWon=W;
+ let winners=W.map((v,i)=>v>0?{i,v}:null).filter(Boolean);
  G.handResult=winners.length?winners.map(w=>`${G.p[w.i].name} +${fmtChip(w.v)}`).join(' · '):null;
  render();
  if(aliveIds().length<=1&&!(remoteMode&&isHost&&G.perms&&G.perms.reentry&&G.p.some((q,i)=>reentryEligible(i))))return finishTournament(aliveIds()[0]);
@@ -3093,8 +3100,8 @@ function handHeadline(h){
 }
 function renderHistoryList(){
  let rows=history.length?[...history].reverse().map(h=>{
-   let total=h.pay.reduce((a,x)=>a+x,0);
-   let winners=h.p.map((p,i)=>h.pay[i]>0?{p,i,amt:h.pay[i]}:null).filter(Boolean);
+   const hw=handWon(h);let total=hw.reduce((a,x)=>a+x,0);
+   let winners=h.p.map((p,i)=>hw[i]>0?{p,i,amt:hw[i]}:null).filter(Boolean);
    let topWinner=winners.sort((a,b)=>b.amt-a.amt)[0];
    let winnerCards=topWinner&&topWinner.p.hole&&topWinner.p.hole.length===2?topWinner.p.hole.map(c=>card(c,true)).join(''):'';
    let winnerNames=winners.map(w=>esc(w.p.name)).join(', ')||'-';
@@ -3351,7 +3358,7 @@ function renderReplayTable(h,stepIdx){
  let seatState=seatStateAtStep(h,showFinal?null:stepIdx);
  if(!showFinal&&!(stepIdx>=(h.log.length-1))){const _o=Object.values(seatState.bets).reduce((x,y)=>x+(+y||0),0);potNow=Math.max(0,potNow-_o)}
  let seats=h.p.map((p,i)=>{
-   let won=atEnd&&h.pay&&h.pay[i]>0,tags='';
+   let won=atEnd&&h.pay&&handWon(h)[i]>0,tags='';
    if(h.button===i)tags+='<span class="tag dealer">D</span>';
    if(sb===i)tags+='<span class="tag blind">SB</span>';
    if(bb===i)tags+='<span class="tag blind">BB</span>';
@@ -3362,7 +3369,7 @@ function renderReplayTable(h,stepIdx){
    let betAmt=seatState.bets[p.name];
    let betHtml=betAmt?`<div class="bet"><span class="betline ${isAllin?'allin-bet':''}">${chipIcon(betAmt)}${fmtUnit(betAmt,h.bb)}${isAllin?' ALL-IN':''}</span></div>`:'';
    let foldTag=isFolded?'<div class="fold-stamp">FOLD</div>':'';
-   return`<div class="seat replay-seat ${won?'winner':''}" style="${ps};opacity:${isFolded?.4:1}"><div class="cards">${cardsHtml}</div><div class="avatar" style="background:${avatarBg(AVATAR_COLORS[i%AVATAR_COLORS.length])}">${esc((p.name||'?').charAt(0).toUpperCase())}</div><div class="nameplate"><div class="name">${esc(p.name)}${tags}</div>${won?`<div class="win-amt">+${fmtUnit(h.pay[i],h.bb)}</div>`:''}</div>${betHtml}${foldTag}</div>`;
+   return`<div class="seat replay-seat ${won?'winner':''}" style="${ps};opacity:${isFolded?.4:1}"><div class="cards">${cardsHtml}</div><div class="avatar" style="background:${avatarBg(AVATAR_COLORS[i%AVATAR_COLORS.length])}">${esc((p.name||'?').charAt(0).toUpperCase())}</div><div class="nameplate"><div class="name">${esc(p.name)}${tags}</div>${won?`<div class="win-amt">+${fmtUnit(handWon(h)[i],h.bb)}</div>`:''}</div>${betHtml}${foldTag}</div>`;
  }).join('');
  return`<div class="replay-tablewrap"><div class="replay-rail"><div class="replay-table"><div class="board">${h.board.slice(0,boardCount).map(c=>card(c,true)).join('')}</div><div class="replay-pot">${chipIcon(potNow)}${fmtUnit(potNow,h.bb)}</div>${seats}</div></div></div>`;
 }
@@ -3419,8 +3426,8 @@ function renderShowdownReveal(h){
  let boardFull=h.board&&h.board.length===5;
  let rows=contenders.map(({p,i})=>{
    let desc=boardFull?describeHandCategory(best7([...p.hole,...h.board])):'';
-   let won=h.pay&&h.pay[i]>0;
-   return`<div class="showdown-row ${won?'won':''}">${won?'<span class="showdown-trophy">🏆</span>':''}<span class="showdown-name">${esc(p.name)}</span><span class="showdown-cards">${p.hole.map(c=>card(c,true)).join('')}</span><span class="showdown-desc">${desc}</span>${won?`<span class="showdown-amt">+${fmtUnit(h.pay[i],h.bb)}</span>`:''}</div>`;
+   let won=h.pay&&handWon(h)[i]>0;
+   return`<div class="showdown-row ${won?'won':''}">${won?'<span class="showdown-trophy">🏆</span>':''}<span class="showdown-name">${esc(p.name)}</span><span class="showdown-cards">${p.hole.map(c=>card(c,true)).join('')}</span><span class="showdown-desc">${desc}</span>${won?`<span class="showdown-amt">+${fmtUnit(handWon(h)[i],h.bb)}</span>`:''}</div>`;
  }).join('');
  return`<div class="showdown-reveal"><div class="dl-title" style="margin-top:0">שואודאון - מי הראה מה</div>${rows}</div>`;
 }
@@ -3522,7 +3529,7 @@ function _renderImpl(){if(!G)return;let m=MODES[G.mode]||[G.spotTitle||'תרגי
        let lastHand=history[history.length-1];
        if(lastHand&&lastHand.pay){
          let maxPay=-1,winner=-1;
-         lastHand.pay.forEach((amt,j)=>{if(j!==i&&amt>maxPay){maxPay=amt;winner=j}});
+         handWon(lastHand).forEach((amt,j)=>{if(j!==i&&amt>maxPay){maxPay=amt;winner=j}});
          if(winner>=0&&maxPay>0){
            let totalBounty=G.bounty[i]||0;
            let cashHalf=Math.ceil(totalBounty/2);
@@ -4174,7 +4181,7 @@ function stateForSeat(k){
   const rc=G.revealCount,ri=G.runIdx||0;
   if(G.runs){pub.runs=G.runs.map((b,j)=>j<ri?b.slice():j===ri?b.slice(0,rc):b.slice(0,G.runStart||0));pub.board=pub.runs[0].slice()}
   else pub.board=G.board.slice(0,rc);
-  pub.runRes=null;delete pub.lastPay;delete pub.pendingRevealPay;delete pub.handResult;delete pub.evInfo;
+  pub.runRes=null;delete pub.lastPay;delete pub.lastWon;delete pub.pendingRevealPay;delete pub.handResult;delete pub.evInfo;
   if(G.preStacks)pub.p=pub.p.map((q,j)=>Object.assign({},q,{stack:G.preStacks[j]}));
   if(G.sdLogN!=null)pub.log=G.log.slice(0,G.sdLogN);
  }
@@ -4813,7 +4820,7 @@ function _renderImpl(){
   G.p.forEach((q,i)=>{
    if(q.stack<=0&&!G.bustedTracked[i]){
     G.bustedTracked[i]=true;let lastHand=history[history.length-1];
-    if(lastHand&&lastHand.pay){let maxPay=-1,winner=-1;lastHand.pay.forEach((amt,j)=>{if(j!==i&&amt>maxPay){maxPay=amt;winner=j}});
+    if(lastHand&&lastHand.pay){let maxPay=-1,winner=-1;handWon(lastHand).forEach((amt,j)=>{if(j!==i&&amt>maxPay){maxPay=amt;winner=j}});
      if(winner>=0&&maxPay>0){let tb=G.bounty[i]||0,cash=Math.ceil(tb/2),add=tb-cash;G.bountiesWon[winner]=(G.bountiesWon[winner]||0)+cash;G.bounty[winner]=(G.bounty[winner]||0)+add;G.bounty[i]=0;
       toast(`${G.p[winner].name} זכה ב-$${cash} על חיסול ${q.name} · $${add} נוסף לבאונטי שלו (כעת $${G.bounty[winner]})`)}}
    }
@@ -4836,7 +4843,7 @@ function _renderImpl(){
  if(key!==lastDockKey){lastDockKey=key;$('actionbar').innerHTML=dockHTML({mine,i,q,c,min,max,canR,showPre});if(mine)updateSizingUI()}
  layoutStage();
  // ---- table ----
- const hero=heroSeat(),sdAll=G.street==='SHOWDOWN',payNow=(sdAll&&!G.pendingReveal&&history.length)?history[history.length-1].pay:null;
+ const hero=heroSeat(),sdAll=G.street==='SHOWDOWN',lastH=history.length?history[history.length-1]:null,payNow=(sdAll&&!G.pendingReveal)?(G.lastWon||(lastH&&lastH.hand===G.hand?handWon(lastH):null)):null,payPhys=(payNow&&lastH&&lastH.hand===G.hand)?lastH.pay:payNow;
  const hs=G.hs,pos=hs?posLabels(n,hs.inHand,hs.sbSeat,hs.bbSeat):Array(n).fill('');
  const visibleBoard=shownBoard();
  if(!visibleBoard.length)lastBoardShown=0;
@@ -4890,10 +4897,10 @@ function _renderImpl(){
  }
  if(sdAll&&G.rabbitShown&&G.rabbit&&G.rabbit.length){boardHTML+=`<span class="rabbitwrap"><span class="rabbitlab">🐇</span>${G.rabbit.map(cc=>card(cc,true,'rabbit')).join('')}</span>`}
  const potHTML=(pot>0&&(!sdAll||G.pendingReveal))?`<div class="potwrap">${chipStack(pot,G.bb,1.15)}<div class="potpill">סה"כ קופה<b class="num">${amtText(pot)}</b></div>${pb?`<div class="potbreak">${esc(pb)}</div>`:''}</div>`:(sdAll&&G.handResult?'':'');
- const resHTML=(sdAll&&G.handResult&&!G.pendingReveal)?`<div class="resultbar">${esc(G.handResult)}${Object.keys(handNameBy).length?' - <b>'+esc([...new Set(Object.values(handNameBy))].join(' · '))+'</b>':''}</div>`:(G.paused?'<div class="resultbar pausebar">⏸ המשחק מושהה</div>':((G.street==='WAITING'&&G.lastPay)?(()=>{const pay=G.lastPay,w=pay.map((v,i)=>v>0&&G.p[i]?`${esc(G.p[i].name)} +${fmtChip(v)}`:'').filter(Boolean);return w.length?`<div class="resultbar">🏆 היד האחרונה: ${w.join(' · ')}</div>`:''})():''));
+ const resHTML=(sdAll&&G.handResult&&!G.pendingReveal)?`<div class="resultbar">${esc(G.handResult)}${Object.keys(handNameBy).length?' - <b>'+esc([...new Set(Object.values(handNameBy))].join(' · '))+'</b>':''}</div>`:(G.paused?'<div class="resultbar pausebar">⏸ המשחק מושהה</div>':((G.street==='WAITING'&&G.lastPay)?(()=>{const pay=G.lastWon||G.lastPay,w=pay.map((v,i)=>v>0&&G.p[i]?`${esc(G.p[i].name)} +${fmtChip(v)}`:'').filter(Boolean);return w.length?`<div class="resultbar">🏆 היד האחרונה: ${w.join(' · ')}</div>`:''})():''));
  $('table').innerHTML=`<div class="felt-mark"><svg><use href="#op-chip"/></svg><small>OUTPLAY · POKER LAB</small></div><div class="${boardCls}">${boardHTML}</div>${potHTML}${resHTML}${betsHTML}${seatsHTML}`;
  fitSeats();
- if(payNow)sweepToWinners(payNow);
+ if(payNow)sweepToWinners(payPhys||payNow);
  renderLogPanel();
  maybeBotAct();
 }
