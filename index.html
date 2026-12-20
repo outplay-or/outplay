@@ -1326,6 +1326,7 @@ render();
   <div class="layout">
     <div class="stagewrap">
       <main><div class="tablewrap" id="tablewrap"><div class="rail" id="rail"><div class="table" id="table"></div></div></div></main>
+      <aside class="statspanel hidden" id="statspanel" aria-label="מצב השולחן"></aside>
       <aside class="logpanel hidden" id="logpanel"><header><span>מהלך היד</span><span class="muted" id="logHand"></span></header><div class="logbody" id="logbody"></div></aside>
     </div>
     <div class="actionbar" id="actionbar"></div><div id="reentryBar"></div>
@@ -4506,13 +4507,13 @@ document.addEventListener('keydown',e=>{
 });
 /* ================= NEW UI (functions) ================= */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function avInitials(n){const t=String(n||'?').trim().replace(/[^\p{L}\p{N}\s._-]/gu,'');const w=t.replace(/([a-z])([A-Z])/g,'$1 $2').split(/[\s._-]+/).filter(x=>x&&/\p{L}/u.test(x.charAt(0)));if(w.length>1)return (w[0].charAt(0)+w[1].charAt(0)).toUpperCase();return (w[0]||t||'?').charAt(0).toUpperCase()}
 function hashStr(s){let h=2166136261;s=String(s||'?');for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function avatarSVG(name,av){
  if(String(name||'').charAt(0)==='(')return '<svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" fill="#0b100e"/><circle cx="40" cy="40" r="28" fill="none" stroke="#2a3a33" stroke-width="3" stroke-dasharray="5 6"/><path d="M40 30v20M30 40h20" stroke="#3a4d44" stroke-width="4" stroke-linecap="round"/></svg>';
  if(av)return `<img class="avimg" src="/api/avatar?id=${encodeURIComponent(av)}" alt="" draggable="false" onerror="this.replaceWith(document.createRange().createContextualFragment(window._avFallback?_avFallback(this.dataset.n):''))" data-n="${esc(name)}">`;
- const h=hashStr(name),hue=h%360,c1=`hsl(${hue} 62% 46%)`,c2=`hsl(${(hue+48)%360} 72% 58%)`,c3=`hsl(${(hue+190)%360} 55% 34%)`;
- const a=(h>>>3)%36+22,b=(h>>>9)%36+22,r1=26+(h>>>15)%14,r2=22+(h>>>21)%16,ch=esc(String(name||'?').trim().charAt(0).toUpperCase());
- return `<svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" fill="${c3}"/><circle cx="${a}" cy="${b}" r="${r1}" fill="${c1}"/><circle cx="${80-a}" cy="${88-b}" r="${r2}" fill="${c2}" opacity=".92"/><ellipse cx="30" cy="12" rx="38" ry="20" fill="#fff" opacity=".12"/><text x="40" y="53" text-anchor="middle" font-size="36" font-weight="800" fill="#fff" fill-opacity=".93" font-family="Arial,sans-serif">${ch}</text></svg>`;
+ const h=hashStr(name),hue=h%360,c1=`hsl(${hue} 22% 17%)`,c2=`hsl(${hue} 26% 11%)`,ini=esc(avInitials(name));
+ return `<svg viewBox="0 0 80 80" aria-hidden="true"><defs><radialGradient id="avg${h}" cx="30%" cy="24%" r="92%"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient></defs><rect width="80" height="80" fill="url(#avg${h})"/><text x="40" y="${ini.length>1?50:52}" text-anchor="middle" font-size="${ini.length>1?25:30}" font-weight="800" fill="#DCE3DF" font-family="Heebo,Arial,sans-serif">${ini}</text></svg>`;
 }
 function card(c,show,extra){
  if(!show||!c)return '<div class="card back"></div>';
@@ -4590,7 +4591,7 @@ function layoutStage(){
  let w,ar;
  if(kind==='desk'){ar=2.0;w=Math.min(1900,availW,availH*ar)}
  else if(kind==='land'){ar=Math.max(1.8,Math.min(2.45,availW/availH));w=Math.min(availW,availH*ar)}
- else{w=availW;let h=availH;ar=w/h;if(ar>.95){ar=.95;w=h*ar}if(ar<.56){ar=.56}}
+ else{w=availW;let h=availH;ar=w/h;if(ar>.8){ar=.8;w=h*ar}if(ar<.56){ar=.56}}
  rail.style.width=Math.round(w)+'px';rail.style.aspectRatio=String(ar);
  const hgt=w/ar;
  let avs,hcw,herocw,showcw,bw;
@@ -4626,7 +4627,7 @@ function seatMarkup(o){
  const hasCards=!!o.cards;
  return `<div data-k="${o.k!=null?o.k:''}" class="seat ${o.cls||''}${(o.y<45&&Math.abs(o.x-50)<13)?' tops':''}" style="left:${o.x.toFixed(2)}%;top:${o.y.toFixed(2)}%">
   <div class="up">${o.eq||''}${hasCards?`<div class="hole">${o.cards}</div>`:''}</div>
-  <div class="avwrap" ${o.click?`onclick="${o.click}"`:''}>${o.ring||''}<div class="av" style="--ring:${o.ringc||'#2a3b4b'}">${o.av}</div>${o.secs||''}${o.dbtn?'<div class="dbtn">D</div>':''}${o.pos?`<div class="postag">${esc(o.pos)}</div>`:''}${o.tagc?`<div class="tagflag" style="background:${o.tagc}"></div>`:''}</div>
+  <div class="avwrap" ${o.click?`onclick="${o.click}"`:''}>${o.ring||''}<div class="av" style="--ring:${o.ringc||'#2E3A35'}">${o.av}</div>${o.secs||''}${o.dbtn?'<div class="dbtn">D</div>':''}${o.pos?`<div class="postag">${esc(o.pos)}</div>`:''}${o.tagc?`<div class="tagflag" style="background:${o.tagc}"></div>`:''}</div>
   <div class="below">${o.label||''}<div class="plate" ${o.click?`onclick="${o.click}"`:''}><div class="nm">${String(o.name||'').charAt(0)==='('?'מושב פנוי':esc(o.name)}</div><div class="stk">${String(o.name||'').charAt(0)==='('?'':o.stack}</div></div>${o.hud||''}</div>
   ${o.tb||''}</div>`;
 }
@@ -4655,7 +4656,7 @@ function topbarHTML(){
 function renderLogPanel(){
  if($('logpanel').classList.contains('hidden')||!G.hs)return;
  const hs=G.hs,pos=posLabels(G.n,hs.inHand,hs.sbSeat,hs.bbSeat),nm=i=>esc(G.p[i].name);
- const bubble=(t,txt)=>`<span class="a ${t}">${txt}</span>`;
+ const bubble=(t,txt)=>`<span class="a ${t}">${txt.replace(/(-?)([\d.,]+(?:<small>BB<\/small>| ?BB|K|M)?)$/,'$1<bdi class="lt">$2</bdi>')}</span>`;
  let html=`<div class="lg-st">בליינדים <em></em></div>`;
  hs.posts.forEach(p=>{html+=`<div class="lg-row"><span class="pos">${pos[p.i]}</span><span class="who">${nm(p.i)}</span>${bubble('post',(p.t==='ante'?'אנטה ':p.t==='sb'?'SB ':'BB ')+amtText(p.v))}</div>`});
  let st='';
@@ -4665,7 +4666,7 @@ function renderLogPanel(){
   if(a.ai)txt='אול-אין '+amtText(a.to);
   html+=`<div class="lg-row"><span class="pos">${pos[a.i]}</span><span class="who">${nm(a.i)}</span>${bubble(t,txt)}</div>`;
  });
- const _vb=(G.revealCount!=null&&G.revealCount<G.board.length)?G.board.slice(0,G.revealCount):G.board;if(_vb.length)html+=`<div class="lg-st">בורד <em>${_vb.map(c=>(c[0]==='T'?'10':c[0])+SUIT_CH[c[1]]).join(' ')}</em></div>`;
+ const _vb=(G.revealCount!=null&&G.revealCount<G.board.length)?G.board.slice(0,G.revealCount):G.board;if(_vb.length)html+=`<div class="lg-st">בורד <em dir="ltr" class="lt">${_vb.map(c=>(c[0]==='T'?'10':c[0])+SUIT_CH[c[1]]).join(' ')}</em></div>`;
  $('logHand').textContent='#'+G.hand;
  const b=$('logbody');b.innerHTML=html;b.scrollTop=b.scrollHeight;
 }
@@ -4730,7 +4731,7 @@ function dockHTML(x){
  else if(G.current==null)st='';
  else if(mine)st=`<span>התור שלך לפעול</span>${c?` · <span>לשלם</span> <bdi><b class="num">${fmtChip(c)}</b></bdi>`:''} · <span>קופה</span> <bdi><b class="num">${fmtChip(G.pot)}</b></bdi> <bdi><b id="dockClock" class="num">${G.decision?G.turnLeft+'s':''}</b></bdi>`;
  else st=`<span>ממתינים לשחקן</span> <bdi><b>${esc(G.p[G.current].name)}</b></bdi> <bdi><b id="dockClock" class="num">${G.decision?G.turnLeft+'s':''}</b></bdi>`;
- let pre=showPre?`<div class="preaction-row"><button type="button" class="preaction-chip ${preActionType==='fold'?'active':''}" onclick="setPreAction('fold')"><span class="preaction-box">${preActionType==='fold'?'✓':''}</span>פולד</button><button type="button" class="preaction-chip ${preActionType==='checkfold'?'active':''}" onclick="setPreAction('checkfold')"><span class="preaction-box">${preActionType==='checkfold'?'✓':''}</span>צ'ק/פולד</button></div>`:'';
+ let pre=showPre?`<div class="preaction-row"><button type="button" class="preaction-chip ${preActionType==='fold'?'active':''}" onclick="setPreAction('fold')"><span class="preaction-box">${preActionType==='fold'?'✓':''}</span>פולד מראש</button><button type="button" class="preaction-chip ${preActionType==='checkfold'?'active':''}" onclick="setPreAction('checkfold')"><span class="preaction-box">${preActionType==='checkfold'?'✓':''}</span>צ'ק/פולד</button></div>`:'';
  const rv=raiseCurrentVal!=null?Math.max(min||0,Math.min(max||0,raiseCurrentVal)):min;
  const us=unitSz(),dv=unitFmt(rv||0),dmin=unitFmt(min||0),dmax=unitFmt(max||0);
  const step=sizeUnit==='CH'?String(Math.max(1,G.sb||1)):'0.5';
@@ -4757,6 +4758,17 @@ function updateClockUI(){
  const dc=$('dockClock');if(dc)dc.textContent=G.decision?G.turnLeft+'s':'';
  const sc=document.querySelector('#table .seat.turn .secs');if(sc){sc.textContent=G.turnLeft+'s';sc.classList.toggle('urgent',G.turnLeft<=5)}
  const pc=$('topClock');if(pc&&G.levels)pc.textContent=G.levelPending?'אחרי היד':fmtClock(G.levelSeconds);
+ const sp=$('spClock');if(sp&&G.levels)sp.textContent=G.levelPending?'אחרי היד':fmtClock(G.levelSeconds);
+}
+function renderStatsPanel(){
+ const el=$('statspanel');if(!el)return;
+ if(!G||G.isSpot){el.innerHTML='';el.classList.add('hidden');return}
+ const alive=G.p.filter(q=>!q.removed&&!q.busted&&(q.stack>0||q.hole.length===2)),inHand=G.hs?G.p.filter((q,i)=>G.hs.inHand[i]&&!q.fold&&q.hole.length===2).length:0;
+ const tot=alive.reduce((a,q)=>a+q.stack+(q.bet||0),0),avg=alive.length?tot/alive.length:0;
+ const avgT=G.bb?`${(avg/G.bb).toFixed(1)} BB`:fmt(Math.round(avg));
+ const c=(l,v,x)=>`<div><span>${l}</span><b${x||''}>${v}</b></div>`;
+ el.innerHTML=(G.levels?c('שלב',(G.levelIdx+1)+(G.levelIdx>=G.levels.length-1?' MAX':''))+c('לשלב הבא',G.levelPending?'אחרי היד':fmtClock(G.levelSeconds),' id="spClock" class="g"'):c('יד','#'+G.hand)+c('בליינדים',`<bdi>${fmt(G.sb)}/${fmt(G.bb)}</bdi>`))+c('שחקנים ביד',inHand)+c('ממוצע',`<bdi>${avgT}</bdi>`);
+ el.classList.remove('hidden');
 }
 function tick(){
  if(!G||G.paused||G.ended||G.current==null||!G.decision)return;
@@ -4808,7 +4820,7 @@ function _renderImpl(){
   });
  }
  // toolbar state
- $('hudmini').innerHTML=topbarHTML();
+ $('hudmini').innerHTML=topbarHTML();renderStatsPanel();
  $('btnBB').classList.toggle('on',liveShowBB);$('btnHist').style.display=can('review')?'':'none';$('btnReport').style.display=can('report')?'':'none';$('btnRoom').style.display=(remoteMode&&isHost)?'':'none';renderReentryBar();$('btnLog').classList.toggle('on',showLog);$('btnPause').classList.toggle('on',!!G.paused);
  const hc=$('histCnt');hc.textContent=history.length||'';hc.classList.toggle('hidden',!history.length);
  // ---- dock state ----
@@ -4856,9 +4868,10 @@ function _renderImpl(){
   let lab='',al=G.actionLabel&&G.actionLabel[k];
   if(won)lab=`<div class="alabel win">זוכה ${amtText(payNow[k])}</div>`;
   else if(al&&!sdAll)lab=`<div class="alabel ${ACT_CLS[al]||''}">${ACT_TXT[al]||al}</div>`;
+  else if(folded)lab=`<div class="alabel fold">פולד</div>`;
   const stkv=(G.pendingReveal&&G.preStacks)?G.preStacks[k]:q.stack,stk=q.busted?'-':((q.allin&&stkv<=0&&!q.fold&&(!sdAll||G.pendingReveal))?'<span style="color:#ff7b80">All-In</span>':stackText(stkv));
   const bnty=G.bountyOn?` <span class="bounty">$${G.bounty[k]||0}</span>`:'';
-  seatsHTML+=seatMarkup({x,y,cls,cards,eq,label:lab,av:avatarSVG(q.name,q.av||((!remoteMode&&k===heroSeat()&&window.CFG&&CFG.me&&CFG.me.av)?CFG.me.av:null)),ringc:won?'#4fe08a':(tagc||'#2a3b4b'),ring:(turn&&G.decision)?ringSVG(G.turnLeft,G.decision):'',secs:(turn&&G.decision)?`<div class="secs${G.turnLeft<=5?' urgent':''}">${G.turnLeft}s</div>`:'',dbtn:k===G.button&&!out,pos:pos[k]&&!out?pos[k]:'',tagc,name:q.name,stack:stk+bnty,k,hud:out?'':hudHTML(q.name),click:(can('hud')||can('tags'))?`openPlayer(${k})`:'',
+  seatsHTML+=seatMarkup({x,y,cls,cards,eq,label:lab,av:avatarSVG(q.name,q.av||((!remoteMode&&k===heroSeat()&&window.CFG&&CFG.me&&CFG.me.av)?CFG.me.av:null)),ringc:won?'#4fe08a':(tagc||'#2E3A35'),ring:(turn&&G.decision)?ringSVG(G.turnLeft,G.decision):'',secs:(turn&&G.decision)?`<div class="secs${G.turnLeft<=5?' urgent':''}">${G.turnLeft}s</div>`:'',dbtn:k===G.button&&!out,pos:pos[k]&&!out?pos[k]:'',tagc,name:q.name,stack:stk+bnty,k,hud:out?'':hudHTML(q.name),click:(can('hud')||can('tags'))?`openPlayer(${k})`:'',
    tb:(turn&&G.decision&&G.timeBankChips&&G.timeBankChips[k]>0)?`<div class="tbcount">⏱${G.timeBankChips[k]}</div>`:''});
   if(q.bet>0&&!sdAll&&G.street!=='WAITING'){const b=betXY(x,y);betsHTML+=`<div class="betspot ${q.allin?'allin':''}" style="left:${b[0].toFixed(1)}%;top:${b[1].toFixed(1)}%">${chipStack(q.bet,G.bb,kind==='desk'?1.75:(kind==='land'?1.2:1.35))}<div class="amt num">${amtText(q.bet)}</div></div>`}
  });
@@ -5247,15 +5260,16 @@ function drawStillTable(c,H,o){
   if(!fold||won||(isH&&showH(i))||(o.all&&showH(i))){const cw=46,ch=64,side=Math.abs(sx-cx)<90?1:(sx<cx?1:-1),ox=side>0?sx+AV+10:sx-AV-10-(2*cw+4),oy=sy-ch/2-8;
    if(isH){c.save();c.shadowColor='rgba(34,209,96,.55)';c.shadowBlur=16;c.fillStyle='rgba(34,209,96,.0)';rr(ox-3,oy-3,2*cw+10,ch+6,8);c.fill();c.restore();c.lineWidth=2.5;c.strokeStyle='#22D160';rr(ox-4,oy-4,2*cw+12,ch+8,9);c.stroke()}
    if(showH(i)){card(H.hole[i][0],ox,oy,cw,ch);card(H.hole[i][1],ox+cw+4,oy,cw,ch)}else{back(ox,oy,cw,ch);back(ox+cw+4,oy,cw,ch)}
-   if(fold&&!won){c.save();c.globalAlpha=1;c.fillStyle='rgba(6,8,7,.22)';rr(ox,oy,2*cw+4,ch,6);c.fill();c.fillStyle='#101513';rr(ox+(2*cw+4)/2-27,oy+ch-9,54,22,11);c.fill();c.lineWidth=1.5;c.strokeStyle='#A3AFA9';c.stroke();c.fillStyle='#F3F6F4';c.font=`900 12px ${F}`;c.textAlign='center';c.fillText('FOLD',ox+(2*cw+4)/2,oy+ch+6);c.restore()}
+   if(fold&&!won){c.save();c.globalAlpha=1;c.fillStyle='rgba(6,8,7,.22)';rr(ox,oy,2*cw+4,ch,6);c.fill();c.fillStyle='#101513';rr(ox+(2*cw+4)/2-27,oy+ch-9,54,22,11);c.fill();c.lineWidth=1.5;c.strokeStyle='#A3AFA9';c.stroke();c.fillStyle='#F3F6F4';c.font=`900 12px ${F}`;c.textAlign='center';c.fillText('פולד',ox+(2*cw+4)/2,oy+ch+6);c.restore()}
   }
   // avatar
   if(won){c.save();c.shadowColor='rgba(34,209,96,.8)';c.shadowBlur=28;c.beginPath();c.arc(sx,sy,AV+2,0,7);c.fillStyle='#22D160';c.fill();c.restore()}
-  c.beginPath();c.arc(sx,sy,AV,0,7);c.fillStyle=col;c.fill();c.lineWidth=5;c.strokeStyle=won?'#22D160':(isH?'#F3F6F4':'#3a4640');c.stroke();
-  c.fillStyle='#0b141c';c.font=`900 34px ${F}`;c.textAlign='center';c.fillText((H.names[i]||'?')[0].toUpperCase(),sx,sy+12);
+  {const hu=hashStr(H.names[i])%360,ini=avInitials(H.names[i]),g=c.createRadialGradient(sx-AV*.4,sy-AV*.5,2,sx,sy,AV*1.3);g.addColorStop(0,`hsl(${hu} 22% 17%)`);g.addColorStop(1,`hsl(${hu} 26% 11%)`);
+  c.beginPath();c.arc(sx,sy,AV,0,7);c.fillStyle=g;c.fill();c.lineWidth=5;c.strokeStyle=won?'#22D160':(isH?'#DCE3DF':'#2E3A35');c.stroke();
+  c.fillStyle='#DCE3DF';c.font=`800 ${ini.length>1?28:32}px ${F}`;c.textAlign='center';c.fillText(ini,sx,sy+(ini.length>1?10:11));}
   // position badge + dealer button
   c.fillStyle='#101513';rr(sx-AV-10,sy-AV+4,40,22,6);c.fill();c.lineWidth=1.5;c.strokeStyle='#222C28';c.stroke();c.fillStyle='#22D160';c.font=`800 13px ${F}`;c.fillText(H.pos[i]||'',sx-AV+10,sy-AV+20);
-  if(i===H.button){c.fillStyle='#F3F6F4';c.beginPath();c.arc(sx+AV-2,sy-AV+8,13,0,7);c.fill();c.fillStyle='#111';c.font=`900 14px ${F}`;c.fillText('D',sx+AV-2,sy-AV+13)}
+  if(i===H.button){c.fillStyle='#F4C430';c.beginPath();c.arc(sx+AV-2,sy-AV+8,13,0,7);c.fill();c.lineWidth=2;c.strokeStyle='#FFF3C4';c.stroke();c.fillStyle='#2A1F00';c.font=`900 14px ${F}`;c.fillText('D',sx+AV-2,sy-AV+13)}
   // name plate
   const pw2=150,ph=52,px=sx-pw2/2,py=sy+AV-8;
   c.fillStyle='rgba(16,21,19,.96)';rr(px,py,pw2,ph,12);c.fill();c.lineWidth=2;c.strokeStyle=won?'#22D160':(isH?'#F3F6F4':'#222C28');c.stroke();
@@ -5491,9 +5505,9 @@ function rpRefresh(){
   const tg=tagOf(H.names[si]),tagc=tg&&tg.c!=null?TAG_COLORS[tg.c]:null;
   const eqm=rpEq(H,S,rp.idx),ep=eqm&&eqm[si]!=null?eqm[si]:null;
   const eq=ep!=null?`<div class="eqbadge ${ep>=50?'lead':''}">${ep.toFixed(2)}%</div>`:'';
-  let lab='';if(won)lab=`<div class="alabel win">זוכה +${u(H.collect[si])}</div>`;else if(S.label[si]&&!S.done)lab=`<div class="alabel ${rpLabelCls(S.label[si])}">${RP_HE[S.label[si]]||S.label[si]}</div>`;
+  let lab='';if(won)lab=`<div class="alabel win">זוכה +${u(H.collect[si])}</div>`;else if(S.label[si]&&!S.done)lab=`<div class="alabel ${rpLabelCls(S.label[si])}">${RP_HE[S.label[si]]||S.label[si]}</div>`;else if(folded)lab=`<div class="alabel fold">פולד</div>`;
   const cards=known?hole.map(c=>card(c,showCards)).join(''):'';
-  seatsH+=seatMarkup({x,y,cls:`${folded?'fold':''} ${won?'win':''} ${showCards?'sd':''}`,cards:known&&!(folded&&!(coachView()&&rp.showAll)&&!isHero)?(folded&&isHero?hole.map(c=>card(c,true,'ghostc')).join(''):cards):'',eq,label:lab,av:avatarSVG(H.names[si]),ringc:won?'#4fe08a':(tagc||'#2a3b4b'),dbtn:si===H.button,pos:H.pos[si],tagc,name:H.names[si],stack:replayShowBB?`${(S.stack[si]/bb).toFixed(1)}<small>BB</small>`:fmt(S.stack[si]),hud:hudHTML(H.names[si]),click:''});
+  seatsH+=seatMarkup({x,y,cls:`${folded?'fold':''} ${won?'win':''} ${showCards?'sd':''}`,cards:known&&!(folded&&!(coachView()&&rp.showAll)&&!isHero)?(folded&&isHero?hole.map(c=>card(c,true,'ghostc')).join(''):cards):'',eq,label:lab,av:avatarSVG(H.names[si]),ringc:won?'#4fe08a':(tagc||'#2E3A35'),dbtn:si===H.button,pos:H.pos[si],tagc,name:H.names[si],stack:replayShowBB?`${(S.stack[si]/bb).toFixed(1)}<small>BB</small>`:fmt(S.stack[si]),hud:hudHTML(H.names[si]),click:''});
   if(S.bet[si]>0){const b=betXY(x,y);betsH+=`<div class="betspot ${S.allin[si]?'allin':''}" style="left:${b[0].toFixed(1)}%;top:${b[1].toFixed(1)}%">${chipStack(S.bet[si],bb,.9)}<div class="amt num">${u(S.bet[si])}</div></div>`}
  });
  const potChips=S.pot>0?`<div class="potwrap">${chipStack(S.pot,bb,1)}<div class="potpill">סה"כ קופה<b class="num">${u(S.pot)}</b></div></div>`:'';
@@ -5760,7 +5774,7 @@ function drawVideoFrame(c,H,step,t,opts){
   }else{c.fillStyle='#8fa3b5';c.font=`800 15px ${F}`;c.fillText(H.pos[i]||'',sx,y+20)}
   c.fillStyle='#F3F6F4';c.font=`700 21px ${F}`;let nm=H.names[i];while(c.measureText(nm).width>bwid-16&&nm.length>3)nm=nm.slice(0,-2);c.fillText(nm,sx,y+46);
   c.fillStyle=won?'#22D160':'#A3AFA9';c.font=`800 19px ${F}`;c.fillText(u(S.stack[i]),sx,y+69);
-  if(i===H.button){c.fillStyle='#F4C430';c.beginPath();c.arc(x+bwid-4,y+4,13,0,7);c.fill();c.fillStyle='#111';c.font=`900 14px ${F}`;c.fillText('D',x+bwid-4,y+9)}
+  if(i===H.button){c.fillStyle='#F4C430';c.beginPath();c.arc(x+bwid-4,y+4,13,0,7);c.fill();c.lineWidth=2;c.strokeStyle='#FFF3C4';c.stroke();c.fillStyle='#2A1F00';c.font=`900 14px ${F}`;c.fillText('D',x+bwid-4,y+9)}
   c.globalAlpha=1;
   // bet: a real-looking stack of casino chips in front of the seat + amount
   const tx=Math.min(bwid/2/(Math.abs(dx)||1e-6),bhei/2/(Math.abs(dy)||1e-6))+46,bxp=sx+dx*tx,byp=sy+dy*tx;
@@ -9706,4 +9720,51 @@ body.anim-off #game *,body.anim-off .winfloat{animation:none!important;transitio
 #opsPanel .opsfoot{margin:0!important;padding:12px 18px calc(14px + env(safe-area-inset-bottom))!important;border-top:1px solid #222C28!important;background:#0B0F0D}
 @media (prefers-reduced-motion:reduce){#opsPanel,#opsShade{transition:none}}
 </style>
+<style id="tableV3">
+/* ---------- table v3: the seat look of the in-seat video design (initials disc, green turn ring, fold tag, yellow dealer, stats panel) ---------- */
+.avwrap .av{background:#18211D!important;box-shadow:0 8px 18px rgba(0,0,0,.55),0 0 0 3px var(--ring,#2E3A35)!important}
+.avwrap .av::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 calc(var(--avs,60px)*.18) rgba(0,0,0,.55);pointer-events:none}
+.seat.turn .avwrap{animation:none!important}
+.seat.turn .av{box-shadow:0 8px 18px rgba(0,0,0,.55),0 0 0 3px #22D160!important;animation:v3glow 1.6s ease-in-out infinite}
+@keyframes v3glow{50%{box-shadow:0 8px 18px rgba(0,0,0,.55),0 0 0 3px #22D160,0 0 0 6px rgba(34,209,96,.3),0 0 26px rgba(34,209,96,.5)}}
+@media (prefers-reduced-motion:reduce){.seat.turn .av{animation:none}}
+.seat.win .av,.rp-seat.win .av{box-shadow:0 0 0 3px #22D160,0 0 22px rgba(34,209,96,.6)!important}
+.tring .bg{stroke:rgba(34,209,96,.18)!important}
+.tring .fg{stroke:#22D160!important;stroke-width:4!important}
+.tring .fg.urgent{stroke:#F2B33D!important}
+.seat.turn .plate{border-color:rgba(34,209,96,.6)!important;box-shadow:0 8px 18px rgba(0,0,0,.5)!important;transform:none!important}
+.table:has(.seat.turn) .seat:not(.turn) .avwrap,.table:has(.seat.turn) .seat:not(.turn) .plate{filter:none!important}
+/* folded: the disc fades, the plate dims, a small tag sits under the plate */
+.seat.fold .avwrap,.seat.fold .below{opacity:1!important}
+.seat.fold .av{filter:saturate(.55) brightness(.62)}
+.seat.fold .plate,.seat.fold .hud{opacity:.55}
+.below .plate{order:1}.below .hud{order:3}
+.seat.fold .below .alabel.fold{position:static!important;transform:none!important;order:2;margin-top:3px;font-size:max(10px,calc(var(--avs,60px)*.16))!important;font-weight:700!important;line-height:1.5;color:#A3AFA9!important;background:rgba(6,8,7,.85)!important;border:1px solid #222C28;border-radius:6px!important;padding:0 6px!important;box-shadow:none!important}
+#rpTable .seat.fold .below .alabel.fold{position:absolute!important;left:50%;top:0;transform:translate(-50%,-50%)!important;margin:0}
+/* position tag, dealer button in yellow */
+.postag{border-radius:6px!important;padding:0 5px!important;font-size:max(9px,calc(var(--avs,60px)*.15))!important;line-height:1.6;letter-spacing:0!important}
+.dbtn{background:#F4C430!important;border:2px solid #FFF3C4!important;color:#2A1F00!important;box-shadow:0 3px 6px rgba(0,0,0,.55)!important}
+/* face-down cards: green cross pattern with a white edge */
+body .card.back{--b1:#0F3A24;--b2:rgba(34,209,96,.6);background-color:var(--b1)!important;background-image:repeating-linear-gradient(45deg,var(--b2) 0 .035em,transparent .035em .1em),repeating-linear-gradient(-45deg,var(--b2) 0 .03em,transparent .03em .1em)!important}
+/* pre-action: square check boxes */
+.preaction-chip{border-radius:10px!important;padding:10px 18px!important;background:#0C110F!important;color:#C9D2CD!important;font-weight:700!important;font-family:Heebo,sans-serif}
+.preaction-chip .preaction-box{width:14px;height:14px;border:2px solid #4A5852;border-radius:4px;font-size:0}
+.preaction-chip.active .preaction-box{background:#22D160;border-color:#22D160}
+/* top bar */
+body.ingame .top{background:#0A0E0C!important;border-bottom:1px solid #222C28!important;backdrop-filter:none!important}
+/* phone: the table is an upright oval */
+body[data-kind=port] .rail{border-radius:50%!important}
+/* stats panel (wide screens) */
+.stagewrap{position:relative}
+.statspanel{display:none}
+body[data-kind=desk] .statspanel:not(.hidden){display:grid;position:absolute;top:14px;right:18px;width:224px;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;background:#101513;border:1px solid #222C28;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.35;z-index:4}
+.statspanel span{display:block;color:#A3AFA9}
+.statspanel b{display:block;font-size:16px;font-weight:800;color:#F3F6F4;font-variant-numeric:tabular-nums}
+.statspanel b.g{color:#22D160}
+@media (min-width:1280px) and (min-height:720px){body[data-kind=desk] .hudmini .pk-lvl,body[data-kind=desk] .hudmini .pk-topClock{display:none}}
+@media (max-width:1279px),(max-height:719px){.statspanel{display:none!important}}
+/* hand history */
+.logbody .lt,.logbody bdi{direction:ltr;unicode-bidi:isolate}
+</style>
+
 </body></html>
