@@ -4,7 +4,7 @@
    - Punch cards are credited by e-mail from the clearing company's payment notification (POST /api/pay/notify).
      Clearing is not connected yet: without PAY_SECRET the endpoint answers 503 and nothing is credited.
    - Each booking has a personal room link, tied to the account and to that session only, open only around session time.
-   - 3-8 players + coach, a waitlist of 2, alternatives beyond that. Cancellation until 09:00 (Israel time) on session day;
+   - 5-8 players + coach (MIN_PLAYERS), a waitlist of 2, alternatives beyond that. Cancellation until 09:00 (Israel time) on session day;
      at 09:00 a session under the minimum is cancelled and credits go back. A freed seat is offered to the waitlist (30 minutes each).
    - Reminders: the evening before (20:00) and 1 hour before, with the personal link.
    - One schedule: coaches create sessions here; GET /api/public/sessions lets Daniel's site list them.
@@ -14,6 +14,8 @@ const crypto = require("crypto"), fs = require("fs"), path = require("path");
 module.exports = function makeBooking(D) {
   const TZ = "Asia/Jerusalem", MIN = 60000, HOUR = 3600000, DAY = 86400000;
   const LV = [null, "בסיס", "מתקדמים", "טופ"], LVKEY = [null, "basic", "advanced", "top"];
+  // the fewest booked players a session needs at the 09:00 check on its day, or it is cancelled and the credits go back
+  const MIN_PLAYERS = Math.max(2, Math.min(8, Math.round(+process.env.MIN_PLAYERS || 5)));
   const OPEN_BEFORE = 30 * MIN, OFFER_MS = 30 * MIN, BOOK_CLOSE = 15 * MIN;
   const PAY_SECRET = String(process.env.PAY_SECRET || "").trim();
   const WA_TOKEN = String(process.env.WA_TOKEN || "").trim(), WA_PHONE_ID = String(process.env.WA_PHONE_ID || "").trim();
@@ -53,6 +55,7 @@ module.exports = function makeBooking(D) {
     } catch (e) { console.error("sessions load failed:", e.message); }
     DB.sessions = DB.sessions || {}; DB.cards = DB.cards || {}; DB.ledger = DB.ledger || []; DB.txns = DB.txns || {}; DB.phones = DB.phones || {};
     DB.templates = DB.templates || {}; DB.coachMail = DB.coachMail || {}; DB.coachDay = DB.coachDay || {};
+    for (const s of Object.values(DB.sessions)) if (s && s.status === "open" && !(s.flags && s.flags.checked)) s.min = MIN_PLAYERS;
   }
   async function saveNow() {
     if (saveT) { clearTimeout(saveT); saveT = null; }
@@ -111,7 +114,7 @@ module.exports = function makeBooking(D) {
       <p style="margin:16px 0 0;font-size:12px;color:#A3AFA9">${esc(foot || "ההודעה נשלחה כי נרשמת לאימון ב-OUTPLAY.")}</p></div></div>`;
   }
   async function notify(to, kind, subject, lines, btn, waText, foot) {
-    OUTBOX.push({ t: now(), to: to.email, kind, subject }); if (OUTBOX.length > 300) OUTBOX.shift();
+    OUTBOX.push(Object.assign({ t: now(), to: to.email, kind, subject }, TEST ? { wa: waText || "" } : {})); if (OUTBOX.length > 300) OUTBOX.shift();
     const out = { mail: false, wa: false };
     try { if (D.mailOn()) out.mail = !!(await D.sendMail({ to: to.email, subject, html: mailHTML(subject, lines, btn, foot) })).ok; } catch {}
     if (waText) out.wa = await wa(to.email, to.user, kind, waText);
@@ -176,10 +179,10 @@ module.exports = function makeBooking(D) {
       b.status = "refunded"; credit(b.email, s.level, +1, why === "min" ? "min" : "coach", s.id);
       const alt = alternatives(s, b.email), url = `${base}/my`;
       await notify(b, "cancel", "האימון בוטל, האימון חזר לכרטיסייה", [
-        `${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל${why === "min" ? " כי לא הגיע מספר המשתתפים המינימלי" : " על ידי המאמן"}.`,
+        `${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל${why === "min" ? ` כי עד 09:00 נרשמו פחות מ-${s.min} שחקנים` : " על ידי המאמן"}.`,
         "האימון חזר לכרטיסייה שלך.",
         alt.length ? `אימונים עם מקום פנוי באותה רמה: ${alt.map((x) => esc(whenTxt(x.start))).join(", ")}.` : "כרגע אין אימון אחר פתוח באותה רמה. נעדכן כשייפתח."], ["לבחירת אימון אחר", url],
-        `${sessTitle(s)} ${whenTxt(s.start)} בוטל. האימון חזר לכרטיסייה. לבחירת אימון אחר: ${url}`);
+        `${sessTitle(s)} ${whenTxt(s.start)} בוטל${why === "min" ? ` (פחות מ-${s.min} שחקנים)` : ""}. האימון חזר לכרטיסייה. לבחירת אימון אחר: ${url}`);
     }
     for (const w of waiting(s)) { w.status = "closed"; await notify(w, "cancel", "האימון שחיכית לו בוטל", [`${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל.`], ["לאימונים אחרים", `${base}/my`]); }
   }
@@ -207,7 +210,7 @@ module.exports = function makeBooking(D) {
       }
       if (!s.flags.remEve && t >= eveningBefore(s) && t < s.start - 2 * HOUR) {
         s.flags.remEve = t; saveSoon();
-        for (const b of live(s)) await notify(b, "remind", "תזכורת: אימון מחר", [`מחר ${esc(whenTxt(s.start))}: ${esc(sessTitle(s))}.`, `אפשר לבטל עד ${ISO(hm(deadline(s)))} מחר בבוקר. אחרי זה האימון נשאר בכרטיסייה כמנוצל.`], ["האימונים שלי", `${base}/my`],
+        for (const b of live(s)) await notify(b, "remind", "תזכורת: אימון מחר", [`מחר ${esc(whenTxt(s.start))}: ${esc(sessTitle(s))}.`, `אפשר לבטל עד ${ISO(hm(deadline(s)))} מחר בבוקר. אחרי זה האימון נשאר בכרטיסייה כמנוצל.`, ...(s.status === "open" && live(s).length < s.min ? [`כרגע רשומים ${live(s).length} מתוך ${s.min} שחקנים לפחות. אם עד ${ISO(hm(deadline(s)))} לא יגיעו ל-${s.min}, האימון יבוטל ויחזור לכרטיסייה שלך.`] : [])], ["האימונים שלי", `${base}/my`],
           `תזכורת: מחר ${whenTxt(s.start)} ${sessTitle(s)}. ביטול עד ${hm(deadline(s))}.`);
       }
       if (!s.flags.remHour && t >= s.start - HOUR && t < s.start) {
@@ -293,7 +296,7 @@ module.exports = function makeBooking(D) {
   }
   function newSession(co, o) {
     const id = crypto.randomBytes(6).toString("base64url").replace(/[-_]/g, "x");
-    const s = { id, coach: co.user, coachName: co.name, level: o.level, title: o.title || "", start: o.start, dur: o.dur, min: 3, max: 8, wait: 2, status: "open", created: now(), series: o.series || null, bk: [], wl: [], flags: {} };
+    const s = { id, coach: co.user, coachName: co.name, level: o.level, title: o.title || "", start: o.start, dur: o.dur, min: MIN_PLAYERS, max: 8, wait: 2, status: "open", created: now(), series: o.series || null, bk: [], wl: [], flags: {} };
     DB.sessions[id] = s; return s;
   }
 
@@ -359,10 +362,10 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       <details style="margin-top:10px"><summary style="cursor:pointer;color:#22D160;font-weight:700">איך זה עובד (דקה קריאה)</summary><ol class="mut" style="line-height:1.8;padding-inline-start:20px;margin:10px 0 0">
       <li>פעם בחודש או בשבועיים פותחים את הלוח: בוחרים ימים בלוח השנה, או ממלאים מהתבנית השבועית, או מעתיקים את השבועיים האחרונים קדימה.</li>
       <li>האימונים מופיעים לבד באתר. שחקנים משריינים ומשלמים שם, ושום דבר לא צריך לעשות ידנית.</li>
-      <li>ב-09:00 ביום האימון נבדק המינימום (3 שחקנים). פחות מזה, האימון מתבטל והשחקנים מקבלים את האימון בחזרה לכרטיסייה.</li>
+      <li>ב-09:00 ביום האימון נבדק המינימום (${MIN_PLAYERS} שחקנים). פחות מזה, האימון מתבטל והשחקנים מקבלים את האימון בחזרה לכרטיסייה.</li>
       <li>חצי שעה לפני, הפלטפורמה פותחת את החדר הקבוע שלך. השחקנים נכנסים מהקישור האישי שלהם, גם לפניך.</li>
       <li>אתה נכנס בכניסת המאמן, ובלשונית "משחק מרחוק" לוחץ "כניסה לחדר המוכן". זהו.</li></ol></details></div>`;
-    h += `<div class="card"><h1>אימון חדש</h1><p class="mut">3 עד 8 שחקנים ומאמן, רשימת המתנה של 2. ביטול עד 09:00 ביום האימון: אז נבדק המינימום. האימונים מופיעים לבד באתר.</p>
+    h += `<div class="card"><h1>אימון חדש</h1><p class="mut">${MIN_PLAYERS} עד 8 שחקנים ומאמן, רשימת המתנה של 2. ביטול עד 09:00 ביום האימון: אז נבדק המינימום. האימונים מופיעים לבד באתר.</p>
       ${admin ? `<label>מאמן</label><select id="co" onchange="location.href='?coach='+encodeURIComponent(this.value)">${coaches.map(([u, n]) => `<option value="${esc(u)}"${co && co.user === u ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}
       <div class="row" style="margin-top:11px"><label style="margin:0">תאריך</label><label class="mut" style="margin:0;display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="calMulti" style="width:auto;margin:0"> בחירת כמה ימים</label></div><div class="cal" id="cal" style="margin-top:6px"></div><input id="dt" type="hidden"><div class="cal-day mut" id="calDay"></div>
       <div class="grid2"><div><label>שעה (שעון ישראל)</label><select id="tm" dir="ltr"></select></div>
@@ -384,7 +387,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     const list = coachView(co || { user: "" }, admin && !co);
     h += calendarScript(list, admin);
     h += `<div class="card"><h2>האימונים${admin ? " (כל המאמנים)" : ""}</h2>${list.length ? list.map((s) => `<div class="sess"><div class="row"><b>${esc(s.title)}${admin ? " · " + esc(s.coach) : ""}</b>${statusPill(s)}</div>
-      <div class="mut">${esc(s.when)} · ${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} · ביטול עד ${esc(s.deadline)}${s.series ? " · סדרה שבועית" : ""}</div>
+      <div class="mut">${esc(s.when)} · ${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max}${s.status === "open" && s.seats.booked < s.seats.min ? ` (חסרים ${s.seats.min - s.seats.booked} לפתיחה)` : ""} · ביטול עד ${esc(s.deadline)}${s.series ? " · סדרה שבועית" : ""}</div>
       ${s.players.length ? `<table><tr><th>שחקן</th><th>מייל</th><th>מצב</th></tr>${s.players.map((p) => `<tr><td>${esc(p.name)}${p.fromWait ? ' <span class="pill">מהמתנה</span>' : ""}</td><td dir="ltr">${esc(p.email)}</td><td>${{ booked: "שמור", cancelled: "ביטל", refunded: "הוחזר" }[p.status] || esc(p.status)}</td></tr>`).join("")}</table>` : ""}
       ${s.waitlist.length ? `<p class="mut">המתנה: ${s.waitlist.map((w) => esc(w.name) + " (" + ({ waiting: "ממתין", offered: "קיבל הצעה עד " + (w.until || ""), expired: "לא אישר בזמן", accepted: "אישר", left: "יצא", closed: "נסגר" }[w.status] || w.status) + ")").join(", ")}</p>` : ""}
       ${!admin && s.status !== "cancelled" && s.players.some((p) => p.status === "booked") ? `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/lab?hw=${encodeURIComponent(s.id)}">שיעורי בית מהאימון</a></div>` : ""}
@@ -399,8 +402,8 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
   function levelPage(lv, who, q) {
     const t = now(), list = Object.values(DB.sessions).filter((s) => s.level === lv && isOpen(s) && s.start > t + BOOK_CLOSE).sort((a, b) => a.start - b.start).slice(0, 30).map(pub);
     const qs = q ? "?q=" + encodeURIComponent(q) : "";
-    let h = HEAD("אימונים ברמת " + LV[lv]) + `<div class="card"><h1>אימונים ברמת ${esc(LV[lv])}</h1><p class="mut">3 עד 8 שחקנים ומאמן, בחדר אונליין. בוחרים יום ושעה, משלמים, והמקום נשמר. ביום האימון מקבלים תזכורת עם קישור אישי לחדר.</p></div>`;
-    h += `<div class="card">${list.length ? list.map((x) => `<div class="sess"><div class="row"><b>${esc(x.when)}</b>${statusPill(x)}</div><div class="mut">${esc(x.title)} · ${esc(x.coach)}</div><div class="btns"><a class="go" style="text-decoration:none;text-align:center" href="/book/${x.id}${qs}">${x.seats.left ? "לשריון מקום" : x.waitlistOpen ? "לרשימת ההמתנה" : "פרטים"}</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים ברמה הזו. נעדכן כשייפתחו.</p>'}</div>`;
+    let h = HEAD("אימונים ברמת " + LV[lv]) + `<div class="card"><h1>אימונים ברמת ${esc(LV[lv])}</h1><p class="mut">${MIN_PLAYERS} עד 8 שחקנים ומאמן, בחדר אונליין. בוחרים יום ושעה, משלמים, והמקום נשמר. ביום האימון מקבלים תזכורת עם קישור אישי לחדר.</p></div>`;
+    h += `<div class="card">${list.length ? list.map((x) => `<div class="sess"><div class="row"><b>${esc(x.when)}</b>${statusPill(x)}</div><div class="mut">${esc(x.title)} · ${esc(x.coach)}</div>${x.status === "open" && x.seats.booked < x.seats.min ? `<div class="mut" style="font-size:13px">האימון נפתח מ-${x.seats.min} שחקנים · נרשמו ${x.seats.booked}</div>` : ""}<div class="btns"><a class="go" style="text-decoration:none;text-align:center" href="/book/${x.id}${qs}">${x.seats.left ? "לשריון מקום" : x.waitlistOpen ? "לרשימת ההמתנה" : "פרטים"}</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים ברמה הזו. נעדכן כשייפתחו.</p>'}</div>`;
     return h + FOOT;
   }
   // the coach's day: sessions today and in the coming week, with who is booked (shown on the coach's screen after login)
