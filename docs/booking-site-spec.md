@@ -12,14 +12,18 @@
 1. במקום רשימת התאריכים הקבועה, האתר טוען את האימונים הפתוחים:
    `GET https://<כתובת הפלטפורמה>/api/public/sessions?level=basic|advanced|top`
    (אפשר גם `level=1|2|3`, או בלי level לכל הרמות.)
-2. לכל אימון מציגים: יום ושעה (`when`, כבר בעברית לפי שעון ישראל), רמה (`levelHe`), מאמן (`coach`), שם (`title`), ומקומות פנויים (`seats.left`).
+   סינון לפי מאמן: `coach=<coachId>`. סינון לפי גישה: `track=exploit|solver`. אפשר לשלב עם level.
+2. לכל אימון מציגים: יום ושעה (`when`, כבר בעברית לפי שעון ישראל), רמה (`levelHe`), מאמן (`coach`), גישת האימון (`trackHe`), שורה קצרה למי זה מתאים (`forWho`), שם (`title`), ומקומות פנויים (`seats.left`).
+   בכל רמה יש שתי גישות: "גישה נצלנית" (`exploit`) ו"סולבר ואז פישוט" (`solver`). התשובה כוללת גם `tracks` (שם, תיאור קצר ולמי זה מתאים לכל גישה) ו-`coaches` (המאמנים שיש להם אימונים פתוחים, עם `id` לסינון), כדי לבנות כפתורי בחירה באתר.
+   הכרטיסייה היא לפי רמה, ואפשר לשריין איתה אצל כל מאמן ובכל גישה.
 3. כפתור "להרשמה" מפנה ל-`url` של האימון (דף ההרשמה בפלטפורמה). שם השחקן נכנס עם Google, רואה את היתרה בכרטיסייה ומשריין. האתר לא שומר שום דבר.
 4. אם `seats.left` הוא 0: אם `waitlistOpen` הוא true כותבים "מלא, אפשר להיכנס לרשימת המתנה", אחרת "מלא".
 
 ## דוגמת תשובה
 ```json
-{"ok":true,"tz":"Asia/Jerusalem","sessions":[
- {"id":"QY6d6Lcx","level":2,"levelKey":"advanced","levelHe":"מתקדמים","title":"הגנה מה-BB","coach":"דני",
+{"ok":true,"tz":"Asia/Jerusalem","tracks":{"exploit":{...},"solver":{...}},"coaches":[{"id":"dani","name":"דני","track":"solver"}],"sessions":[
+ {"id":"QY6d6Lcx","level":2,"levelKey":"advanced","levelHe":"מתקדמים","title":"הגנה מה-BB","coach":"דני","coachId":"dani",
+  "track":"solver","trackHe":"סולבר ואז פישוט","trackShort":"...","forWho":"...",
   "start":"2027-01-05T10:00:00.000Z","end":"2027-01-05T12:00:00.000Z","when":"יום שלישי 5.1 בשעה 12:00",
   "status":"open","seats":{"min":3,"max":8,"booked":5,"left":3},"waitlistOpen":false,
   "url":"https://<כתובת הפלטפורמה>/book/QY6d6Lcx"}]}

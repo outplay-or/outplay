@@ -213,7 +213,7 @@ module.exports = function makeLab(D) {
       const links = Object.values(DB.links).filter((L) => !ck || L.by === ck).sort((a, b) => b.ts - a.ts).slice(0, 30).map((L) => Object.assign(linkOut(L), { ts: L.ts, uses: L.uses || 0, url: base + "/lab/x/" + L.id, res: linkRes(L), coach: ck ? undefined : ckName(L.by) }));
       const chs = Object.values(DB.ch).filter((C) => !ck || C.by === ck).sort((a, b) => b.ts - a.ts).slice(0, 30).map((C) => Object.assign(chOut(C, null), { url: base + "/lab/c/" + C.id, coach: ck ? undefined : ckName(C.by) }));
       const hws = Object.values(DB.hw).filter((H) => !H.off && (!ck || H.by === ck)).sort((a, b) => b.ts - a.ts).slice(0, 40).map((H) => Object.assign(hwOut(H), { coach: ck ? undefined : ckName(H.by) }));
-      return D.sendJSON(res, 200, { ok: true, admin, coach: ck, coachName: ck ? ckName(ck) : "", coaches: admin ? D.coachList() : null, students: rows, group: groupView(rows.map((r) => r.uid)), links, challenges: chs, homework: hws, sessions: D.coachSessions(ck) }), true;
+      return D.sendJSON(res, 200, { ok: true, admin, coach: ck, coachName: ck ? ckName(ck) : "", coachTrack: ck && D.coachTrack ? D.coachTrack(ck) : null, coaches: admin ? D.coachList() : null, students: rows, group: groupView(rows.map((r) => r.uid)), links, challenges: chs, homework: hws, sessions: D.coachSessions(ck) }), true;
     }
     if (p === "/api/lab/coach/student" && req.method === "GET") {
       const uid = String(url.searchParams.get("uid") || ""), M = studentsOf(ck), e = M.get(uid);

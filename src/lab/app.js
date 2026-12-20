@@ -842,7 +842,7 @@ function bindTop() {
 function drawCoach() {
   const d = CO, st = d.students, g = d.group, openHw = d.homework.reduce((a, h) => a + h.to.filter((x) => !x.fin).length, 0);
   let h = coachTop() + `<div class="wrap coach">`;
-  h += `<div class="card chead"><div class="chh"><div><h1>${d.admin && !d.coach ? "כל הקבוצות" : "שלום, " + esc(d.coachName || ME.name || "")}</h1><div class="mu">${d.admin && !d.coach ? "כל המאמנים והתלמידים שלהם" : "התלמידים שלך והתרגול שלהם"}</div></div>
+  h += `<div class="card chead"><div class="chh"><div><h1>${d.admin && !d.coach ? "כל הקבוצות" : "שלום, " + esc(d.coachName || ME.name || "")}</h1><div class="mu">${d.admin && !d.coach ? "כל המאמנים והתלמידים שלהם" : "התלמידים שלך והתרגול שלהם"}</div>${d.coachTrack ? `<div class="mu sm" style="margin-top:6px">הגישה שלך: <b style="color:#F3F6F4">${esc(d.coachTrack.trackHe)}</b> · ${esc(d.coachTrack.short)}</div>` : ""}</div>
     ${d.admin ? `<select id="coPick" class="inp"><option value="">כל המאמנים</option>${(d.coaches || []).map((c) => `<option value="${esc(c.ck)}" ${CO.pick === c.ck ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>` : ""}</div>
     <div class="stats s4"><div class="stat"><b>${st.length}</b><span>תלמידים</span></div><div class="stat"><b>${g.active}</b><span>התאמנו השבוע</span></div><div class="stat"><b>${g.answers}</b><span>החלטות השבוע</span></div><div class="stat"><b>${openHw}</b><span>שיעורי בית פתוחים</span></div></div></div>`;
   const tabs = [["st", "התלמידים שלי"], ["gr", "הקבוצה"], ["mk", "יצירה ושליחה"], ["hw", "שיעורי בית"]];
