@@ -597,6 +597,11 @@ h2{font-weight:900;font-size:22px}
 /* lobby / modals take the same palette */
 .modalbox,.card-panel,.panel{border-color:var(--line)}
 .waitingroom-code .code{color:var(--gold2)}
+.coachhome{background:#101513;border:1px solid #222C28;border-radius:16px;padding:16px 18px;margin:0 0 16px}.coachhome h2{margin:0;font-size:19px}.coachhome .ch-sub{color:#A3AFA9;font-size:13.5px;margin-top:4px}
+.coachhome .ch-next{margin-top:10px;font-size:14px}.coachhome .ch-next b{color:#22D160}
+.coachhome .ch-go{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}@media(max-width:700px){.coachhome .ch-go{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.coachhome .ch-go a,.coachhome .ch-go button{display:flex;flex-direction:column;gap:3px;align-items:flex-start;background:#0B0F0D;border:1px solid #222C28;border-radius:12px;padding:11px 12px;color:#F3F6F4;text-decoration:none;font:inherit;cursor:pointer;text-align:start}
+.coachhome .ch-go a:hover,.coachhome .ch-go button:hover{border-color:#22D16077}.coachhome .ch-go b{font-size:14.5px}.coachhome .ch-go span{font-size:12px;color:#A3AFA9}
 .coachbadge{display:inline-flex;gap:8px;align-items:center;margin-inline-start:12px;font-size:13px;color:var(--muted)}.coachbadge button{background:none;border:1px solid var(--line2);color:var(--muted);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}
 @media(max-width:700px){.top{flex-wrap:wrap;row-gap:6px}.hudmini{flex-basis:100%;order:3;justify-content:center}.top .logo{display:none}.hudmini{overflow-x:auto;scrollbar-width:none;max-width:100%}.hudmini::-webkit-scrollbar{display:none}.pill{padding:5px 9px;font-size:11px}}
 
@@ -713,6 +718,7 @@ h2{font-weight:800;letter-spacing:-.01em}
     <div class="hero-art" id="heroArt"></div>
   </div>
 
+  <div id="coachHome" class="coachhome hidden"></div>
   <div class="entry">
     <button type="button" id="tabbtnFree" class="active" onclick="switchTab('free')"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M8.5 10.5h7M8.5 13.5h7"/></svg></div><div class="tx"><b>משחק חופשי</b><span>על מכשיר אחד, או מול בוטים</span></div></button>
     <button type="button" id="tabbtnRemote" onclick="switchTab('remote')"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/></svg></div><div class="tx"><b>משחק מרחוק</b><span>שולחים קישור לחברים ומשחקים יחד</span></div></button>
@@ -3992,7 +3998,17 @@ function showRemotePane(which){if(joinOnly)which='join';
 /* booked sessions: the coach sees today's session ready, with who booked, and opens the room in one click */
 let BK_TODAY=[];
 async function loadBkToday(){try{const d=await fetch('/api/coach/today').then(r=>r.json());BK_TODAY=(d&&d.sessions)||[];renderBkToday()}catch(e){}}
-function renderBkToday(){const box=$('bkToday');if(!box)return;const L=BK_TODAY;
+/* the coach's home: one door after the coach login - sessions board, the room, his students in the lab, the table */
+function renderCoachHome(d){const el=$('coachHome');if(!el)return;d=d||window.CFG||{};
+ const nx=(BK_TODAY||[])[0],nm=d.coach||(d.me&&d.me.name)||'';
+ el.innerHTML=`<h2>${nm?'שלום '+esc(nm):'בית המאמן'}</h2><div class="ch-sub">הכול מכאן, בלי להתחבר שוב.</div>`
+  +(nx?`<div class="ch-next">האימון הבא: <b>${nx.today?'היום ב-'+esc(nx.time):esc(nx.when)}</b> · ${esc(nx.title)} · ${nx.seats.booked}/${nx.seats.max} רשומים${nx.room?' · החדר פתוח':''}</div>`:'')
+  +`<div class="ch-go"><a href="/coach/sessions"><b>לוח האימונים</b><span>פתיחת אימונים ומי רשום</span></a>`
+  +`<button type="button" onclick="switchTab('remote');showRemotePane('create');try{$('tabRemote').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>${nx&&nx.room?'כניסה לחדר המוכן':'פתיחת חדר'}</b><span>משחק מרחוק עם התלמידים</span></button>`
+  +`<a href="/lab"><b>התלמידים שלי</b><span>תרגול, שיעורי בית ואתגרים</span></a>`
+  +`<button type="button" onclick="switchTab('free');try{$('tabFree').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>שולחן תרגול</b><span>משחק מול בוטים</span></button></div>`;
+ el.classList.remove('hidden')}
+function renderBkToday(){const box=$('bkToday');if(!box)return;const L=BK_TODAY;if(window.CFG&&CFG.licensed&&CFG.isCoach&&$('coachHome')&&!$('coachHome').classList.contains('hidden'))renderCoachHome(CFG);
  if(!L.length){box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #222C28;border-radius:14px;padding:10px 14px"><span class="muted" style="font-size:13px">אין אימונים מתוכננים השבוע</span><span style="display:flex;gap:12px"><a href="/lab" target="_blank" style="color:var(--green);font-size:13px;font-weight:700">התלמידים שלי</a><a href="/coach/sessions" target="_blank" style="color:var(--green);font-size:13px;font-weight:700">ניהול האימונים</a></span></div>';box.classList.remove('hidden');return}
  const it=s=>`<div style="border:1px solid ${s.today?'#22D16077':'#222C28'};background:#101513;border-radius:14px;padding:12px 14px;margin-bottom:8px">
   <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>${s.today?'היום':esc(s.when)}${s.today?' ב-'+esc(s.time):''} · ${esc(s.title)}</b><span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;border:1px solid ${s.status==='confirmed'?'#22D16066;color:#22D160':'#F5A62366;color:#F5B84A'}">${s.status==='confirmed'?'מאושר':'ממתין לבדיקת 09:00'}</span></div>
@@ -6118,6 +6134,7 @@ renderHeroArt();
  fetch('/api/config').then(r=>r.json()).then(d=>{window.CFG=d||{};
   if(d&&d.isCoach){const sb=$('libSeg_spot');if(sb)sb.classList.remove('hidden');}
   if(d&&d.isCoach&&d.roomCode){const f=$('rPermField');if(f)f.style.display='';loadBkToday();}
+  if(d&&d.licensed&&d.isCoach&&!m&&!was)renderCoachHome(d);
   if(d&&d.isCoach&&d.accounts){const f=$('rAccField');if(f)f.style.display='';}
   if(d&&d.perms){const P=d.perms;if(P.host===false){document.body.classList.add('noHost')}['library','spotlab','review','export'].forEach(k=>{if(P[k]===false)document.body.classList.add('no-'+k)})}
   if(d&&d.me&&d.me.kind==='player')mountProfile();
