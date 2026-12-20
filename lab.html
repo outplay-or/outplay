@@ -395,7 +395,7 @@ S.ocSets = (ante, behind, st) => {
   // weakest shoves first out: the ones the table pushes only at the shortest stacks; ties by equity vs a random hand
   const avg = (i) => { let e = 0, w = 0; for (let j = 0; j < N; j++) { const x = S.W[i * N + j]; e += x * S.E[i * N + j]; w += x; } return e / w; };
   idx.sort((x, y) => S.pushMax(1, b, y) - S.pushMax(1, b, x) || avg(y) - avg(x));
-  const keep = new Uint8Array(N), soft = new Uint8Array(N), fs = f + (1 - f) * S.OC_SOFT; let got = 0;
+  const keep = new Uint8Array(N), soft = new Uint8Array(N), fs = f + (1 - f) * (st >= 9 ? 1 : S.OC_SOFT); let got = 0;
   for (const i of idx) { if (got < tot * f - 1e-9) keep[i] = 1; if (got < tot * fs - 1e-9) soft[i] = 1; got += S.nCombos[i]; }
   if (OC_CACHE.size > 200) OC_CACHE.clear();
   const r = { keep, soft }; OC_CACHE.set(key, r); return r;
@@ -409,8 +409,8 @@ S.ocOut = (ante, behind, i, st) => { if (!S.inPushT(ante, behind, i, st)) return
 S.OC_TXT = "עם כמה שחקנים אחריך יש גם סיכוי לקול כפול. בחישוב שלנו עם קול כפול זו יד גבולית, אז גם פוש וגם פולד נחשבים נכונים.";
 S.OC_OUT = "טבלת הנאש סופרת רק משלם אחד. עם כמה שחקנים אחריך יש גם קול כפול, ובחישוב שלנו עם קול כפול היד הזו מפסידה באול-אין, אז מקפלים.";
 // the verdict on a first-in shove: right answer, EV in BB (heads-up model) and whether both answers count
-S.pushVerdict = (i, behind, st, ante, close) => {
-  const r = S.evShove(i, behind, st, ante), d = r.ev - r.fold;
+S.pushVerdict = (i, behind, st, ante, close, sts) => {
+  const r = S.evShove(i, behind, st, ante, sts), d = r.ev - r.fold;
   if (S.ocOut(ante, behind, i, st)) return { r, d, right: "fold", both: false, oc: "out" };
   if (S.ocCut(ante, behind, i, st)) return { r, d, right: d > 0 ? "jam" : "fold", both: true, oc: "cut" };
   return { r, d, right: d > 0 ? "jam" : "fold", both: Math.abs(d) < (close || 0.05), oc: "" };
@@ -425,10 +425,13 @@ S.eqVs = (i, range) => { // equity of class i against a weighted range, with car
 };
 S.blindsBehind = (behind) => { const b = []; for (let k = 0; k < behind; k++) { const left = behind - k; b.push(left === 1 ? 1 : left === 2 ? 0.5 : 0); } return b; };
 // EV (in bb, relative to the start of the hand) of a first-in shove, vs Nash callers
-S.evShove = (i, behind, st, ante) => {
+// sts (optional): what is at risk against each player behind, in acting order (min of the two stacks), so a short
+// blind calls wider and wins less from you
+S.evShove = (i, behind, st0, ante, sts) => {
   const shoverBlind = behind === 1 ? 0.5 : 0, dead = 1.5 + (ante ? 1 : 0);
-  let pAllFold = 1, ev = 0, pCalled = 0, eqCalledSum = 0;
+  let pAllFold = 1, ev = 0, pCalled = 0, eqCalledSum = 0, k = 0;
   for (const cb of S.blindsBehind(behind)) {
+    const st = sts && sts[k] != null ? Math.max(cb || 0.5, sts[k]) : st0; k++;
     const C = S.rangeOf((j) => S.inCall(ante, behind, cb, j, st));
     let all = 0, den = 0, num = 0;
     for (let j = 0; j < S.N; j++) { const w = S.W[i * S.N + j]; all += w; den += w * C[j]; num += w * C[j] * S.E[i * S.N + j]; }
