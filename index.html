@@ -213,6 +213,10 @@ main{flex:1;min-width:0;position:relative}
 .seat.me .hole .card{--cw:var(--herocw,64px);margin:0 3px}
 .seat.sd .hole .card{--cw:var(--showcw,44px);margin:0 2px}
 .avwrap{position:absolute;left:0;top:0;width:var(--avs,60px);height:var(--avs,60px);transform:translate(-50%,-50%);z-index:2;cursor:pointer}
+.iconbtn .off{display:none}.iconbtn.isoff .off{display:inline}.iconbtn.isoff{color:#ff5a5f}.iconbtn.busy{opacity:.55}
+.av video.vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;z-index:1;background:#18211D}
+.av video.vid.me{transform:scaleX(-1)}
+.avwrap .av.vmute::after{content:'';position:absolute;inset:auto;left:4%;top:4%;right:auto;bottom:auto;width:24%;height:24%;border-radius:50%;background:#E5484D;box-shadow:0 0 0 2px #0A0E0C;z-index:2}
 .avwrap .av{width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,.55),0 0 0 3px var(--ring,#2a3b4b);position:relative;background:#0b141b}
 .avwrap .av svg{width:100%;height:100%;display:block}
 .tring{position:absolute;inset:-7px;width:calc(100% + 14px);height:calc(100% + 14px);pointer-events:none;z-index:3}
@@ -707,7 +711,7 @@ h2{font-weight:800;letter-spacing:-.01em}
     <button type="button" class="iconbtn" id="btnOps" onclick="opsToggle()" title="הגדרות"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button type="button" class="iconbtn" id="btnBB" style="display:none" onclick="toggleLiveUnit()" title="BB / צ'יפים"><span style="font-weight:900;font-size:12px;direction:ltr">BB</span></button>
     
-    <button type="button" class="iconbtn" id="btnRoom" onclick="openRoomPanel()" title="ניהול החדר" style="display:none"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/></svg></button><button type="button" class="iconbtn" id="btnReport" onclick="openReport()" title="דוח משחק"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></button><button type="button" class="iconbtn" id="btnLog" onclick="toggleLogPanel()" title="מהלך היד"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+    <button type="button" class="iconbtn" id="btnRoom" onclick="openRoomPanel()" title="ניהול החדר" style="display:none"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/></svg></button><button type="button" class="iconbtn" id="btnVid" onclick="vidToggle()" title="וידאו בשולחן" style="display:none"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/></svg></button><button type="button" class="iconbtn" id="btnMic" onclick="vidMic()" title="מיקרופון" style="display:none"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="off" d="M4 4l16 16"/></svg></button><button type="button" class="iconbtn" id="btnCam" onclick="vidCam()" title="מצלמה" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/><path class="off" d="M4 4l16 16"/></svg></button><button type="button" class="iconbtn" id="btnReport" onclick="openReport()" title="דוח משחק"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></button><button type="button" class="iconbtn" id="btnLog" onclick="toggleLogPanel()" title="מהלך היד"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
     <button type="button" class="iconbtn" id="btnRec" onclick="toggleScreenRec()" title="הקלטת מסך"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/><circle cx="12" cy="12" r="10"/></svg></button>
     <button type="button" class="iconbtn" id="btnHist" onclick="openHistory()" title="ידיים והיסטוריה"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span class="cnt hidden" id="histCnt"></span></button>
     <button type="button" class="iconbtn" id="btnPause" onclick="togglePause()" title="השהה"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -3917,6 +3921,49 @@ function authHdr(extra){
  else if(seatToken&&mySeat!=null){h['x-seat-token']=seatToken;h['x-seat']=String(mySeat)}
  return h;
 }
+/* ================= TABLE VIDEO (LiveKit) =================
+   Each player's camera sits inside his own seat circle. The server gives a short token only to someone seated in the
+   room; video goes through LiveKit, the game state stays where it is. Seat k is the identity "s"+k. */
+const VID={room:null,busy:false,mic:true,cam:true,els:{},audio:null,obs:null,raf:0};
+function vidLoadLib(){return window.LivekitClient?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='/vendor/livekit-client.js';sc.onload=()=>ok();sc.onerror=()=>no(new Error('lib'));document.head.appendChild(sc)})}
+function vidSeatOf(p){const m=/^s(\d+)$/.exec(String(p&&p.identity||''));return m?+m[1]:null}
+function vidPlace(){VID.raf=0;const T=document.getElementById('table');if(!T)return;
+ T.querySelectorAll('.av.hasvid').forEach(a=>{const k=a.closest('.seat')?.dataset.k;if(!VID.els[k]||!a.contains(VID.els[k].el))a.classList.remove('hasvid','vmute')});
+ for(const k in VID.els){const v=VID.els[k],av=T.querySelector(`.seat[data-k="${k}"] .av`);if(!av)continue;if(v.el.parentNode!==av){av.appendChild(v.el);const pr=v.el.play&&v.el.play();if(pr&&pr.catch)pr.catch(()=>{})}else if(v.el.paused&&v.el.readyState>1){const pr=v.el.play();if(pr&&pr.catch)pr.catch(()=>{})}av.classList.add('hasvid');av.classList.toggle('vmute',!!v.muted)}}
+function vidSched(){if(!VID.raf)VID.raf=requestAnimationFrame(vidPlace)}
+function vidSet(k,el,me){if(k==null)return;const o=VID.els[k];if(o&&o.el!==el)o.el.remove();el.classList.add('vid');el.classList.toggle('me',!!me);el.muted=true;el.playsInline=true;el.setAttribute('playsinline','');VID.els[k]={el,muted:o?o.muted:false};vidSched()}
+function vidDrop(k){const o=VID.els[k];if(o){o.el.remove();delete VID.els[k];vidSched()}}
+async function vidToggle(){
+ if(VID.room){vidLeave();return}
+ if(VID.busy||!remoteMode||!myRoom)return;VID.busy=true;render();
+ try{
+  await vidLoadLib();const L=window.LivekitClient;
+  const r=await fetch('/api/room/video',{method:'POST',headers:authHdr(),body:JSON.stringify({code:myRoom})}).then(x=>x.json());
+  if(!r.ok)throw new Error(r.error||'token');
+  const small=Math.min(innerWidth,innerHeight)<700;
+  const room=new L.Room({adaptiveStream:true,dynacast:true,videoCaptureDefaults:{resolution:small?{width:240,height:240,frameRate:15}:{width:360,height:360,frameRate:20}},audioCaptureDefaults:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  const E=L.RoomEvent;
+  if(!VID.audio){VID.audio=document.createElement('div');VID.audio.style.display='none';document.body.appendChild(VID.audio)}
+  room.on(E.TrackSubscribed,(t,pub,p)=>{const k=vidSeatOf(p);if(t.kind==='video')vidSet(k,t.attach(),false);else if(t.kind==='audio')VID.audio.appendChild(t.attach())});
+  room.on(E.TrackUnsubscribed,(t,pub,p)=>{t.detach().forEach(e=>e.remove());if(t.kind==='video')vidDrop(vidSeatOf(p))});
+  room.on(E.TrackMuted,(pub,p)=>{const k=vidSeatOf(p);if(pub.kind==='audio'&&VID.els[k]){VID.els[k].muted=true;vidSched()}if(pub.kind==='video'&&VID.els[k])VID.els[k].el.style.visibility='hidden'});
+  room.on(E.TrackUnmuted,(pub,p)=>{const k=vidSeatOf(p);if(pub.kind==='audio'&&VID.els[k]){VID.els[k].muted=false;vidSched()}if(pub.kind==='video'&&VID.els[k])VID.els[k].el.style.visibility=''});
+  room.on(E.ParticipantDisconnected,(p)=>vidDrop(vidSeatOf(p)));
+  room.on(E.LocalTrackPublished,(pub)=>{if(pub.track&&pub.track.kind==='video')vidSet(r.seat,pub.track.attach(),true)});
+  room.on(E.Disconnected,()=>{if(VID.room===room)vidLeave()});
+  await room.connect(r.url,r.token);
+  VID.room=room;await room.startAudio().catch(()=>{});
+  try{await room.localParticipant.enableCameraAndMicrophone()}catch(e){toast('אין גישה למצלמה או למיקרופון. אפשר לאשר בהגדרות הדפדפן.')}
+  VID.mic=room.localParticipant.isMicrophoneEnabled;VID.cam=room.localParticipant.isCameraEnabled;
+  if(!VID.obs){const T=document.getElementById('table');if(T){VID.obs=new MutationObserver(vidSched);VID.obs.observe(T,{childList:true,subtree:true})}}
+ }catch(e){toast(e&&e.message==='lib'?'הוידאו לא נטען. נסו שוב.':'לא הצלחנו לחבר וידאו: '+((e&&e.message)||''))}
+ VID.busy=false;render();vidSched();
+}
+function vidBar(){const b=$('btnVid');if(!b)return;const on=!!(remoteMode&&window.CFG&&CFG.video);b.style.display=on?'':'none';b.classList.toggle('on',!!VID.room);b.classList.toggle('busy',VID.busy);b.title=VID.room?'סגור וידאו':VID.busy?'מתחבר...':'וידאו בשולחן';
+ for(const[id,v,t1,t0]of[['btnMic',VID.mic,'השתק מיקרופון','בטל השתקה'],['btnCam',VID.cam,'כבה מצלמה','הדלק מצלמה']]){const x=$(id);x.style.display=(on&&VID.room)?'':'none';x.classList.toggle('isoff',!v);x.title=v?t1:t0}}
+function vidLeave(){const r=VID.room;VID.room=null;try{r&&r.disconnect()}catch(e){}Object.keys(VID.els).forEach(vidDrop);if(VID.audio)VID.audio.innerHTML='';render()}
+async function vidMic(){if(!VID.room)return;VID.mic=!VID.mic;await VID.room.localParticipant.setMicrophoneEnabled(VID.mic).catch(()=>{});const k=mySeat!=null?mySeat:(isHost?0:null);if(VID.els[k]){VID.els[k].muted=!VID.mic;vidSched()}render()}
+async function vidCam(){if(!VID.room)return;VID.cam=!VID.cam;await VID.room.localParticipant.setCameraEnabled(VID.cam).catch(()=>{});const k=mySeat!=null?mySeat:(isHost?0:null);if(VID.els[k])VID.els[k].el.style.visibility=VID.cam?'':'hidden';render()}
 function rememberToken(code,name,seat,tok){try{const m=JSON.parse(localStorage.getItem(TOKENS_KEY)||'{}');m[code]={name,seat,token:tok,ts:Date.now()};const ks=Object.keys(m);if(ks.length>20){ks.sort((a,b)=>m[a].ts-m[b].ts);delete m[ks[0]]}localStorage.setItem(TOKENS_KEY,JSON.stringify(m))}catch(e){}}
 function savedToken(code){try{const m=JSON.parse(localStorage.getItem(TOKENS_KEY)||'{}');return m[code]||null}catch(e){return null}}
 function can(k){return !remoteMode||isHost||!!(G&&G.perms&&G.perms[k])}
@@ -4912,7 +4959,7 @@ function _renderImpl(){
  $('hudmini').classList.remove('hidden');$('topStatus').classList.add('hidden');
  // toolbar state
  $('hudmini').innerHTML=topbarHTML();renderStatsPanel();
- $('btnBB').classList.toggle('on',liveShowBB);$('btnHist').style.display=can('review')?'':'none';$('btnReport').style.display=can('report')?'':'none';$('btnRoom').style.display=(remoteMode&&isHost)?'':'none';renderReentryBar();$('btnLog').classList.toggle('on',showLog);$('btnPause').classList.toggle('on',!!G.paused);
+ $('btnBB').classList.toggle('on',liveShowBB);$('btnHist').style.display=can('review')?'':'none';$('btnReport').style.display=can('report')?'':'none';$('btnRoom').style.display=(remoteMode&&isHost)?'':'none';vidBar();renderReentryBar();$('btnLog').classList.toggle('on',showLog);$('btnPause').classList.toggle('on',!!G.paused);
  const hc=$('histCnt');hc.textContent=history.length||'';hc.classList.toggle('hidden',!history.length);
  // ---- dock state ----
  const i=G.current,q=i!=null?G.p[i]:null;
