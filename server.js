@@ -187,13 +187,14 @@ function snapMark(key) { const m = /^room_([A-Z0-9]{4,8})_/.exec(String(key)); i
 function roomSnap(code) {
   const r = rooms.get(code); if (!r) return null;
   const pre = `room_${code}_`, kv = {};
-  for (const [k, v] of store) if (k.startsWith(pre)) kv[k] = [v, createdAt.get(k) || Date.now()];
+  for (const [k, v] of store) if (k.startsWith(pre) && !/_hist_s\d+$/.test(k)) kv[k] = [v, createdAt.get(k) || Date.now()];
   return JSON.stringify({ v: 1, ts: Date.now(), room: r, kv });
 }
 async function snapFlush() {
   if (!snapDirty.size) return;
   const codes = [...snapDirty]; snapDirty.clear();
   for (const c of codes) {
+    await new Promise((r) => setImmediate(r)); // let waiting requests run between rooms
     try { const v = roomSnap(c); if (v) await rSet("outplay_room_snap:" + c, v); else await rDel("outplay_room_snap:" + c); }
     catch (e) { snapDirty.add(c); console.error("room snapshot failed:", e.message); }
   }
@@ -214,11 +215,12 @@ async function snapRestore() {
     if (n) console.log("restored " + n + " live room(s) after restart");
   } catch (e) { console.error("room restore failed:", e.message); }
 }
-setInterval(() => { snapFlush().catch(() => {}); }, 15 * 1000);
+setInterval(() => { snapFlush().catch(() => {}); }, 30 * 1000);
 let snapExiting = false;
 for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { if (snapExiting) return; snapExiting = true; for (const c of rooms.keys()) snapDirty.add(c); const t = setTimeout(() => process.exit(0), 8000); snapFlush().finally(() => { clearTimeout(t); process.exit(0); }); });
 
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, "index.html"));
+const sendPage = require("./static-send");
 
 /* ---------- helpers ---------- */
 function sendJSON(res, status, obj, extra) {
@@ -437,7 +439,7 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div class="stats"><div class="stat"><b id="o1">-</b><span>אימונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o2">-</b><span>שריונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o3">-</b><span>מנויי מעבדה פעילים</span></div><div class="stat"><b id="o4">-</b><span>מנויי בוטים פעילים</span></div><div class="stat"><b id="o5">-</b><span>שאלונים מהאתר (30 יום)</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div></div>
 <div class="tabs"><button id="tb0" class="on" onclick="tab(0)">סקירה</button><button id="tb6" onclick="tab(6)">אימונים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb1" onclick="tab(1)">מאמנים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb5" onclick="tab(5)">ליגה</button></div>
 <div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
-<div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:none"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div class="e" id="sese"></div></div></div>
+<div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:1 1 280px;justify-content:flex-end"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div class="e" id="sese"></div></div></div>
 <div class="pane" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 </div>
 <div class="cg" id="rows"></div><div class="e" id="te"></div></div>
@@ -2228,8 +2230,7 @@ const server = http.createServer(async (req, res) => {
 
     /* ---- app ---- */
     if (!hasAccess(req)) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(GATE("", joinOf(req))); return; }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN" });
-    res.end(INDEX_HTML);
+    sendPage(req, res, INDEX_HTML, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN" });
   } catch (e) {
     sendJSON(res, 500, { ok: false, error: String((e && e.message) || e) });
   }

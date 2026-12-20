@@ -7,7 +7,7 @@
    - The questions and their answers are computed in the page from the existing engines (Nash, re-steal, BB defence,
      equity), built into lab.html by tools/build-index.js.
    server.js passes its helpers in (D) and calls handle(). */
-const crypto = require("crypto"), fs = require("fs"), path = require("path");
+const crypto = require("crypto"), fs = require("fs"), path = require("path"), sendPage = require("./static-send");
 
 module.exports = function makeLab(D) {
   const DAY = 86400000, TZ = "Asia/Jerusalem";
@@ -267,8 +267,7 @@ module.exports = function makeLab(D) {
     if (!(p === "/lab" || p.startsWith("/lab/") || p.startsWith("/api/lab/"))) return false;
     await ready();
     if (req.method === "GET" && (p === "/lab" || p === "/lab/" || /^\/lab\/[xc]\/[a-f0-9]{8,16}$/.test(p) || p === "/lab/review")) {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin" });
-      res.end(page()); return true;
+      sendPage(req, res, page(), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin" }); return true;
     }
     const id = D.identOf(req);
     if (p === "/api/lab/me" && req.method === "GET") {

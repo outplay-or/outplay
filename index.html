@@ -142,6 +142,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .builder-form textarea{min-height:76px;resize:vertical}
 .stackgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .debrief-note,.debrief-setup{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;font-size:13.5px;line-height:1.6}
+.endplaces{display:grid;gap:4px;margin:-6px 0 16px;text-align:start;max-height:220px;overflow:auto}.endplaces div{display:flex;gap:10px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02)}.endplaces b{min-width:22px;color:#22D160}
 .toast{position:fixed;bottom:calc(var(--dock-h) + 22px);left:50%;transform:translateX(-50%);background:#0d1a24;border:1px solid var(--line2);color:var(--ink);padding:11px 18px;border-radius:12px;z-index:200;box-shadow:0 14px 40px rgba(0,0,0,.6);font-weight:700;max-width:90vw;text-align:center}
 .remote-toggle{display:flex;gap:8px;margin:6px 0 0}
 .waitingroom-code{text-align:center;background:rgba(255,255,255,.03);border:1px dashed var(--line2);border-radius:18px;padding:20px 14px}
@@ -1346,6 +1347,7 @@ render();
 <div class="modal" id="endModal"><div class="modalbox narrow" style="text-align:center">
   <div class="privlabel">סוף סשן</div>
   <h2 id="endTitle" style="margin:6px 0 18px"></h2>
+  <div id="endPlaces" class="endplaces" style="display:none"></div>
   <button type="button" class="btn gold wide" onclick="closeModal('endModal');openReport()">דוח משחק</button>
   <button type="button" class="btn wide" style="margin-top:8px" onclick="closeModal('endModal');openExport()">הורדת Hand History</button>
   <button type="button" class="btn wide" style="margin-top:8px" onclick="closeModal('endModal');openHistory()">סקירת הידיים</button>
@@ -1721,7 +1723,7 @@ function importLibrary(ev){
  reader.readAsText(file);ev.target.value='';
 }
 
-function aliveIds(){return G.p.map((q,i)=>q.stack>0?i:null).filter(x=>x!==null)}function nextSeat(i,actable=false){for(let k=1;k<=G.n;k++){let j=(i+k)%G.n,q=G.p[j];if(q.stack>0&&(!actable||(!q.fold&&!q.allin)))return j}return null}
+function aliveIds(){return G.p.map((q,i)=>q.stack>0?i:null).filter(x=>x!==null)}function prevSeat(i){for(let k=1;k<=G.n;k++){let j=(i-k+G.n*2)%G.n;if(G.p[j].stack>0)return j}return null}function nextSeat(i,actable=false){for(let k=1;k<=G.n;k++){let j=(i+k)%G.n,q=G.p[j];if(q.stack>0&&(!actable||(!q.fold&&!q.allin)))return j}return null}
 function contrib(i,amt,live=true){let q=G.p[i],v=Math.max(0,Math.min(q.stack,amt));q.stack-=v;q.total+=v;G.pot+=v;if(live)q.bet+=v;if(q.stack===0)q.allin=true;return v}
 function currentBlindSeats(){let a=aliveIds(),sb,bb;if(a.length===2){sb=G.button;bb=nextSeat(sb)}else{sb=nextSeat(G.button);bb=nextSeat(sb)}return{sb,bb}}
 function startSession(){if(document.body.classList.contains('nobots')&&$('soloBots')&&$('soloBots').value==='1'){toast('המשחק מול הבוטים הוא מנוי נפרד, והוא סגור כרגע');return}let n=+$('num').value,m=sel==='custom'?customMode():MODES[sel],base=Math.round(m[3]*m[2]);G={sessionId:newSessionId(),n,p:[],sb:m[1],bb:m[2],bba:+$('ante').value?m[2]:0,mode:sel,button:ri(n),hand:0,street:'WAITING',board:[],deck:[],pot:0,maxBet:0,lastFullRaise:m[2],current:null,acted:new Set(),fullSeq:0,lastActSeq:Array(n).fill(-1),lastFacing:Array(n).fill(null),paused:false,ended:false,log:[],decision:parseClockOpt($('clock').value).base,clockPre:parseClockOpt($('clock').value).pre,clockPost:parseClockOpt($('clock').value).post,turnLeft:+$('clock').value,auto:+$('auto').value,timeBankChips:Array(n).fill(+($('timeBankChips')?.value||0))};
@@ -1785,6 +1787,9 @@ function applyLateJoins(){
 }
 function newHand(){if(G.isSpot){showSpotDebrief();return}if(G.ended)return;applyPendingLevel();try{applyLateJoins()}catch(e){console.error(e)}if(G.reentry&&G.reentry.ready&&G.reentry.ready.length)applyReentries();let alive=aliveIds();if(alive.length<=1){if(remoteMode&&isHost&&G.perms&&G.perms.reentry&&G.p.some((q,i)=>reentryEligible(i))){G.waitReentry=true;G.street='WAITING';G.current=null;G.reentry.deadline=Date.now()+25000;render();return}return finishTournament(alive[0])}if(!alive.includes(G.button))G.button=alive[0];G.hand++;try{if(screenRec.rec)screenRec.cur=(Date.now()-screenRec.t0)/1000}catch(e){}try{if(isHost&&remoteMode&&G.hand>1&&G.hand%8===1)setTimeout(()=>{try{sendSessionSummary(true)}catch(e){}},50)}catch(e){}G.mark=false;G.evInfo=null;G.street='PREFLOP';G.board=[];G.runs=null;G.runIdx=0;G.runStart=0;G.runRes=null;G.rabbit=null;G.rabbitN=0;G.rabbitShown=false;G.p.forEach(q=>{q.shown=false});G.deck=deck();G.pot=0;G.maxBet=0;G.lastFullRaise=G.bb;G.acted=new Set();G.fullSeq=0;G.lastActSeq=Array(G.n).fill(-1);G.lastFacing=Array(G.n).fill(null);G.actionLabel=Array(G.n).fill(null);G.log=[`Hand #${G.hand}`];revealSeat=null;
  G.p.forEach(q=>{q.bet=0;q.total=0;q.ante=0;q.fold=q.stack<=0;q.out=false;q.allin=false;q.hole=q.stack>0?hiFirst([G.deck.pop(),G.deck.pop()]):[]});
+ /* TDA: the big blind moves forward one live player every hand, so nobody skips it when players bust;
+    the small blind and button are the live players before it (heads-up: the button posts the small blind) */
+ {const a=aliveIds();if(G.lastBB!=null&&a.length>=2&&!a.some(i=>G.p[i].sit)){const nb=nextSeat(G.lastBB);if(nb!=null){if(a.length===2)G.button=a.find(x=>x!==nb);else{const s0=prevSeat(nb);if(s0!=null&&s0!==nb){const b0=prevSeat(s0);if(b0!=null)G.button=b0}}}}}
  let {sb,bb}=currentBlindSeats();
  {/* TDA: a returning player may not take a blind; he is dealt in from the button onward */
   const sitters=G.p.map((q,i)=>q.sit&&q.stack>0?i:null).filter(x=>x!==null);
@@ -1802,6 +1807,7 @@ function newHand(){if(G.isSpot){showSpotDebrief();return}if(G.ended)return;apply
  }
  // Structured record of the hand for export / replay / stats: stacks before any
  // chips go in, who sits where, what was posted, then every action as it happens.
+ G.lastBB=bb;
  G.hs={ts:Date.now(),start:G.p.map(q=>q.stack),inHand:G.p.map(q=>q.stack>0&&!q.out),sbSeat:sb,bbSeat:bb,button:G.button,lvl:G.levelIdx||0,posts:[],acts:[]};
  /* TDA big blind ante: the blind is posted first and the ante comes out of what is left; a short big blind does not
     lower the price, the others still call the full big blind */
@@ -1937,6 +1943,9 @@ function awardFold(i){let p=G.pot;G.p[i].stack+=p;G.log.push(`${G.p[i].name} win
 function finishHand(pay){
  try{if(screenRec.rec&&screenRec.cur!=null){const e=(Date.now()-screenRec.t0)/1000;screenRec.marks.push({h:G.hand,s:screenRec.cur,e:e,pot:Math.round(G.pot/(G.bb||1)*10)/10});screenRec.cur=null}}catch(e){}
  history.push(JSON.parse(JSON.stringify({hand:G.hand,board:G.board,p:G.p,log:G.log,pay,button:G.button,n:G.n,sb:G.sb,bb:G.bb,bba:G.bba,hs:G.hs||null,sid:G.sessionId||0,runs:G.runs||null,runRes:G.runRes||null,mark:!!G.mark,evi:G.evInfo?{pot:G.evInfo.pot,eq:Object.fromEntries(Object.entries(G.evInfo.eq).map(([i,v])=>[G.p[i].name,v]))}:null})));
+ try{if(!isCashMode()&&G.hs&&G.hs.start){/* TDA: players who bust in the same hand - the one who started it with more chips places higher */
+  const nw=G.p.map((q,i)=>i).filter(i=>G.p[i].stack<=0&&!G.p[i].busted&&G.hs.start[i]>0).sort((a,b)=>G.hs.start[b]-G.hs.start[a]);
+  if(nw.length){if(!G.places)G.places=Array(G.n).fill(null);const left=aliveIds().length;nw.forEach((i,k)=>{G.places[i]=left+1+k})}}}catch(e){}
  G.street='SHOWDOWN';G.current=null;G.pot=0;G.finishedAt=null;G.realSD=!!G.pendingReveal||G.p.filter(q=>!q.fold&&q.hole&&q.hole.length===2).length>1;
  if(!G.pendingReveal)G.p.forEach(q=>{if(q.stack<=0)q.busted=true});
  if(G.pendingReveal){G.pendingRevealPay=pay;render();return}
@@ -1961,7 +1970,7 @@ setInterval(()=>{try{if(!G||G.ended||G.paused||G.current==null||G.street==='SHOW
  const k=G.current+'_'+G.hand+'_'+G.street+'_'+G.log.length;if(k!==_bwKey){_bwKey=k;_bwT=Date.now();_bwTries=0;return}
  if(Date.now()-_bwT>8000){_bwT=Date.now();_bwTries++;if(_bwTries>=2){_bwTries=0;const cs=G.current;revealSeat=cs;try{act(callAmt(cs)>0?'fold':'call')}catch(e){}}else{botScheduledFor=null;maybeBotAct()}}}catch(e){}},2000);
 setInterval(()=>{try{if(G&&G.auto&&!G.paused&&!G.ended&&G.street==='SHOWDOWN'&&G.finishedAt&&!(remoteMode&&!isHost)&&Date.now()-G.finishedAt>HAND_REVIEW_MS+3500&&!G.waitReentry&&$('endModal')&&!$('endModal').classList.contains('open')){G.pendingReveal=false;G.finishedAt=Date.now();G.handResult=null;G.button=nextSeat(G.button);newHand()}}catch(e){}},1500);
-function finishTournament(i){try{sendSessionSummary()}catch(e){}soloClear();G.ended=true;G.current=null;render();if(G.isSpot){showSpotDebrief();return}$('endTitle').textContent=i!=null?`${G.p[i].name} ניצח/ה את הסשן`:'הסשן הושלם';$('endModal').classList.add('open')}
+function finishTournament(i){try{sendSessionSummary()}catch(e){}soloClear();G.ended=true;G.current=null;render();if(G.isSpot){showSpotDebrief();return}$('endTitle').textContent=i!=null?`${G.p[i].name} ניצח/ה את הסשן`:'הסשן הושלם';try{const el=$('endPlaces'),pl=G.places||[],rows=G.p.map((q,k)=>({k,pl:k===i?1:pl[k]})).filter(x=>x.pl).sort((a,b)=>a.pl-b.pl);el.innerHTML=(!isCashMode()&&rows.length>1)?rows.map(x=>`<div><b>${x.pl}</b><span>${esc(G.p[x.k].name)}</span></div>`).join(''):'';el.style.display=el.innerHTML?'':'none'}catch(e){}$('endModal').classList.add('open')}
 function privacy(){if(G.current==null||G.ended)return;revealSeat=null;if(remoteMode)return;if(G.botSeats&&G.botSeats.includes(G.current))return;if(G.botSeats&&G.botSeats.length===G.n-1&&!G.isSpot){revealSeat=G.current;$('privacy').classList.remove('open');render();return}$('privName').textContent=G.p[G.current].name;$('privacy').classList.add('open');beep()}
 function reveal(){revealSeat=G.current;$('privacy').classList.remove('open');render()}
 window.RIT=parseInt(localStorage.getItem('op_rit')||'0')||0;
@@ -2918,7 +2927,7 @@ function niceRound(x){if(x<100)return Math.round(x/5)*5;if(x<1000)return Math.ro
 // structures (100/200 -> 150/300 -> 200/400 -> 300/600 ...) rather than a flat
 // mathematical multiplier, which produces awkward numbers like 1,372/2,744.
 const BLIND_LADDER=[1,1.5,2,3,4,5,6,8,10,12,15,20,25,30,40,50,60,80,100,125,150,200,250,300,400,500,600,800,1000,1250];
-const BLIND_PAIRS=[[1,2],[2,4],[3,6],[4,8],[5,10],[10,20],[15,30],[20,40],[25,50],[30,60],[40,80],[50,100],[60,120],[75,150],[100,200],[125,250],[150,300],[200,400],[250,500],[300,600],[400,800],[500,1000],[600,1200],[750,1500],[1000,2000],[1250,2500],[1500,3000],[2000,4000],[2500,5000],[3000,6000],[4000,8000],[5000,10000],[6000,12000],[7500,15000],[10000,20000],[12500,25000],[15000,30000],[20000,40000],[25000,50000],[30000,60000],[40000,80000],[50000,100000]];
+const BLIND_PAIRS=[[1,2],[2,4],[3,6],[4,8],[5,10],[10,20],[15,30],[20,40],[25,50],[30,60],[40,80],[50,100],[60,120],[75,150],[100,200],[125,250],[150,300],[200,400],[250,500],[300,600],[400,800],[500,1000],[600,1200],[750,1500],[1000,2000],[1250,2500],[1500,3000],[2000,4000],[2500,5000],[3000,6000],[4000,8000],[5000,10000],[6000,12000],[7500,15000],[10000,20000],[12500,25000],[15000,30000],[20000,40000],[25000,50000],[30000,60000],[40000,80000],[50000,100000],[60000,120000],[75000,150000],[100000,200000],[125000,250000],[150000,300000],[200000,400000],[250000,500000],[300000,600000],[400000,800000],[500000,1000000]];
 function buildLevels(sb,bb,bba,count){
  const hasAnte=bba>0,levels=[];
  // standard ladder of real blind levels (never start-multiples like 187/375): begin at the starting level, then climb the ladder
@@ -2933,17 +2942,6 @@ function buildLevels(sb,bb,bba,count){
  return levels;
 }
 function fmtClock(s){s=Math.max(0,s|0);let m=Math.floor(s/60),ss=s%60;return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0')}
-function levelTick(){
- if(!G||G.paused||G.ended||!G.levels||!G.levelMinutes)return;
- G.levelSeconds--;
- if(G.levelSeconds<=0){
-   if(G.levelIdx<G.levels.length-1){
-     G.levelIdx++;let lv=G.levels[G.levelIdx];G.sb=lv.sb;G.bb=lv.bb;G.bba=lv.bba;G.levelSeconds=G.levelMinutes*60;
-     G.log.push(`עלייה לרמה ${G.levelIdx+1}: בליינדים ${fmt(G.sb)}/${fmt(G.bb)}`);
-   }else{G.levelSeconds=0}
- }
- render();
-}
 function toast(msg,ms){let t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms||1800)}
 function onRaiseInput(source){
  let v=+source.value;
@@ -4774,6 +4772,7 @@ function applyPendingLevel(){
 }
 function levelTick(){
  if(!G||G.paused||G.ended||!G.levels||!G.levelMinutes)return;
+ if(isCashMode())return;/* cash games keep fixed blinds */
  if(G.levelPending){updateClockUI();return}
  G.levelSeconds--;
  if(G.levelSeconds<=0){
@@ -9489,7 +9488,7 @@ function turnWatch() {
   if (mine && key !== RT.lastTurn) {
     RT.lastTurn = key;
     if (RT.open && window.innerWidth < 760) { RT.open = false; renderChat(); } // never cover the action buttons on a phone
-    try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
+    try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([120, 60, 120]); } catch (e) {}
     if (document.hidden) {
       clearInterval(blink); let on = false; blink = setInterval(() => { on = !on; document.title = on ? "● התור שלך" : baseTitle; }, 900);
       try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.06; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.18); } catch (e) {}

@@ -2934,7 +2934,7 @@ function turnWatch() {
   if (mine && key !== RT.lastTurn) {
     RT.lastTurn = key;
     if (RT.open && window.innerWidth < 760) { RT.open = false; renderChat(); } // never cover the action buttons on a phone
-    try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
+    try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([120, 60, 120]); } catch (e) {}
     if (document.hidden) {
       clearInterval(blink); let on = false; blink = setInterval(() => { on = !on; document.title = on ? "● התור שלך" : baseTitle; }, 900);
       try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.06; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.18); } catch (e) {}
