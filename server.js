@@ -219,6 +219,19 @@ let snapExiting = false;
 for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { if (snapExiting) return; snapExiting = true; for (const c of rooms.keys()) snapDirty.add(c); const t = setTimeout(() => process.exit(0), 8000); snapFlush().finally(() => { clearTimeout(t); process.exit(0); }); });
 
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, "index.html"));
+/* ---------- table video (LiveKit): on only when the three settings exist ---------- */
+const LIVEKIT_URL = process.env.LIVEKIT_URL || "", LIVEKIT_KEY = process.env.LIVEKIT_API_KEY || "", LIVEKIT_SECRET = process.env.LIVEKIT_API_SECRET || "";
+const VIDEO_ON = !!(LIVEKIT_URL && LIVEKIT_KEY && LIVEKIT_SECRET);
+let LK_JS = null; try { LK_JS = fs.readFileSync(path.join(__dirname, "vendor", "livekit-client.umd.js")); } catch (e) {}
+const b64u = (b) => Buffer.from(b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+// a LiveKit access token (JWT, HS256): this person may join this room's video only, for a few hours
+function lkToken(identity, name, roomName) {
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64u(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const body = b64u(JSON.stringify({ iss: LIVEKIT_KEY, sub: identity, name, nbf: now - 10, exp: now + 4 * 3600, video: { room: roomName, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false } }));
+  const sig = b64u(crypto.createHmac("sha256", LIVEKIT_SECRET).update(head + "." + body).digest());
+  return head + "." + body + "." + sig;
+}
 
 /* ---------- helpers ---------- */
 function sendJSON(res, status, obj, extra) {
@@ -1546,7 +1559,7 @@ const server = http.createServer(async (req, res) => {
       const coach = LICENSED ? coachFromReq(req) : null, id = identOf(req);
       const a = coach && coach.startsWith("u:") ? ACCTS[coach.slice(2)] : null;
       return sendJSON(res, 200, { ok: true, licensed: LICENSED, coach: coach ? coachName(coach) : null, isCoach: !LICENSED || !!coach,
-        accounts: ACCOUNTS_ON, roomCode: a ? a.roomCode || null : null, perms: a ? (a.perms || {}) : null, google: GOOGLE_CLIENT_ID || null, googleOnly: GOOGLE_ONLY, mail: MAIL_ON, drive: (await driveCfgGet(), driveConnected()),
+        accounts: ACCOUNTS_ON, roomCode: a ? a.roomCode || null : null, perms: a ? (a.perms || {}) : null, google: GOOGLE_CLIENT_ID || null, googleOnly: GOOGLE_ONLY, mail: MAIL_ON, video: VIDEO_ON, drive: (await driveCfgGet(), driveConnected()),
         me: id ? { uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), lab: id.kind === "player" && hasPlan(id.rec) } : null });
     }
     if (p === "/api/access" && req.method === "POST") {
@@ -2224,6 +2237,22 @@ const server = http.createServer(async (req, res) => {
       if (!room || who(req, room).role !== "host") return sendJSON(res, 403, { ok: false, error: "host only" });
       if (Number.isInteger(b.seat) && b.seat > 0) room.seatTokens[b.seat] = newToken();
       return sendJSON(res, 200, { ok: true });
+    }
+
+    /* ---- table video: a token only for someone seated in the room (host or a claimed seat) ---- */
+    if (p === "/api/room/video" && req.method === "POST") {
+      const b = await jsonBody(req, res, 1000); if (!b) return;
+      if (!VIDEO_ON) return sendJSON(res, 503, { ok: false, off: true, error: "וידאו לא מופעל בשרת" });
+      const code = String(b.code || "").toUpperCase(), room = rooms.get(code);
+      if (!room) return sendJSON(res, 404, { ok: false, error: "room not found" });
+      const me = who(req, room); if (!me.role) return sendJSON(res, 403, { ok: false, error: "not in room" });
+      const seat = me.role === "host" ? 0 : me.seat;
+      let name = ""; try { name = String((JSON.parse(store.get(`room_${code}_meta`) || "{}").seats || [])[seat] || ""); } catch (e) {}
+      return sendJSON(res, 200, { ok: true, url: LIVEKIT_URL, token: lkToken("s" + seat, cleanName(name).slice(0, 40), "op_" + code), seat });
+    }
+    if (p === "/vendor/livekit-client.js" && LK_JS) {
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+      return res.end(LK_JS);
     }
 
     /* ---- app ---- */
