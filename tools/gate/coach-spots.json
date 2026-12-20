@@ -863,5 +863,61 @@
 "act": "raise",
 "to": 2,
 "want": "good"
+},
+{
+"id": "18BB: folding a hand from the open range is a soft inaccuracy (small raise)",
+"n": 6,
+"seat": "CO",
+"eff": 18,
+"hole": [
+"As",
+"Jh"
+],
+"act": "fold",
+"want": [
+"inaccuracy"
+],
+"text": "רייז קטן"
+},
+{
+"id": "first-in vs a short BB: risk counted by the smaller stack",
+"n": 6,
+"seat": "BTN",
+"eff": 15,
+"stacks": {
+"SB": 15,
+"BB": 4
+},
+"hole": [
+"Kd",
+"7c"
+],
+"act": "fold",
+"want": [
+"good",
+"inaccuracy",
+"mistake"
+],
+"text": "הקטן מבין שני הסטאקים"
+},
+{
+"id": "all-in plus a caller: QQ in the BB calls (three-way, chip EV)",
+"n": 6,
+"seat": "BB",
+"eff": 15,
+"others": 15,
+"before": {
+"CO": "jam",
+"BTN": "call"
+},
+"hole": [
+"Qs",
+"Qh"
+],
+"act": "call",
+"want": [
+"good"
+],
+"text": "ושחקן נוסף בקופה"
 }
 ]
