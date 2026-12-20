@@ -468,7 +468,7 @@ draw();times();info()})();
     // Daniel's site lists the schedule from here (public info only, no student names)
     if (p === "/api/public/sessions") {
       if (req.method === "OPTIONS") { res.writeHead(204, Object.assign({ "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" }, cors(req))); res.end(); return true; }
-      const lv = +url.searchParams.get("level") || 0, coach = String(url.searchParams.get("coach") || "");
+      const lq = String(url.searchParams.get("level") || ""), lv = +lq || Math.max(0, LVKEY.indexOf(lq)), coach = String(url.searchParams.get("coach") || "");
       const list = Object.values(DB.sessions).filter((s) => isOpen(s) && s.start > now() + BOOK_CLOSE && (!lv || s.level === lv) && (!coach || s.coach === coach)).sort((a, b) => a.start - b.start).slice(0, 60).map(pub);
       return send(200, { ok: true, tz: TZ, sessions: list }, Object.assign({ "Cache-Control": "public, max-age=60" }, cors(req)));
     }
