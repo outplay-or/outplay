@@ -601,6 +601,14 @@ h2{font-weight:900;font-size:22px}
 .coachhome .ch-next{margin-top:10px;font-size:14px}.coachhome .ch-next b{color:#22D160}
 .coachhome .ch-go{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}@media(max-width:700px){.coachhome .ch-go{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .coachhome .ch-go a,.coachhome .ch-go button{display:flex;flex-direction:column;gap:3px;align-items:flex-start;background:#0B0F0D;border:1px solid #222C28;border-radius:12px;padding:11px 12px;color:#F3F6F4;text-decoration:none;font:inherit;cursor:pointer;text-align:start}
+.stuhome .sh-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.stuhome .sh-lv{border:1px solid #22D160;color:#22D160;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+.stuhome .sh-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;margin-top:12px}@media(max-width:700px){.stuhome .sh-grid{grid-template-columns:minmax(0,1fr)}}
+.stuhome .sh-box{background:#0B0F0D;border:1px solid #222C28;border-radius:12px;padding:12px 13px}.stuhome .sh-box h3{margin:0 0 6px;font-size:13px;color:#A3AFA9;font-weight:600}
+.stuhome .sh-big{font-size:16px;font-weight:700}.stuhome .sh-mut{color:#A3AFA9;font-size:13px}.stuhome .sh-num{font-size:26px;font-weight:800;color:#22D160;line-height:1.1}
+.stuhome .sh-btn{display:inline-block;margin-top:9px;background:#22D160;color:#03140A;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}.stuhome .sh-btn.off{background:#222C28;color:#A3AFA9;cursor:default}
+.stuhome .sh-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #222C28;font-size:13.5px}.stuhome .sh-row:first-of-type{border-top:0}.stuhome .sh-row a{color:#22D160;font-weight:700;text-decoration:none;white-space:nowrap}
+.stuhome .ch-go{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.stuhome .sh-code{display:inline-block;margin-top:10px;background:none;border:0;color:#A3AFA9;font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer;padding:0}
+body.stu-nojoin #tabRemote{display:none!important}
 .coachhome .ch-go a:hover,.coachhome .ch-go button:hover{border-color:#22D16077}.coachhome .ch-go b{font-size:14.5px}.coachhome .ch-go span{font-size:12px;color:#A3AFA9}
 .coachbadge{display:inline-flex;gap:8px;align-items:center;margin-inline-start:12px;font-size:13px;color:var(--muted)}.coachbadge button{background:none;border:1px solid var(--line2);color:var(--muted);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}
 @media(max-width:700px){.top{flex-wrap:wrap;row-gap:6px}.hudmini{flex-basis:100%;order:3;justify-content:center}.top .logo{display:none}.hudmini{overflow-x:auto;scrollbar-width:none;max-width:100%}.hudmini::-webkit-scrollbar{display:none}.pill{padding:5px 9px;font-size:11px}}
@@ -719,6 +727,7 @@ h2{font-weight:800;letter-spacing:-.01em}
   </div>
 
   <div id="coachHome" class="coachhome hidden"></div>
+  <div id="stuHome" class="coachhome stuhome hidden"></div>
   <div class="entry">
     <button type="button" id="tabbtnFree" class="active" onclick="switchTab('free')"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M8.5 10.5h7M8.5 13.5h7"/></svg></div><div class="tx"><b>משחק חופשי</b><span>על מכשיר אחד, או מול בוטים</span></div></button>
     <button type="button" id="tabbtnRemote" onclick="switchTab('remote')"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/></svg></div><div class="tx"><b>משחק מרחוק</b><span>שולחים קישור לחברים ומשחקים יחד</span></div></button>
@@ -4008,6 +4017,31 @@ function renderCoachHome(d){const el=$('coachHome');if(!el)return;d=d||window.CF
   +`<a href="/lab"><b>התלמידים שלי</b><span>תרגול, שיעורי בית ואתגרים</span></a>`
   +`<button type="button" onclick="switchTab('free');try{$('tabFree').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>שולחן תרגול</b><span>משחק מול בוטים</span></button></div>`;
  el.classList.remove('hidden')}
+// the student home: one place after the login with the next session, the card, booking, homework, the lab and the bots
+let STU_HOME=null;
+function loadStuHome(){fetch('/api/home',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(h=>{if(h&&h.ok){STU_HOME=h;renderStuHome(h)}}).catch(()=>{})}
+function stuCode(){document.body.classList.remove('stu-nojoin');try{switchTab('remote');showRemotePane('join');$('tabRemote').scrollIntoView({behavior:'smooth'});setTimeout(()=>{try{$('jCode').focus()}catch(e){}},300)}catch(e){}}
+function renderStuHome(h){const el=$('stuHome');if(!el)return;
+ const dt=ms=>new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',day:'numeric',month:'numeric'}).format(new Date(ms));
+ const nx=(h.next||[])[0];let nxt='';
+ if(nx){nxt=`<div class="sh-big">${esc(nx.title)}</div><div class="sh-mut">${esc(nx.when)} · ${esc(nx.coach||'')}</div>`;
+  if(nx.mine==='booked')nxt+=nx.roomOpen&&nx.room?`<a class="sh-btn" href="${esc(nx.room)}">כניסה לחדר</a>`:`<span class="sh-btn off">הכניסה לחדר נפתחת 30 דקות לפני</span>`;
+  else if(nx.mine==='offered')nxt+=`<div class="sh-mut">התפנה לך מקום${nx.offerUntil?', שמור עד '+esc(nx.offerUntil):''}</div><a class="sh-btn" href="${esc(nx.url)}">אישור המקום</a>`;
+  else nxt+=`<div class="sh-mut">ברשימת ההמתנה, מקום ${+nx.place||1}</div><a class="sh-btn off" style="cursor:pointer" href="${esc(nx.url)}">לפרטי האימון</a>`;
+  if((h.next||[]).length>1)nxt+=`<div class="sh-mut" style="margin-top:8px">ועוד ${h.next.length-1} <a href="/my" style="color:#22D160">באימונים שלי</a></div>`}
+ else nxt=`<div class="sh-big">אין לך אימון קרוב</div><div class="sh-mut">${(h.open||[]).length?'אפשר לשריין מקום באחד האימונים של הרמה שלך.':'אימונים חדשים יופיעו כאן.'}</div>`;
+ const card=h.google?`<div class="sh-num">${+h.cards||0}</div><div class="sh-mut">אימונים פנויים בכרטיסייה של רמת ${esc(h.levelHe)}</div>`:`<div class="sh-mut">הכרטיסייה נטענת לחשבון Google. התחברו עם Google כדי לשריין אימונים.</div>`;
+ const open=(h.open||[]).map(s=>`<div class="sh-row"><span>${esc(s.when)} · ${esc(s.coach||'')} <span class="sh-mut">· ${s.seats.left?s.seats.left+' מקומות':'מלא'}</span></span><a href="${esc(s.url)}">${s.seats.left?'שריון':'המתנה'}</a></div>`).join('');
+ const hw=(h.hw||[]).map(x=>`<div class="sh-row"><span>${esc(x.title||'שיעורי בית')} <span class="sh-mut">· ${+x.k||0}/${+x.n} · עד ${dt(x.due)}</span></span><a href="/lab">לתרגול</a></div>`).join('');
+ el.innerHTML=`<div class="sh-top"><h2>שלום ${esc(h.name||'')}</h2><span class="sh-lv">רמת ${esc(h.levelHe)}</span></div>`
+  +`<div class="sh-grid"><div class="sh-box"><h3>האימון הבא</h3>${nxt}</div><div class="sh-box"><h3>הכרטיסייה</h3>${card}</div></div>`
+  +(open?`<div class="sh-box" style="margin-top:10px"><h3>אימונים לשריון ברמת ${esc(h.levelHe)}</h3>${open}<div class="sh-row"><span></span><a href="/my">כל האימונים שלי</a></div></div>`:'')
+  +(hw?`<div class="sh-box" style="margin-top:10px"><h3>שיעורי בית מהמאמן</h3>${hw}</div>`:'')
+  +`<div class="ch-go"><a href="/lab"><b>המעבדה</b><span>${h.lab?'תרגול, ספרייה ואתגרים':'תרגול לפי הרמה שלך'}</span></a>`
+  +(h.bots?`<button type="button" onclick="switchTab('free');try{$('tabFree').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>משחק מול בוטים</b><span>שולחן תרגול</span></button>`:'')
+  +`<a href="/my"><b>האימונים שלי</b><span>שריונים, ביטולים והמתנה</span></a></div>`
+  +`<button type="button" class="sh-code" onclick="stuCode()">יש לי קוד מהמאמן</button>`;
+ el.classList.remove('hidden')}
 function renderBkToday(){const box=$('bkToday');if(!box)return;const L=BK_TODAY;if(window.CFG&&CFG.licensed&&CFG.isCoach&&$('coachHome')&&!$('coachHome').classList.contains('hidden'))renderCoachHome(CFG);
  if(!L.length){box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #222C28;border-radius:14px;padding:10px 14px"><span class="muted" style="font-size:13px">אין אימונים מתוכננים השבוע</span><span style="display:flex;gap:12px"><a href="/lab" target="_blank" style="color:var(--green);font-size:13px;font-weight:700">התלמידים שלי</a><a href="/coach/sessions" target="_blank" style="color:var(--green);font-size:13px;font-weight:700">ניהול האימונים</a></span></div>';box.classList.remove('hidden');return}
  const it=s=>`<div style="border:1px solid ${s.today?'#22D16077':'#222C28'};background:#101513;border-radius:14px;padding:12px 14px;margin-bottom:8px">
@@ -6139,7 +6173,7 @@ renderHeroArt();
   if(d&&d.perms){const P=d.perms;if(P.host===false){document.body.classList.add('noHost')}['library','spotlab','review','export'].forEach(k=>{if(P[k]===false)document.body.classList.add('no-'+k)})}
   if(d&&d.me&&d.me.kind==='player')mountProfile();
   if(d&&d.me&&d.me.name){const jn=$('jName');if(jn&&!jn.value)jn.value=d.me.name}
-  if(d&&d.licensed&&!d.isCoach){if(d.me&&d.me.lab&&!m&&!was)studentMode();else lock()}
+  if(d&&d.licensed&&!d.isCoach){if(d.me&&d.me.lab&&!m&&!was)studentMode();else lock();if(d.me&&d.me.kind==='player'&&!m&&!was){if(!d.me.lab)document.body.classList.add('stu-nojoin');loadStuHome()}}
   if(d&&d.licensed&&d.coach){const lg=document.querySelector('.logo');if(lg&&!$('coachBadge')){const b=document.createElement('span');b.id='coachBadge';b.className='coachbadge';b.innerHTML='<span></span><button type="button" class="pwbtn">סיסמה</button><button type="button">יציאה</button>';b.firstChild.textContent=d.coach;b.querySelector('.pwbtn').onclick=async()=>{const o=prompt('סיסמה נוכחית');if(o===null)return;const p=prompt('סיסמה חדשה (לפחות 6 תווים)');if(!p)return;try{const r=await fetch('/api/changepw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old:o,password:p})});const j=await r.json();alert(j.ok?'הסיסמה עודכנה':(j.error||'שגיאה'))}catch(e){alert('שגיאת רשת')}};b.lastChild.onclick=async()=>{try{await fetch('/api/logout',{method:'POST'})}catch(e){}location.reload()};lg.insertAdjacentElement('afterend',b)}}
  }).catch(()=>{});
 })();

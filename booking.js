@@ -111,6 +111,7 @@ module.exports = function makeBooking(D) {
       <div style="font-weight:900;font-size:13px;letter-spacing:.08em;color:#22D160">OUTPLAY POKER LAB</div><h2 style="margin:10px 0 12px;font-size:20px">${esc(title)}</h2>
       ${lines.map((l) => `<p style="margin:0 0 10px;font-size:15px;line-height:1.6;color:#F3F6F4">${l}</p>`).join("")}
       ${btn ? `<p style="margin:18px 0 4px"><a href="${esc(btn[1])}" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;padding:12px 20px;border-radius:12px">${esc(btn[0])}</a></p>` : ""}
+      ${D.publicUrl || lastBase ? `<p style="margin:14px 0 0;font-size:13px"><a href="${esc((D.publicUrl || lastBase) + "/")}" style="color:#22D160;font-weight:700;text-decoration:none">הבית שלך ב-OUTPLAY</a> <span style="color:#A3AFA9">· האימון הבא, הכרטיסייה ושיעורי הבית</span></p>` : ""}
       <p style="margin:16px 0 0;font-size:12px;color:#A3AFA9">${esc(foot || "ההודעה נשלחה כי נרשמת לאימון ב-OUTPLAY.")}</p></div></div>`;
   }
   async function notify(to, kind, subject, lines, btn, waText, foot) {
@@ -177,7 +178,7 @@ module.exports = function makeBooking(D) {
     s.status = "cancelled"; s.cancelReason = why; saveSoon();
     for (const b of live(s)) {
       b.status = "refunded"; credit(b.email, s.level, +1, why === "min" ? "min" : "coach", s.id);
-      const alt = alternatives(s, b.email), url = `${base}/my`;
+      const alt = alternatives(s, b.email), url = `${base}/`;
       await notify(b, "cancel", "האימון בוטל, האימון חזר לכרטיסייה", [
         `${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל${why === "min" ? ` כי עד 09:00 נרשמו פחות מ-${s.min} שחקנים` : " על ידי המאמן"}.`,
         "האימון חזר לכרטיסייה שלך.",
@@ -312,7 +313,7 @@ module.exports = function makeBooking(D) {
 .sess{border-top:1px solid #222C28;padding:12px 0}.sess:first-child{border-top:0}.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns .go,.btns .ghost{width:auto;margin:0;padding:10px 16px;font-size:14px}
 a{color:#22D160}.seats{font-variant-numeric:tabular-nums}.msg{margin-top:10px;font-size:14px;min-height:20px}.msg.e{color:#ff8a78}.msg.ok{color:#22D160}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid #222C28;text-align:right}th{color:#A3AFA9;font-weight:600}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.grid2{grid-template-columns:1fr}}</style></head><body><div class="wrap"><div class="top">${D.logo}<a class="mut" href="/my">האימונים שלי</a></div>`;
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.grid2{grid-template-columns:1fr}}</style></head><body><div class="wrap"><div class="top">${D.logo}<span><a class="mut" href="/">הבית שלי</a> · <a class="mut" href="/my">האימונים שלי</a></span></div>`;
   const FOOT = `</div></body></html>`;
   const signIn = (bookId, q) => D.googleClientId ? `<div class="card"><h2>כניסה עם Google</h2><p class="mut">השריון נשמר בחשבון לפי המייל, וכך גם הכרטיסייה.</p><div id="gbtn" style="margin-top:10px"></div><div class="msg e" id="ge"></div></div>
 <script src="https://accounts.google.com/gsi/client" async onload="google.accounts.id.initialize({client_id:${JSON.stringify(D.googleClientId)},callback:async r=>{const d=await fetch('/api/player/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:r.credential,book:${JSON.stringify(bookId || "")},q:${JSON.stringify(q || "")}})}).then(x=>x.json()).catch(()=>({}));if(d.ok)location.reload();else document.getElementById('ge').textContent=d.error||'הכניסה נכשלה'}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})"></script>`
@@ -678,5 +679,7 @@ draw();times();info()})();
       .map((s) => ({ id: s.id, title: s.title || "אימון " + LV[s.level], level: s.level, when: whenTxt(s.start), start: s.start, past: endOf(s) < t, coach: s.coachName, players: live(s).filter((b) => b.user).map((b) => ({ uid: "p:" + b.user, name: b.name })) }));
   }
   const notifyStudent = (to, subject, lines, btn, waText) => notify(to, "hw", subject, lines, btn, waText, "ההודעה נשלחה כי המאמן שלך ב-OUTPLAY שלח לך תרגול.");
-  return { handle, seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
+  // the student home on the main screen: the same data as /my (sessions, card, open sessions at the level)
+  const homeOf = (req) => { const w = me(req); return w ? mineView(w, D.baseUrl(req)) : null; };
+  return { handle, homeOf, seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
 };

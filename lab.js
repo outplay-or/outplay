@@ -384,5 +384,5 @@ module.exports = function makeLab(D) {
   }
   // open homework from a coach, for the session summary page (/s/)
   function hwOpen(user, ck) { const uid = "p:" + user, t = Date.now(); return Object.values(DB.hw).filter((h) => !h.off && h.to.includes(uid) && (!ck || h.by === ck) && !(h.done[uid] || {}).fin && h.due > t - DAY).map((h) => ({ title: h.title, mod: h.mod, n: h.n, due: h.due })); }
-  return { handle, hwOpen, _db: () => DB, PRODUCTS, DRILLS };
+  return { handle, hwOpen, hwFor, _db: () => DB, PRODUCTS, DRILLS };
 };

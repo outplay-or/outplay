@@ -1470,7 +1470,7 @@ function homeView() {
     h += `</div>`;
   }
   h += `</div>`;
-  h += `<p class="mu sm" style="text-align:center;margin-top:30px">${CFG.whatsapp ? `צריך עזרה? <a href="${esc(CFG.whatsapp)}" target="_blank" rel="noopener">כתבו לנו בוואטסאפ</a> · ` : ""}<a href="/">למשחק ולמעבדה הקודמת</a></p></div>`;
+  h += `<p class="mu sm" style="text-align:center;margin-top:30px">${CFG.whatsapp ? `צריך עזרה? <a href="${esc(CFG.whatsapp)}" target="_blank" rel="noopener">כתבו לנו בוואטסאפ</a> · ` : ""}<a href="/">לבית שלי</a></p></div>`;
   APP.innerHTML = h;
   $("out").onclick = async () => { await api("/api/lab/logout", {}); ME = { signedIn: false }; history.pushState({}, "", "/lab"); route(); };
   APP.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go({ mod: b.dataset.go, n: DRILLS[b.dataset.go].content ? 5 : 10 })));

@@ -1544,6 +1544,21 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/logout") return sendJSON(res, 200, { ok: true }, { "Set-Cookie": "op_access=; Path=/; Max-Age=0; HttpOnly" });
 
     /* ---- public config + access ---- */
+    // the student home on the main screen: next session (room link opens 30 minutes before), the card, sessions to book at the
+    // student's level, homework, and whether the lab and the bots are open. Players only.
+    if (p === "/api/home" && req.method === "GET") {
+      const id = identOf(req); if (!id || id.kind !== "player") return sendJSON(res, 401, { ok: false });
+      const a = id.rec, acc = accessOf(id), bk = booking.homeOf(req), t = Date.now();
+      const lv = (bk && bk.level) || Math.max(1, Math.min(3, +a.tier || (a.intake && a.intake.level) || 1));
+      const mine = bk ? bk.mine.filter((m) => (m.status === "open" || m.status === "confirmed") && Date.parse(m.end) > t && (m.mine === "booked" || m.mine === "offered" || m.mine === "waiting")) : [];
+      const sess = (m) => ({ id: m.id, title: m.title, when: m.when, coach: m.coach, start: m.start, levelHe: m.levelHe, seats: m.seats, url: "/book/" + m.id });
+      const hw = lab.hwFor(id.uid).filter((h) => !h.fin).slice(0, 4).map((h) => ({ title: h.title, n: h.n, k: h.k, due: h.due, by: h.by }));
+      return sendJSON(res, 200, { ok: true, name: id.name, google: !!a.google, level: lv, levelHe: LEVEL_HE[lv],
+        cards: bk ? bk.cards[lv] || 0 : null, cardsAll: bk ? bk.cards : null,
+        next: mine.slice(0, 3).map((m) => Object.assign(sess(m), { mine: m.mine, place: m.place || 0, offerUntil: m.offerUntil || null, room: m.mine === "booked" ? m.link : null, roomOpen: m.mine === "booked" && !!m.linkOpen })),
+        open: bk ? bk.open.filter((s) => s.level === lv).slice(0, 4).map(sess) : [],
+        hw, lab: hasPlan(a) && !acc.locked, labTrial: !!acc.trial, bots: hasPlan(a) && !!(acc.bots && acc.bots.open) });
+    }
     if (p === "/api/config") {
       const coach = LICENSED ? coachFromReq(req) : null, id = identOf(req);
       const a = coach && coach.startsWith("u:") ? ACCTS[coach.slice(2)] : null;
