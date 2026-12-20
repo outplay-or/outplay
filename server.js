@@ -375,6 +375,7 @@ const GATE = (msg, jn) => `<!doctype html><html lang="he" dir="rtl"><head><meta 
 .pane{display:none}.pane.on{display:block}.code{text-align:center;letter-spacing:.22em;text-transform:uppercase;font-size:22px}.sub{display:flex;gap:6px;margin-bottom:6px}.sub button{flex:1;background:none;border:0;border-bottom:2px solid #222C28;color:#A3AFA9;padding:8px;font-weight:700}.sub button.on{color:#22D160;border-color:#22D160}
 .or{display:flex;align-items:center;gap:10px;color:#6F7C76;font-size:12px;margin:14px 0 4px}.or:before,.or:after{content:"";flex:1;height:1px;background:#222C28}#gbtn{display:flex;justify-content:center;margin-top:10px}
 .go-only #p1 label,.go-only #p1 input,.go-only #p1 .sub,.go-only #sgo,.go-only #guest,.go-only #l3,.go-only #gl span{display:none!important}.go-only #gbtn{margin-top:18px}.go-only #p1:after{content:'הכניסה עם Google שומרת את הסטטיסטיקות והסיכומים שלך';display:block;text-align:center;color:#6F7C76;font-size:12px;margin-top:12px}
+.ns{text-align:center}.ns h1{font-size:21px;margin:8px 0 10px}.ns p{color:#A3AFA9;font-size:14.5px;line-height:1.6;margin:0 0 6px}.ns a.go{display:block;text-decoration:none;text-align:center}.ns .nsm{font-size:13px;margin-top:14px}.ns .nsb{display:inline-block;margin-top:10px;color:#A3AFA9;font-size:13px}.ns .nsb:hover{color:#22D160}
 .wait{background:#0B0F0D;border:1px dashed #2D3A35;border-radius:14px;padding:16px;text-align:center;color:#A3AFA9;margin-top:12px;display:none}.wait b{color:#22D160}.spin{display:inline-block;width:14px;height:14px;border:2px solid #2D3A35;border-top-color:#22D160;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-inline-end:6px}@keyframes sp{to{transform:rotate(360deg)}}</style></head><body><div class="b">
 <div class="lgw">${LOGO_SVG}</div><p class="s" id="sub">מעבדת אימון פוקר</p>
 <div class="tabs" style="display:none"><button id="t1" class="on"></button><button id="t3"></button><button id="t2"></button></div>
@@ -393,6 +394,7 @@ const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search).g
 function tab(n){[1,2,3].forEach(i=>{$('t'+i).classList.toggle('on',i===n);$('p'+i).classList.toggle('on',i===n)});$('e').textContent='';$('l1').style.display=n===1?'none':'';$('l2').style.display=$('l3').style.display=n===1?'':'none';document.querySelector('#gl span').style.display=n===1?'':'none';const f={1:'su',2:'u',3:'c'}[n];try{$(f).focus()}catch(e){}}
 function sub(n){mode=n;$('s1').classList.toggle('on',n===1);$('s2').classList.toggle('on',n===2);$('regname').style.display=n===2?'block':'none';$('sgo').textContent=n===1?'כניסה':'פתיחת חשבון';$('sp').autocomplete=n===1?'current-password':'new-password'}
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json().catch(()=>({}))}
+function newStudent(d){const b=document.querySelector('.b'),q=String(d.quiz||'');if(!b||!(q.indexOf('https://')===0||q.indexOf('http://')===0))return void($('e').textContent=d.error||'');b.innerHTML='<div class="lgw">'+document.querySelector('.lgw').innerHTML+'</div><div class="ns"><h1>'+(d.name?'היי '+d.name.replace(/[<>&"]/g,'')+', ':'')+'עוד אין לך חשבון</h1><p>החשבון ב-OUTPLAY נפתח אחרי שאלון הרמות באתר. כמה שאלות קצרות, ובסוף מקבלים קישור הרשמה לקבוצה שמתאימה לך: בסיס, מתקדמים או טופ.</p><a class="go" id="nsq" href="'+q.replace(/"/g,'%22')+'">לשאלון הרמות</a><p class="nsm">כבר קנית אימון באתר? היכנס מהקישור לאימון שקיבלת, ושם החשבון נפתח.</p><a class="nsb" href="/">חזרה לכניסה</a></div>'}
 const after=()=>{location.href=Q?('/?join='+encodeURIComponent(Q)):'/'};
 async function pgo(){const user=$('su').value.trim(),password=$('sp').value;if(!user||!password){$('e').textContent='נא למלא שם משתמש וסיסמה';return}
  let d=mode===1?await post('/api/player/login',{user,password}):await post('/api/player/register',{user,password,name:$('rn').value.trim(),code:Q||''});
@@ -405,7 +407,7 @@ async function go(){const code=$('c').value.trim();if(!code)return;const d=await
 function waitFor(code,coach){clearInterval(waitT);$('wait').style.display='block';$('waitt').innerHTML='המאמן <b>'+(coach||'')+'</b> עדיין לא פתח את החדר.<br>אפשר להשאיר את העמוד פתוח, תיכנסו אוטומטית כשהחדר ייפתח.';
  waitT=setInterval(async()=>{const d=await post('/api/access',{code});if(d.ok){clearInterval(waitT);location.href='/?join='+d.room}},4000)}
 $('c').addEventListener('keydown',e=>{if(e.key==='Enter')go()});$('sp').addEventListener('keydown',e=>{if(e.key==='Enter')pgo()});$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('u').addEventListener('keydown',e=>{if(e.key==='Enter')$('pw').focus()});
-fetch('/api/config').then(r=>r.json()).then(c=>{if(c&&c.googleOnly){document.body.classList.add('go-only');$('gl').style.display='flex';$('sub').innerHTML=(Q||J)?$('sub').innerHTML:'כניסה לתלמידים עם חשבון Google';const o=document.querySelector('#gwrap .or');if(o)o.style.display='none'}if(c&&c.google){$('gwrap').style.display='block';const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>{google.accounts.id.initialize({client_id:c.google,callback:async r=>{const d=await post('/api/player/google',{credential:r.credential,code:Q||''});if(d.ok)after();else $('e').textContent=d.error||'כניסה עם Google נכשלה'}});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})};document.head.appendChild(s)}}).catch(()=>{});
+fetch('/api/config').then(r=>r.json()).then(c=>{if(c&&c.googleOnly){document.body.classList.add('go-only');$('gl').style.display='flex';$('sub').innerHTML=(Q||J)?$('sub').innerHTML:'כניסה לתלמידים עם חשבון Google';const o=document.querySelector('#gwrap .or');if(o)o.style.display='none'}if(c&&c.google){$('gwrap').style.display='block';const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>{google.accounts.id.initialize({client_id:c.google,callback:async r=>{const d=await post('/api/player/google',{credential:r.credential,code:Q||''});if(d.ok)after();else if(d.noAccount)newStudent(d);else $('e').textContent=d.error||'כניסה עם Google נכשלה'}});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})};document.head.appendChild(s)}}).catch(()=>{});
 if(J&&!Q){$('sub').innerHTML='הרשמה לקבוצת <b style="color:#22D160">'+J+'</b>'+(JT?'<br><span style="font-size:13px">'+JT+' ימי ניסיון בחדר הכושר ובספרייה, בלי התחייבות</span>':'');sub(2)}
 if(Q){$('sub').innerHTML='הוזמנתם לחדר <b style="color:#22D160;letter-spacing:.15em">'+Q.replace(/[^A-Za-z0-9]/g,'').toUpperCase()+'</b>';$('guest').style.display='block';$('guest').onclick=()=>{tab(3);$('c').value=Q;go()};fetch('/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:Q})}).then(r=>r.json()).then(d=>{if(d.waiting){waitFor(Q,d.coach)}}).catch(()=>{})}
 </script></body></html>`;
@@ -698,6 +700,8 @@ const TRIAL_MAX = Math.max(0, Math.round(+process.env.TRIAL_MAX || 0)); // 0 = e
 const LEVEL_SIGNUP = String(process.env.LEVEL_SIGNUP || "1") !== "0";
 const SITE_SECRET = String(process.env.SITE_SECRET || "").trim();
 const SITE_URL = String(process.env.SITE_URL || "https://outplaylab.co.il").trim().replace(/\/$/, "");
+// the level quiz on the site: a new student with no signup link is sent there (the account opens from the quiz signup link)
+const QUIZ_URL = String(process.env.QUIZ_URL || "").trim() || SITE_URL;
 const WHATSAPP_URL = String(process.env.WHATSAPP_URL || "").trim();
 const trialsUsed = () => Object.values(PLAYERS).filter((a) => a.trialStart).length;
 function accessOf(id) {
@@ -1318,7 +1322,7 @@ const booking = require("./booking.js")({
 
 /* ---------- the new practice lab (lab.js, /lab) ---------- */
 const lab = require("./lab.js")({
-  dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, googleClientId: GOOGLE_CLIENT_ID, siteUrl: SITE_URL, whatsappUrl: WHATSAPP_URL,
+  dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, googleClientId: GOOGLE_CLIENT_ID, siteUrl: SITE_URL, quizUrl: QUIZ_URL, whatsappUrl: WHATSAPP_URL,
   players: () => PLAYERS, playersSaveNow, cleanName, plCookie: (a) => setAccess("pl", a.user, 90), identOf, accessOf, coachFromReq, isAdmin,
   sendJSON, jsonBody, limited, baseUrl, coachName,
   // the coach home: who booked a coach's sessions, who played in his rooms, his sessions, and the coaches (for the admin)
@@ -1620,7 +1624,7 @@ const server = http.createServer(async (req, res) => {
       const user = "g" + String(info.sub).replace(/[^0-9a-z]/gi, "").slice(0, 28).toLowerCase();
       let a = PLAYERS[user], isNew = false;
       const jn = LEVEL_SIGNUP ? joinOf(req) : null;
-      if (!a && !joinCodeValid(b.code) && !jn && !booking.signupOk(b.book)) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה דרך קישור ההרשמה מהאתר או הקישור שקיבלת מהמאמן" });
+      if (!a && !joinCodeValid(b.code) && !jn && !booking.signupOk(b.book)) return sendJSON(res, 403, { ok: false, noAccount: true, quiz: QUIZ_URL, name: cleanName(info.given_name || "").slice(0, 30), error: "עוד אין לך חשבון. החשבון נפתח אחרי שאלון הרמות באתר." });
       if (!a) { isNew = true; a = PLAYERS[user] = { user, name: cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; if (jn) startPlan(a, jn.lv);
         // signed up from a session's booking page: the punch card only. The lab and the bots open when bought.
         else if (!joinCodeValid(b.code)) { a.subUntil = -1; a.botsUntil = -1; } }
