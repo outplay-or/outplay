@@ -1830,14 +1830,18 @@ function newHand(){if(G.isSpot){showSpotDebrief();return}if(G.ended)return;apply
  {let v=contrib(sb,G.sb,true);G.hs.posts.push({i:sb,t:'sb',v})}
  {let v=contrib(bb,G.bb,true);G.hs.posts.push({i:bb,t:'bb',v})}
  if(G.bba){let v=contrib(bb,G.bba,false);G.p[bb].ante=v;G.hs.posts.push({i:bb,t:'ante',v})}
- G.maxBet=Math.max(G.p[sb].bet,G.p[bb].bet,G.p[bb].allin?G.bb:0);G.current=alive.length===2?G.button:nextSeat(bb,true);G.turnLeft=G.decision=turnClockSecs();wasShown={};handPotTrail=[];render();privacy()
+ G.maxBet=Math.max(G.p[sb].bet,G.p[bb].bet,G.p[bb].allin?G.bb:0);G.current=alive.length===2?G.button:nextSeat(bb,true);wasShown={};handPotTrail=[];
+ /* a blind that went all-in when posting has no decision: skip it, and run the board out when nobody is left to act */
+ if(G.current!=null&&(G.p[G.current].allin||G.p[G.current].fold))G.current=nextSeat(G.current,true);
+ if(G.current==null||noBetPossible()){G.current=null;G.turnLeft=G.decision=0;return runout()}
+ G.turnLeft=G.decision=turnClockSecs();render();privacy()
 }
 function callAmt(i){return Math.max(0,G.maxBet-G.p[i].bet)}function minRaiseTo(){return G.maxBet===0?G.bb:G.maxBet+G.lastFullRaise}
 function canRaise(i){let q=G.p[i],c=callAmt(i);if(q.fold||q.allin||q.stack<=c)return false;if(!G.acted.has(i))return true;if(G.lastActSeq[i]<G.fullSeq)return true;let faced=G.lastFacing[i]??G.maxBet;return(G.maxBet-faced)>=G.lastFullRaise}
 function mark(i){G.acted.add(i);G.lastFacing[i]=G.maxBet;G.lastActSeq[i]=G.fullSeq}
 function validateRaise(i,target){let q=G.p[i],all=q.bet+q.stack;target=Math.min(all,Math.round(Number(target)||0));if(!canRaise(i))return{ok:false};if(G.maxBet===0){let full=target>=G.bb;if(!full&&target<all)return{ok:false};return{ok:target>0,target,inc:target,full}}if(target<=G.maxBet)return{ok:false};let inc=target-G.maxBet,full=inc>=G.lastFullRaise;if(!full&&target<all)return{ok:false};return{ok:true,target,inc,full}}
 function recAct(i,t,before,prevMax){let q=G.p[i];if(G.hs)G.hs.acts.push({st:G.street,i,t,d:q.bet-before,to:q.bet,by:(t==='raise'||t==='bet')?q.bet-prevMax:0,ai:!!q.allin})}
-function act(type,target){if(G.paused||G.ended||G.current==null||revealSeat!==G.current)return;if(type==='check')type='call';let i=G.current,q=G.p[i],c=callAmt(i);if(type==='fold'&&c===0)type='call';
+function act(type,target){if(G.paused||G.ended||G.current==null||revealSeat!==G.current)return;if(G.p[G.current].allin||G.p[G.current].fold){revealSeat=null;return advance()}if(type==='check')type='call';let i=G.current,q=G.p[i],c=callAmt(i);if(type==='fold'&&c===0)type='call';
  let _before=q.bet,_prevMax=G.maxBet,_nAct=G.hs?G.hs.acts.length:0;
  if(!G.actionLabel)G.actionLabel=Array(G.n).fill(null);
  if(type==='fold'){q.fold=true;mark(i);G.log.push(`${q.name} folds`);G.actionLabel[i]='FOLD';recAct(i,'fold',_before,_prevMax)}
@@ -1973,11 +1977,28 @@ function finishHand(pay){
  if(G.pendingReveal){G.pendingRevealPay=pay;render();return}
  finalizeHandResult(pay);
 }
+/* PKO: once per bust, after the hand (and its runout) is over - not on every draw of the table.
+   The player who won the most from the busted player's last hand takes half as cash, half goes on his own head. */
+function settleBounties(){
+ if(!G||!G.bountyOn||!G.bustedTracked)return;
+ const last=history[history.length-1];
+ G.p.forEach((q,i)=>{
+  if(q.stack>0||G.bustedTracked[i])return;
+  G.bustedTracked[i]=true;
+  if(q.removed||!last||!last.pay||!(last.hs&&last.hs.inHand&&last.hs.inHand[i]))return;
+  let maxPay=-1,winner=-1;handWon(last).forEach((amt,j)=>{if(j!==i&&amt>maxPay){maxPay=amt;winner=j}});
+  if(winner<0||maxPay<=0)return;
+  const tb=G.bounty[i]||0,cash=Math.ceil(tb/2),add=tb-cash;
+  G.bountiesWon[winner]=(G.bountiesWon[winner]||0)+cash;G.bounty[winner]=(G.bounty[winner]||0)+add;G.bounty[i]=0;
+  toast(`${G.p[winner].name} זכה ב-$${cash} על חיסול ${q.name} · $${add} נוסף לבאונטי שלו (כעת $${G.bounty[winner]})`);
+ });
+}
 function finalizeHandResult(pay){
  // Build a readable summary of who won and with what, shown while the table sits
  // on the finished hand - at 0.9s there was no time to read the board or the
  // opponent's cards before the next hand wiped it.
  G.preStacks=null;G.prePot=null;G.p.forEach(q=>{if(q.kickAfter){q.kickAfter=false;q.removed=true;q.stack=0}if(q.stack<=0)q.busted=true});
+ try{settleBounties()}catch(e){console.error(e)}
  const W=(history.length&&history[history.length-1].won)||pay;G.lastWon=W;
  let winners=W.map((v,i)=>v>0?{i,v}:null).filter(Boolean);
  G.handResult=winners.length?winners.map(w=>`${G.p[w.i].name} +${fmtChip(w.v)}`).join(' · '):null;
@@ -3537,27 +3558,6 @@ function _renderImpl(){if(!G)return;let m=MODES[G.mode]||[G.spotTitle||'תרגי
   <button title="סקירת ידיים" onclick="openHistory()"><span class="rail-icon">📜${history.length?`<span class="badge">${history.length}</span>`:''}</span><span class="rail-label">ידיים</span></button>
   <button title="חזרה לתפריט" onclick="confirmBackToLobby()"><span class="rail-icon">🚪</span><span class="rail-label">יציאה</span></button>`;
  updateStatsFromHistory();
- if(G.bountyOn&&G.bustedTracked){
-   G.p.forEach((q,i)=>{
-     if(q.stack<=0&&!G.bustedTracked[i]){
-       G.bustedTracked[i]=true;
-       let lastHand=history[history.length-1];
-       if(lastHand&&lastHand.pay){
-         let maxPay=-1,winner=-1;
-         handWon(lastHand).forEach((amt,j)=>{if(j!==i&&amt>maxPay){maxPay=amt;winner=j}});
-         if(winner>=0&&maxPay>0){
-           let totalBounty=G.bounty[i]||0;
-           let cashHalf=Math.ceil(totalBounty/2);
-           let addToBounty=totalBounty-cashHalf;
-           G.bountiesWon[winner]=(G.bountiesWon[winner]||0)+cashHalf;
-           G.bounty[winner]=(G.bounty[winner]||0)+addToBounty;
-           G.bounty[i]=0;
-           toast(`🎯 ${G.p[winner].name} זכה ב-$${cashHalf} מזומן על חיסול ${q.name} · $${addToBounty} התווסף לבאונטי שלו (כעת $${G.bounty[winner]})`);
-         }
-       }
-     }
-   });
- }
  applyMobileAspect(G.n);
  let seats=G.p.map((q,i)=>{let pos=posFor(G.n)[i],show=G.street==='SHOWDOWN'||(remoteMode?i===mySeat:(heroSeat()!=null?i===heroSeat():i===revealSeat)),turn=i===G.current;let justRevealed=show&&!wasShown[i];wasShown[i]=show;
    let tags='';if(i===G.button)tags+='<span class="tag dealer">D</span>';if(i===sb)tags+='<span class="tag blind">SB</span>';if(i===bb)tags+='<span class="tag blind">BB</span>';
@@ -4865,17 +4865,6 @@ function _renderImpl(){
  updateStatsFromHistory();
  document.body.classList.add('ingame');$('topTools').style.display='flex';
  $('hudmini').classList.remove('hidden');$('topStatus').classList.add('hidden');
- // bounty knock-outs (PKO)
- if(G.bountyOn&&G.bustedTracked){
-  G.p.forEach((q,i)=>{
-   if(q.stack<=0&&!G.bustedTracked[i]){
-    G.bustedTracked[i]=true;let lastHand=history[history.length-1];
-    if(lastHand&&lastHand.pay){let maxPay=-1,winner=-1;handWon(lastHand).forEach((amt,j)=>{if(j!==i&&amt>maxPay){maxPay=amt;winner=j}});
-     if(winner>=0&&maxPay>0){let tb=G.bounty[i]||0,cash=Math.ceil(tb/2),add=tb-cash;G.bountiesWon[winner]=(G.bountiesWon[winner]||0)+cash;G.bounty[winner]=(G.bounty[winner]||0)+add;G.bounty[i]=0;
-      toast(`${G.p[winner].name} זכה ב-$${cash} על חיסול ${q.name} · $${add} נוסף לבאונטי שלו (כעת $${G.bounty[winner]})`)}}
-   }
-  });
- }
  // toolbar state
  $('hudmini').innerHTML=topbarHTML();renderStatsPanel();
  $('btnBB').classList.toggle('on',liveShowBB);$('btnHist').style.display=can('review')?'':'none';$('btnReport').style.display=can('report')?'':'none';$('btnRoom').style.display=(remoteMode&&isHost)?'':'none';renderReentryBar();$('btnLog').classList.toggle('on',showLog);$('btnPause').classList.toggle('on',!!G.paused);
