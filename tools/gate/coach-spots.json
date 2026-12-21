@@ -1,0 +1,867 @@
+[
+{
+"id": "name 6-max UTG",
+"n": 6,
+"seat": "UTG",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-UTG,"
+},
+{
+"id": "name 6-max HJ",
+"n": 6,
+"seat": "HJ",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-HJ,"
+},
+{
+"id": "name 6-max CO",
+"n": 6,
+"seat": "CO",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-CO,"
+},
+{
+"id": "name 6-max BTN",
+"n": 6,
+"seat": "BTN",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-BTN,"
+},
+{
+"id": "name 6-max SB",
+"n": 6,
+"seat": "SB",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-SB,"
+},
+{
+"id": "name 8-max UTG",
+"n": 8,
+"seat": "UTG",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-UTG,"
+},
+{
+"id": "name 8-max UTG+1",
+"n": 8,
+"seat": "UTG+1",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-UTG+1,"
+},
+{
+"id": "name 8-max LJ",
+"n": 8,
+"seat": "LJ",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-LJ,"
+},
+{
+"id": "name 8-max HJ",
+"n": 8,
+"seat": "HJ",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-HJ,"
+},
+{
+"id": "name 8-max CO",
+"n": 8,
+"seat": "CO",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-CO,"
+},
+{
+"id": "name 8-max BTN",
+"n": 8,
+"seat": "BTN",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-BTN,"
+},
+{
+"id": "name 8-max SB",
+"n": 8,
+"seat": "SB",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-SB,"
+},
+{
+"id": "name 9-max UTG",
+"n": 9,
+"seat": "UTG",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-UTG,"
+},
+{
+"id": "name 9-max UTG+1",
+"n": 9,
+"seat": "UTG+1",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-UTG+1,"
+},
+{
+"id": "name 9-max UTG+2",
+"n": 9,
+"seat": "UTG+2",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-UTG+2,"
+},
+{
+"id": "name 9-max LJ",
+"n": 9,
+"seat": "LJ",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-LJ,"
+},
+{
+"id": "name 9-max HJ",
+"n": 9,
+"seat": "HJ",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-HJ,"
+},
+{
+"id": "name 9-max CO",
+"n": 9,
+"seat": "CO",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-CO,"
+},
+{
+"id": "name 9-max BTN",
+"n": 9,
+"seat": "BTN",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-BTN,"
+},
+{
+"id": "name 9-max SB",
+"n": 9,
+"seat": "SB",
+"eff": 30,
+"hole": [
+"7s",
+"2h"
+],
+"act": "fold",
+"want": [
+"good"
+],
+"text": "מ-SB,"
+},
+{
+"id": "8-max UTG 7BB AA jam",
+"n": 8,
+"seat": "UTG",
+"eff": 7,
+"hole": [
+"As",
+"Ah"
+],
+"act": "jam",
+"want": "good"
+},
+{
+"id": "8-max UTG 7BB AKs fold",
+"n": 8,
+"seat": "UTG",
+"eff": 7,
+"hole": [
+"As",
+"Ks"
+],
+"act": "fold",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "8-max LJ 7BB AA jam",
+"n": 8,
+"seat": "LJ",
+"eff": 7,
+"hole": [
+"As",
+"Ah"
+],
+"act": "jam",
+"want": "good"
+},
+{
+"id": "8-max LJ 7BB AKs fold",
+"n": 8,
+"seat": "LJ",
+"eff": 7,
+"hole": [
+"As",
+"Ks"
+],
+"act": "fold",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "8-max CO 7BB AA jam",
+"n": 8,
+"seat": "CO",
+"eff": 7,
+"hole": [
+"As",
+"Ah"
+],
+"act": "jam",
+"want": "good"
+},
+{
+"id": "8-max CO 7BB AKs fold",
+"n": 8,
+"seat": "CO",
+"eff": 7,
+"hole": [
+"As",
+"Ks"
+],
+"act": "fold",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "8-max BTN 7BB AA jam",
+"n": 8,
+"seat": "BTN",
+"eff": 7,
+"hole": [
+"As",
+"Ah"
+],
+"act": "jam",
+"want": "good"
+},
+{
+"id": "8-max BTN 7BB AKs fold",
+"n": 8,
+"seat": "BTN",
+"eff": 7,
+"hole": [
+"As",
+"Ks"
+],
+"act": "fold",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "8-max SB 7BB AA jam",
+"n": 8,
+"seat": "SB",
+"eff": 7,
+"hole": [
+"As",
+"Ah"
+],
+"act": "jam",
+"want": "good"
+},
+{
+"id": "8-max SB 7BB AKs fold",
+"n": 8,
+"seat": "SB",
+"eff": 7,
+"hole": [
+"As",
+"Ks"
+],
+"act": "fold",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "8-max UTG 9BB 72o jam",
+"n": 8,
+"seat": "UTG",
+"eff": 9,
+"hole": [
+"7s",
+"2h"
+],
+"act": "jam",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "8-max UTG 9BB 83o fold",
+"n": 8,
+"seat": "UTG",
+"eff": 9,
+"hole": [
+"8s",
+"3h"
+],
+"act": "fold",
+"want": "good"
+},
+{
+"id": "8-max UTG+1 9BB 72o jam",
+"n": 8,
+"seat": "UTG+1",
+"eff": 9,
+"hole": [
+"7s",
+"2h"
+],
+"act": "jam",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "8-max UTG+1 9BB 83o fold",
+"n": 8,
+"seat": "UTG+1",
+"eff": 9,
+"hole": [
+"8s",
+"3h"
+],
+"act": "fold",
+"want": "good"
+},
+{
+"id": "8-max LJ 9BB 72o jam",
+"n": 8,
+"seat": "LJ",
+"eff": 9,
+"hole": [
+"7s",
+"2h"
+],
+"act": "jam",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "8-max LJ 9BB 83o fold",
+"n": 8,
+"seat": "LJ",
+"eff": 9,
+"hole": [
+"8s",
+"3h"
+],
+"act": "fold",
+"want": "good"
+},
+{
+"id": "BB vs UTG jam 15BB AA call",
+"n": 8,
+"seat": "BB",
+"eff": 15,
+"hole": [
+"As",
+"Ah"
+],
+"before": {
+"UTG": "jam"
+},
+"act": "call",
+"want": "good",
+"text": "אול-אין מ-UTG"
+},
+{
+"id": "BB vs UTG jam 15BB KK fold",
+"n": 8,
+"seat": "BB",
+"eff": 15,
+"hole": [
+"Ks",
+"Kh"
+],
+"before": {
+"UTG": "jam"
+},
+"act": "fold",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "BB vs CO jam 12BB AA call",
+"n": 8,
+"seat": "BB",
+"eff": 12,
+"hole": [
+"As",
+"Ah"
+],
+"before": {
+"CO": "jam"
+},
+"act": "call",
+"want": "good",
+"text": "אול-אין מ-CO"
+},
+{
+"id": "BB vs CO jam 12BB KK fold",
+"n": 8,
+"seat": "BB",
+"eff": 12,
+"hole": [
+"Ks",
+"Kh"
+],
+"before": {
+"CO": "jam"
+},
+"act": "fold",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "BB vs BTN jam 10BB AA call",
+"n": 8,
+"seat": "BB",
+"eff": 10,
+"hole": [
+"As",
+"Ah"
+],
+"before": {
+"BTN": "jam"
+},
+"act": "call",
+"want": "good",
+"text": "אול-אין מ-BTN"
+},
+{
+"id": "BB vs BTN jam 10BB KK fold",
+"n": 8,
+"seat": "BB",
+"eff": 10,
+"hole": [
+"Ks",
+"Kh"
+],
+"before": {
+"BTN": "jam"
+},
+"act": "fold",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "BB vs SB jam 10BB AA call",
+"n": 8,
+"seat": "BB",
+"eff": 10,
+"hole": [
+"As",
+"Ah"
+],
+"before": {
+"SB": "jam"
+},
+"act": "call",
+"want": "good",
+"text": "אול-אין מ-SB"
+},
+{
+"id": "BB vs SB jam 10BB KK fold",
+"n": 8,
+"seat": "BB",
+"eff": 10,
+"hole": [
+"Ks",
+"Kh"
+],
+"before": {
+"SB": "jam"
+},
+"act": "fold",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "BB vs UTG jam 15BB 94o call",
+"n": 8,
+"seat": "BB",
+"eff": 15,
+"hole": [
+"9s",
+"4h"
+],
+"before": {
+"UTG": "jam"
+},
+"act": "call",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "BTN vs UTG jam 12BB 72o call",
+"n": 8,
+"seat": "BTN",
+"eff": 12,
+"hole": [
+"7s",
+"2h"
+],
+"before": {
+"UTG": "jam"
+},
+"act": "call",
+"want": [
+"mistake",
+"inaccuracy"
+]
+},
+{
+"id": "SB vs CO jam 10BB QQ call",
+"n": 8,
+"seat": "SB",
+"eff": 10,
+"hole": [
+"Qs",
+"Qh"
+],
+"before": {
+"CO": "jam"
+},
+"act": "call",
+"want": "good"
+},
+{
+"id": "amount: BB 6BB vs BTN 20BB jam",
+"n": 8,
+"seat": "BB",
+"eff": 6,
+"others": 20,
+"hole": [
+"As",
+"Qh"
+],
+"before": {
+"BTN": "jam"
+},
+"act": "call",
+"want": "good",
+"c": 4,
+"text": "בסיכון בשבילך 6.0BB"
+},
+{
+"id": "amount: SB 8BB vs BTN 20BB jam",
+"n": 8,
+"seat": "SB",
+"eff": 8,
+"others": 20,
+"hole": [
+"As",
+"Kh"
+],
+"before": {
+"BTN": "jam"
+},
+"act": "call",
+"want": "good",
+"c": 7.5,
+"text": "בסיכון בשבילך 8.0BB"
+},
+{
+"id": "amount: BB 20BB vs BTN 8BB jam",
+"n": 8,
+"seat": "BB",
+"eff": 20,
+"others": 8,
+"hole": [
+"As",
+"Kh"
+],
+"before": {
+"BTN": "jam"
+},
+"act": "call",
+"want": "good",
+"c": 7,
+"text": "של 8.0BB"
+},
+{
+"id": "amount: CO 15BB vs UTG 10BB jam",
+"n": 8,
+"seat": "CO",
+"eff": 15,
+"others": 10,
+"hole": [
+"Qs",
+"Qh"
+],
+"before": {
+"UTG": "jam"
+},
+"act": "call",
+"want": "good",
+"c": 10
+},
+{
+"id": "CO 9BB raise to 6BB AA = all-in",
+"n": 8,
+"seat": "CO",
+"eff": 9,
+"hole": [
+"As",
+"Ah"
+],
+"act": "raise",
+"to": 6,
+"want": [
+"good",
+"inaccuracy"
+],
+"text": "כמו אול-אין"
+},
+{
+"id": "UTG 7BB min-raise 72o",
+"n": 8,
+"seat": "UTG",
+"eff": 7,
+"hole": [
+"7s",
+"2h"
+],
+"act": "raise",
+"to": 2,
+"want": [
+"warn",
+"mistake"
+]
+},
+{
+"id": "UTG 40BB AA open",
+"n": 8,
+"seat": "UTG",
+"eff": 40,
+"hole": [
+"As",
+"Ah"
+],
+"act": "raise",
+"to": 2,
+"want": "good",
+"text": "מ-UTG,"
+},
+{
+"id": "UTG 40BB AA fold",
+"n": 8,
+"seat": "UTG",
+"eff": 40,
+"hole": [
+"As",
+"Ah"
+],
+"act": "fold",
+"want": [
+"warn",
+"mistake"
+]
+},
+{
+"id": "UTG 40BB 72o open",
+"n": 8,
+"seat": "UTG",
+"eff": 40,
+"hole": [
+"7s",
+"2h"
+],
+"act": "raise",
+"to": 2,
+"want": [
+"warn",
+"mistake"
+]
+},
+{
+"id": "BTN 40BB K9o open",
+"n": 8,
+"seat": "BTN",
+"eff": 40,
+"hole": [
+"Ks",
+"9h"
+],
+"act": "raise",
+"to": 2,
+"want": "good"
+}
+]

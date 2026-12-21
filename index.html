@@ -7109,6 +7109,8 @@ function actLabel(type, c, q, target, bb) {
   return (G.maxBet > 0 ? "רייז ל-" : "הימור ") + f(target || 0);
 }
 // position of a seat in this hand: fixed when the cards were dealt, so an all-in blind or shover does not shift the seats
+// the seat name the table shows (UTG, UTG+1, LJ, HJ, CO, BTN, SB, BB); the coach writes this, the logic uses seatCat
+function seatName(i) { try { const hs = G.hs; if (typeof posLabels === "function" && hs && hs.inHand) { const n = posLabels(G.n, hs.inHand, hs.sbSeat, hs.bbSeat)[i]; if (n) return n; } } catch (e) {} return seatCat(i); }
 function seatCat(i) { return (G._opPos && G._opPos.hand === G.hand && G._opPos.map[i]) || GTO.pos(i).cat; }
 function capture(type, target) {
   const hero = soloHero();
@@ -7118,7 +7120,7 @@ function capture(type, target) {
   if (type === "check") type = "call";
   if (type === "fold" && c === 0) type = "call";
   if (type === "raise" && target >= q.bet + q.stack) type = "jam";
-  const d = { hand: G.hand, street: G.street, type, label: actLabel(type, c, q, target, bb), c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(hero) };
+  const d = { hand: G.hand, street: G.street, type, label: actLabel(type, c, q, target, bb), c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(hero), posName: seatName(hero) };
   if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
   try { grade(d, hero, q, c, bb, type, target); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
   try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
@@ -7159,7 +7161,7 @@ function grade(d, hero, q, c, bb, type, target) {
         const mix = sp.mixTxt || ["agg", "call", "fold"].filter((x) => wOf[x] > 0.005).map((x) => `${names[x]} ${Math.round(wOf[x] * 100)}%`).join(" · ");
         d.best = names[best]; d.estimate = true; d.src = "range"; d.range = { spot: sp.spot, w: wOf };
         d.grade = mine >= 0.25 ? "good" : mine > 0.05 ? "inaccuracy" : wOf[best] >= 0.85 ? "mistake" : "inaccuracy";
-        d.text = `${spotTxt}, ${d.key} מ-${d.pos}, עומק ${effBB.toFixed(0)}BB. ${sp.bbd ? "לפי מודל ההגנה מה-BB" : "לפי טבלת הטווחים"}: ${mix || "פולד 100%"}.` +
+        d.text = `${spotTxt}, ${d.key} מ-${d.posName || d.pos}, עומק ${effBB.toFixed(0)}BB. ${sp.bbd ? "לפי מודל ההגנה מה-BB" : "לפי טבלת הטווחים"}: ${mix || "פולד 100%"}.` +
           (d.grade === "good" ? (mine < 0.95 ? " את היד הזו משחקים בכמה דרכים, וההחלטה שלך אחת מהן." : " ההחלטה תואמת את הטווח.") : ` הפעולה המועדפת כאן: ${names[best]}.`) +
           (sp.spot === "vs4bet" && effBB >= 120 && cls === "fold" && sp.call > 0.3 ? " בעומק כזה ומול 4-bet קטן, המחיר טוב והעמדה שווה הרבה - מגינים רחב." : "") +
           (sp.spot === "open" && effBB >= 150 && cls === "agg" && /o$/.test(d.key) && mine < 0.25 ? " בעומק גדול ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." : "") +
@@ -7183,7 +7185,7 @@ function grade(d, hero, q, c, bb, type, target) {
         d.loss = !soft && !close && mine !== right ? Math.abs(diff) : 0;
         d.grade = close || mine === right ? "good" : soft ? "inaccuracy" : d.loss > 0.3 ? "mistake" : "inaccuracy";
         if (soft) d.estimate = true;
-        d.text = `${d.key} מ-${d.pos} עם ${effBB.toFixed(1)}BB מול פתיחה ל-${osz}BB מ-${og}. לפי פתרון אול-אין או פולד (chip EV): אול-אין ${bbf(diff)} לעומת פולד.` +
+        d.text = `${d.key} מ-${d.posName || d.pos} עם ${effBB.toFixed(1)}BB מול פתיחה ל-${osz}BB מ-${seatName(oi)}. לפי פתרון אול-אין או פולד (chip EV): אול-אין ${bbf(diff)} לעומת פולד.` +
           ` הוא משלם בערך ${pct(1 - sol.pf[i])} מהפעמים, ומול הטווח שהוא משלם יש לך ${pct(sol.eqC[i])}.` +
           (close ? " זה קרוב מאוד, ושתי הפעולות סבירות." : "") +
           (d.pos !== "BB" ? " החישוב מניח שהשחקנים שאחריך מקפלים, אז זו הערכה." : "") +
@@ -7212,7 +7214,7 @@ function grade(d, hero, q, c, bb, type, target) {
           d.grade = d.lossPct >= 0.5 ? "mistake" : d.lossPct > 0 ? "inaccuracy" : "good";
           d.spot = { kind: "icmpush", range: sol.push, i: r.i, st: effBB };
           const st0 = ICM.structure();
-          d.text = `${d.key} מ-${d.pos} עם ${effBB.toFixed(1)}BB, ${order.length === 1 ? "שחקן אחד" : order.length + " שחקנים"} אחריך, ${st0.he}. לפי ICM: אול-אין ${pp(r.ev - r.fold, pool)} מהפרסים לעומת פולד` +
+          d.text = `${d.key} מ-${d.posName || d.pos} עם ${effBB.toFixed(1)}BB, ${order.length === 1 ? "שחקן אחד" : order.length + " שחקנים"} אחריך, ${st0.he}. לפי ICM: אול-אין ${pp(r.ev - r.fold, pool)} מהפרסים לעומת פולד` +
             ` (תשלום ב-${pct(r.pCall)} מהפעמים${r.pOver >= 0.01 ? `, ובערך ${pct(r.pOver)} גם שחקן שני נכנס` : ""}).` +
             (chipRight !== right ? ` בלי ICM (chip EV) התשובה הייתה ${chipRight === "jam" ? "אול-אין" : "פולד"}: ${right === "fold" ? "על הבועה הסיכון להיפסל שווה יותר מהצ'יפים שתרוויח." : "כאן הלחץ של ה-ICM על היריבים עובד לטובתך."}` : " גם בלי ICM (chip EV) זו אותה תשובה.");
           if (type === "raise") d.text += " ההימור שלך גדול מחצי מהסטאק, אז נחשב אותו כמו אול-אין.";
@@ -7229,7 +7231,7 @@ function grade(d, hero, q, c, bb, type, target) {
         d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 || (out && shove) ? "inaccuracy" : "good";
         if (oc || out || tiny) { d.estimate = true; d.exact = false; }
         d.spot = { kind: "push", behind, st, ante, i };
-        const who = `${d.key} מ-${d.pos} עם ${st.toFixed(1)}BB ו-${behind === 1 ? "שחקן אחד" : behind + " שחקנים"} אחריך.`;
+        const who = `${d.key} מ-${d.posName || d.pos} עם ${st.toFixed(1)}BB ${behind === 1 ? "ושחקן אחד" : "ו-" + behind + " שחקנים"} אחריך.`;
         d.text = out || oc
           ? `${who} בטבלת נאש, שסופרת רק משלם אחד, היד הזו בטווח הפוש (EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד). ${out ? "עם הרבה שחקנים אחריך יש גם סיכוי לשני משלמים, ולכן היד הזו מחוץ לטווח: מקפלים." : S.OC_TXT}`
           : `${who} לפי נאש: ${thr ? `עושים פוש עם היד הזו עד ${thr}BB` : "היד הזו לא בטווח הפוש בשום עומק"}. ` +
@@ -7258,15 +7260,15 @@ function grade(d, hero, q, c, bb, type, target) {
         return;
       }
       const p = GTO.p(q.hole), open = GTO.openPct(d.pos, GTO.pos(hero).m);
-      if (type === "fold" && p < open - 0.04) { d.grade = "warn"; d.best = "רייז"; d.text = `${d.key} נמצאת בטווח הפתיחה של ${d.pos} (בערך ${pct(open)} מהידיים). קיפול כאן מוותר על ערך.`; return; }
-      if ((type === "raise" || type === "jam") && p > open + 0.1) { d.grade = "warn"; d.best = "פולד"; d.text = `${d.key} מחוץ לטווח הפתיחה של ${d.pos}, שהוא בערך ${pct(open)} מהידיים. פתיחה רחבה מדי מול בוטים שמגיבים ב-3-bet עולה כסף.`; return; }
+      if (type === "fold" && p < open - 0.04) { d.grade = "warn"; d.best = "רייז"; d.text = `${d.key} נמצאת בטווח הפתיחה של ${d.posName || d.pos} (בערך ${pct(open)} מהידיים). קיפול כאן מוותר על ערך.`; return; }
+      if ((type === "raise" || type === "jam") && p > open + 0.1) { d.grade = "warn"; d.best = "פולד"; d.text = `${d.key} מחוץ לטווח הפתיחה של ${d.posName || d.pos}, שהוא בערך ${pct(open)} מהידיים. פתיחה רחבה מדי מול בוטים שמגיבים ב-3-bet עולה כסף.`; return; }
       if (type === "call" && c > 0 && d.pos === "SB" && ante && effBB >= 10) {
         const lw = wIn(DR.SBL, d.key), fit = lw >= 0.3 ? "לימפ" : p <= open ? "רייז" : "פולד";
         d.grade = fit === "לימפ" ? "good" : "inaccuracy"; d.estimate = true; d.best = fit === "לימפ" ? "" : fit;
         d.text = `מה-SB עם אנטה, לימפ זה מהלך רגיל. היד הזו מתאימה ל${fit} לפי הטבלה (קירוב).`; return;
       }
       if (type === "call" && c > 0) { d.grade = "warn"; d.best = "רייז או פולד"; d.text = "לימפ ראשון לקופה הוא בדרך כלל קו חלש מהעמדה הזו. ברוב המקרים עדיף לפתוח ברייז או לקפל."; return; }
-      d.grade = "good"; d.text = `${d.key} מ-${d.pos}: ההחלטה מתאימה לטווח הפתיחה (בערך ${pct(open)}).`; return;
+      d.grade = "good"; d.text = `${d.key} מ-${d.posName || d.pos}: ההחלטה מתאימה לטווח הפתיחה (בערך ${pct(open)}).`; return;
     }
     // ---- facing a single first-in shove, nobody called yet
     if (raises.length === 1 && !heroActed) {
@@ -7289,7 +7291,7 @@ function grade(d, hero, q, c, bb, type, target) {
             d.lossPct = type !== right && lossPct >= 0.1 ? lossPct : 0;
             d.grade = d.lossPct >= 0.5 ? "mistake" : d.lossPct > 0 ? "inaccuracy" : "good";
             d.spot = { kind: "icmcall", range: sol.call[ai], i: S.idxOf[d.key], st };
-            d.text = `אול-אין של ${st.toFixed(1)}BB מ-${seatCat(sh)}, ${ICM.structure().he}. לפי ICM הטווח שלו כ-${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
+            d.text = `אול-אין של ${st.toFixed(1)}BB מ-${seatName(sh)}, ${ICM.structure().he}. לפי ICM הטווח שלו כ-${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
               `ב-chip EV היית צריך ${pct(chipNeed)}, עם ICM צריך ${pct(Math.min(1, r.need))}` + (r.need > chipNeed + 0.005 ? ` (פרמיית סיכון של ${pct(r.need - chipNeed)}).` : ".") +
               ` תשלום ${pp(diff, pool)} מהפרסים לעומת פולד` + (r.pOver >= 0.01 ? `, כולל ${pct(r.pOver)} ששחקן אחריך ייכנס גם.` : ".");
             return;
@@ -7309,7 +7311,7 @@ function grade(d, hero, q, c, bb, type, target) {
           d.grade = d.loss > 0.3 ? "mistake" : d.loss > 0 || (wide && type !== right && Math.abs(diff) >= CLOSE) ? "inaccuracy" : "good";
           if (wide) d.estimate = true;
           d.spot = { kind: "call", behind, st, ante, i: S.idxOf[d.key], cb };
-          d.text = `אול-אין מ-${seatCat(sh)}${depth > st + 0.05 ? ` עם ${depth.toFixed(1)}BB (בסיכון בשבילך ${st.toFixed(1)}BB)` : ` של ${st.toFixed(1)}BB`}. אם הוא עושה פוש לפי נאש, הטווח שלו הוא ${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
+          d.text = `אול-אין מ-${seatName(sh)}${depth > st + 0.05 ? ` עם ${depth.toFixed(1)}BB (בסיכון בשבילך ${st.toFixed(1)}BB)` : ` של ${st.toFixed(1)}BB`}. אם הוא עושה פוש לפי נאש, הטווח שלו הוא ${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
             `צריך ${pct(r.need)} כדי לשלם. EV של תשלום ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.` + (wide ? " הסטאק שלו עמוק מ-25BB, אז הטווח שלו כאן הוא הערכה." : "");
           return;
         }
@@ -7621,7 +7623,7 @@ function captureStudent(type, target) {
   if (type === "fold" && c === 0) type = "call";
   if (type === "raise" && target >= q.bet + q.stack) type = "jam";
   const label = actLabel(type, c, q, target, bb);
-  const d = { hand: G.hand, street: G.street, type, label, c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(seat) };
+  const d = { hand: G.hand, street: G.street, type, label, c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(seat), posName: seatName(seat) };
   if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
   try { grade(d, seat, q, c, bb, type, target); rate(d); } catch (e) { return; }
   if (!d.lvl || d.trivial) return;
@@ -9299,7 +9301,7 @@ function build(sp) {
   if (sp.mod === "real") {
     const x = realSpot(REAL[p.j % REAL.length]);
     const HE = { fold: "פולד", call: x.op ? "משלם" : "לימפ", raise: x.op ? "3-bet" : "רייז", jam: "אול-אין" };
-    const ctx = `<span class="opb info">${x.an ? "טורניר עם אנטה" : "טורניר"} · ${x.n} שחקנים</span> אתה ב-<b>${x.pos}</b>, סטאק אפקטיבי <b>${x.eff}BB</b>. ` +
+    const ctx = `<span class="opb info">${x.an ? "טורניר עם אנטה" : "טורניר"} · ${x.n} שחקנים</span> אתה ב-<b>${x.pos === "UTG1" ? "UTG+1" : x.pos}</b>, סטאק אפקטיבי <b>${x.eff}BB</b>. ` +
       (x.op ? `<b>${x.op}</b> פותח ל-<b>${x.osz}BB</b> וכולם קיפלו אליך.` : `כולם קיפלו אליך, נשארו <b>${x.bh}</b> שחקנים אחריך.`);
     const right = x.best;
     return {
