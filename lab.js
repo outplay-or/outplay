@@ -25,7 +25,7 @@ module.exports = function makeLab(D) {
     ranges: { he: "בניית טווחים בפריפלופ", lv: [1, 2, 3] },
   };
   // drill -> product (the page knows how to build each drill)
-  const DRILLS = { push: "icm", call: "icm", resteal: "icm", ftcall: "icm", bbdef: "ranges", open: "ranges", odds: "odds", eqrange: "odds", combos: "odds", paint: "ranges", vs3bet: "ranges", prohand: "pro", hq: "hand" };
+  const DRILLS = { push: "icm", call: "icm", resteal: "icm", ftcall: "icm", bbdef: "ranges", open: "ranges", odds: "odds", eqrange: "odds", combos: "odds", paint: "ranges", vs3bet: "ranges", cashopen: "ranges", cashvs: "ranges", prohand: "pro", hq: "hand" };
   /* hand content for "play like a pro" (content/pro-hands.json, levels 2-3) and "hand by hand"
      (level 1 from the HQ_HANDS list in index.html, levels 2-3 from content/hq-hands.json): sent by the account's tier */
   const HANDS = { pro: [], hq: [] };

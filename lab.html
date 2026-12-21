@@ -489,7 +489,8 @@ const DR = (() => {
     BTN: P("22+,A2s+,K2s+,Q5s+,J6s+,T6s+,96s+,85s+,74s+,64s+,53s+,43s,A2o+,K8o+,Q9o+,J9o+,T8o+,98o,87o:0.5"),
     SB: P("22+,A2s+,K4s+,Q6s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K9o+,QTo+,JTo"),
   };
-  // tournaments with a BB ante: the pot is bigger, so every position opens a bit wider (real-hand data: UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%)
+  // tournaments with a BB ante: the pot is bigger, so every position opens a bit wider. NOT PROVEN: tuned to our own hands
+  // (UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%), to be replaced with published solver numbers (DR.SRC, docs/sources.md)
   const RFIA = {
     EP9: P("55-44:0.5,A8s-A6s:0.5,A5s,A4s:0.5,K9s:0.5,Q9s:0.4,J9s:0.4,T9s:0.7,98s:0.4,ATo:0.6,KJo:0.6"),
     EP: P("22+,A2s+,K7s:0.5,Q8s:0.4,J8s:0.4,T8s:0.5,97s:0.4,87s,76s:0.6,65s:0.5,A9o:0.4,KTo:0.4,QJo"),
@@ -498,7 +499,7 @@ const DR = (() => {
     BTN: P("Q2s+,J4s+:0.7,T5s:0.6,95s:0.5,84s:0.5,73s:0.4,63s:0.4,52s:0.3,42s:0.3,K5o+:0.6,Q8o:0.6,J8o:0.5,T8o,97o:0.5,87o,76o:0.4"),
     SB: P("")
   };
-  // small blind with antes: a limp range under the raises (real-hand data: SB limps ~28% of the time it is first in)
+  // small blind with antes: a limp range under the raises. NOT PROVEN: tuned to our own hands (SB limps ~28% first in), to be replaced
   const SBL = P("22-66:0.6,A2o-A9o:0.6,K2s-K9s:0.6,K5o-KTo:0.6,Q2s-Q9s:0.7,Q8o-QJo:0.6,J5s-J9s:0.7,J8o-JTo:0.6,T5s-T9s:0.7,T8o-T9o:0.5,95s+:0.6,85s+:0.6,74s+:0.6,64s+:0.6,53s+:0.6,43s:0.5,98o:0.4,87o:0.4");
   // BB with an ante facing a small (2-2.3BB) open: the price is great (about 4:1), so the defend range is much wider
   const BBA = {
@@ -535,7 +536,49 @@ const DR = (() => {
   // cold 4-bet / facing 3-bet when I did not open (squeeze/cold spots)
   const C4 = [P("KK+,AKs,QQ:0.4"), P("QQ-JJ,AKo,AQs:0.5")];
   const F5 = P("KK+,AKs:0.7,QQ:0.4,AKo:0.4");
-  return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5 };
+  // ---------- cash 6-max 100BB, no ante: solver-based (open 2.5BB, SB 3BB raise-or-fold, 3-bets IP 3x / OOP 3.5x).
+  // Built to the frequencies of the OUTPLAY cash research (published 6-max 100BB solutions and population studies):
+  // BTN opens ~42%, SB ~38%; BB vs BTN 3-bet ~15% / call ~28%; BB vs SB 3-bet ~16% / call ~36%.
+  const CASH = {
+    RFI: {
+      EP: RFI.EP, HJ: RFI.HJ, CO: RFI.CO,
+      BTN: P("22+,A2s+,K2s+,Q5s+,J6s+,T6s+,96s+,85s+,74s+,64s+,53s+,43s,A2o+,K9o+,K8o:0.5,Q9o+,J9o+,T9o,98o:0.5"),
+      SB: P("22+,A2s+,K2s+,Q5s+,J6s+,T6s+,96s+,85s+,75s+,64s+,54s,A2o+,K9o+,Q9o+,J9o:0.5,T9o:0.5"),
+    },
+    VS: {
+      "BB:EP": [P("QQ+,AKs,AKo,AQs:0.6,AJs:0.3,A5s-A4s,KQs:0.4,KJs:0.3,KTs:0.3,QJs:0.3,T9s:0.3,76s:0.4,65s:0.4,54s:0.3"), VS["BB:EP"][1]],
+      "BB:HJ": [P("QQ+,JJ,AKs,AKo,AQs,AJs:0.5,A5s-A3s,KQs:0.5,KJs:0.4,KTs:0.3,K9s:0.4,QJs:0.3,Q9s:0.3,JTs:0.3,T9s:0.3,87s:0.4,76s:0.5,65s:0.5,54s:0.4,AQo:0.4,AJo:0.3,KQo:0.2"), P("TT-22,AJs:0.5,ATs-A6s,A2s,KQs:0.5,KJs:0.6,KTs:0.7,K9s:0.6,K8s-K7s,QJs:0.7,QTs,Q9s:0.7,Q8s,JTs:0.7,J9s-J8s,T9s:0.7,T8s-T7s,98s-96s,87s:0.6,86s,76s:0.5,75s,65s:0.5,64s,54s:0.6,AQo:0.6,AJo:0.7,ATo-A9o,KQo:0.8,KJo-KTo,QJo,QTo:0.7,JTo:0.7,53s:0.5,A8o:0.4")],
+      "BB:CO": [P("JJ+,TT,AQs+,AJs,ATs:0.4,AKo,AQo:0.6,AJo:0.4,A5s-A2s,KQs:0.6,KJs:0.7,KTs:0.5,K9s:0.5,QJs:0.4,Q9s:0.5,JTs:0.4,J9s:0.5,T8s:0.5,76s:0.6,65s:0.6,54s:0.6,KQo:0.3"), P("99-22,ATs:0.6,A9s-A6s,KQs:0.4,KJs:0.3,KTs:0.5,K9s:0.5,K8s-K6s,QJs:0.6,QTs,Q9s:0.5,Q8s-Q7s,JTs:0.6,J9s:0.5,J8s-J7s,T9s,T8s:0.5,T7s,98s-96s,87s-85s,76s:0.4,75s,65s:0.4,64s,54s:0.4,53s,AQo:0.4,AJo:0.6,ATo-A9o,A8o:0.5,A7o:0.5,KQo:0.7,KJo-KTo,K9o:0.5,QJo-QTo,JTo,J9o:0.5,T9o:0.6,98o:0.3,A6o:0.5,A5o:0.6,K8o:0.3,43s:0.5")],
+      "BB:BTN": [P("TT+,99:0.5,AJs+,ATs:0.5,AQo+,AJo:0.5,A5s-A2s,A9s:0.5,A8s:0.5,KJs+,KTs:0.6,K9s-K6s,Q9s+,QTs:0.5,J9s+,JTs:0.5,T8s+,T9s:0.5,97s,87s:0.5,86s,76s:0.5,75s,65s:0.5,64s,54s:0.5,KJo:0.5,QJo:0.4,K9o:0.3,A5o:0.3"), P("99:0.5,88-22,ATs:0.5,A9s:0.5,A8s:0.5,A7s-A6s,KTs:0.4,K5s-K2s,QJs:0.5,QTs:0.5,Q8s-Q4s,JTs:0.5,J8s-J5s,T9s:0.5,T7s-T6s,98s,96s-95s,87s:0.5,85s,76s:0.5,74s,65s:0.5,63s,54s:0.5,53s,43s,ATo-A6o,A5o:0.7,A4o-A2o:0.6,AJo:0.5,KQo,KJo:0.5,KTo,K9o:0.7,K8o:0.5,QJo:0.6,QTo,Q9o:0.6,JTo,J9o:0.6,T9o,98o:0.4,87o:0.3")],
+      "BB:SB": [P("88+,77:0.5,ATs+,A9s:0.5,KTs+,QTs+,JTs,AJo+,ATo:0.5,KQo,KJo,A5s-A2s,K9s-K7s:0.6,Q9s:0.7,J9s:0.7,T9s:0.6,T8s:0.6,98s:0.6,97s:0.5,87s:0.6,76s:0.6,65s:0.5,QJo:0.5,K9o:0.3,K5o:0.3"), P("77:0.5,66-22,A9s:0.5,A8s-A6s,K9s-K7s:0.4,K6s-K2s,Q9s:0.3,Q8s-Q2s,J9s:0.3,J8s-J4s,T9s:0.4,T8s:0.4,T7s-T5s,98s:0.4,97s:0.5,96s-95s,87s:0.4,86s-84s,76s:0.4,75s-74s,65s:0.5,64s-63s,54s-53s,43s,ATo:0.5,A9o-A2o,KTo-K6o,QJo:0.5,QTo-Q8o,JTo-J8o,T9o-T8o,98o,87o:0.6")],
+      "SB:EP": VS["SB:EP"], "SB:HJ": VS["SB:HJ"], "SB:CO": VS["SB:CO"],
+      "SB:BTN": [P("88+,A8s+,A5s-A2s,KTs+,QTs+,JTs,T9s:0.5,98s:0.3,K9s:0.5,A7s:0.5,ATo+,KJo+,QJo:0.2"), P("77-55:0.3,A6s:0.2")],
+      "IP:EP": VS["IP:EP"],
+      "IP:HJ": [P("QQ+,JJ:0.6,AKs,AKo,AQs,AJs:0.6,ATs:0.5,A5s-A3s,KQs:0.8,KJs:0.7,KTs:0.5,K9s:0.4,QJs:0.6,Q9s:0.3,JTs:0.4,T9s:0.3,98s:0.4,87s:0.4,76s:0.4,65s:0.4,54s:0.3,AQo:0.7,AJo:0.3,KQo:0.3"), P("JJ:0.4,TT-55,AJs:0.4,ATs:0.5,A9s,KQs:0.2,KJs:0.3,KTs:0.5,QJs:0.4,QTs,JTs:0.6,T9s:0.7,98s:0.6,87s:0.4,AQo:0.3")],
+      "IP:CO": [P("JJ+,TT,AQs+,AJs:0.8,ATs:0.6,AKo,AQo:0.8,AJo:0.5,A5s-A2s,KQs:0.8,KJs:0.6,KTs:0.5,K9s:0.5,QJs:0.6,Q9s:0.4,JTs:0.4,J9s:0.4,T8s:0.4,98s:0.3,87s:0.3,76s:0.5,65s:0.5,54s:0.4,KQo:0.6,KJo:0.3"), P("99-44,AJs:0.2,ATs:0.4,A9s-A8s,KQs:0.2,KJs:0.4,KTs:0.5,QJs:0.4,QTs,JTs:0.6,J9s:0.5,T9s,98s:0.7,87s:0.5,76s:0.3,AQo:0.2,AJo:0.3,KQo:0.2")],
+      "IP:BTN": VS["IP:BTN"],
+    },
+    // opener facing a 3-bet: extra 4-bet bluffs for late openers (base bot)
+    F3B: P("A5s-A2s:0.6,K9s:0.4,K8s:0.3,Q9s:0.3,J9s:0.3,T8s:0.3,97s:0.3,AJo:0.2,KQo:0.2"),
+    // ...and the hands it keeps playing, as a tighter seat's opening range: the base bot folds ~30%, the pool ~50% (BTN ~62%)
+    F3K: { base: { EP: [["EP9", 1]], HJ: [["EP9", 1], ["EP", 0.4]], CO: [["EP", 1]], BTN: [["CO", 1]], SB: [["CO", 1]] },
+           pool: { EP: [["EP9", 0.85]], HJ: [["EP9", 0.9]], CO: [["EP", 0.85]], BTN: [["EP", 0.9]], SB: [["HJ", 0.9]] } },
+  };
+  // where each table comes from, and how far it is proven. Levels:
+  //   computed: exact math (Nash, ICM, equity) | solver: frequencies from published solver results, hand lists our construction
+  //   solver-style: shaped like published charts, no named output checked yet | field: tuned to our players' hands (to replace)
+  // Our players' hands are never the source of an answer: "field" tables are listed in docs/sources.md until research replaces them.
+  const SRC = {
+    RFI: ["solver-style", "6-max 100BB without ante, shaped like published charts"],
+    RFIA: ["field", "opens with a BB ante were tuned to OUTPLAY GG hands (UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%)"],
+    SBL: ["field", "SB limp with antes tuned to OUTPLAY GG hands (~28%)"],
+    BBA: ["solver-style", "BB with ante vs a small open, from the price (about 4:1)"],
+    VS: ["solver-style", "facing one open, shaped like published charts"],
+    F3: ["solver-style", "opener facing a 3-bet"], F3wide: ["solver-style", "opener vs a blind/late 3-bet"],
+    F4: ["solver-style", "3-bettor facing a 4-bet"], F4deep: ["solver-style", "deep small 4-bets"], C4: ["solver-style", "cold 4-bet"], F5: ["solver-style", "facing a 5-bet"],
+    CASH: ["solver", "cash 6-max 100BB: frequencies from the OUTPLAY cash research (published solver outputs), see docs/cash-research.md"],
+  };
+  return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5, CASH, SRC };
 })();
 OPRO.ranges = DR;
 function wIn(m, k) { return m && m[k] ? m[k] : 0; }
@@ -1273,6 +1316,67 @@ Object.assign(DRILLS, {
       };
     },
   },
+  cashopen: {
+    he: "קאש: פתיחה לפי עמדה", prod: "ranges", desc: "קאש 6 שחקנים, 100BB, בלי אנטה, כולם קיפלו אליך",
+    gen(r) {
+      const pos = pick(r, ["EP", "HJ", "CO", "BTN", "SB"]), T = DR.RFI[pos];
+      const i = pickHand(r, (i) => { const k = S.classes[i], w = T[k] || 0; return w > 0 && w < 1 ? 3 : w >= 1 ? 1.2 : (DR.RFI.BTN[k] || 0) > 0 ? 1 : 0.15; });
+      return { pos, i, c: ri(r, 1, 1e6) };
+    },
+    build(p) {
+      const n = 6, hero = { EP: 0, HJ: 1, CO: 2, BTN: 3, SB: 4 }[p.pos], k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
+      const T = preTable(n, hero, 100, 0, foldsUpTo(0, hero), cards);
+      return {
+        T, tags: ["קאש", "6 שחקנים", "100BB"],
+        q: "פותחים?", sub: hero === 0 ? "אתה ראשון לדבר" : `כולם קיפלו אליך ב-${posName(n, hero)}`,
+        opts: [["fold", "פולד"], ["raise", "רייז", "ל-" + bbTxt(hero === 4 ? 3 : 2.5)]],
+        answer(ch) {
+          const M = DR.RFI[p.pos], wr = M[k] || 0, w = { raise: wr, fold: 1 - wr }, best = wr >= 0.5 ? "raise" : "fold", g = gradeFreq(w, ch, best);
+          let tot = 0, inR = 0; for (let j = 0; j < S.N; j++) { const kk = S.classes[j], c = kk.length === 2 ? 6 : kk[2] === "s" ? 4 : 12; tot += c; inR += c * (M[kk] || 0); }
+          return Object.assign(g, {
+            right: best, rightTxt: best === "raise" ? "רייז" : "פולד", unit: "freq",
+            why: wr >= 0.95 ? `${k} בטווח הפתיחה מ-${posName(n, hero)}.` : wr <= 0.05 ? `${k} מחוץ לטווח הפתיחה מ-${posName(n, hero)}.` : `${k} על הגבול: פותחים בערך ${Math.round(wr * 100)}% מהפעמים.`,
+            det: `<p>מ-${posName(n, hero)} בקאש 100BB פותחים בערך <b>${L(Math.round((100 * inR) / tot) + "%")}</b> מהידיים. נשארו ${5 - hero} שחקנים אחריך: ככל שיש פחות, הטווח רחב יותר. בלי אנטה הקופה קטנה יותר מבטורניר, אז הטווחים צרים יותר.</p>
+              <div class="legend">ירוק: פותחים תמיד · ירוק כהה: לפעמים</div>${grid13((j) => { const x = M[S.classes[j]] || 0; return x >= 0.9 ? "in" : x > 0.1 ? "mx" : ""; }, p.i)}`,
+            src: "טבלאות טווחים מפורסמות לקאש 6 שחקנים ב-100BB, בעיבוד שלנו - קירוב",
+          });
+        },
+      };
+    },
+  },
+  cashvs: {
+    he: "קאש: מול פתיחה", prod: "ranges", desc: "קאש 100BB: פולד, משלם או \u20663-bet\u2069 מול פתיחה", tier: 2,
+    gen(r) {
+      const op = pick(r, ["EP", "HJ", "CO", "BTN", "SB"]), AFTER = { EP: ["HJ", "CO", "BTN"], HJ: ["CO", "BTN"], CO: ["BTN"], BTN: [], SB: [] };
+      const me = pick(r, (op === "SB" ? ["BB"] : ["SB", "BB"]).concat(AFTER[op], AFTER[op]).filter((x) => !(op === "SB" && x === "SB")));
+      const g = me === "BB" || me === "SB" ? me : "IP", V = DR.VS[g + ":" + op];
+      const i = pickHand(r, (i) => { const k = S.classes[i], a = (V[0][k] || 0) + (V[1][k] || 0); return a > 0 && a < 1 ? 3 : a >= 1 ? 1.2 : (DR.RFI.BTN[k] || 0) > 0 ? 1 : 0.15; });
+      return { op, me, g, i, c: ri(r, 1, 1e6) };
+    },
+    build(p) {
+      const n = 6, IX = { EP: 0, HJ: 1, CO: 2, BTN: 3, SB: 4, BB: 5 }, a = IX[p.op], hero = IX[p.me], k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
+      const open = a === 4 ? 3 : 2.5, to = p.g === "IP" ? 7.5 : a === 4 ? 9 : 11;
+      const T = preTable(n, hero, 100, 0, foldsUpTo(0, a).concat([[a, "r", open]]).concat(foldsUpTo(a + 1, hero)), cards);
+      const HE = { fold: "פולד", call: "משלם", raise: "\u20663-bet\u2069" };
+      const wOf = (kk) => { const V = DR.VS[p.g + ":" + p.op]; let t = V[0][kk] || 0, c = V[1][kk] || 0; if (t + c > 1) { const z = t + c; t /= z; c /= z; } return { raise: t, call: c, fold: Math.max(0, 1 - t - c) }; };
+      const paid = hero === 5 ? 1 : hero === 4 ? 0.5 : 0, need = (open - paid) / (1.5 + open + open - paid);
+      return {
+        T, tags: ["קאש", "6 שחקנים", "100BB", p.g === "IP" ? "תשחק בעמדה" : "תשחק בלי עמדה"],
+        q: "מה עושים מול הפתיחה?", sub: `${posName(n, a)} פתח ל-${bbTxt(open)}, כולם קיפלו אליך ב-${posName(n, hero)}`,
+        opts: [["fold", "פולד"], ["call", "משלם", bbTxt(open - paid)], ["raise", "\u20663-bet\u2069", "ל-" + bbTxt(to)]],
+        answer(ch) {
+          const w = wOf(k), best = ["fold", "call", "raise"].sort((x, y) => w[y] - w[x])[0], g = gradeFreq(w, ch, best);
+          return Object.assign(g, {
+            right: best, rightTxt: HE[best], unit: "freq",
+            why: `${k} כאן: ${mixTxt(w, HE)}.`,
+            det: `<p>${p.g === "IP" ? "בעמדה אחרי הפותח אפשר לשלם עם ידיים שמממשות טוב אחרי הפלופ (זוגות, סוטד מחוברים). ה-\u20663-bet\u2069 בנוי מידיים חזקות ומעט בלופים עם אס קטן סוטד." : p.g === "BB" ? `ב-BB כבר שמת ${L("1BB")}: משלמים ${bbTxt(open - paid)} כדי לזכות בקופה של ${bbTxt(1.5 + open + open - paid)}, צריך כ-${L(Math.round(need * 100) + "%")} אקוויטי. לכן מגנים רחב, אבל בלי עמדה אחרי הפלופ.` : "מה-SB תשחק בלי עמדה וה-BB עוד מדבר אחריך, אז משלמים מעט ומעדיפים \u20663-bet\u2069 או פולד."}</p>
+              <div class="legend">ירוק: \u20663-bet\u2069 לרוב · ירוק כהה: משלמים לרוב</div>${grid13((j) => { const x = wOf(S.classes[j]); return x.raise >= 0.5 ? "in" : x.call >= 0.5 ? "mx" : ""; }, p.i)}`,
+            src: "טבלאות טווחים מפורסמות לקאש 6 שחקנים ב-100BB (פתיחה ל-2.5BB, \u20663-bet\u2069 ל-3x בעמדה ו-4x בלי עמדה), בעיבוד שלנו - קירוב",
+          });
+        },
+      };
+    },
+  },
   vs3bet: {
     he: "מול \u20663-bet\u2069", prod: "ranges", tier: 2, desc: "פתחת וקיבלת \u20663-bet\u2069: פולד, משלם או \u20664-bet\u2069",
     gen(r) {
@@ -1337,6 +1441,8 @@ const SK = {
   combos: (p) => (p.kd === "n" ? `קומבינציות ${p.cls}` : `בלופים בריבר ${Math.round(p.f * 100)}%`),
   paint: (p) => `${p.kd === "push" ? "פוש" : "פתיחה"} ${posName(9, 8 - p.b)} · ${p.kd === "push" ? p.st : p.e}BB`,
   vs3bet: (p) => `${p.me} מול ${p.three}`,
+  cashopen: (p) => `קאש ${p.pos === "EP" ? "UTG" : p.pos} · 100BB`,
+  cashvs: (p) => `קאש ${p.me === "EP" ? "UTG" : p.me} מול ${p.op === "EP" ? "UTG" : p.op}`,
 };
 const skOf = (mod, p) => { try { return SK[mod] ? SK[mod](p) : ""; } catch { return ""; } };
 const PROD = {
@@ -1345,7 +1451,7 @@ const PROD = {
   pro: { he: "משחק כמו מקצוען", desc: "יד אמיתית של שחקן חזק, ההחלטה המרכזית, ומה הוא עשה.", drills: ["prohand"], soon: "" },
   hand: { he: "יד אחרי יד", desc: "יד שלמה עם שאלה: מה עושים כאן ולמה?", drills: ["hq"], soon: "" },
   odds: { he: "מחיר קופה ואקוויטי", desc: "כמה צריך כדי לשלם, אקוויטי מול טווח, וספירת קומבינציות.", drills: ["odds", "eqrange", "combos"], soon: "" },
-  ranges: { he: "בניית טווחים בפריפלופ", desc: "פתיחה לפי עמדה, צביעת טווחים, הגנה מה-BB ומול 3-bet.", drills: ["open", "paint", "bbdef", "vs3bet"], soon: "" },
+  ranges: { he: "בניית טווחים בפריפלופ", desc: "פתיחה לפי עמדה, צביעת טווחים, הגנה מה-BB ומול 3-bet.", drills: ["open", "paint", "bbdef", "vs3bet", "cashopen", "cashvs"], soon: "" },
 };
 
 /* ---------- a run of questions ---------- */

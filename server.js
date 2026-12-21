@@ -786,14 +786,16 @@ const withCookies = (h, ...more) => ({ "Set-Cookie": [].concat(h && h["Set-Cooki
 const TOPICS = {
   1: [{ id: "whybet", he: "סיבה לכל הימור: ואליו או בלוף", mod: "whybet" }, { id: "plan", he: "תכנון יד: לדעת מה עושים בטרן כבר כשמהמרים בפלופ", mod: "pro" },
       { id: "aggr", he: "אגרסיביות אחרי הפלופ: לקחת את הקופות שהיריבים מוותרים עליהן", mod: "whybet" }, { id: "pre", he: "פריפלופ פשוט: אילו ידיים פותחים מכל עמדה", mod: "real" },
-      { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם סטאק קצר", mod: "push" }],
+      { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם סטאק קצר", mod: "push" },
+      { id: "cashpre", he: "קאש 100BB: אילו ידיים פותחים מכל עמדה", mod: "cash" }],
   2: [{ id: "bbdef", he: "הגנה מה-BB: פולד, משלם או 3-bet", mod: "bbdef" }, { id: "cbet", he: "c-bet או צ'ק: מתי ממשיכים להמר אחרי הפלופ", mod: "realp" },
       { id: "vs3bet", he: "סירים עם 3-bet: מה עושים אחרי שקיבלת 3-bet", mod: "vs3bet" }, { id: "mdf", he: "MDF: כמה צריך להגן מול הימור", mod: "odds" },
       { id: "range", he: "טווח פוש לפי עמדה", mod: "range" }, { id: "call", he: "תשלום מול אול-אין לפי EV", mod: "call" },
-      { id: "resteal", he: "ריסטיל: אול-אין מה-BB מול פתיחה ב-12-25BB", mod: "resteal" }],
+      { id: "resteal", he: "ריסטיל: אול-אין מה-BB מול פתיחה ב-12-25BB", mod: "resteal" },
+      { id: "cashvs", he: "קאש 100BB: פולד, משלם או 3-bet מול פתיחה", mod: "cash" }],
   3: [{ id: "solver", he: "ICM ושולחן גמר: כשהפרסים קובעים, לא רק הצ'יפים", mod: "icm" }, { id: "combo", he: "קומבינטוריקה ובלוקרים", mod: "combo" },
       { id: "deep", he: "ניתוח עמוק של פלופ, טרן וריבר", mod: "realp" }, { id: "balance", he: "איזון טווחים: כמה ואליו מול כמה בלופים", mod: "combo" },
-      { id: "pros", he: "ידיים של מקצוענים: ההחלטה המרכזית", mod: "pro" }],
+      { id: "cashvs3", he: "קאש 100BB: פריפלופ מכל עמדה, כולל הגנה מהבליינדים", mod: "cash" }],
 };
 // the site may send topic ids it chose, and answers marked right or wrong by topic; otherwise the level's first three
 function pickTopics(lv, b) {
@@ -1168,7 +1170,7 @@ function deepBlocks(d, opt) {
 <div style="height:8px;border-radius:6px;background:${BR.bd};overflow:hidden;margin:12px 0 4px;direction:ltr"><div style="height:8px;width:${Math.max(2, g.score)}%;background:${col}"></div></div>`;
   }
   const luck = x.ev ? x.ev.a - x.ev.e : null;
-  out.score = box(sc + `<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:${sc ? 8 : 0}px"><tr>${tile(d.hands || 0, "ידיים")}${tile(net == null ? "-" : sg(net), "תוצאה (BB)", net > 0 ? BR.gr : net < 0 ? BR.rd : BR.tx)}${tile(g ? sg(-g.loss) : "-", "BB בטעויות", g && g.loss > 0 ? BR.rd : BR.tx)}${tile(luck == null ? "-" : sg(luck), "מזל באול-אינים", luck > 0 ? BR.gr : luck < 0 ? BR.rd : BR.tx)}</tr></table>`);
+  out.score = box(sc + `<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:${sc ? 8 : 0}px"><tr>${tile(d.hands || 0, "ידיים")}${tile(net == null ? "-" : sg(net), d.game === "cash" && d.hands >= 20 ? `תוצאה (BB) · ${sg(Math.round((net / d.hands) * 1000) / 10)} BB/100` : "תוצאה (BB)", net > 0 ? BR.gr : net < 0 ? BR.rd : BR.tx)}${tile(g ? sg(-g.loss) : "-", "BB בטעויות", g && g.loss > 0 ? BR.rd : BR.tx)}${tile(luck == null ? "-" : sg(luck), "מזל באול-אינים", luck > 0 ? BR.gr : luck < 0 ? BR.rd : BR.tx)}</tr></table>`);
   // insights
   const I = insights(d), li = (t, c, m) => `<tr><td style="width:22px;vertical-align:top;color:${c};font-weight:900;padding:4px 0">${m}</td><td style="color:${BR.tx};font-size:14px;line-height:1.55;padding:4px 0">${t}</td></tr>`;
   out.insights = box(h2("השורה התחתונה") + `<div style="font-size:13px;font-weight:800;color:${BR.gr};margin:0 0 2px">מה עבד טוב</div><table role="presentation" style="width:100%;border-collapse:collapse">${I.good.map((t) => li(t, BR.gr, "✓")).join("")}</table>` + (I.fix.length ? `<div style="font-size:13px;font-weight:800;color:${BR.am};margin:10px 0 2px">מה לשפר</div><table role="presentation" style="width:100%;border-collapse:collapse">${I.fix.map((t) => li(t, BR.am, "!")).join("")}</table>` : "") + (I.note.length ? `<div style="margin-top:10px;background:${BR.sf2};border-radius:10px;padding:8px 12px;font-size:13px;color:${BR.mu};line-height:1.5">${I.note.join("<br>")}</div>` : ""));
@@ -1790,7 +1792,7 @@ const server = http.createServer(async (req, res) => {
       const id = identOf(req), tier = tierOfReq(req);
       res.setHeader("Cache-Control", "private, no-store");
       const acc = accessOf(id);
-      return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, access: acc, plan: id && id.kind === "player" ? planOut(id.rec) : null, site: SITE_URL, trialDays: TRIAL_DAYS, hands: PRO_HANDS.filter((h) => h.lv <= tier), hq: HQ_EXTRA.filter((h) => h.lvl <= tier) });
+      return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, access: acc, plan: id && id.kind === "player" ? planOut(id.rec) : null, site: SITE_URL, trialDays: TRIAL_DAYS, hands: acc && acc.locked ? [] : PRO_HANDS.filter((h) => h.lv <= tier), hq: HQ_EXTRA.filter((h) => h.lvl <= tier) });
     }
     if (p.startsWith("/api/me")) {
       const id = identOf(req); if (!id) return sendJSON(res, 401, { ok: false, error: "לא מחובר" });
@@ -1933,7 +1935,7 @@ const server = http.createServer(async (req, res) => {
         const kh = b.keyHands && Array.isArray(b.keyHands[nm]) ? b.keyHands[nm].slice(0, 2) : [];
         const lesson = Math.max(0, Math.min(6, +b.lesson || 0));
         let prevD = null; try { const pr = await rGet("outplay_sum:" + tok); prevD = pr ? JSON.parse(pr) : null; } catch {}
-        const pageData = { v: 1, ck: room.coach || "", vid: (prevD && prevD.vid) || undefined, name: pl.name, coach: rec.coach, ts, room: code, hands, net, st: clean, style: styleOf(Object.assign({ hands }, clean)), key: kh, x: xx || (prevD && prevD.x) || null, prev: prevInfo, lesson, level: pl.level || null, quiz: pl.quiz == null ? null : pl.quiz, sessions: (pl.summaries || []).length };
+        const pageData = { v: 1, ck: room.coach || "", vid: (prevD && prevD.vid) || undefined, name: pl.name, coach: rec.coach, ts, room: code, hands, net, st: clean, style: styleOf(Object.assign({ hands }, clean)), key: kh, x: xx || (prevD && prevD.x) || null, prev: prevInfo, lesson, level: pl.level || null, quiz: pl.quiz == null ? null : pl.quiz, sessions: (pl.summaries || []).length, game: b.game === "cash" ? "cash" : "mtt", depth: Math.max(0, Math.min(1000, Math.round(+b.bbDepth || 0))) || null };
         try { await rSet("outplay_sum:" + tok, JSON.stringify(pageData)); } catch (e) { console.error("summary page save failed", e.message); failed.push(pl.name); continue; }
         players.push({ user: pl.user, name: pl.name, google: pl.google || "", email: !!pl.google, netBB: net, hands, stats: clean, url: baseUrl(req) + "/s/" + tok });
       }
