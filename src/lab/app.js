@@ -779,14 +779,14 @@ function loginView(link, ch) {
     ${link ? `<div class="linkbox"><span class="mu sm">שלחו לך תרגיל</span><b>${esc(link.title || DRILLS[link.mod].he)}</b><span class="mu sm">${link.n} שאלות${link.by ? " · מאת " + esc(link.by) : ""}</span></div>` : ""}
     ${ch ? `<div class="linkbox"><span class="mu sm">אתגר ספוט</span><b>${esc(ch.title || DRILLS[ch.mod].he)}</b><span class="mu sm">${ch.spots.length} ${ch.spots.length > 1 ? "ספוטים" : "ספוט"}${ch.by ? " · מאת " + esc(ch.by) : ""}${ch.players ? ` · ${ch.players} כבר בטבלה` : ""}</span></div>` : ""}
     <p>${link || ch ? "נכנסים עם Google ומתחילים מיד." : "החלטות פוקר על שולחן אמיתי, משוב מיד אחרי כל החלטה, והתקדמות שנשמרת."}</p>
-    <div class="gbtn" id="gbtn">${CFG.google ? "" : '<span class="mu sm">כניסה עם Google עוד לא הוגדרה בשרת.</span>'}</div>
+    <div class="gbtn" id="gbtn"></div>
     <div class="err" id="lerr"></div>
     ${CFG.test ? `<div class="testlog"><input id="tsub" placeholder="שרת בדיקות: מזהה" value="1"><button class="btn" id="tgo">כניסה לבדיקה</button></div>` : ""}
     </div><p class="mu sm" style="margin-top:16px">${link || ch ? "" : `עוד אין לך מנוי? <a href="${esc(CFG.site || "#")}">לפרטים באתר</a>`}</p></div>`;
   const done = (d) => { if (d.ok) { ME = d; if (ch) startRun({ ch }); else afterLogin(link); } else if (d.noAccount && /^https?:\/\//.test(d.quiz || "")) $("lerr").innerHTML = `${esc(d.error)}<br><a class="btn pri" style="display:inline-block;margin-top:10px;text-decoration:none" href="${esc(d.quiz)}">לשאלון הרמות</a>`; else $("lerr").textContent = d.error || "הכניסה נכשלה"; };
   if (CFG.google) {
-    const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
-    s.onload = () => { google.accounts.id.initialize({ client_id: CFG.google, callback: async (r) => done(await api("/api/lab/google", { credential: r.credential, link: link ? link.id : "", ch: ch ? ch.id : "" })) }); google.accounts.id.renderButton($("gbtn"), { theme: "filled_black", size: "large", text: "continue_with", locale: "he", shape: "pill" }); };
+    const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client?hl=he"; s.async = true;
+    s.onload = () => { google.accounts.id.initialize({ client_id: CFG.google, callback: async (r) => done(await api("/api/lab/google", { credential: r.credential, link: link ? link.id : "", ch: ch ? ch.id : "" })) }); google.accounts.id.renderButton($("gbtn"), { theme: "filled_black", size: "large", text: "continue_with", locale: "he", shape: "pill", width: Math.max(200, Math.min(320, ($("gbtn").clientWidth || 300) - 8)) }); };
     document.head.appendChild(s);
   }
   if ($("tgo")) $("tgo").onclick = async () => done(await api("/api/lab/testlogin", { sub: $("tsub").value, name: "בודק " + $("tsub").value, link: link ? link.id : "", ch: ch ? ch.id : "" }));
