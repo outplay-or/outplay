@@ -155,14 +155,16 @@ let fails = 0; const ok = (c, m, info) => { if (!c) { fails++; console.log("FAIL
       const LR = await p.evaluate((label) => {
         G.botLevel = "pro"; G.botSeats = G.p.map((x, i) => i);
         const cash = label.startsWith("cash"); let hands = 0, stuck = 0, leak = 0, err = 0, last = "", total = null, added = 0;
-        const sum = () => G.p.reduce((a, q) => a + q.stack + (q.bet || 0), 0) + (G.pot || 0);
+        // every bet is already in G.pot (contrib and act add to both q.bet and G.pot), so stacks + pot. Counting q.bet too
+        // counted the blinds twice, and a short blind looked like lost chips.
+        const sum = () => G.p.reduce((a, q) => a + q.stack, 0) + (G.pot || 0);
         for (let h = 0; h < 150; h++) {
           const live = G.p.filter((q) => !q.busted && q.stack > 0).length; if (live < 2) break;
           if (cash) G.p.forEach((q) => { if (q.stack <= 0) { q.stack = 100 * G.bb; q.busted = false; added += 100 * G.bb; } });
           G.p.forEach((q) => { if (q.stack <= 0) q.busted = true; });
           G.street = "SHOWDOWN"; G.ended = false; G.button = nextSeat(G.button);
           try { newHand(); } catch (e) { err++; last = String(e); break; }
-          // every chip at the table right after the deal: stacks + bets + pot. Constant from hand to hand (cash: plus rebuys)
+          // every chip at the table right after the deal: stacks + pot. Constant from hand to hand (cash: plus rebuys)
           const now = sum() - added; if (total == null) total = now; else if (Math.abs(now - total) > 0.5) { leak++; last = "hand " + h + ": chips " + total + " -> " + now; total = now; }
           let g = 0; while (G.current != null && G.street !== "SHOWDOWN" && g++ < 120) { const i = G.current; let d; try { d = botDecide(i); revealSeat = i; act(d.type, d.amount); } catch (e) { err++; last = String(e); break; } }
           if (g >= 120) stuck++;
