@@ -919,7 +919,7 @@ function personaCheck(d, hero) {
   if (!why) return;
   const P = PERSONAS[personaOf(v)], who = [...new Set(P.src.map((x) => x[1]))].join(", ");
   d.exploit = P.kind === "data" ? `${why} (נמדד על ${P.src[0][0].startsWith("UE") ? "1,237 ידיים של אורי אלברג בקאש אונליין" : "כ-24,000 ידיים של OUTPLAY ב-GG אונליין"}, לא פתרון. בלייב זו נקודת התחלה, בודקים על הידיים שלך.)`
-    : `${why} (זו טענה של מקצוענים - ${who} - על שחקני לייב, לא פתרון. בודקים אותה על הידיים שלך.)`;
+    : `${why} (הבוט הזה בנוי עם הדליפה הזו. המקור: ${who}, השערה על שחקני לייב ולא פתרון.)`;
   d.gtoBest = d.best; d.lvl = "good"; d.score = 85; d.grade = "good"; d.diff = 1.2;
 }
 function newAgg() { return { n: 0, sw: 0, ss: 0, triv: 0, dsum: 0, expl: 0, lv: { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }, src: {}, spot: {}, bb: 0, pctPool: 0 }; }
@@ -1033,7 +1033,7 @@ function renderCoach() {
   if (!C.cfg.on || hero == null || !G || G.ended) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement("div"); el.id = "opCoach"; document.body.appendChild(el); }
   const ss = sess(), rec = C.last, prof = ss.prof, leaks = OPRO.leaks(prof);
-  const lvl = G.botLevel === "pro" ? '<span class="opb pro">בוטים: מקצוען</span>' : G.botLevel === "live" ? '<span class="opb pro">בוטים: לייב</span>' : '<span class="opb info">בוטים: רגיל</span>';
+  const lvl = G.botLevel === "pro" ? '<span class="opb pro">בוטים: חזקים</span>' : G.botLevel === "live" ? '<span class="opb pro">בוטים: לייב</span>' : '<span class="opb info">בוטים: רגיל</span>';
   let body = "";
   if (C.cfg.open) {
     const A = ss.agg, sc = A.n >= 3 ? aggScore(A) : null, bad = A.lv.mistake + A.lv.blunder;
@@ -1084,7 +1084,7 @@ function decisionBlock(d) {
 }
 function exploitBlock(tags) {
   if (!tags || !tags.length) return "";
-  const T = { range: "לפני הפלופ הבוטים שיחקו לפי טבלאות טווחים לפי עמדה ועומק.", cash: "בקאש הבוטים שיחקו את הפלופ לפי מחקר הקאש: ברמת מקצוען c-bet בערך ב-63% מהפעמים לשליש קופה (פחות על בורד נמוך או בצבע אחד), ובוטי הלייב מקפלים יותר מול c-bet ומול רייז בסירים עם 3-bet.", deep: "בסטאק עמוק הבוטים לא מסכנים את כל הסטאק בלי יד חזקה: הימור במקום אול-אין, ופחות רייזים חוזרים עם ידיים בינוניות.", board: "החלטה בפלופ לפי סוג הבורד: c-bet קטן ותדיר בבורדים יבשים, יותר צ'קים בבורדים מחוברים ובצבע אחד, וכמעט בלי הימור לתוך מי שהעלה.", icm: "אול-אין או תשלום של בוט לפי ICM של השולחן: מבנה הפרסים והסטאקים של כולם.", cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או התשלום של הבוט מבוסס על טבלת נאש מחושבת." };
+  const T = { range: "לפני הפלופ הבוטים שיחקו לפי טבלאות טווחים לפי עמדה ועומק.", cash: "בקאש הבוטים שיחקו את הפלופ לפי מחקר הקאש: ברמת חזקים c-bet בערך ב-63% מהפעמים לשליש קופה (פחות על בורד נמוך או בצבע אחד), ובוטי הלייב מקפלים יותר מול c-bet ומול רייז בסירים עם 3-bet.", deep: "בסטאק עמוק הבוטים לא מסכנים את כל הסטאק בלי יד חזקה: הימור במקום אול-אין, ופחות רייזים חוזרים עם ידיים בינוניות.", board: "החלטה בפלופ לפי סוג הבורד: c-bet קטן ותדיר בבורדים יבשים, יותר צ'קים בבורדים מחוברים ובצבע אחד, וכמעט בלי הימור לתוך מי שהעלה.", icm: "אול-אין או תשלום של בוט לפי ICM של השולחן: מבנה הפרסים והסטאקים של כולם.", cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או התשלום של הבוט מבוסס על טבלת נאש מחושבת." };
   const uniq = [...new Set(tags)];
   return `<div class="opr-x"><div class="opc-t">איך הבוטים שיחקו נגדך ביד הזו</div>${uniq.map((t) => `<div class="opc-leak">${esc(T[t] || t)}</div>`).join("")}</div>`;
 }
@@ -1432,7 +1432,8 @@ const DR = (() => {
     BTN: P("22+,A2s+,K2s+,Q5s+,J6s+,T6s+,96s+,85s+,74s+,64s+,53s+,43s,A2o+,K8o+,Q9o+,J9o+,T8o+,98o,87o:0.5"),
     SB: P("22+,A2s+,K4s+,Q6s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K9o+,QTo+,JTo"),
   };
-  // tournaments with a BB ante: the pot is bigger, so every position opens a bit wider (real-hand data: UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%)
+  // tournaments with a BB ante: the pot is bigger, so every position opens a bit wider. NOT PROVEN: tuned to our own hands
+  // (UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%), to be replaced with published solver numbers (DR.SRC, docs/sources.md)
   const RFIA = {
     EP9: P("55-44:0.5,A8s-A6s:0.5,A5s,A4s:0.5,K9s:0.5,Q9s:0.4,J9s:0.4,T9s:0.7,98s:0.4,ATo:0.6,KJo:0.6"),
     EP: P("22+,A2s+,K7s:0.5,Q8s:0.4,J8s:0.4,T8s:0.5,97s:0.4,87s,76s:0.6,65s:0.5,A9o:0.4,KTo:0.4,QJo"),
@@ -1441,7 +1442,7 @@ const DR = (() => {
     BTN: P("Q2s+,J4s+:0.7,T5s:0.6,95s:0.5,84s:0.5,73s:0.4,63s:0.4,52s:0.3,42s:0.3,K5o+:0.6,Q8o:0.6,J8o:0.5,T8o,97o:0.5,87o,76o:0.4"),
     SB: P("")
   };
-  // small blind with antes: a limp range under the raises (real-hand data: SB limps ~28% of the time it is first in)
+  // small blind with antes: a limp range under the raises. NOT PROVEN: tuned to our own hands (SB limps ~28% first in), to be replaced
   const SBL = P("22-66:0.6,A2o-A9o:0.6,K2s-K9s:0.6,K5o-KTo:0.6,Q2s-Q9s:0.7,Q8o-QJo:0.6,J5s-J9s:0.7,J8o-JTo:0.6,T5s-T9s:0.7,T8o-T9o:0.5,95s+:0.6,85s+:0.6,74s+:0.6,64s+:0.6,53s+:0.6,43s:0.5,98o:0.4,87o:0.4");
   // BB with an ante facing a small (2-2.3BB) open: the price is great (about 4:1), so the defend range is much wider
   const BBA = {
@@ -1506,7 +1507,21 @@ const DR = (() => {
     F3K: { base: { EP: [["EP9", 1]], HJ: [["EP9", 1], ["EP", 0.4]], CO: [["EP", 1]], BTN: [["CO", 1]], SB: [["CO", 1]] },
            pool: { EP: [["EP9", 0.85]], HJ: [["EP9", 0.9]], CO: [["EP", 0.85]], BTN: [["EP", 0.9]], SB: [["HJ", 0.9]] } },
   };
-  return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5, CASH };
+  // where each table comes from, and how far it is proven. Levels:
+  //   computed: exact math (Nash, ICM, equity) | solver: frequencies from published solver results, hand lists our construction
+  //   solver-style: shaped like published charts, no named output checked yet | field: tuned to our players' hands (to replace)
+  // Our players' hands are never the source of an answer: "field" tables are listed in docs/sources.md until research replaces them.
+  const SRC = {
+    RFI: ["solver-style", "6-max 100BB without ante, shaped like published charts"],
+    RFIA: ["field", "opens with a BB ante were tuned to OUTPLAY GG hands (UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%)"],
+    SBL: ["field", "SB limp with antes tuned to OUTPLAY GG hands (~28%)"],
+    BBA: ["solver-style", "BB with ante vs a small open, from the price (about 4:1)"],
+    VS: ["solver-style", "facing one open, shaped like published charts"],
+    F3: ["solver-style", "opener facing a 3-bet"], F3wide: ["solver-style", "opener vs a blind/late 3-bet"],
+    F4: ["solver-style", "3-bettor facing a 4-bet"], F4deep: ["solver-style", "deep small 4-bets"], C4: ["solver-style", "cold 4-bet"], F5: ["solver-style", "facing a 5-bet"],
+    CASH: ["solver", "cash 6-max 100BB: frequencies from the OUTPLAY cash research (published solver outputs), see docs/cash-research.md"],
+  };
+  return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5, CASH, SRC };
 })();
 OPRO.ranges = DR;
 function wIn(m, k) { return m && m[k] ? m[k] : 0; }
@@ -2132,8 +2147,8 @@ function lobby() {
   const note = document.getElementById("botNote");
   if (!note || document.getElementById("botLevel")) return;
   const lv = LS.get("op_bot_level", "pro");
-  note.innerHTML = `<div class="oplv"><label for="botLevel">רמת הבוטים</label><select id="botLevel"><option value="pro"${lv === "pro" ? " selected" : ""}>מקצוען: נאש בפוש/פולד ומנצלים את הדליפות שלך</option><option value="live"${lv === "live" ? " selected" : ""}>לייב: לכל בוט דליפה נפוצה של שחקני לייב</option><option value="std"${lv === "std" ? " selected" : ""}>רגיל: משחק סטנדרטי לתרגול קצב</option></select></div>
-   <div class="oplv-t">במצב מקצוען הבוטים משחקים פוש/פולד לפי טבלאות נאש מחושבות, עוקבים אחרי הדפוסים שלך ומנצלים אותם. אחרי כל יד המאמן מראה לך איפה טעית ובכמה BB.</div>`;
+  note.innerHTML = `<div class="oplv"><label for="botLevel">רמת הבוטים</label><select id="botLevel"><option value="pro"${lv === "pro" ? " selected" : ""}>חזקים: נאש בפוש/פולד ומנצלים את הדליפות שלך</option><option value="live"${lv === "live" ? " selected" : ""}>לייב: לכל בוט דליפה נפוצה של שחקני לייב</option><option value="std"${lv === "std" ? " selected" : ""}>רגיל: משחק סטנדרטי לתרגול קצב</option></select></div>
+   <div class="oplv-t">במצב חזקים הבוטים משחקים פוש/פולד לפי טבלאות נאש מחושבות, עוקבים אחרי הדפוסים שלך ומנצלים אותם. אחרי כל יד המאמן מראה לך איפה טעית ובכמה BB.</div>`;
   document.getElementById("botLevel").addEventListener("change", (e) => LS.set("op_bot_level", e.target.value));
 }
 // ---- payout structure typed by the coach: feeds ICM for this game (any tournament mode) ----
@@ -2230,7 +2245,8 @@ const MODS = {
   resteal: { he: "ריסטיל ב-12-25BB", icon: "↯", desc: "אול-אין מה-BB מול פתיחה, לפי נאש ו-ICM, עם אנטה BB", lv: [2, 3] },
   icm:    { he: "ICM: שולחן גמר ובועה", icon: "$", desc: "פוש, פולד או משלם כשהפרסים קובעים, לא רק הצ'יפים", lv: [2, 3] },
   realp:  { he: "פלופ, טרן וריבר מידיים אמיתיות", icon: "♦", desc: "מול הימור אחרי הפלופ: פולד, משלם או רייז", lv: [2, 3] },
-  pro:    { he: "ידיים של מקצוענים", icon: "★", desc: "ההחלטה המרכזית מיד אמיתית של שחקן חזק, ומה הוא עשה", lv: [1, 2, 3] },
+  // hands our players played are data (decks, field leaks), not answers: the module is kept for the decks and hidden from the lab
+  pro:    { he: "ידיים מהשולחן", icon: "★", desc: "ההחלטה המרכזית מיד אמיתית", lv: [] },
   cash:   { he: "קאש 100BB פריפלופ", icon: "₪", desc: "פתיחה מכל עמדה, וברמה מתקדמת גם מול פתיחה: פולד, משלם או \u20663-bet\u2069", lv: [1, 2, 3] },
   real:   { he: "ידיים מטורנירים אמיתיים", icon: "♠", desc: "החלטות פריפלופ מתוך ידיים ששוחקו בטורנירים", lv: [1, 2, 3] },
 };
@@ -2703,10 +2719,9 @@ const PATH = {
     { id: "a3", he: "MDF ומחיר קופה", desc: "כמה להגן מול הימור", mods: [["odds", 10]] },
     { id: "a4", he: "למה מהמרים - מתקדם", desc: "ידיים בינוניות וצ'ק", mods: [["whybet", 10]] },
     { id: "a5", he: "אחרי הפלופ מידיים אמיתיות", desc: "פולד, משלם או רייז מול הימור", mods: [["realp", 10]] },
-    { id: "a7", he: "ידיים של מקצוענים", desc: "החלטות מפתח מידיים אמיתיות", mods: [["pro", 8]] },
     { id: "a8", he: "ריסטיל ב-12-25BB", desc: "אול-אין מה-BB מול פתיחה, עם אנטה BB", mods: [["resteal", 10]] },
     { id: "a9", he: "קאש 100BB: פתיחה ומול פתיחה", desc: "פולד, משלם או \u20663-bet\u2069 ב-6 שחקנים", mods: [["cash", 10]] },
-    { id: "a6", he: "מבחן רמה מתקדמת", desc: "15 תרגילים מכל הנושאים", mods: [["bbdef", 2], ["vs3bet", 3], ["odds", 2], ["realp", 2], ["real", 2], ["pro", 2], ["resteal", 2]], exam: true },
+    { id: "a6", he: "מבחן רמה מתקדמת", desc: "15 תרגילים מכל הנושאים", mods: [["bbdef", 2], ["vs3bet", 3], ["odds", 2], ["realp", 2], ["real", 2], ["realp", 1], ["resteal", 3]], exam: true },
   ],
   3: [
     { id: "t1", he: "ICM ופוסטפלופ בטורנירים", desc: "שולחן גמר, בועה, ופלופים בסטאקים של טורניר", mods: [["icm", 5], ["mttp", 5]] },
@@ -2714,9 +2729,8 @@ const PATH = {
     { id: "t3", he: "פוש/פולד וריסטיל", desc: "כל העומקים עד 25BB, ואול-אין מול פתיחה עם ICM", mods: [["push", 5], ["resteal", 5]] },
     { id: "t4", he: "מול 3-bet ו-4-bet בלופים", desc: "מתי 4-bet ועם מה", mods: [["vs3bet", 10]] },
     { id: "t5", he: "פוסטפלופ אמיתי", desc: "החלטות קשות מול הימור", mods: [["realp", 10]] },
-    { id: "t7", he: "ידיים של מקצוענים - טופ", desc: "ריברים קשים, ואליו דק ו-bluff catching", mods: [["pro", 8]] },
     { id: "t8", he: "קאש 100BB פריפלופ", desc: "פתיחה, הגנה מהבליינדים ו-\u20663-bet\u2069 בעמדה", mods: [["cash", 10]] },
-    { id: "t6", he: "מבחן רמת טופ", desc: "15 תרגילים מכל הנושאים", mods: [["icm", 2], ["mttp", 1], ["combo", 2], ["push", 2], ["resteal", 1], ["vs3bet", 2], ["realp", 2], ["pro", 3]], exam: true },
+    { id: "t6", he: "מבחן רמת טופ", desc: "15 תרגילים מכל הנושאים", mods: [["icm", 2], ["mttp", 1], ["combo", 2], ["push", 2], ["resteal", 1], ["vs3bet", 3], ["realp", 3], ["icm", 1]], exam: true },
   ],
 };
 const PASS = 0.8;
@@ -2860,7 +2874,7 @@ GYM.render = function () {
   ${pathHTML(st.level)}
   <div class="opc-t gym-sec">כל המודולים ברמה ${lvlName(st.level)}</div>
   <div class="gym-mods">${Object.keys(MODS).filter((m) => MODS[m].lv.includes(st.level)).map((m) => { const s = modStats(m); return `<button type="button" class="gym-mod" onclick="OPRO.gym.start('${m}')"><div class="gym-ic">${MODS[m].icon}</div><b>${MODS[m].he}</b><span>${MODS[m].desc}</span><em>${s.n ? `${pct(s.ok / s.n)} הצלחה · ${s.n} תרגילים` : "עוד לא התחלת"}</em></button>`; }).join("")}</div>
-  <div class="gym-leaks"><div class="opc-t">הדליפות שלך מהמשחק מול הבוטים</div>${leaks.length ? leaks.map((l) => `<div class="opc-leak"><b>${esc(l.he)}</b> (${pct(l.rate)} מ-${l.n} פעמים). ${esc(l.fix)}</div>`).join("") : `<div class="opc-empty">${car.hands ? `שיחקת ${car.hands} ידיים מול הבוטים ולא נמצאה דליפה מובהקת.` : "שחק מול הבוטים במצב מקצוען, והמערכת תזהה כאן את הדפוסים שעולים לך כסף."}</div>`}</div>
+  <div class="gym-leaks"><div class="opc-t">הדליפות שלך מהמשחק מול הבוטים</div>${leaks.length ? leaks.map((l) => `<div class="opc-leak"><b>${esc(l.he)}</b> (${pct(l.rate)} מ-${l.n} פעמים). ${esc(l.fix)}</div>`).join("") : `<div class="opc-empty">${car.hands ? `שיחקת ${car.hands} ידיים מול הבוטים ולא נמצאה דליפה מובהקת.` : "שחק מול הבוטים במצב חזקים, והמערכת תזהה כאן את הדפוסים שעולים לך כסף."}</div>`}</div>
   <div class="gym-foot">התשובות בפוש/פולד ובתשלום מול אול-אין מחושבות מטבלאות נאש שנבנו אצלנו (chip EV). בתרגילי ה-ICM הטווחים נפתרים לכל שולחן לפי הסטאקים ומבנה הפרסים. האקוויטי מחושב מסימולציה של כל יד מול כל יד. "ידיים מטורנירים אמיתיים" לקוחות מידיים ששוחקו בפועל, בלי שמות.</div>`;
 };
 // the challenge from the quiz: its module, at the highest level the module has that the subscription opens
@@ -2879,12 +2893,12 @@ GYM.start = function (what, seed) {
   const lv = GYM.state.level, list = [];
   // a module whose level file has not arrived (or is not open for this account) is skipped
   if (what && MODS[what] && !hasMod(what)) { R = Math.random; GYMX.load(ACCESS.tier); say(canLevel(Math.min(...MODS[what].lv)) ? "המודול עוד נטען, נסה שוב בעוד רגע" : "המודול הזה פתוח במנוי של רמה גבוהה יותר"); return; }
-  if (what === "review") GYM.dueReviews().filter((r) => hasMod(r.mod)).slice(0, 15).forEach((r) => list.push({ mod: r.mod, p: r.p, rid: r.id }));
+  if (what === "review") GYM.dueReviews().filter((r) => hasMod(r.mod) && MODS[r.mod] && MODS[r.mod].lv.length).slice(0, 15).forEach((r) => list.push({ mod: r.mod, p: r.p, rid: r.id }));
   else if (what && what.startsWith("unit:")) { const f = unitOf(what.slice(5)); if (f) f.u.mods.forEach(([m, n]) => { if (hasMod(m)) for (let k = 0; k < n; k++) list.push(GEN[m](f.l)); }); if (f && f.u.exam) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } }
   else if (what && MODS[what]) for (let k = 0; k < (what === "range" ? 3 : 10); k++) list.push(GEN[what](lv));
   else {
-    GYM.dueReviews().filter((r) => hasMod(r.mod)).slice(0, 4).forEach((r) => list.push({ mod: r.mod, p: r.p, rid: r.id }));
-    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real", "whybet", "whybet", "pro"] : lv === 3 ? ["push", "call", "icm", "mttp", "odds", "icm", "mttp", "resteal", "combo", "combo", "vs3bet", "realp", "realp", "pro", "pro"] : ["push", "call", "icm", "mttp", "odds", "bbdef", "bbdef", "vs3bet", "vs3bet", "resteal", "real", "realp", "whybet", "pro", "pro"];
+    GYM.dueReviews().filter((r) => hasMod(r.mod) && MODS[r.mod] && MODS[r.mod].lv.length).slice(0, 4).forEach((r) => list.push({ mod: r.mod, p: r.p, rid: r.id }));
+    const mix = lv === 1 ? ["push", "push", "call", "odds", "equity", "real", "real", "whybet", "whybet", "call"] : lv === 3 ? ["push", "call", "icm", "mttp", "odds", "icm", "mttp", "resteal", "combo", "combo", "vs3bet", "realp", "realp", "icm", "push"] : ["push", "call", "icm", "mttp", "odds", "bbdef", "bbdef", "vs3bet", "vs3bet", "resteal", "real", "realp", "whybet", "bbdef", "realp"];
     const mixOk = mix.filter(hasMod);
     while (list.length < 15) list.push(GEN[pick(mixOk)](lv));
   }

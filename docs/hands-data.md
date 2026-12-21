@@ -74,3 +74,22 @@ node tools/hands/report.js
 - כל קובץ חדש שמגיע: שמים בתיקייה ומריצים שוב.
 - כשמדגם עובר 30-50 ידיים בספוט, משווים לטבלאות. פער קבוע הוא סיבה לבדוק בסולבר, לא לשנות לבד.
 - דליפה של הפול שחוזרת אצל כמה שחקנים הופכת לפרופיל בוט של הפול. כך נבנה "מקפל בביג בקאש".
+
+## שלוש שכבות, ומעבר למסד נתונים
+
+1. **מחקר מוכח** (`data/research/`): כל שורה עם מקור ורמת אימות (computed / solver / solver-style / field / claim). רק computed ו-solver קובעים תשובה. ראו `docs/sources.md`.
+2. **הידיים שלנו** (המאגר הזה): הקשר בלבד. דליפות של הפול, מצגות, ומציאת באגים או הערכות שגויות.
+3. **הטבלאות בקוד** (`DR`, `BBD`, `CASHPOST`): נבנות מהשכבה הראשונה. לכל טבלה יש `DR.SRC`, ו-`node tools/sources.js` מראה מה עוד לא מוכח.
+
+היום המאגר הוא קובץ JSON בריפו. כשהדאטה יגדל, עוברים ל-Postgres (למשל ב-Render) בלי לשנות את הצורה:
+
+| טבלה | עמודות |
+|---|---|
+| `hand_sources` | player, game, files, hands, skipped, built_at |
+| `hand_stats` | who, game, depth, stat, spot, n, counts (jsonb), built_at. המפתח: (who, game, depth, stat, spot) |
+| `research_rows` | id, topic, depth, level, use_for, text, source, ref, status, verified_level |
+| `table_sources` | table, level, source, checked_at |
+
+- המפתח של כל שורה ב-`hand_stats` הוא בדיוק המפתח בקובץ (`who|game|depth|stat|spot`), אז ההעברה היא העתקה ישירה.
+- הידיים הגולמיות לא נכנסות למסד הנתונים. הן נשארות באחסון פרטי (תיקייה או Drive), ורק הספירות עולות.
+- `ingest.js` יקבל יעד שני (מחרוזת חיבור ל-Postgres) כשהמסד יהיה מוכן. עד אז הקובץ הוא היעד.

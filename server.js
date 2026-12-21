@@ -795,7 +795,6 @@ const TOPICS = {
       { id: "cashvs", he: "קאש 100BB: פולד, משלם או 3-bet מול פתיחה", mod: "cash" }],
   3: [{ id: "solver", he: "ICM ושולחן גמר: כשהפרסים קובעים, לא רק הצ'יפים", mod: "icm" }, { id: "combo", he: "קומבינטוריקה ובלוקרים", mod: "combo" },
       { id: "deep", he: "ניתוח עמוק של פלופ, טרן וריבר", mod: "realp" }, { id: "balance", he: "איזון טווחים: כמה ואליו מול כמה בלופים", mod: "combo" },
-      { id: "pros", he: "ידיים של מקצוענים: ההחלטה המרכזית", mod: "pro" },
       { id: "cashvs3", he: "קאש 100BB: פריפלופ מכל עמדה, כולל הגנה מהבליינדים", mod: "cash" }],
 };
 // the site may send topic ids it chose, and answers marked right or wrong by topic; otherwise the level's first three

@@ -489,7 +489,8 @@ const DR = (() => {
     BTN: P("22+,A2s+,K2s+,Q5s+,J6s+,T6s+,96s+,85s+,74s+,64s+,53s+,43s,A2o+,K8o+,Q9o+,J9o+,T8o+,98o,87o:0.5"),
     SB: P("22+,A2s+,K4s+,Q6s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K9o+,QTo+,JTo"),
   };
-  // tournaments with a BB ante: the pot is bigger, so every position opens a bit wider (real-hand data: UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%)
+  // tournaments with a BB ante: the pot is bigger, so every position opens a bit wider. NOT PROVEN: tuned to our own hands
+  // (UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%), to be replaced with published solver numbers (DR.SRC, docs/sources.md)
   const RFIA = {
     EP9: P("55-44:0.5,A8s-A6s:0.5,A5s,A4s:0.5,K9s:0.5,Q9s:0.4,J9s:0.4,T9s:0.7,98s:0.4,ATo:0.6,KJo:0.6"),
     EP: P("22+,A2s+,K7s:0.5,Q8s:0.4,J8s:0.4,T8s:0.5,97s:0.4,87s,76s:0.6,65s:0.5,A9o:0.4,KTo:0.4,QJo"),
@@ -498,7 +499,7 @@ const DR = (() => {
     BTN: P("Q2s+,J4s+:0.7,T5s:0.6,95s:0.5,84s:0.5,73s:0.4,63s:0.4,52s:0.3,42s:0.3,K5o+:0.6,Q8o:0.6,J8o:0.5,T8o,97o:0.5,87o,76o:0.4"),
     SB: P("")
   };
-  // small blind with antes: a limp range under the raises (real-hand data: SB limps ~28% of the time it is first in)
+  // small blind with antes: a limp range under the raises. NOT PROVEN: tuned to our own hands (SB limps ~28% first in), to be replaced
   const SBL = P("22-66:0.6,A2o-A9o:0.6,K2s-K9s:0.6,K5o-KTo:0.6,Q2s-Q9s:0.7,Q8o-QJo:0.6,J5s-J9s:0.7,J8o-JTo:0.6,T5s-T9s:0.7,T8o-T9o:0.5,95s+:0.6,85s+:0.6,74s+:0.6,64s+:0.6,53s+:0.6,43s:0.5,98o:0.4,87o:0.4");
   // BB with an ante facing a small (2-2.3BB) open: the price is great (about 4:1), so the defend range is much wider
   const BBA = {
@@ -563,7 +564,21 @@ const DR = (() => {
     F3K: { base: { EP: [["EP9", 1]], HJ: [["EP9", 1], ["EP", 0.4]], CO: [["EP", 1]], BTN: [["CO", 1]], SB: [["CO", 1]] },
            pool: { EP: [["EP9", 0.85]], HJ: [["EP9", 0.9]], CO: [["EP", 0.85]], BTN: [["EP", 0.9]], SB: [["HJ", 0.9]] } },
   };
-  return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5, CASH };
+  // where each table comes from, and how far it is proven. Levels:
+  //   computed: exact math (Nash, ICM, equity) | solver: frequencies from published solver results, hand lists our construction
+  //   solver-style: shaped like published charts, no named output checked yet | field: tuned to our players' hands (to replace)
+  // Our players' hands are never the source of an answer: "field" tables are listed in docs/sources.md until research replaces them.
+  const SRC = {
+    RFI: ["solver-style", "6-max 100BB without ante, shaped like published charts"],
+    RFIA: ["field", "opens with a BB ante were tuned to OUTPLAY GG hands (UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%)"],
+    SBL: ["field", "SB limp with antes tuned to OUTPLAY GG hands (~28%)"],
+    BBA: ["solver-style", "BB with ante vs a small open, from the price (about 4:1)"],
+    VS: ["solver-style", "facing one open, shaped like published charts"],
+    F3: ["solver-style", "opener facing a 3-bet"], F3wide: ["solver-style", "opener vs a blind/late 3-bet"],
+    F4: ["solver-style", "3-bettor facing a 4-bet"], F4deep: ["solver-style", "deep small 4-bets"], C4: ["solver-style", "cold 4-bet"], F5: ["solver-style", "facing a 5-bet"],
+    CASH: ["solver", "cash 6-max 100BB: frequencies from the OUTPLAY cash research (published solver outputs), see docs/cash-research.md"],
+  };
+  return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5, CASH, SRC };
 })();
 OPRO.ranges = DR;
 function wIn(m, k) { return m && m[k] ? m[k] : 0; }
