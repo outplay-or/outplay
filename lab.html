@@ -673,15 +673,15 @@ const BBD = (() => {
   const FOLD = {
     EP: [[20, 26], [25, 27.4], [50, 32.2], [100, 36]],
     HJ: [[20, 21.5], [25, 22.5], [40, 25.6], [60, 28], [100, 32]],
-    CO: [[20, 14], [25, 15], [40, 18], [60, 21], [100, 25]],
+    CO: [[20, 14], [25, 15], [40, 25], [60, 27], [100, 31]],
     BTN: [[20, 9.5], [25, 10.5], [40, 13], [60, 16], [100, 20]],
   };
   // 3-bet % (all sizes) when deeper than 25BB
-  const R3 = { EP: [[25, 5], [50, 6], [100, 6]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 10], [40, 10.5], [100, 10]], BTN: [[25, 13], [40, 12.5], [100, 12]] };
+  const R3 = { EP: [[25, 5], [50, 6], [100, 6]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 10], [40, 12.8], [100, 11]], BTN: [[25, 13], [40, 12.5], [100, 12]] };
   const SRC = {
     EP: "GTO Wizard / PokerNews (Robinson, 05/2026): BB מול פתיחה קטנה מ-UTG מקפל 27.4% ב-25BB ו-32.2% ב-50BB",
     HJ: "בלוג GTO Wizard (Brokos, 12/2026): BB מול 2.3BB מ-HJ ב-40BB - פולד 29.6%, תשלום 60.6%, 3-bet 8.8%",
-    CO: "קירוב: בין המספרים של HJ ושל BTN",
+    CO: "בלוג GTO Wizard (Carter, 04/2025) ו-Simple GTO: BB מול 2.3BB מ-CO ב-40BB - פולד 28-30%, תשלום 57-60%, 3-bet 12.8%",
     BTN: "בלוג GTO Wizard (Carter, 03/2026): BB מול 2BB מ-BTN ב-20BB - פולד 9.5%, תשלום 70.5%, רייז 4.2%, אול-אין 15.9%",
   };
   const lerp = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, fa] = tab[i - 1], [b, fb] = tab[i]; return fa + ((fb - fa) * (x - a)) / (b - a); } return tab[tab.length - 1][1]; };
@@ -738,7 +738,7 @@ const BBD = (() => {
     }
     const call = fill(bySc, "call", Math.max(0, 100 - tg.fold - r3 - jam));
     w.forEach((x) => (x.fold = Math.max(0, 1 - x.call - x.raise - x.jam)));
-    const res = { w, fold: 100 - call - r3 - jam, call, raise: r3, jam, grp, osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || grp === "CO" };
+    const res = { w, fold: 100 - call - r3 - jam, call, raise: r3, jam, grp, osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || (grp === "CO" && Math.abs(eff - 40) > 5) };
     if (cache.size > 120) cache.clear();
     cache.set(key, res); return res;
   }
