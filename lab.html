@@ -44,7 +44,7 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .login .lg{height:56px;width:auto;margin:0 auto 26px;display:block}
 .login .card{padding:26px 22px}
 .login p{margin:8px 0 18px;color:var(--mu)}
-.gbtn{display:flex;justify-content:center;min-height:44px;margin:6px 0}
+.gbtn{display:flex;justify-content:center;min-height:44px;margin:6px 0;max-width:100%;overflow:hidden}
 .err{color:var(--rd);font-size:14px;min-height:20px;margin-top:10px}
 .linkbox{background:#0b1f14;border:1px solid #1d4a2e;border-radius:14px;padding:12px 14px;margin:0 0 16px;text-align:right}
 .linkbox b{display:block}
@@ -673,15 +673,15 @@ const BBD = (() => {
   const FOLD = {
     EP: [[20, 26], [25, 27.4], [50, 32.2], [100, 36]],
     HJ: [[20, 21.5], [25, 22.5], [40, 25.6], [60, 28], [100, 32]],
-    CO: [[20, 14], [25, 15], [40, 18], [60, 21], [100, 25]],
+    CO: [[20, 14], [25, 15], [40, 25], [60, 27], [100, 31]],
     BTN: [[20, 9.5], [25, 10.5], [40, 13], [60, 16], [100, 20]],
   };
   // 3-bet % (all sizes) when deeper than 25BB
-  const R3 = { EP: [[25, 5], [50, 6], [100, 6]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 10], [40, 10.5], [100, 10]], BTN: [[25, 13], [40, 12.5], [100, 12]] };
+  const R3 = { EP: [[25, 5], [50, 6], [100, 6]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 10], [40, 12.8], [100, 11]], BTN: [[25, 13], [40, 12.5], [100, 12]] };
   const SRC = {
     EP: "GTO Wizard / PokerNews (Robinson, 05/2026): BB מול פתיחה קטנה מ-UTG מקפל 27.4% ב-25BB ו-32.2% ב-50BB",
     HJ: "בלוג GTO Wizard (Brokos, 12/2026): BB מול 2.3BB מ-HJ ב-40BB - פולד 29.6%, תשלום 60.6%, 3-bet 8.8%",
-    CO: "קירוב: בין המספרים של HJ ושל BTN",
+    CO: "בלוג GTO Wizard (Carter, 04/2025) ו-Simple GTO: BB מול 2.3BB מ-CO ב-40BB - פולד 28-30%, תשלום 57-60%, 3-bet 12.8%",
     BTN: "בלוג GTO Wizard (Carter, 03/2026): BB מול 2BB מ-BTN ב-20BB - פולד 9.5%, תשלום 70.5%, רייז 4.2%, אול-אין 15.9%",
   };
   const lerp = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, fa] = tab[i - 1], [b, fb] = tab[i]; return fa + ((fb - fa) * (x - a)) / (b - a); } return tab[tab.length - 1][1]; };
@@ -724,6 +724,7 @@ const BBD = (() => {
       // polar 3-bet: half value from the top, half suited bluffs with a blocker / playability
       r3 += fill(byEq, "raise", tg.r3 * 0.5);
       r3 += fill(ix(BLUFF), "raise", tg.r3 - r3, 0.6);
+      if (r3 < tg.r3 - 0.05) r3 += fill(byEq, "raise", tg.r3 - r3); // bluff list used up: the rest from the top
     } else {
       // under 25BB: the re-raise is an all-in from the re-steal solve, plus a few small raises (traps and bluffs)
       // jam-or-fold alone jams wider than a solver that can also call: keep the share the solver jams (vs BTN at 20BB
@@ -738,7 +739,7 @@ const BBD = (() => {
     }
     const call = fill(bySc, "call", Math.max(0, 100 - tg.fold - r3 - jam));
     w.forEach((x) => (x.fold = Math.max(0, 1 - x.call - x.raise - x.jam)));
-    const res = { w, fold: 100 - call - r3 - jam, call, raise: r3, jam, grp, osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || grp === "CO" };
+    const res = { w, fold: 100 - call - r3 - jam, call, raise: r3, jam, grp, osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || (grp === "CO" && Math.abs(eff - 40) > 5) };
     if (cache.size > 120) cache.clear();
     cache.set(key, res); return res;
   }
@@ -1528,14 +1529,14 @@ function loginView(link, ch) {
     ${link ? `<div class="linkbox"><span class="mu sm">שלחו לך תרגיל</span><b>${esc(link.title || DRILLS[link.mod].he)}</b><span class="mu sm">${link.n} שאלות${link.by ? " · מאת " + esc(link.by) : ""}</span></div>` : ""}
     ${ch ? `<div class="linkbox"><span class="mu sm">אתגר ספוט</span><b>${esc(ch.title || DRILLS[ch.mod].he)}</b><span class="mu sm">${ch.spots.length} ${ch.spots.length > 1 ? "ספוטים" : "ספוט"}${ch.by ? " · מאת " + esc(ch.by) : ""}${ch.players ? ` · ${ch.players} כבר בטבלה` : ""}</span></div>` : ""}
     <p>${link || ch ? "נכנסים עם Google ומתחילים מיד." : "החלטות פוקר על שולחן אמיתי, משוב מיד אחרי כל החלטה, והתקדמות שנשמרת."}</p>
-    <div class="gbtn" id="gbtn">${CFG.google ? "" : '<span class="mu sm">כניסה עם Google עוד לא הוגדרה בשרת.</span>'}</div>
+    <div class="gbtn" id="gbtn"></div>
     <div class="err" id="lerr"></div>
     ${CFG.test ? `<div class="testlog"><input id="tsub" placeholder="שרת בדיקות: מזהה" value="1"><button class="btn" id="tgo">כניסה לבדיקה</button></div>` : ""}
     </div><p class="mu sm" style="margin-top:16px">${link || ch ? "" : `עוד אין לך מנוי? <a href="${esc(CFG.site || "#")}">לפרטים באתר</a>`}</p></div>`;
   const done = (d) => { if (d.ok) { ME = d; if (ch) startRun({ ch }); else afterLogin(link); } else if (d.noAccount && /^https?:\/\//.test(d.quiz || "")) $("lerr").innerHTML = `${esc(d.error)}<br><a class="btn pri" style="display:inline-block;margin-top:10px;text-decoration:none" href="${esc(d.quiz)}">לשאלון הרמות</a>`; else $("lerr").textContent = d.error || "הכניסה נכשלה"; };
   if (CFG.google) {
-    const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
-    s.onload = () => { google.accounts.id.initialize({ client_id: CFG.google, callback: async (r) => done(await api("/api/lab/google", { credential: r.credential, link: link ? link.id : "", ch: ch ? ch.id : "" })) }); google.accounts.id.renderButton($("gbtn"), { theme: "filled_black", size: "large", text: "continue_with", locale: "he", shape: "pill" }); };
+    const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client?hl=he"; s.async = true;
+    s.onload = () => { google.accounts.id.initialize({ client_id: CFG.google, callback: async (r) => done(await api("/api/lab/google", { credential: r.credential, link: link ? link.id : "", ch: ch ? ch.id : "" })) }); google.accounts.id.renderButton($("gbtn"), { theme: "filled_black", size: "large", text: "continue_with", locale: "he", shape: "pill", width: Math.max(200, Math.min(320, ($("gbtn").clientWidth || 300) - 8)) }); };
     document.head.appendChild(s);
   }
   if ($("tgo")) $("tgo").onclick = async () => done(await api("/api/lab/testlogin", { sub: $("tsub").value, name: "בודק " + $("tsub").value, link: link ? link.id : "", ch: ch ? ch.id : "" }));

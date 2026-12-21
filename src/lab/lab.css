@@ -32,7 +32,7 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .login .lg{height:56px;width:auto;margin:0 auto 26px;display:block}
 .login .card{padding:26px 22px}
 .login p{margin:8px 0 18px;color:var(--mu)}
-.gbtn{display:flex;justify-content:center;min-height:44px;margin:6px 0}
+.gbtn{display:flex;justify-content:center;min-height:44px;margin:6px 0;max-width:100%;overflow:hidden}
 .err{color:var(--rd);font-size:14px;min-height:20px;margin-top:10px}
 .linkbox{background:#0b1f14;border:1px solid #1d4a2e;border-radius:14px;padding:12px 14px;margin:0 0 16px;text-align:right}
 .linkbox b{display:block}
