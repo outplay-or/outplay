@@ -443,7 +443,7 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div class="pane" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 </div>
 <div class="cg" id="rows"></div><div class="e" id="te"></div></div>
-<div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card" id="qrc"><h2>טווחי ציון בשאלון</h2><div class="sm">הטווחים קובעים את הרמה לפי הציון בשאלון. הפלטפורמה והאתר קוראים אותם מאותו מקום.</div><div class="row" style="margin-top:8px"><div class="f">ציון מקסימלי<input id="qmax" type="number" min="1" step="0.5"></div><div class="f">מתקדמים מ-<input id="qadv" type="number" min="1" step="0.5"></div><div class="f">טופ מ-<input id="qtop" type="number" min="1" step="0.5"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="saveQR()">שמירה</button></div><div class="sm" id="qrnow" style="margin-top:8px"></div><div class="e" id="qre"></div></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מעבדה</th><th>בוטים</th><th>כרטיסייה</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
+<div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card" id="qrc"><h2>שיבוץ לרמות לפי השאלון</h2><div class="sm">אותם כללים בפלטפורמה ובאתר. השאלון: 34 נקודות, חלק א' רקע (4), חלק ב' מושגים והחלטות (22), חלק ג' קריאת יד (8).</div><div class="row" style="margin-top:8px"><div class="f">מתקדמים מ-<input id="qadv" type="number" min="1" step="1"></div><div class="f">"קרוב למתקדמים" מ-<input id="qnear" type="number" min="0" step="1"></div><div class="f">טופ: ב'+ג' לפחות<input id="qtbc" type="number" min="1" step="1"></div><div class="f">טופ: קריאת יד לפחות<input id="qtc" type="number" min="0" step="1"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="saveQR()">שמירה</button></div><div class="sm" id="qrnow" style="margin-top:8px"></div><div class="e" id="qre"></div></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מעבדה</th><th>בוטים</th><th>כרטיסייה</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
 <div class="pane" id="pn5"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">ליגה חודשית</h2><div class="f" style="max-width:180px;flex:none">חודש<select id="lgm" onchange="loadLeague()"></select></div></div>
 </div><div id="lgbox"></div><div class="e" id="lge"></div></div>
 <div class="pane" id="pn3"><div class="card"><h2>חדרים פעילים</h2><table><thead><tr><th>קוד</th><th>מאמן</th><th>שחקנים</th><th>מצב</th><th>גיל / ללא פעילות</th><th></th></tr></thead><tbody id="rrow"></tbody></table><div class="e" id="re"></div></div></div>
@@ -466,7 +466,7 @@ async function loadOverview(){const d=await aget('/api/admin/overview');if(!d.ok
   +(S.ending.length?'<div style="margin-top:12px"><b style="font-size:13.5px">מסתיימים השבוע</b>'+S.ending.map(e=>'<div class="ln"><span>'+esc(e.name)+' <span class="sm">'+e.what+'</span></span><span class="st t">'+fd(e.until)+'</span></div>').join('')+'</div>':'');
  const T=d.cardTotals;$('cardsbox').innerHTML='<div class="kv" style="grid-template-columns:repeat(3,1fr)">'+[1,2,3].map(l=>'<div>'+LV[l]+'<b>'+T[l]+' אימונים</b></div>').join('')+'</div>'+(d.cards.length?'<div style="margin-top:10px;max-height:240px;overflow:auto">'+d.cards.map(c=>'<div class="ln"><span>'+esc(c.name||c.email)+'</span><span>'+[1,2,3].filter(l=>c.c[l]).map(l=>'<span class="st a">'+LV[l]+': '+c.c[l]+'</span>').join(' ')+'</span></div>').join('')+'</div>':'<div class="sm" style="margin-top:10px">אין יתרות פתוחות</div>')
   +'<div class="sm" style="margin-top:10px">'+(d.pay.txns?'תשלומים שהתקבלו: '+d.pay.txns+(d.pay.last?' · אחרון '+fdt(d.pay.last):''):'עוד לא התקבלו תשלומים')+'</div>';
- $('qrow').innerHTML=d.quiz.map(q=>'<tr><td>'+fdt(q.ts)+'</td><td>'+esc(q.name||'-')+'</td><td>'+(LV[q.level]||'-')+(q.sent&&q.sent!==q.level?' <span class="sm">(האתר שלח '+(LV[q.sent]||'-')+')</span>':'')+'</td><td>'+esc(q.score||'-')+'</td><td dir="ltr">'+esc(q.phone||'-')+'</td><td>'+(q.by?'<span class="st a">'+esc(q.by)+'</span>':'<span class="st t">עוד לא נכנס</span>')+'</td></tr>').join('')||'<tr><td colspan="6" class="sm">אין שאלונים ב-45 הימים האחרונים</td></tr>';
+ $('qrow').innerHTML=d.quiz.map(q=>'<tr><td>'+fdt(q.ts)+'</td><td>'+esc(q.name||'-')+'</td><td>'+(LV[q.level]||'-')+(q.sent&&q.sent!==q.level?' <span class="sm">(האתר שלח '+(LV[q.sent]||'-')+')</span>':'')+(q.near?' <span class="sm">(קרוב למתקדמים)</span>':'')+(q.topPending?' <span class="sm">(מאמן מאשר בשיחה)</span>':'')+(q.track==='basic'?' <span class="sm">(מסלול בסיס)</span>':'')+'</td><td>'+esc(q.score||'-')+(q.parts?' <span class="sm" dir="ltr">('+q.parts.a+'/'+q.parts.b+'/'+q.parts.c+')</span>':'')+'</td><td dir="ltr">'+esc(q.phone||'-')+'</td><td>'+(q.by?'<span class="st a">'+esc(q.by)+'</span>':'<span class="st t">עוד לא נכנס</span>')+'</td></tr>').join('')||'<tr><td colspan="6" class="sm">אין שאלונים ב-45 הימים האחרונים</td></tr>';
  const cf=$('scf'),cv=cf.value;cf.innerHTML='<option value="">כל המאמנים</option>'+d.coaches.map(c=>'<option value="'+esc(c.user)+'">'+esc(c.name)+'</option>').join('');cf.value=cv;drawSess()}
 const SST={open:'<span class="st t">פתוח</span>',confirmed:'<span class="st a">מאושר</span>',cancelled:'<span class="st x">בוטל</span>'};
 function drawSess(){if(!OV)return;const lv=+$('slf').value,co=$('scf').value,L=OV.sessions.filter(s=>(!lv||s.level===lv)&&(!co||s.coachUser===co));
@@ -482,8 +482,8 @@ async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('
  +'<div class="kv"><div>אימונים קרובים<b>'+O.upcoming+' · '+O.booked+' שריונים</b></div><div>האימון הבא<b>'+(O.next?esc(O.next):'-')+'</b></div></div>'
  +'<div class="chips">'+pc('host','אירוח')+pc('library','ספרייה')+pc('review','סקירה')+pc('export','ייצוא')+'</div>'
  +'<div class="act"><button class="b g" onclick="window.open(\\'/coach/sessions?coach=\\'+encodeURIComponent(\\''+U+'\\'))">לוח אימונים</button><button class="b" onclick="window.open(\\'/lab?coach=\\'+encodeURIComponent(\\'u:'+U+'\\'))">תלמידים</button><button class="b" onclick="ext(\\''+U+'\\',30)">+30 יום</button><button class="b" onclick="tog(\\''+U+'\\')">'+(a.disabled?'הפעל':'עצור')+'</button><details><summary class="b">עוד ▾</summary><div class="menu"><button onclick="setexp(\\''+U+'\\')">קביעת תאריך סיום</button><button onclick="pw(\\''+U+'\\')">סיסמה חדשה</button><button onclick="rooms(\\''+U+'\\','+a.maxRooms+')">מגבלת חדרים</button><button onclick="rn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button class="r" onclick="del(\\''+U+'\\')">מחיקה</button></div></details></div></div>'}).join('')||'<div class="sm">עדיין אין מאמנים</div>'}
-async function loadQR(){const d=await aget('/api/admin/qranges');if(!d.ok)return;const R=d.ranges||{};$('qmax').value=R.max||'';$('qadv').value=R.adv||'';$('qtop').value=R.top||'';$('qrnow').innerHTML=d.out?d.out.levels.map(l=>'<b>'+esc(l.he)+'</b> '+l.from+'-'+l.to).join(' · ')+' (מתוך '+d.out.max+')':'עוד לא הוגדרו טווחים. עד אז הרמה היא מה שהאתר שולח.'}
-async function saveQR(){$('qre').textContent='';const d=await api('/api/admin/qranges',{max:$('qmax').value,adv:$('qadv').value,top:$('qtop').value});if(!d.ok){$('qre').textContent=d.error||'שגיאה';return}loadQR()}
+async function loadQR(){const d=await aget('/api/admin/qranges');if(!d.ok)return;const R=d.ranges||{};$('qadv').value=R.adv;$('qnear').value=R.near;$('qtbc').value=R.topBC;$('qtc').value=R.topC;$('qrnow').innerHTML=d.out.levels.map(l=>'<b>'+esc(l.he)+'</b>: '+esc(l.text)).join('<br>')+'<br><b>מסלול בסיס</b> (פחות מ-2 תשובות מלאות בשאלות 3-5): תמיד בסיס, ציון מתוך '+d.out.basicTrackMax}
+async function saveQR(){$('qre').textContent='';const d=await api('/api/admin/qranges',{adv:$('qadv').value,near:$('qnear').value,topBC:$('qtbc').value,topC:$('qtc').value});if(!d.ok){$('qre').textContent=d.error||'שגיאה';return}loadQR()}
 async function siteCheck(){const box=$('sitechk');box.style.display='block';box.innerHTML='בודק...';const c=await aget('/api/admin/sitecheck');const L=await aget('/api/public/sessions');if(!c.ok||!L.ok){box.textContent='הבדיקה נכשלה';return}
  const n=[1,2,3].map(v=>L.sessions.filter(s=>s.level===v).length);box.innerHTML='<b>מה האתר רואה עכשיו</b><br>אימונים פתוחים לשריון: בסיס '+n[0]+' · מתקדמים '+n[1]+' · טופ '+n[2]+(L.sessions[0]?'<br>הקרוב: '+esc(L.sessions[0].when)+' · '+esc(L.sessions[0].levelHe):'')
  +'<br>כתובות האתר שמורשות לקרוא את הרשימה: '+(c.origins.length?c.origins.map(esc).join(', ')+' (עם www ובלי)':'כל כתובת')+'<br><span class="sm">אימון שמתחיל בעוד פחות מ-15 דקות, מבוטל או מלא בלי רשימת המתנה לא יוצג כפתוח לשריון. שינוי מופיע באתר תוך דקה.</span>'}
@@ -797,19 +797,50 @@ function quizScore(v) {
   return { score: null, max: null, text: cleanName(t) || null };
 }
 const normName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]+/g, "");
-/* quiz score ranges: one source of truth for the level a quiz score gives, set in /admin and read by the site
-   ({ max, adv, top }: from adv the level is advanced, from top it is top, below adv basic). Not set: the level the site sends. */
+/* quiz levels: the rules of the site's quiz (15 questions, 34 points), one source for the platform and the site.
+   Part A background (max 4), part B concepts and decisions (max 22), part C hand reading (max 8).
+   top: B+C >= topBC and C >= topC, and a coach confirms in a short call; advanced: total >= adv (A counts);
+   basic below adv, and from `near` it is "close to advanced"; the basic track (after the gate at question 5) is always basic, out of basicMax.
+   Set in /admin. The site sends the part scores; with only a total and a level, the site's level stands. */
+const QR_DEF = { max: 34, aMax: 4, bMax: 22, cMax: 8, adv: 24, near: 17, topBC: 28, topC: 8, basicMax: 20 };
 let QRANGES = null;
-async function qrGet() { if (QRANGES) return QRANGES; try { const r = await rGet("outplay_qranges"); QRANGES = r ? JSON.parse(r) : {}; } catch { QRANGES = {}; } return QRANGES; }
-const qrOn = (R) => !!(R && R.max > 0 && R.adv > 0 && R.top > R.adv && R.top <= R.max);
-// the level for a score (scaled to the ranges' total when the site sent another total); 0 = no ranges or no score
+async function qrGet() {
+  if (QRANGES) return QRANGES;
+  let x = null; try { const r = await rGet("outplay_qranges"); x = r ? JSON.parse(r) : null; } catch {}
+  QRANGES = Object.assign({}, QR_DEF, x && x.v === 2 ? x : {}); return QRANGES;
+}
+const qrOk = (R) => R.adv > 0 && R.adv <= R.max && R.near >= 0 && R.near < R.adv && R.topBC > 0 && R.topBC <= R.bMax + R.cMax && R.topC >= 0 && R.topC <= R.cMax && R.basicMax > 0;
+function quizParts(b) {
+  const P = b && typeof b.parts === "object" && b.parts ? b.parts : {}, n = (v) => (v === "" || v == null ? null : +v);
+  const t = String((b && b.track) || "").toLowerCase();
+  return { a: n(P.a), b: n(P.b), c: n(P.c), track: t === "basic" ? "basic" : t === "full" ? "full" : null };
+}
+// { lv, rule, near, topPending, total } by the rules, or null when the part scores are missing
+function levelByRules(R, P) {
+  if (P.track === "basic") return { lv: 1, rule: "basicTrack" };
+  const ok = (x, m) => typeof x === "number" && isFinite(x) && x >= 0 && x <= m;
+  if (!ok(P.a, R.aMax) || !ok(P.b, R.bMax) || !ok(P.c, R.cMax)) return null;
+  const total = P.a + P.b + P.c;
+  if (P.b + P.c >= R.topBC && P.c >= R.topC) return { lv: 3, rule: "top", topPending: true, total };
+  if (total >= R.adv) return { lv: 2, rule: "advanced", total };
+  return { lv: 1, rule: "basic", near: total >= R.near, total };
+}
+// only a total (no parts, no level from the site): advanced or basic by the total; top needs the parts
 function levelOfScore(R, sc) {
-  if (!qrOn(R) || !sc || typeof sc.score !== "number" || !isFinite(sc.score)) return 0;
+  if (!sc || typeof sc.score !== "number" || !isFinite(sc.score)) return 0;
   const x = sc.max && sc.max !== R.max ? (sc.score * R.max) / sc.max : sc.score;
   if (x < 0 || x > R.max + 1e-9) return 0;
-  return x >= R.top - 1e-9 ? 3 : x >= R.adv - 1e-9 ? 2 : 1;
+  return x >= R.adv - 1e-9 ? 2 : 1;
 }
-const qrOut = (R) => (qrOn(R) ? { max: R.max, levels: [{ level: "basic", he: LEVEL_HE[1], from: 0, to: R.adv - 1 }, { level: "advanced", he: LEVEL_HE[2], from: R.adv, to: R.top - 1 }, { level: "top", he: LEVEL_HE[3], from: R.top, to: R.max }] } : null);
+const qrOut = (R) => ({
+  max: R.max, parts: { a: R.aMax, b: R.bMax, c: R.cMax }, basicTrackMax: R.basicMax,
+  rules: { top: { bcMin: R.topBC, bcOf: R.bMax + R.cMax, cMin: R.topC, cOf: R.cMax, coachConfirms: true }, advanced: { totalMin: R.adv }, basic: { totalBelow: R.adv, nearFrom: R.near, nearTo: R.adv - 1 }, basicTrack: { always: "basic", max: R.basicMax } },
+  levels: [
+    { level: "basic", he: LEVEL_HE[1], from: 0, to: R.adv - 1, text: `מתחת ל-${R.adv}. בין ${R.near} ל-${R.adv - 1}: בסיס עם הערה "קרוב למתקדמים"` },
+    { level: "advanced", he: LEVEL_HE[2], from: R.adv, to: R.max, text: `${R.adv} ומעלה מתוך ${R.max}` },
+    { level: "top", he: LEVEL_HE[3], from: null, to: null, text: `לפחות ${R.topBC} מתוך ${R.bMax + R.cMax} בחלקים ב' ו-ג', וגם ${R.topC} מתוך ${R.cMax} בקריאת יד. מאמן מאשר בשיחה קצרה` },
+  ],
+});
 async function quizIdx() { try { const r = await rGet("outplay_quizidx"); const x = r ? JSON.parse(r) : []; return Array.isArray(x) ? x : []; } catch { return []; } }
 // first login: match the quiz by the id in the sign-up link, else by e-mail, else by a name that only one open quiz has
 async function claimQuiz(a, { q, email, name }) {
@@ -1455,21 +1486,21 @@ const server = http.createServer(async (req, res) => {
         subs.ending.sort((x, y) => x.until - y.until);
         const idx = (await quizIdx()).filter((x) => t - (x.ts || 0) < 45 * 86400000).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 25), quiz = [];
         for (const x of idx) { let rec = null; try { const r = await rGet("outplay_quiz:" + x.id); rec = r ? JSON.parse(r) : null; } catch {} if (!rec) continue;
-          quiz.push({ ts: rec.ts, name: rec.name || "", level: rec.level || 0, sent: rec.levelSent || 0, score: rec.scoreText || (rec.score == null ? "" : String(rec.score)), phone: rec.phone || "", email: rec.email || "", by: rec.by ? ((PLAYERS[rec.by] || {}).name || rec.by) : "" }); }
+          quiz.push({ ts: rec.ts, name: rec.name || "", level: rec.level || 0, sent: rec.levelSent || 0, near: !!rec.near, topPending: !!rec.topPending, track: rec.track || "", parts: rec.parts || null, score: rec.scoreText || (rec.score == null ? "" : String(rec.score)), phone: rec.phone || "", email: rec.email || "", by: rec.by ? ((PLAYERS[rec.by] || {}).name || rec.by) : "" }); }
         const coaches = Object.values(ACCTS).map((a) => { const mine = bd.sessions.filter((s) => s.coachUser === a.user && !s.past && s.status !== "cancelled");
           return { user: a.user, name: a.name, status: acctStatus(a), disabled: !!a.disabled, upcoming: mine.length, next: mine[0] ? mine[0].when : "", booked: mine.reduce((m, s) => m + s.booked, 0) }; });
         await driveCfgGet();
         return sendJSON(res, 200, { ok: true, sessions: bd.sessions, cards: bd.cards, cardTotals: bd.cardTotals, pay: bd.pay, subs, quiz, coaches, players: Object.keys(PLAYERS).length,
           sys: { persistent: !!UP_URL, mail: MAIL_ON, wa: !!WHATSAPP_URL, site: !!SITE_SECRET, drive: driveConnected(), subs: SUBS_ON, google: !!GOOGLE_CLIENT_ID, pay: bd.pay.on } });
       }
-      if (p === "/api/admin/sitecheck" && req.method === "GET") return sendJSON(res, 200, { ok: true, origins: booking.siteOrigins(), secret: !!SITE_SECRET, ranges: qrOn(await qrGet()) });
-      if (p === "/api/admin/qranges" && req.method === "GET") return sendJSON(res, 200, { ok: true, ranges: (await qrGet()) || {}, out: qrOut(await qrGet()) });
+      if (p === "/api/admin/sitecheck" && req.method === "GET") return sendJSON(res, 200, { ok: true, origins: booking.siteOrigins(), secret: !!SITE_SECRET, ranges: qrOk(await qrGet()) });
+      if (p === "/api/admin/qranges" && req.method === "GET") return sendJSON(res, 200, { ok: true, ranges: await qrGet(), out: qrOut(await qrGet()) });
       if (p === "/api/admin/qranges" && req.method === "POST") {
         const b = await jsonBody(req, res, 2000); if (!b) return;
-        const n = (v) => Math.round(+v * 10) / 10, R = { max: n(b.max), adv: n(b.adv), top: n(b.top) };
-        if (b.clear) QRANGES = {};
-        else if (!qrOn(R)) return sendJSON(res, 400, { ok: false, error: "צריך: ציון מקסימלי, ציון ההתחלה של מתקדמים, וציון ההתחלה של טופ (גבוה יותר ועד המקסימום)" });
-        else QRANGES = R;
+        const n = (v) => Math.round(+v * 10) / 10, cur = await qrGet();
+        const R = Object.assign({}, QR_DEF, b.clear ? {} : { adv: n(b.adv), near: n(b.near), topBC: n(b.topBC), topC: n(b.topC) }, { v: 2 });
+        if (!b.clear && !qrOk(R)) return sendJSON(res, 400, { ok: false, error: `צריך: מתקדמים מ- (עד ${cur.max}), "קרוב למתקדמים" מ- (נמוך יותר), טופ בחלקים ב'+ג' (עד ${cur.bMax + cur.cMax}) וטופ בקריאת יד (עד ${cur.cMax})` });
+        QRANGES = R;
         await rSet("outplay_qranges", JSON.stringify(QRANGES)); return sendJSON(res, 200, { ok: true, out: qrOut(QRANGES) });
       }
       if (p === "/api/admin/sched" && req.method === "GET") { const now = Date.now(); return sendJSON(res, 200, { ok: true, list: (await schedGet()).filter((x) => x.ts > now - 86400000).sort((x, y) => x.ts - y.ts) }); }
@@ -1592,7 +1623,7 @@ const server = http.createServer(async (req, res) => {
       const h = booking.cors(req);
       if (req.method === "OPTIONS") { res.writeHead(204, Object.assign({ "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" }, h)); res.end(); return; }
       const o = qrOut(await qrGet());
-      return sendJSON(res, 200, { ok: true, set: !!o, max: o ? o.max : null, levels: o ? o.levels : [] }, Object.assign({ "Cache-Control": "public, max-age=60" }, h));
+      return sendJSON(res, 200, Object.assign({ ok: true, set: true }, o), Object.assign({ "Cache-Control": "public, max-age=60" }, h));
     }
     if (p === "/api/config") {
       const coach = LICENSED ? coachFromReq(req) : null, id = identOf(req);
@@ -1685,18 +1716,21 @@ const server = http.createServer(async (req, res) => {
       if (!(Math.abs(Date.now() - (+b.ts || 0)) < 15 * 60000)) return sendJSON(res, 400, { ok: false, error: "ts must be the send time in ms (Date.now()), within 15 minutes" });
       let lv = lvOf(b.level); const email = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,}$/.test(String(b.email || "").trim()) ? String(b.email).trim().toLowerCase() : "";
       if (p === "/api/site/quiz") {
-        if (!lv && !levelOfScore(await qrGet(), quizScore(b.score))) return sendJSON(res, 400, { ok: false, error: "level: basic, advanced or top" });
+        const QR = await qrGet(), PT = quizParts(b), byRule = levelByRules(QR, PT);
+        if (!lv && !byRule && !levelOfScore(QR, quizScore(b.score))) return sendJSON(res, 400, { ok: false, error: "level (basic, advanced or top), or parts {a, b, c}" });
         const name = cleanName(b.name).slice(0, 60), phone = String(b.phone || "").replace(/[^\d+]/g, "").slice(0, 20);
         if (name.length < 2) return sendJSON(res, 400, { ok: false, error: "name is required" });
         let answers = b.answers == null ? null : b.answers; try { if (JSON.stringify(answers).length > 12000) answers = null; } catch { answers = null; }
-        const sc = quizScore(b.score), score = sc.score, byScore = levelOfScore(await qrGet(), sc), lvSent = lv;
-        if (byScore) lv = byScore; // the ranges in /admin decide; the site's own level is kept for the record
+        const sc = quizScore(b.score), score = sc.score, lvSent = lv, byScore = !byRule && !lv ? levelOfScore(QR, sc) : 0;
+        // the part scores decide by the rules; with only a total and a level, the site's level stands; a total alone gives basic or advanced
+        if (byRule) lv = byRule.lv; else if (byScore) lv = byScore;
+        const flags = byRule ? { parts: PT.track === "basic" ? undefined : { a: PT.a, b: PT.b, c: PT.c }, track: PT.track || undefined, near: byRule.near || undefined, topPending: byRule.topPending || undefined } : {};
         const id = crypto.randomBytes(8).toString("hex"), topics = pickTopics(lv, b);
-        const rec = { id, ts: Date.now(), name, phone, email, level: lv, levelSent: lvSent !== lv ? lvSent : undefined, topics, score, scoreMax: sc.max, scoreText: sc.text, answers };
+        const rec = Object.assign({ id, ts: Date.now(), name, phone, email, level: lv, levelSent: lvSent && lvSent !== lv ? lvSent : undefined, topics, score, scoreMax: sc.max, scoreText: sc.text, answers }, flags);
         await rSet("outplay_quiz:" + id, JSON.stringify(rec));
         const idx = await quizIdx(); idx.push({ id, ts: rec.ts, email, phone, nameN: normName(name) }); while (idx.length > 3000) idx.shift();
         await rSet("outplay_quizidx", JSON.stringify(idx));
-        return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], levelSent: LEVEL_KEY[lvSent], byScore: !!byScore, topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id, sessions: baseUrl(req) + "/sessions/" + LEVEL_KEY[lv] + "?q=" + id });
+        return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], levelSent: LEVEL_KEY[lvSent], byRules: !!byRule, byScore: !!byScore, near: !!(byRule && byRule.near), topPending: !!(byRule && byRule.topPending), basicTrack: PT.track === "basic", topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id, sessions: baseUrl(req) + "/sessions/" + LEVEL_KEY[lv] + "?q=" + id });
       }
       // a subscription paid on the site: level and either days (added to what is left) or until (YYYY-MM-DD or ms)
       if (!email) return sendJSON(res, 400, { ok: false, error: "email is required" });
