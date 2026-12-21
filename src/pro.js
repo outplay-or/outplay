@@ -1425,7 +1425,30 @@ const DR = (() => {
   // cold 4-bet / facing 3-bet when I did not open (squeeze/cold spots)
   const C4 = [P("KK+,AKs,QQ:0.4"), P("QQ-JJ,AKo,AQs:0.5")];
   const F5 = P("KK+,AKs:0.7,QQ:0.4,AKo:0.4");
-  return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5 };
+  // ---------- cash 6-max 100BB, no ante: solver-based (open 2.5BB, SB 3BB raise-or-fold, 3-bets IP 3x / OOP 3.5x).
+  // Built to the frequencies of the OUTPLAY cash research (published 6-max 100BB solutions and population studies):
+  // BTN opens ~42%, SB ~38%; BB vs BTN 3-bet ~15% / call ~28%; BB vs SB 3-bet ~16% / call ~36%.
+  const CASH = {
+    RFI: {
+      EP: RFI.EP, HJ: RFI.HJ, CO: RFI.CO,
+      BTN: P("22+,A2s+,K2s+,Q5s+,J6s+,T6s+,96s+,85s+,74s+,64s+,53s+,43s,A2o+,K9o+,K8o:0.5,Q9o+,J9o+,T9o,98o:0.5"),
+      SB: P("22+,A2s+,K2s+,Q5s+,J6s+,T6s+,96s+,85s+,75s+,64s+,54s,A2o+,K9o+,Q9o+,J9o:0.5,T9o:0.5"),
+    },
+    VS: {
+      "BB:EP": [P("QQ+,AKs,AKo,AQs:0.6,AJs:0.3,A5s-A4s,KQs:0.4,KJs:0.3,KTs:0.3,QJs:0.3,T9s:0.3,76s:0.4,65s:0.4,54s:0.3"), VS["BB:EP"][1]],
+      "BB:HJ": [P("QQ+,JJ,AKs,AKo,AQs,AJs:0.5,A5s-A3s,KQs:0.5,KJs:0.4,KTs:0.3,K9s:0.4,QJs:0.3,Q9s:0.3,JTs:0.3,T9s:0.3,87s:0.4,76s:0.5,65s:0.5,54s:0.4,AQo:0.4,AJo:0.3,KQo:0.2"), P("TT-22,AJs:0.5,ATs-A6s,A2s,KQs:0.5,KJs:0.6,KTs:0.7,K9s:0.6,K8s-K7s,QJs:0.7,QTs,Q9s:0.7,Q8s,JTs:0.7,J9s-J8s,T9s:0.7,T8s-T7s,98s-96s,87s:0.6,86s,76s:0.5,75s,65s:0.5,64s,54s:0.6,AQo:0.6,AJo:0.7,ATo-A9o,KQo:0.8,KJo-KTo,QJo,QTo:0.7,JTo:0.7,53s:0.5,A8o:0.4")],
+      "BB:CO": [P("JJ+,TT,AQs+,AJs,ATs:0.4,AKo,AQo:0.6,AJo:0.4,A5s-A2s,KQs:0.6,KJs:0.7,KTs:0.5,K9s:0.5,QJs:0.4,Q9s:0.5,JTs:0.4,J9s:0.5,T8s:0.5,76s:0.6,65s:0.6,54s:0.6,KQo:0.3"), P("99-22,ATs:0.6,A9s-A6s,KQs:0.4,KJs:0.3,KTs:0.5,K9s:0.5,K8s-K6s,QJs:0.6,QTs,Q9s:0.5,Q8s-Q7s,JTs:0.6,J9s:0.5,J8s-J7s,T9s,T8s:0.5,T7s,98s-96s,87s-85s,76s:0.4,75s,65s:0.4,64s,54s:0.4,53s,AQo:0.4,AJo:0.6,ATo-A9o,A8o:0.5,A7o:0.5,KQo:0.7,KJo-KTo,K9o:0.5,QJo-QTo,JTo,J9o:0.5,T9o:0.6,98o:0.3,A6o:0.5,A5o:0.6,K8o:0.3,43s:0.5")],
+      "BB:BTN": [P("TT+,99:0.5,AJs+,ATs:0.5,AQo+,AJo:0.5,A5s-A2s,A9s:0.5,A8s:0.5,KJs+,KTs:0.6,K9s-K6s,Q9s+,QTs:0.5,J9s+,JTs:0.5,T8s+,T9s:0.5,97s,87s:0.5,86s,76s:0.5,75s,65s:0.5,64s,54s:0.5,KJo:0.5,QJo:0.4,K9o:0.3,A5o:0.3"), P("99:0.5,88-22,ATs:0.5,A9s:0.5,A8s:0.5,A7s-A6s,KTs:0.4,K5s-K2s,QJs:0.5,QTs:0.5,Q8s-Q4s,JTs:0.5,J8s-J5s,T9s:0.5,T7s-T6s,98s,96s-95s,87s:0.5,85s,76s:0.5,74s,65s:0.5,63s,54s:0.5,53s,43s,ATo-A6o,A5o:0.7,A4o-A2o:0.6,AJo:0.5,KQo,KJo:0.5,KTo,K9o:0.7,K8o:0.5,QJo:0.6,QTo,Q9o:0.6,JTo,J9o:0.6,T9o,98o:0.4,87o:0.3")],
+      "BB:SB": [P("88+,77:0.5,ATs+,A9s:0.5,KTs+,QTs+,JTs,AJo+,ATo:0.5,KQo,KJo,A5s-A2s,K9s-K7s:0.6,Q9s:0.7,J9s:0.7,T9s:0.6,T8s:0.6,98s:0.6,97s:0.5,87s:0.6,76s:0.6,65s:0.5,QJo:0.5,K9o:0.3,K5o:0.3"), P("77:0.5,66-22,A9s:0.5,A8s-A6s,K9s-K7s:0.4,K6s-K2s,Q9s:0.3,Q8s-Q2s,J9s:0.3,J8s-J4s,T9s:0.4,T8s:0.4,T7s-T5s,98s:0.4,97s:0.5,96s-95s,87s:0.4,86s-84s,76s:0.4,75s-74s,65s:0.5,64s-63s,54s-53s,43s,ATo:0.5,A9o-A2o,KTo-K6o,QJo:0.5,QTo-Q8o,JTo-J8o,T9o-T8o,98o,87o:0.6")],
+      "SB:EP": VS["SB:EP"], "SB:HJ": VS["SB:HJ"], "SB:CO": VS["SB:CO"],
+      "SB:BTN": [P("88+,A8s+,A5s-A2s,KTs+,QTs+,JTs,T9s:0.5,98s:0.3,K9s:0.5,A7s:0.5,ATo+,KJo+,QJo:0.2"), P("77-55:0.3,A6s:0.2")],
+      "IP:EP": VS["IP:EP"],
+      "IP:HJ": [P("QQ+,JJ:0.6,AKs,AKo,AQs,AJs:0.6,ATs:0.5,A5s-A3s,KQs:0.8,KJs:0.7,KTs:0.5,K9s:0.4,QJs:0.6,Q9s:0.3,JTs:0.4,T9s:0.3,98s:0.4,87s:0.4,76s:0.4,65s:0.4,54s:0.3,AQo:0.7,AJo:0.3,KQo:0.3"), P("JJ:0.4,TT-55,AJs:0.4,ATs:0.5,A9s,KQs:0.2,KJs:0.3,KTs:0.5,QJs:0.4,QTs,JTs:0.6,T9s:0.7,98s:0.6,87s:0.4,AQo:0.3")],
+      "IP:CO": [P("JJ+,TT,AQs+,AJs:0.8,ATs:0.6,AKo,AQo:0.8,AJo:0.5,A5s-A2s,KQs:0.8,KJs:0.6,KTs:0.5,K9s:0.5,QJs:0.6,Q9s:0.4,JTs:0.4,J9s:0.4,T8s:0.4,98s:0.3,87s:0.3,76s:0.5,65s:0.5,54s:0.4,KQo:0.6,KJo:0.3"), P("99-44,AJs:0.2,ATs:0.4,A9s-A8s,KQs:0.2,KJs:0.4,KTs:0.5,QJs:0.4,QTs,JTs:0.6,J9s:0.5,T9s,98s:0.7,87s:0.5,76s:0.3,AQo:0.2,AJo:0.3,KQo:0.2")],
+      "IP:BTN": VS["IP:BTN"],
+    },
+  };
+  return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5, CASH };
 })();
 OPRO.ranges = DR;
 function wIn(m, k) { return m && m[k] ? m[k] : 0; }
@@ -1613,6 +1636,8 @@ function deepSpot(seat) {
   const raises = acts.filter((a) => a.t === "raise" || a.t === "bet");
   const calls = acts.filter((a) => a.t === "call");
   const deep = effBB >= 150, mid = effBB < 60;
+  // cash 6-max (no ante): the solver-based cash tables, 2.5BB opens, SB 3BB, 3-bets IP 3x / OOP 3.5x
+  const CS = typeof isCashMode === "function" && isCashMode() && !anteOn(), TB = CS ? DR.CASH : DR;
   const catOf = (i) => (G._opPos && G._opPos.hand === G.hand && G._opPos.map[i]) || GTO.pos(i).cat;
   const ord = { EP: 0, HJ: 1, CO: 2, BTN: 3, SB: 4, BB: 5 };
   const ipVs = (i) => { const a = catOf(i); if (cat === "BB") return a === "SB"; if (cat === "SB") return false; if (a === "SB" || a === "BB") return true; return ord[cat] > ord[a]; };
@@ -1627,7 +1652,7 @@ function deepSpot(seat) {
       const L = LIVE.open(nb, effBB);
       return Object.assign(base, { spot: "open", agg: wIn(L.m, k), call: 0, live: L, aggAct: () => R(bb * 2), aggName: "רייז", sizeTxt: xb(bb * 2) });
     }
-    let tab = DR.RFI[cat] || DR.RFI.EP;
+    let tab = TB.RFI[cat] || DR.RFI.EP;
     if (cat === "EP" && m >= 8) {
       let n = 0, s = seat; for (let g = 0; g < 12; g++) { s = (s + 1) % G.n; if (!G.p[s].fold && G.p[s].hole && G.p[s].hole.length === 2) { n++; if (catOf(s) === "HJ") break; } }
       if (n > 1) tab = DR.RFI.EP9;
@@ -1637,7 +1662,7 @@ function deepSpot(seat) {
     if (mid && /^([2-6])\1$|^[2-6][2-6]s$/.test(k)) w *= 0.7;
     if (deep && !w && /^(\w)(\w)s$/.test(k) && Math.abs(DR_R.indexOf(k[0]) - DR_R.indexOf(k[1])) <= 2 && cat !== "EP") w = 0.35;
     const ante = anteOn();
-    const mult = cat === "SB" ? (ante ? 2.5 : 3) : ante ? (effBB < 60 ? 2 : effBB < 150 ? (cat === "BTN" ? 2.2 : 2.3) : 2.5) : mid ? 2.2 : deep ? (cat === "BTN" ? 2.5 : 3) : (cat === "BTN" ? 2.3 : 2.5);
+    const mult = CS ? (cat === "SB" ? 3 : 2.5) : cat === "SB" ? (ante ? 2.5 : 3) : ante ? (effBB < 60 ? 2 : effBB < 150 ? (cat === "BTN" ? 2.2 : 2.3) : 2.5) : mid ? 2.2 : deep ? (cat === "BTN" ? 2.5 : 3) : (cat === "BTN" ? 2.3 : 2.5);
     // SB with antes: raise the top, limp a wide middle
     let limp = 0; if (cat === "SB" && ante && w < 0.9) { const l = wIn(DR.SBL, k); if (l) { limp = Math.min(1 - w, l); } }
     return Object.assign(base, { spot: "open", agg: w, call: limp, aggAct: () => R(bb * mult), aggName: "רייז", sizeTxt: xb(bb * mult) });
@@ -1651,7 +1676,7 @@ function deepSpot(seat) {
     const oc = catOf(opener);
     const grp = oc === "EP" ? "EP" : oc === "HJ" ? "HJ" : oc === "CO" ? "CO" : oc === "BTN" ? "BTN" : "SB";
     const tk = cat === "BB" ? "BB:" + grp : cat === "SB" ? "SB:" + (grp === "SB" ? "BTN" : grp) : "IP:" + (grp === "SB" ? "BTN" : grp);
-    const T = DR.VS[tk] || DR.VS["IP:CO"];
+    const T = TB.VS[tk] || DR.VS["IP:CO"];
     const openX = G.maxBet / bb;
     // BB with an ante vs one open: frequencies anchored to solver results, by opener, open size and depth
     if (cat === "BB" && anteOn() && !calls.length && grp !== "SB") {
@@ -1672,11 +1697,16 @@ function deepSpot(seat) {
     let w3 = wIn(T[0], k), wc = wIn(T[1], k);
     if (cat === "BB" && anteOn() && openX <= 2.6 && !calls.length) wc = Math.max(wc, wIn(DR.BBA[["EP", "HJ"].includes(grp) ? "early" : "late"], k) * (openX <= 2.2 ? 1 : 0.8));
     if (calls.length === 1) { if (w3 < 1) w3 *= 0.5; wc *= 0.8; }
+    if (CS && cat === "BB" && !calls.length && grp !== "SB") {
+      // cash: the BB defends by the price - vs a 2BB open about 60%, vs 2.5BB about 45%, vs 3BB+ less
+      if (openX <= 2.2) wc = Math.max(wc, wIn(DR.BBA[["EP", "HJ"].includes(grp) ? "early" : "late"], k) * (["EP", "HJ"].includes(grp) ? 0.75 : 0.55));
+      else if (openX >= 2.8 && openX <= 3.2) wc *= 0.75;
+    }
     if (openX > 3.2) wc *= Math.max(0.35, 3 / openX);
     if (mid) { if (/^(22|33|44|55)$/.test(k)) wc *= 0.5; if (/^[2-7][2-7]s$/.test(k)) wc *= 0.6; }
     if (deep) { if ((/^(22|33|44|55|66)$/.test(k) || /^(\w)(\w)s$/.test(k)) && wc > 0) wc = Math.min(1, wc + 0.3); if (/o$/.test(k)) wc *= 0.8; }
     wc = Math.min(wc, 1 - Math.min(1, w3));
-    let mult = ipVs(opener) ? 3 : (cat === "BB" && grp === "SB" ? 3 : 4);
+    let mult = ipVs(opener) ? 3 : (cat === "BB" && grp === "SB" ? 3 : CS ? 3.5 : 4);
     if (deep) mult += 0.5;
     const t = G.maxBet * mult + calls.length * G.maxBet;
     const premium = /^(QQ|KK|AA|AKs|AKo|JJ)$/.test(k);
