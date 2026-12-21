@@ -175,10 +175,19 @@ const createdAt = new Map();
 const rooms = new Map(); // code -> { hostToken, coach, seatTokens:[], reqs:{}, created }
 
 setInterval(() => {
-  const cutoff = Date.now() - 26 * 60 * 60 * 1000;
-  for (const [k, t] of createdAt) if (t < cutoff) { store.delete(k); createdAt.delete(k); }
-  for (const [c, r] of rooms) { const idle = Date.now() - (r.touched || r.created); let ended = false; try { ended = !!JSON.parse(store.get(`room_${c}_meta`) || "{}").ended; } catch {} if (idle > 24 * 3600 * 1000 || (ended && idle > 2 * 3600 * 1000)) { rooms.delete(c); snapDirty.add(c); } }
-}, 30 * 60 * 1000);
+  const cutoff = Date.now() - 6 * 60 * 60 * 1000;
+  for (const [k, t] of createdAt) if (t < cutoff && !rooms.has((/^room_([A-Z0-9]{4,8})_/.exec(k) || [])[1])) { store.delete(k); createdAt.delete(k); kvVer.delete(k); }
+  for (const [c, r] of rooms) { const idle = Date.now() - (r.touched || r.created); let ended = false; try { ended = !!JSON.parse(store.get(`room_${c}_meta`) || "{}").ended; } catch {} if (idle > 24 * 3600 * 1000 || (ended && idle > 2 * 3600 * 1000)) { rooms.delete(c); snapDirty.add(c); dropRoomKeys(c); } }
+}, 5 * 60 * 1000);
+function dropRoomKeys(c) { const pre = "room_" + c + "_"; for (const k of [...store.keys()]) if (k.startsWith(pre)) { store.delete(k); createdAt.delete(k); kvVer.delete(k); } }
+// memory budget for the shared store (chars; Hebrew can take 2 bytes each): the whole store and one room
+const STORE_MAX = 120_000_000, ROOM_MAX = 15_000_000;
+function storeChars(pre) { let n = 0; for (const [k, v] of store) if (!pre || k.startsWith(pre)) n += k.length + (typeof v === "string" ? v.length : 0); return n; }
+function overBudget(key, newLen) {
+  const old = store.has(key) ? String(store.get(key)).length : 0, add = newLen - old; if (add <= 0) return false;
+  const rm = /^(room_[A-Z0-9]{4,8}_)/.exec(key);
+  return storeChars() + add > STORE_MAX || (rm && storeChars(rm[1]) + add > ROOM_MAX);
+}
 
 
 /* ---------- live rooms survive a restart: per-room snapshot to the archive store (Upstash or file) ---------- */
@@ -200,6 +209,14 @@ async function snapFlush() {
   }
   try { await rSet("outplay_room_snap_idx", JSON.stringify([...rooms.keys()])); } catch (e) { console.error("room snapshot index failed:", e.message); }
 }
+// last resort: log the cause where Render shows it and save the live rooms before the restart
+process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
+process.on("uncaughtException", (e) => {
+  console.error("uncaughtException", e);
+  try { for (const c of rooms.keys()) snapDirty.add(c); } catch {}
+  setTimeout(() => process.exit(1), 5000).unref();
+  snapFlush().catch(() => {}).finally(() => process.exit(1));
+});
 async function snapRestore() {
   try {
     const idx = JSON.parse((await rGet("outplay_room_snap_idx")) || "[]"); let n = 0;
@@ -338,7 +355,8 @@ function who(req, room) {
 // returns null if allowed, otherwise [status, error]
 function keyPolicy(method, key, req, itemSeat) {
   const m = /^room_([A-Z0-9]{4,8})_(.+)$/.exec(key);
-  if (!m) return null; // non-room keys (diagnostics) stay open
+  if (!m) return /^diag_\d{10,16}$/.test(key) ? null : [400, "bad key"]; // only the connection test (tiny value) outside rooms
+  if (!/^(meta|queue|chat|state|state_s\d{1,2}|hist_full|hist_s\d{1,2})$/.test(m[2])) return [400, "bad key"];
   const room = rooms.get(m[1]), suf = m[2], me = who(req, room);
   if (suf === "meta") {
     if (method === "GET") return null;
@@ -1202,15 +1220,20 @@ function smtpSend({ to, subject, html }) {
       finish(true);
     };
     const t = setTimeout(() => finish(false, "SMTP timeout"), 25000);
-    const conn = () => { sock.on("data", onData); sock.on("error", (e) => finish(false, e.message)); run().catch((e) => finish(false, e.message)).finally(() => clearTimeout(t)); };
-    if (port === 465) { sock = tlsMod.connect({ host, port, servername: host }, conn); } else { sock = netMod.connect({ host, port }, conn); }
+    const conn = () => { sock.on("data", onData); run().catch((e) => finish(false, e.message)).finally(() => clearTimeout(t)); };
+    // the error handler goes on at creation: a refused/reset connection before "connect" must not kill the process
+    try { sock = port === 465 ? tlsMod.connect({ host, port, servername: host }) : netMod.connect({ host, port }); } catch (e) { clearTimeout(t); return finish(false, e.message); }
+    sock.on("error", (e) => { clearTimeout(t); finish(false, e.message); });
+    sock.setTimeout(20000, () => { clearTimeout(t); finish(false, "SMTP idle"); });
+    sock.on("close", () => { clearTimeout(t); finish(false, "SMTP closed"); });
+    sock.once(port === 465 ? "secureConnect" : "connect", conn);
   });
 }
 async function sendMail({ to, subject, html }) {
   if (!MAIL_ON) return { ok: false, error: "שליחה במייל לא זמינה כרגע" };
   try {
     if (process.env.RESEND_API_KEY) {
-      const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${MAIL_NAME} <${MAIL_ADDR}>`, reply_to: MAIL_REPLY, to: [to], subject, html }) });
+      const r = await fetch("https://api.resend.com/emails", { signal: AbortSignal.timeout(10000), method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${MAIL_NAME} <${MAIL_ADDR}>`, reply_to: MAIL_REPLY, to: [to], subject, html }) });
       return r.ok ? { ok: true } : { ok: false, error: "Resend " + r.status };
     }
     return await smtpSend({ to, subject, html });
@@ -2044,7 +2067,10 @@ const server = http.createServer(async (req, res) => {
       const { key, value } = body;
       if (!key || typeof key !== "string" || key.length > 200) return sendJSON(res, 400, { ok: false, error: "bad key" });
       const big = /_hist_(s\d+|full)$/.test(key);
-      if (typeof value !== "string" || value.length > (big ? 2_500_000 : 500_000)) return sendJSON(res, 400, { ok: false, error: "bad value" });
+      if (typeof value !== "string" || value.length > (big ? 2_500_000 : /^diag_/.test(key) ? 64 : 500_000)) return sendJSON(res, 400, { ok: false, error: "bad value" });
+      if (/^room_/.test(key) ? false : !/^diag_\d{10,16}$/.test(key)) return sendJSON(res, 400, { ok: false, error: "bad key" });
+      if (limited(req, "kvw:" + key.slice(0, 13), 1200, 60000)) return sendJSON(res, 429, { ok: false, error: "rate limit" });
+      if (overBudget(key, value.length)) return sendJSON(res, 507, { ok: false, error: "store full" });
       const m = /^room_([A-Z0-9]{4,8})_meta$/.exec(key);
       let outVal = value;
       const exRoom = m ? rooms.get(m[1]) : null;
@@ -2094,6 +2120,8 @@ const server = http.createServer(async (req, res) => {
       arr.push(item);
       const s = JSON.stringify(arr);
       if (s.length > 500_000) return sendJSON(res, 400, { ok: false, error: "queue too large" });
+      if (limited(req, "kvw:" + key.slice(0, 13), 1200, 60000)) return sendJSON(res, 429, { ok: false, error: "rate limit" });
+      if (overBudget(key, s.length)) return sendJSON(res, 507, { ok: false, error: "store full" });
       store.set(key, s); createdAt.set(key, Date.now()); kvBump(key);
       return sendJSON(res, 200, { ok: true });
     }
