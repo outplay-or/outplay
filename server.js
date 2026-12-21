@@ -439,11 +439,11 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div class="stats"><div class="stat"><b id="o1">-</b><span>אימונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o2">-</b><span>שריונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o3">-</b><span>מנויי מעבדה פעילים</span></div><div class="stat"><b id="o4">-</b><span>מנויי בוטים פעילים</span></div><div class="stat"><b id="o5">-</b><span>שאלונים מהאתר (30 יום)</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div></div>
 <div class="tabs"><button id="tb0" class="on" onclick="tab(0)">סקירה</button><button id="tb6" onclick="tab(6)">אימונים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb1" onclick="tab(1)">מאמנים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb5" onclick="tab(5)">ליגה</button></div>
 <div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
-<div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:1 1 280px;justify-content:flex-end"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button><a class="b" style="text-decoration:none" href="/lab" target="_blank">בית המאמן במעבדה</a></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div class="e" id="sese"></div></div></div>
+<div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:1 1 280px;justify-content:flex-end"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button><button class="b" onclick="siteCheck()">מה האתר רואה</button><a class="b" style="text-decoration:none" href="/lab" target="_blank">בית המאמן במעבדה</a></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div id="sitechk" class="sm" style="display:none;margin-top:10px;border:1px solid #222C28;border-radius:10px;padding:10px 12px;line-height:1.7"></div><div class="e" id="sese"></div></div></div>
 <div class="pane" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 </div>
 <div class="cg" id="rows"></div><div class="e" id="te"></div></div>
-<div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מעבדה</th><th>בוטים</th><th>כרטיסייה</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
+<div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card" id="qrc"><h2>טווחי ציון בשאלון</h2><div class="sm">הטווחים קובעים את הרמה לפי הציון בשאלון. הפלטפורמה והאתר קוראים אותם מאותו מקום.</div><div class="row" style="margin-top:8px"><div class="f">ציון מקסימלי<input id="qmax" type="number" min="1" step="0.5"></div><div class="f">מתקדמים מ-<input id="qadv" type="number" min="1" step="0.5"></div><div class="f">טופ מ-<input id="qtop" type="number" min="1" step="0.5"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="saveQR()">שמירה</button></div><div class="sm" id="qrnow" style="margin-top:8px"></div><div class="e" id="qre"></div></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מעבדה</th><th>בוטים</th><th>כרטיסייה</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
 <div class="pane" id="pn5"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">ליגה חודשית</h2><div class="f" style="max-width:180px;flex:none">חודש<select id="lgm" onchange="loadLeague()"></select></div></div>
 </div><div id="lgbox"></div><div class="e" id="lge"></div></div>
 <div class="pane" id="pn3"><div class="card"><h2>חדרים פעילים</h2><table><thead><tr><th>קוד</th><th>מאמן</th><th>שחקנים</th><th>מצב</th><th>גיל / ללא פעילות</th><th></th></tr></thead><tbody id="rrow"></tbody></table><div class="e" id="re"></div></div></div>
@@ -466,7 +466,7 @@ async function loadOverview(){const d=await aget('/api/admin/overview');if(!d.ok
   +(S.ending.length?'<div style="margin-top:12px"><b style="font-size:13.5px">מסתיימים השבוע</b>'+S.ending.map(e=>'<div class="ln"><span>'+esc(e.name)+' <span class="sm">'+e.what+'</span></span><span class="st t">'+fd(e.until)+'</span></div>').join('')+'</div>':'');
  const T=d.cardTotals;$('cardsbox').innerHTML='<div class="kv" style="grid-template-columns:repeat(3,1fr)">'+[1,2,3].map(l=>'<div>'+LV[l]+'<b>'+T[l]+' אימונים</b></div>').join('')+'</div>'+(d.cards.length?'<div style="margin-top:10px;max-height:240px;overflow:auto">'+d.cards.map(c=>'<div class="ln"><span>'+esc(c.name||c.email)+'</span><span>'+[1,2,3].filter(l=>c.c[l]).map(l=>'<span class="st a">'+LV[l]+': '+c.c[l]+'</span>').join(' ')+'</span></div>').join('')+'</div>':'<div class="sm" style="margin-top:10px">אין יתרות פתוחות</div>')
   +'<div class="sm" style="margin-top:10px">'+(d.pay.txns?'תשלומים שהתקבלו: '+d.pay.txns+(d.pay.last?' · אחרון '+fdt(d.pay.last):''):'עוד לא התקבלו תשלומים')+'</div>';
- $('qrow').innerHTML=d.quiz.map(q=>'<tr><td>'+fdt(q.ts)+'</td><td>'+esc(q.name||'-')+'</td><td>'+(LV[q.level]||'-')+'</td><td>'+esc(q.score||'-')+'</td><td dir="ltr">'+esc(q.phone||'-')+'</td><td>'+(q.by?'<span class="st a">'+esc(q.by)+'</span>':'<span class="st t">עוד לא נכנס</span>')+'</td></tr>').join('')||'<tr><td colspan="6" class="sm">אין שאלונים ב-45 הימים האחרונים</td></tr>';
+ $('qrow').innerHTML=d.quiz.map(q=>'<tr><td>'+fdt(q.ts)+'</td><td>'+esc(q.name||'-')+'</td><td>'+(LV[q.level]||'-')+(q.sent&&q.sent!==q.level?' <span class="sm">(האתר שלח '+(LV[q.sent]||'-')+')</span>':'')+'</td><td>'+esc(q.score||'-')+'</td><td dir="ltr">'+esc(q.phone||'-')+'</td><td>'+(q.by?'<span class="st a">'+esc(q.by)+'</span>':'<span class="st t">עוד לא נכנס</span>')+'</td></tr>').join('')||'<tr><td colspan="6" class="sm">אין שאלונים ב-45 הימים האחרונים</td></tr>';
  const cf=$('scf'),cv=cf.value;cf.innerHTML='<option value="">כל המאמנים</option>'+d.coaches.map(c=>'<option value="'+esc(c.user)+'">'+esc(c.name)+'</option>').join('');cf.value=cv;drawSess()}
 const SST={open:'<span class="st t">פתוח</span>',confirmed:'<span class="st a">מאושר</span>',cancelled:'<span class="st x">בוטל</span>'};
 function drawSess(){if(!OV)return;const lv=+$('slf').value,co=$('scf').value,L=OV.sessions.filter(s=>(!lv||s.level===lv)&&(!co||s.coachUser===co));
@@ -482,7 +482,12 @@ async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('
  +'<div class="kv"><div>אימונים קרובים<b>'+O.upcoming+' · '+O.booked+' שריונים</b></div><div>האימון הבא<b>'+(O.next?esc(O.next):'-')+'</b></div></div>'
  +'<div class="chips">'+pc('host','אירוח')+pc('library','ספרייה')+pc('review','סקירה')+pc('export','ייצוא')+'</div>'
  +'<div class="act"><button class="b g" onclick="window.open(\\'/coach/sessions?coach=\\'+encodeURIComponent(\\''+U+'\\'))">לוח אימונים</button><button class="b" onclick="window.open(\\'/lab?coach=\\'+encodeURIComponent(\\'u:'+U+'\\'))">תלמידים</button><button class="b" onclick="ext(\\''+U+'\\',30)">+30 יום</button><button class="b" onclick="tog(\\''+U+'\\')">'+(a.disabled?'הפעל':'עצור')+'</button><details><summary class="b">עוד ▾</summary><div class="menu"><button onclick="setexp(\\''+U+'\\')">קביעת תאריך סיום</button><button onclick="pw(\\''+U+'\\')">סיסמה חדשה</button><button onclick="rooms(\\''+U+'\\','+a.maxRooms+')">מגבלת חדרים</button><button onclick="rn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button class="r" onclick="del(\\''+U+'\\')">מחיקה</button></div></details></div></div>'}).join('')||'<div class="sm">עדיין אין מאמנים</div>'}
-async function loadPlayers(){const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
+async function loadQR(){const d=await aget('/api/admin/qranges');if(!d.ok)return;const R=d.ranges||{};$('qmax').value=R.max||'';$('qadv').value=R.adv||'';$('qtop').value=R.top||'';$('qrnow').innerHTML=d.out?d.out.levels.map(l=>'<b>'+esc(l.he)+'</b> '+l.from+'-'+l.to).join(' · ')+' (מתוך '+d.out.max+')':'עוד לא הוגדרו טווחים. עד אז הרמה היא מה שהאתר שולח.'}
+async function saveQR(){$('qre').textContent='';const d=await api('/api/admin/qranges',{max:$('qmax').value,adv:$('qadv').value,top:$('qtop').value});if(!d.ok){$('qre').textContent=d.error||'שגיאה';return}loadQR()}
+async function siteCheck(){const box=$('sitechk');box.style.display='block';box.innerHTML='בודק...';const c=await aget('/api/admin/sitecheck');const L=await aget('/api/public/sessions');if(!c.ok||!L.ok){box.textContent='הבדיקה נכשלה';return}
+ const n=[1,2,3].map(v=>L.sessions.filter(s=>s.level===v).length);box.innerHTML='<b>מה האתר רואה עכשיו</b><br>אימונים פתוחים לשריון: בסיס '+n[0]+' · מתקדמים '+n[1]+' · טופ '+n[2]+(L.sessions[0]?'<br>הקרוב: '+esc(L.sessions[0].when)+' · '+esc(L.sessions[0].levelHe):'')
+ +'<br>כתובות האתר שמורשות לקרוא את הרשימה: '+(c.origins.length?c.origins.map(esc).join(', ')+' (עם www ובלי)':'כל כתובת')+'<br><span class="sm">אימון שמתחיל בעוד פחות מ-15 דקות, מבוטל או מלא בלי רשימת המתנה לא יוצג כפתוח לשריון. שינוי מופיע באתר תוך דקה.</span>'}
+async function loadPlayers(){loadQR();const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
  $('plinks').innerHTML='<h2>קישורי הרשמה לפי רמה</h2>'+(d.links.length?d.links.map(l=>'<div class="ln"><b>'+esc(l.he)+'</b><span class="ex" style="flex:1;margin:0 10px">'+esc(l.url)+'</span><button class="b" onclick="cp(\\''+A(l.url)+'\\')">העתקה</button></div>').join(''):'<div class="sm">ההרשמה דרך קישורי רמה סגורה</div>')
   +'<div class="sm" style="margin-top:8px">ימי ניסיון לנרשם חדש: '+(d.trial.days?d.trial.days+(d.trial.max?' · נוצלו '+d.trial.used+' מתוך '+d.trial.max:''):'אין')+'</div>';
  $('prow').innerHTML=d.list.map(a=>{const U=A(a.user),q=a.quiz;return '<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+(q?' <span class="st t" title="'+esc((q.topics||[]).join(' · ')+(q.phone?' · '+q.phone:''))+'">שאלון'+(q.score?' '+esc(q.score):'')+'</span>':'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+(LV[+a.tier]||'-')+(a.via?' <span class="sm">מהקישור</span>':'')+'</td><td>'+subCell(a)+'</td><td>'+botsCell(a)+'</td><td>'+cardsCell(a)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b g" onclick="pext(\\''+U+'\\')">+30 יום</button><button class="b" onclick="pexp(\\''+U+'\\','+(a.subUntil>0?a.subUntil:0)+')">תאריך סיום</button><button class="b" onclick="ptier(\\''+U+'\\','+(+a.tier||1)+')">רמה</button><details style="display:inline-block;position:relative"><summary class="b">עוד ▾</summary><div class="menu"><button onclick="bext(\\''+U+'\\')">בוטים +30 יום</button><button onclick="bexp(\\''+U+'\\','+(a.botsUntil>0?a.botsUntil:0)+')">בוטים: תאריך סיום</button><button onclick="ptog(\\''+U+'\\')">'+(a.disabled?'שחרור':'חסימה')+'</button><button onclick="pmail(\\''+U+'\\')">תצוגת המיילים</button><button onclick="ppw(\\''+U+'\\')">סיסמה</button><button onclick="prn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button onclick="ppromo(\\''+U+'\\')">הפוך למאמן</button><button class="r" onclick="pdel(\\''+U+'\\')">מחיקה</button></div></details></td></tr>'}).join('')||'<tr><td colspan="10" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
@@ -792,6 +797,19 @@ function quizScore(v) {
   return { score: null, max: null, text: cleanName(t) || null };
 }
 const normName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]+/g, "");
+/* quiz score ranges: one source of truth for the level a quiz score gives, set in /admin and read by the site
+   ({ max, adv, top }: from adv the level is advanced, from top it is top, below adv basic). Not set: the level the site sends. */
+let QRANGES = null;
+async function qrGet() { if (QRANGES) return QRANGES; try { const r = await rGet("outplay_qranges"); QRANGES = r ? JSON.parse(r) : {}; } catch { QRANGES = {}; } return QRANGES; }
+const qrOn = (R) => !!(R && R.max > 0 && R.adv > 0 && R.top > R.adv && R.top <= R.max);
+// the level for a score (scaled to the ranges' total when the site sent another total); 0 = no ranges or no score
+function levelOfScore(R, sc) {
+  if (!qrOn(R) || !sc || typeof sc.score !== "number" || !isFinite(sc.score)) return 0;
+  const x = sc.max && sc.max !== R.max ? (sc.score * R.max) / sc.max : sc.score;
+  if (x < 0 || x > R.max + 1e-9) return 0;
+  return x >= R.top - 1e-9 ? 3 : x >= R.adv - 1e-9 ? 2 : 1;
+}
+const qrOut = (R) => (qrOn(R) ? { max: R.max, levels: [{ level: "basic", he: LEVEL_HE[1], from: 0, to: R.adv - 1 }, { level: "advanced", he: LEVEL_HE[2], from: R.adv, to: R.top - 1 }, { level: "top", he: LEVEL_HE[3], from: R.top, to: R.max }] } : null);
 async function quizIdx() { try { const r = await rGet("outplay_quizidx"); const x = r ? JSON.parse(r) : []; return Array.isArray(x) ? x : []; } catch { return []; } }
 // first login: match the quiz by the id in the sign-up link, else by e-mail, else by a name that only one open quiz has
 async function claimQuiz(a, { q, email, name }) {
@@ -1437,12 +1455,22 @@ const server = http.createServer(async (req, res) => {
         subs.ending.sort((x, y) => x.until - y.until);
         const idx = (await quizIdx()).filter((x) => t - (x.ts || 0) < 45 * 86400000).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 25), quiz = [];
         for (const x of idx) { let rec = null; try { const r = await rGet("outplay_quiz:" + x.id); rec = r ? JSON.parse(r) : null; } catch {} if (!rec) continue;
-          quiz.push({ ts: rec.ts, name: rec.name || "", level: rec.level || 0, score: rec.scoreText || (rec.score == null ? "" : String(rec.score)), phone: rec.phone || "", email: rec.email || "", by: rec.by ? ((PLAYERS[rec.by] || {}).name || rec.by) : "" }); }
+          quiz.push({ ts: rec.ts, name: rec.name || "", level: rec.level || 0, sent: rec.levelSent || 0, score: rec.scoreText || (rec.score == null ? "" : String(rec.score)), phone: rec.phone || "", email: rec.email || "", by: rec.by ? ((PLAYERS[rec.by] || {}).name || rec.by) : "" }); }
         const coaches = Object.values(ACCTS).map((a) => { const mine = bd.sessions.filter((s) => s.coachUser === a.user && !s.past && s.status !== "cancelled");
           return { user: a.user, name: a.name, status: acctStatus(a), disabled: !!a.disabled, upcoming: mine.length, next: mine[0] ? mine[0].when : "", booked: mine.reduce((m, s) => m + s.booked, 0) }; });
         await driveCfgGet();
         return sendJSON(res, 200, { ok: true, sessions: bd.sessions, cards: bd.cards, cardTotals: bd.cardTotals, pay: bd.pay, subs, quiz, coaches, players: Object.keys(PLAYERS).length,
           sys: { persistent: !!UP_URL, mail: MAIL_ON, wa: !!WHATSAPP_URL, site: !!SITE_SECRET, drive: driveConnected(), subs: SUBS_ON, google: !!GOOGLE_CLIENT_ID, pay: bd.pay.on } });
+      }
+      if (p === "/api/admin/sitecheck" && req.method === "GET") return sendJSON(res, 200, { ok: true, origins: booking.siteOrigins(), secret: !!SITE_SECRET, ranges: qrOn(await qrGet()) });
+      if (p === "/api/admin/qranges" && req.method === "GET") return sendJSON(res, 200, { ok: true, ranges: (await qrGet()) || {}, out: qrOut(await qrGet()) });
+      if (p === "/api/admin/qranges" && req.method === "POST") {
+        const b = await jsonBody(req, res, 2000); if (!b) return;
+        const n = (v) => Math.round(+v * 10) / 10, R = { max: n(b.max), adv: n(b.adv), top: n(b.top) };
+        if (b.clear) QRANGES = {};
+        else if (!qrOn(R)) return sendJSON(res, 400, { ok: false, error: "צריך: ציון מקסימלי, ציון ההתחלה של מתקדמים, וציון ההתחלה של טופ (גבוה יותר ועד המקסימום)" });
+        else QRANGES = R;
+        await rSet("outplay_qranges", JSON.stringify(QRANGES)); return sendJSON(res, 200, { ok: true, out: qrOut(QRANGES) });
       }
       if (p === "/api/admin/sched" && req.method === "GET") { const now = Date.now(); return sendJSON(res, 200, { ok: true, list: (await schedGet()).filter((x) => x.ts > now - 86400000).sort((x, y) => x.ts - y.ts) }); }
       const b = await jsonBody(req, res, 6000); if (!b) return;
@@ -1559,6 +1587,13 @@ const server = http.createServer(async (req, res) => {
         open: bk ? bk.open.filter((s) => s.level === lv).slice(0, 4).map(sess) : [],
         hw, lab: hasPlan(a) && !acc.locked, labTrial: !!acc.trial, bots: hasPlan(a) && !!(acc.bots && acc.bots.open) });
     }
+    // the quiz score ranges for the site (the same ones the platform uses to set the level)
+    if (p === "/api/public/levels") {
+      const h = booking.cors(req);
+      if (req.method === "OPTIONS") { res.writeHead(204, Object.assign({ "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" }, h)); res.end(); return; }
+      const o = qrOut(await qrGet());
+      return sendJSON(res, 200, { ok: true, set: !!o, max: o ? o.max : null, levels: o ? o.levels : [] }, Object.assign({ "Cache-Control": "public, max-age=60" }, h));
+    }
     if (p === "/api/config") {
       const coach = LICENSED ? coachFromReq(req) : null, id = identOf(req);
       const a = coach && coach.startsWith("u:") ? ACCTS[coach.slice(2)] : null;
@@ -1648,19 +1683,20 @@ const server = http.createServer(async (req, res) => {
       if (!siteSigOk(req, raw)) return sendJSON(res, 401, { ok: false, error: "bad signature" });
       let b = null; try { b = JSON.parse(raw); } catch {} if (!b || typeof b !== "object") return sendJSON(res, 400, { ok: false, error: "bad json" });
       if (!(Math.abs(Date.now() - (+b.ts || 0)) < 15 * 60000)) return sendJSON(res, 400, { ok: false, error: "ts must be the send time in ms (Date.now()), within 15 minutes" });
-      const lv = lvOf(b.level), email = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,}$/.test(String(b.email || "").trim()) ? String(b.email).trim().toLowerCase() : "";
+      let lv = lvOf(b.level); const email = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,}$/.test(String(b.email || "").trim()) ? String(b.email).trim().toLowerCase() : "";
       if (p === "/api/site/quiz") {
-        if (!lv) return sendJSON(res, 400, { ok: false, error: "level: basic, advanced or top" });
+        if (!lv && !levelOfScore(await qrGet(), quizScore(b.score))) return sendJSON(res, 400, { ok: false, error: "level: basic, advanced or top" });
         const name = cleanName(b.name).slice(0, 60), phone = String(b.phone || "").replace(/[^\d+]/g, "").slice(0, 20);
         if (name.length < 2) return sendJSON(res, 400, { ok: false, error: "name is required" });
         let answers = b.answers == null ? null : b.answers; try { if (JSON.stringify(answers).length > 12000) answers = null; } catch { answers = null; }
+        const sc = quizScore(b.score), score = sc.score, byScore = levelOfScore(await qrGet(), sc), lvSent = lv;
+        if (byScore) lv = byScore; // the ranges in /admin decide; the site's own level is kept for the record
         const id = crypto.randomBytes(8).toString("hex"), topics = pickTopics(lv, b);
-        const sc = quizScore(b.score), score = sc.score;
-        const rec = { id, ts: Date.now(), name, phone, email, level: lv, topics, score, scoreMax: sc.max, scoreText: sc.text, answers };
+        const rec = { id, ts: Date.now(), name, phone, email, level: lv, levelSent: lvSent !== lv ? lvSent : undefined, topics, score, scoreMax: sc.max, scoreText: sc.text, answers };
         await rSet("outplay_quiz:" + id, JSON.stringify(rec));
         const idx = await quizIdx(); idx.push({ id, ts: rec.ts, email, phone, nameN: normName(name) }); while (idx.length > 3000) idx.shift();
         await rSet("outplay_quizidx", JSON.stringify(idx));
-        return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id, sessions: baseUrl(req) + "/sessions/" + LEVEL_KEY[lv] + "?q=" + id });
+        return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], levelSent: LEVEL_KEY[lvSent], byScore: !!byScore, topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id, sessions: baseUrl(req) + "/sessions/" + LEVEL_KEY[lv] + "?q=" + id });
       }
       // a subscription paid on the site: level and either days (added to what is left) or until (YYYY-MM-DD or ms)
       if (!email) return sendJSON(res, 400, { ok: false, error: "email is required" });

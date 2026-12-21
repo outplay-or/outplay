@@ -265,10 +265,12 @@ module.exports = function makeBooking(D) {
       start: new Date(s.start).toISOString(), end: new Date(endOf(s)).toISOString(), when: whenTxt(s.start), status: s.status,
       seats: { min: s.min, max: s.max, booked: live(s).length, left }, waitlistOpen: left === 0 && waiting(s).length < s.wait, url: `${D.publicUrl || lastBase}/book/${s.id}` };
   }
+  // the site's address, with or without www (outplaylab.co.il and www.outplaylab.co.il are the same site)
+  const bareHost = (u) => String(u || "").trim().toLowerCase().replace(/\/$/, "").replace(/^(https?:\/\/)www\./, "$1");
   function cors(req) {
     const o = String(req.headers.origin || "").replace(/\/$/, "");
     if (!SITE_ORIGINS.length) return { "Access-Control-Allow-Origin": "*" };
-    return SITE_ORIGINS.includes(o) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : {};
+    return SITE_ORIGINS.some((x) => bareHost(x) === bareHost(o)) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : { Vary: "Origin" };
   }
   function mineView(who, base) {
     const c = card(who.email), t = now();
@@ -681,5 +683,5 @@ draw();times();info()})();
   const notifyStudent = (to, subject, lines, btn, waText) => notify(to, "hw", subject, lines, btn, waText, "ההודעה נשלחה כי המאמן שלך ב-OUTPLAY שלח לך תרגול.");
   // the student home on the main screen: the same data as /my (sessions, card, open sessions at the level)
   const homeOf = (req) => { const w = me(req); return w ? mineView(w, D.baseUrl(req)) : null; };
-  return { handle, homeOf, seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
+  return { handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
 };
