@@ -8203,7 +8203,7 @@ OPRO.live = LIVE;
 // 20BB against Simple GTO (52.9 / 17.0 / 14.3) and BBZ (56 / 18 / 11), 40BB against BBZ (plays about 83%), 50 and 100BB
 // totals against Simple GTO. 25 and 30BB are from the same charts without a second source. Raise sizes: 3BB at 20-25BB,
 // 3.5BB at 30-50BB, 4BB at 100BB. Which hands do what is our own construction: by equity vs a random hand, the strongest
-// raise (half of the raises; the top 3% only half the time, the rest limp as a trap), the next band jams (short), the weakest raise as bluffs just above the fold line, the rest limp.
+// raise (half of the raises; no hand raises every time: the top 3% half the time, the rest up to 60%, so they also limp), the next band jams (short), the weakest raise as bluffs just above the fold line, the rest limp.
 const SBM = (() => {
   const D = [20, 25, 30, 40, 50, 100];
   const F = { fold: [13.2, 12.4, 14.8, 15.3, 13.8, 8.4], limp: [58.0, 60.6, 58.5, 59.2, 65.3, 86.0], raise: [16.9, 21.4, 25.3, 25.5, 20.9, 5.6], jam: [11.9, 5.6, 1.3, 0, 0, 0] };
@@ -8220,11 +8220,20 @@ const SBM = (() => {
     const fill = (ord, act, pct, cap) => { let got = 0; const want = (pct / 100) * 1326; for (const i of ord) { if (got >= want - 1e-9) break; const n = S.nCombos[i], c = Math.min(left[i], cap ? cap(i) : 1, (want - got) / n); if (c <= 1e-6) continue; w[i][act] += c; left[i] -= c; got += c * n; } };
     const rev = order.slice().reverse();
     fill(rev, "fold", f.fold);
-    fill(order, "raise", f.raise * 0.5, (i) => (TRAP.has(i) ? 0.5 : 1)); // the strongest hands also limp as a trap (the 15BB charts limp AA 65%)
+    fill(order, "raise", f.raise * 0.5, (i) => (TRAP.has(i) ? 0.5 : 0.6)); // the strongest hands also limp as a trap (the 15BB charts limp AA 65%)
     fill(order, "jam", f.jam, (i) => (TRAP.has(i) ? 0 : 1));
-    fill(rev, "raise", f.raise * 0.5);
+    fill(rev, "raise", f.raise * 0.5, () => 0.6);
     for (let i = 0; i < N; i++) w[i].call = left[i];
-    const m = {}; S.classes.forEach((k, i) => (m[k] = w[i]));
+    // the solver mixes near every border: blend each hand with its neighbours in strength (about 4% of hands each side),
+    // then scale back so the totals stay on the research numbers (the top trap hands keep their own mix)
+    const A = ["fold", "call", "raise", "jam"], pos = [], H = 0.04 * 1326; { let c = 0; for (const i of order) { pos[i] = c + S.nCombos[i] / 2; c += S.nCombos[i]; } }
+    const sm = w.map((x, i) => { if (TRAP.has(i)) return Object.assign({}, x); const o = { fold: 0, call: 0, raise: 0, jam: 0 }; let t = 0; for (const j of order) { const dd = Math.abs(pos[j] - pos[i]); if (dd > H) continue; const g = S.nCombos[j] * (1 - dd / (H + 1)); t += g; for (const a of A) o[a] += g * w[j][a]; } for (const a of A) o[a] /= t; return o; });
+    for (let it = 0; it < 4; it++) {
+      for (const a of A) { let got = 0; for (let i = 0; i < N; i++) got += sm[i][a] * S.nCombos[i]; const want = (f[a === "call" ? "limp" : a] / 100) * 1326; if (got > 0) for (let i = 0; i < N; i++) if (!TRAP.has(i)) sm[i][a] *= want / got; }
+      for (let i = 0; i < N; i++) { let t = 0; for (const a of A) t += sm[i][a]; for (const a of A) sm[i][a] /= t; }
+    }
+    sm.forEach((x, i) => { for (const a of A) if (x[a] < 0.02) x[a] = 0; let t = 0; for (const a of A) t += x[a]; for (const a of A) x[a] /= t; });
+    const m = {}; S.classes.forEach((k, i) => (m[k] = sm[i]));
     return (cache[d] = { m, f, d, size: d < 28 ? 3 : d < 75 ? 3.5 : 4 });
   }
   return { mix, D, F };
@@ -8972,6 +8981,7 @@ function realSpot(r) {
     if (an && cat === "SB" && eff > 18 && eff <= 100) {
       const x = SBM.mix(eff).m[k];
       model = "sbm"; w.fold = x.fold; w.call = x.call; w.raise = x.raise; w.jam = x.jam;
+      if (eff <= 25 && w.jam < 0.25 && S.inPush(an, Math.max(1, Math.min(8, bh)), i, Math.round(eff))) { const sc = 0.75 / (1 - w.jam); w.fold *= sc; w.call *= sc; w.raise *= sc; w.jam = 0.25; } // all-in is +EV by Nash (chip EV) here
       opts = [["fold", "פולד"], ["call", "לימפ"], ["raise", `רייז ${SBM.mix(eff).size}BB`]].concat(eff <= 35 ? [["jam", "אול-אין"]] : []);
     } else if (eff <= 15) {
       const st = Math.max(2, Math.round(eff)), vd = S.pushVerdict(i, Math.max(1, Math.min(8, bh)), st, an, CLOSE), ev = vd.r, diff = vd.d;
@@ -9308,7 +9318,7 @@ function build(sp) {
         return {
           ok, loss: 0, freq: mine, top: Math.max(...Object.values(x.w)), src: x.model === "nash" ? "chip" : "range",
           html: `<p>${x.k} מ-${x.pos}. לפי המודל: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " את היד הזו משחקים בכמה דרכים, והבחירה שלך אחת מהן." : ""}</p>${why}
-                 <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>. מקור: ידיים אמיתיות מטורנירים, בלי שמות. המודל: נאש עד 25BB, טבלאות טווחים מעל 25BB, וב-BB עם אנטה מודל ההגנה מה-BB (קירוב).</p>`,
+                 <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>. מקור: ידיים אמיתיות מטורנירים, בלי שמות. המודל: נאש עד 25BB, טבלאות טווחים מעל 25BB, ה-SB עם אנטה לפי תדירויות הסולבר, וב-BB עם אנטה מודל ההגנה מה-BB (קירוב).</p>`,
         };
       },
     };
