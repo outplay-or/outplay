@@ -7305,6 +7305,7 @@ function grade(d, hero, q, c, bb, type, target) {
   }
   // ---- postflop
   const opps = others.length;
+  if ((type === "raise" || type === "jam") && sizingGrade(d, hero, q, c, type, target)) return;
   if (c > 0) {
     const potBefore = Math.max(bb, G.pot - c), s = c / potBefore;
     const eq = GTO.equity(hero, opps, 500, -Math.min(0.1, 0.05 * s), Math.max(0.2, s), true);
@@ -7334,6 +7335,44 @@ function grade(d, hero, q, c, bb, type, target) {
   else { d.grade = "info"; d.text = eq >= 0.6 ? `הימור לואליו (${pct(eq)} אקוויטי משוער).` : eq <= 0.33 ? `בלוף או סמי-בלוף (${pct(eq)} אקוויטי משוער). מול בוט שמשלם הרבה, בלופים צריכים להיות נדירים.` : `הימור עם יד בינונית (${pct(eq)}). לשקול צ'ק כדי לשלוט בגודל הקופה.`; }
 }
 
+// ---- bet size against hand strength (any street before the river, any depth): judged by the decision, never by whether he folded.
+// A huge bet or an all-in with a lot behind only gets called by better hands and folds out the hands we beat.
+function sizingGrade(d, hero, q, c, type, target) {
+  if (G.street === "RIVER" || G.board.length < 3) return false;
+  const others = G.p.map((x, i) => i).filter((i) => i !== hero && !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
+  if (!others.length) return false;
+  const pot = Math.max(G.bb, G.pot), add = type === "jam" ? q.stack : Math.max(0, Math.min(q.stack, (target || 0) - (q.bet || 0)));
+  const jam = type === "jam" || add >= q.stack;
+  const eff = Math.min(q.stack + q.bet, Math.max(...others.map((i) => G.p[i].stack + G.p[i].bet)));
+  const spr = (eff - (q.bet || 0)) / pot, sz = Math.min(add, Math.max(0, eff - (q.bet || 0))) / pot;
+  const flop = G.street === "FLOP"; d.betSz = sz; d.spr = spr;
+  const big = sz > (flop ? 2 : 3) || (jam && spr > (flop ? 3 : 4));
+  if (!big) return false;
+  let made = 0, dr = 0; try { made = GTO.made(q.hole, G.board); dr = drawStrength(q.hole, G.board); } catch (e) { return false; }
+  if (made >= 0.86) return false; // very strong hands: any size is fine
+  const bbN = (x) => (x / G.bb).toFixed(x / G.bb < 10 ? 1 : 0) + "BB";
+  const what = jam ? `אול-אין של ${bbN(add)}` : (c > 0 ? `רייז ל-${bbN(target || 0)}` : `הימור של ${bbN(add)}`);
+  const base = `${what} לתוך קופה של ${bbN(pot)} (פי ${sz.toFixed(1)} מהקופה${jam && spr > 1.5 ? `, ה-SPR היה ${spr.toFixed(1)}` : ""}). `;
+  const air = made < 0.3 && dr < 0.15, draw = dr > 0.3 && made < 0.55, mid = !air && !draw && made < 0.55;
+  const small = flop ? "בבורד כזה הימור של שליש עד חצי קופה משיג את אותו פולד בהרבה פחות סיכון." : "הימור של חצי עד שלושה רבעים קופה עושה את העבודה בפחות סיכון.";
+  d.src = "approx"; d.estimate = true; d.spotId = "sizing"; d.sizing = { sz, spr, jam };
+  if (air) {
+    d.grade = "mistake"; d.sure = true; d.best = flop ? "צ'ק או הימור קטן" : "צ'ק";
+    d.text = base + "עם יד חלשה בלי דרואו, בסייזינג כזה רק ידיים טובות ממך משלמות, ואתה מקפל בדיוק את הידיים שאתה מנצח. אתה מסכן הרבה כדי לזכות בקופה קטנה. " + small + " גם אם הוא קיפל, ההחלטה לא טובה.";
+  } else if (mid) {
+    d.grade = flop ? "mistake" : "inaccuracy"; d.best = "צ'ק או הימור קטן";
+    d.text = base + "יש לך יד בינונית עם ערך בשואודאון. סייזינג ענק הופך אותה לבלוף: ידיים חלשות יותר מקפלות, וחזקות יותר משלמות. " + small;
+  } else if (draw) {
+    if (spr <= 4 && jam) return false; // a strong draw getting it in with a short SPR is fine
+    d.grade = "inaccuracy"; d.best = "הימור רגיל";
+    d.text = base + "עם דרואו חזק אגרסיביות טובה, אבל לא בגודל כזה. הימור רגיל משאיר לך פולד אקוויטי וגם אקוויטי כשמשלמים לך, בלי לשים את כל הסטאק בסיכון. ";
+  } else {
+    d.grade = "inaccuracy"; d.best = "הימור לואליו בגודל רגיל";
+    d.text = base + "יש לך יד חזקה, אבל בסייזינג כזה ידיים חלשות יותר מקפלות ומשלמות רק ידיים שמכות אותך. הימור רגיל מקבל ואליו מהידיים החלשות יותר.";
+  }
+  return true;
+}
+
 // ---- flop decisions by board class (tournaments 12-60BB, heads-up, no bet yet): c-bet as the preflop raiser, or a lead into the raiser.
 // Same public principles as the bots (mttPost). It is an approximation, so it only ever gives "good" or "inaccuracy".
 function boardGrade(d, hero, q, type, target) {
@@ -7360,7 +7399,7 @@ function boardGrade(d, hero, q, type, target) {
     d.src = "board"; d.estimate = true; d.spotId = "cbet"; d.best = pBet >= 0.5 ? `c-bet של ${sizeHe}` : "צ'ק";
     const base = `${clsHe}, ${handHe}, עומק ${effBB.toFixed(0)}BB, אתה זה שהעלה לפני הפלופ. בבורד כזה מהמרים בערך ${Math.round(f * 100)}% מהטווח, בגודל ${sizeHe} מהקופה.`;
     if (bet && pBet < 0.3) { d.grade = "inaccuracy"; d.text = base + " עם יד כזו בבורד הזה עדיף בדרך כלל צ'ק: היא לא מרוויחה מהימור, ואת הבלופים כדאי לשמור לבורדים יבשים."; }
-    else if (bet && type === "jam" && effBB > 15) { d.grade = "inaccuracy"; d.text = base + " אול-אין בפלופ מפחיד רק ידיים שממילא היו מקפלות. הימור קטן משיג את אותו דבר בפחות סיכון."; }
+    else if (bet && type === "jam" && effBB > 15 && !(strong && effBB / Math.max(1, G.pot / G.bb) <= 4)) { d.grade = "inaccuracy"; d.text = base + " אול-אין בפלופ מפחיד רק ידיים שממילא היו מקפלות. הימור קטן משיג את אותו דבר בפחות סיכון."; }
     else if (bet && cls !== "wet" && sz > 0.8) { d.grade = "inaccuracy"; d.best = `c-bet של ${sizeHe}`; d.text = base + ` הימרת בערך ${Math.round(sz * 100)}% מהקופה. בבורד כזה הימור קטן עובד עם כל הטווח וזול יותר כשאתה מבלף.`; }
     else if (!bet && pBet >= 0.8) { d.grade = "inaccuracy"; d.text = base + ` עם ${handHe} הבורד הזה טוב לטווח שלך, וצ'ק מוותר על הקופה בזול. c-bet קטן כאן כמעט תמיד.`; }
     else { d.grade = "good"; d.text = base + (bet ? " ההימור שלך מתאים לתוכנית." : pBet >= 0.5 ? " צ'ק כאן הוא חלק מהאסטרטגיה המעורבת, במיוחד עם ידיים שרוצות לראות קלף." : " צ'ק כאן נכון עם יד כזו."); }
@@ -7387,6 +7426,7 @@ const SPOTS = {
   vs4bet: { he: "קופות 4-bet ומעלה", tight: "אתה מקפל מול 4-bet ידיים שבעומק הזה צריך להמשיך איתן.", loose: "אתה ממשיך מול 4-bet רחב מדי. הטווח שם חזק מאוד." },
   cbet: { he: "c-bet בפלופ", tight: "אתה מוותר על c-bet בבורדים שטובים לטווח שלך. בבורד יבש מהמרים קטן ותדיר.", loose: "אתה מהמר עם ידיים חלשות בבורדים מחוברים או בגודל גדול מדי. שם עושים יותר צ'קים, וכשמהמרים, מהמרים קטן." },
   donk: { he: "הימור לתוך מי שהעלה", tight: "", loose: "אתה מהמר לתוך מי שהעלה לפני הפלופ. צ'ק אליו, והוא יהמר עם רוב הטווח בשבילך." },
+  sizing: { he: "סייזינג אחרי הפלופ", tight: "", loose: "אתה מהמר גדול מדי, או עושה אול-אין עם הרבה כסף מאחור, עם ידיים חלשות או בינוניות. בגודל כזה רק ידיים טובות ממך משלמות. תבחר גודל לפי היד והבורד, לא לפי מה שנראה מפחיד." },
   facebet: { he: "מול הימור אחרי הפלופ", tight: "אתה מקפל ידיים שיש להן מספיק אקוויטי לפי מחיר הקופה.", loose: "אתה משלם הימורים בלי מספיק אקוויטי. הימור גדול בטרן ובריבר מכיל פחות בלופים ממה שנדמה." },
   other: { he: "מצבים אחרים", tight: "", loose: "" },
 };
@@ -7566,7 +7606,7 @@ function captureStudent(type, target) {
   try { grade(d, seat, q, c, bb, type, target); rate(d); } catch (e) { return; }
   if (!d.lvl || d.trivial) return;
   // same scale as the solo coach: an estimate (table, rule or approximation) is never counted as a clear mistake
-  const g = d.lvl === "best" || d.lvl === "good" ? "good" : d.lvl === "inacc" || d.soft ? "inaccuracy" : "mistake";
+  const g = d.lvl === "best" || d.lvl === "good" ? "good" : d.lvl === "inacc" || (d.soft && !d.sure) ? "inaccuracy" : "mistake";
   const r = stuOf(q.name), pre = G.street === "PREFLOP";
   r.n++; if (g === "good") r.good++; else if (g === "inaccuracy") r.inacc++; else r.mist++;
   if (g !== "good" && d.soft) r.est = (r.est || 0) + 1;
