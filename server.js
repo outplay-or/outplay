@@ -36,7 +36,7 @@ const UP_URL = cleanEnv(process.env.UPSTASH_REDIS_REST_URL).replace(/\/$/, ""), 
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "accounts.json");
 const ACCOUNTS_ON = !!ADMIN_PASSWORD;
 // coach accounts made before the display name was asked for: the full name students see (only while the name is still the username)
-const NAME_FIX = { zadok: "דניאל צדוק", nezer: "אור נצר" };
+const NAME_FIX = { zadok: "דניאל צדוק", nezer: "אור נצר", ben: "בן חג׳ג׳", rami: "רמי בכר" };
 let ACCTS = {}; // username -> { user, name, salt, hash, expires(ms, 0 = none), maxRooms, disabled, created }
 async function dbLoad() {
   try {
@@ -53,7 +53,7 @@ async function dbSave() {
     const d = await r.json(); if (!d || d.error) throw new Error((d && d.error) || "db write failed");
   } else fs.writeFileSync(DATA_FILE, v);
 }
-const READY = ACCOUNTS_ON ? Promise.resolve().then(() => Promise.all([dbLoad(), playersLoad()])).then(async () => { let ch = false; for (const a of Object.values(ACCTS)) if (ensureRoomCode(a)) ch = true; for (const [u, n] of Object.entries(NAME_FIX)) { const a = ACCTS[u]; if (a && (!a.name || a.name === a.user)) { a.name = n; ch = true; } } if (ch) { try { await dbSave(); } catch {} } }) : Promise.resolve();
+const READY = ACCOUNTS_ON ? Promise.resolve().then(() => Promise.all([dbLoad(), playersLoad()])).then(async () => { let ch = false; for (const a of Object.values(ACCTS)) if (ensureRoomCode(a)) ch = true; for (const a of Object.values(ACCTS)) { const n = NAME_FIX[String(a.user || "").toLowerCase()]; if (n && (!a.name || String(a.name).trim().toLowerCase() === String(a.user).toLowerCase())) { a.name = n; ch = true; } } if (ch) { try { await dbSave(); } catch {} } }) : Promise.resolve();
 function hashPw(pw, salt) { return crypto.scryptSync(String(pw), salt, 32).toString("base64url"); }
 function normUser(u) { return String(u || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 32); }
 function acctActive(a) { return !!a && !a.disabled && (!a.expires || a.expires > Date.now()); }
