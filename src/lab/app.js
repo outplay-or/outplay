@@ -121,11 +121,11 @@ const DRILLS = {
           const thr = S.pushMax(p.ante, p.b, p.i);
           return Object.assign(g, {
             right, rightTxt: right === "jam" ? "אול-אין" : "פולד", unit: out ? "none" : "bb",
-            why: out ? S.OC_OUT : oc ? "יד גבולית: עם כמה שחקנים אחריך יש גם סיכוי לקול כפול, אז גם פוש וגם פולד נחשבים נכונים." : close ? `שתי הפעולות כמעט שוות (${evTxt(d)}).` : right === "jam" ? `${k} מרוויחה באול-אין: ${evTxt(d)} לעומת פולד.` : `אול-אין עם ${k} מפסיד ${bbTxt2(Math.abs(d))} לעומת פולד. מקפלים.`,
-            det: `<p>${out || oc ? "מול משלם אחד בלבד: " : ""}אול-אין: <b>${evTxt(e.ev)}</b>, פולד: <b>${evTxt(e.fold)}</b>. מקבלים קול ב-${L(pct(e.pCall))} מהפעמים, ועם קול יש לך ${L(pct(e.eqCalled))} אקוויטי.${out || oc ? " עם קול כפול ה-EV של האול-אין נמוך יותר." : ""}</p>
+            why: out ? S.OC_OUT : oc ? "יד גבולית: עם כמה שחקנים אחריך יש גם סיכוי לשני משלמים, אז גם פוש וגם פולד נחשבים נכונים." : close ? `שתי הפעולות כמעט שוות (${evTxt(d)}).` : right === "jam" ? `${k} מרוויחה באול-אין: ${evTxt(d)} לעומת פולד.` : `אול-אין עם ${k} מפסיד ${bbTxt2(Math.abs(d))} לעומת פולד. מקפלים.`,
+            det: `<p>${out || oc ? "מול משלם אחד בלבד: " : ""}אול-אין: <b>${evTxt(e.ev)}</b>, פולד: <b>${evTxt(e.fold)}</b>. משלמים לך ב-${L(pct(e.pCall))} מהפעמים, ועם תשלום יש לך ${L(pct(e.eqCalled))} אקוויטי.${out || oc ? " עם שני משלמים ה-EV של האול-אין נמוך יותר." : ""}</p>
               <p>${thr ? `בטבלת הנאש היד הזו בטווח הפוש עד ${bbTxt(thr)}.` : "בטבלת הנאש היד הזו לא בטווח הפוש בשום עומק."} טווח הפוש כאן: ${L(pct(pctR((i) => (S.inPush(p.ante, p.b, i, p.st) ? 1 : 0))))} מהידיים.</p>
               ${grid13((i) => (S.inPush(p.ante, p.b, i, p.st) ? "in" : ""), p.i)}`,
-            src: oc || out ? "נאש ב-chip EV, עם תיקון לקול כפול מסימולציה שלנו (קירוב)" : S.ocSet(p.ante, p.b, p.st) ? "נאש ב-chip EV, והטווח עם תיקון לקול כפול מסימולציה שלנו (קירוב)" : "נאש ב-chip EV - חישוב מדויק",
+            src: oc || out ? "נאש ב-chip EV, עם תיקון לשני משלמים מסימולציה שלנו (קירוב)" : S.ocSet(p.ante, p.b, p.st) ? "נאש ב-chip EV, והטווח עם תיקון לשני משלמים מסימולציה שלנו (קירוב)" : "נאש ב-chip EV - חישוב מדויק",
           });
         },
       };
@@ -187,7 +187,7 @@ const DRILLS = {
             right, rightTxt: right === "jam" ? "אול-אין" : "פולד", unit: "bb",
             why: close ? `שתי הפעולות כמעט שוות (${evTxt(d)}).` : right === "jam" ? `הוא מקפל ב-${L(pct(sol.pf[p.i]))} מהפעמים, וכשמשלם יש לך ${L(pct(sol.eqC[p.i]))}: אול-אין מרוויח ${evTxt(d)}.` : `מול הטווח שמשלם לו, ${k} לא מספיקה: אול-אין מפסיד ${bbTxt2(Math.abs(d))} לעומת פולד.`,
             det: `<p>${p.op} פותח כאן בערך ${L(pct(openPct))} מהידיים, ומשלם אול-אין רק עם ${L(pct(callPct))}. הוא צריך ${L(pct(sol.needO))} אקוויטי כדי לשלם.</p>
-              <p>טווח הריסטיל המלא: ${L(pct(jamPct))} מהידיים. ידיים טובות לריסטיל: כאלה שמרוויחות מהפולד שלו ועדיין יש להן אקוויטי כשהוא משלם (אסים, K עם קיקר, זוגות). כאן משווים רק אול-אין מול פולד - עם חלק מהידיים יש גם קול, וזה תרגיל ההגנה מה-BB.</p>
+              <p>טווח הריסטיל המלא: ${L(pct(jamPct))} מהידיים. ידיים טובות לריסטיל: כאלה שמרוויחות מהפולד שלו ועדיין יש להן אקוויטי כשהוא משלם (אסים, K עם קיקר, זוגות). כאן משווים רק אול-אין מול פולד - עם חלק מהידיים יש גם תשלום, וזה תרגיל ההגנה מה-BB.</p>
               ${grid13((i) => (sol.J[i] >= 0.5 ? "in" : ""), p.i)}`,
             src: "פתרון הריסטיל שלנו ב-chip EV. טווח הפתיחה של היריב לקוח מטבלאות הפתיחה (קירוב)",
           });
@@ -280,7 +280,7 @@ const DRILLS = {
           return Object.assign(g, {
             right: "v" + right, rightTxt: right + "%", unit: "none",
             why: p.m ? `ממשיכים בערך ${L(right + "%")} מהפעמים: קופה חלקי (קופה + הימור) = ${L(`${p.pot} / ${p.pot + p.bet}`)}.` : `צריך ${L(right + "%")}: התשלום חלקי הקופה הסופית = ${L(`${p.bet} / ${p.pot + 2 * p.bet}`)}.`,
-            det: p.m ? `<p>זו תדירות ההגנה המינימלית (MDF): אם תמשיך פחות מזה, כל בלוף שלו ירוויח אוטומטית. בפועל מגינים קצת פחות מול שחקנים שלא מבלפים מספיק.</p>` : `<p>הקופה הסופית אם תשלם: ${L(`${p.pot} + ${p.bet} + ${p.bet} = ${p.pot + 2 * p.bet}BB`)}. אתה שם ${bbTxt(p.bet)} מתוכה, אז צריך לנצח לפחות ${L(right + "%")} מהפעמים כדי שהקול לא יפסיד.</p><p>טעות נפוצה: לחלק את ההימור בקופה שלפני התשלום (${L(wrong1 + "%")}).</p>`,
+            det: p.m ? `<p>זו תדירות ההגנה המינימלית (MDF): אם תמשיך פחות מזה, כל בלוף שלו ירוויח אוטומטית. בפועל מגינים קצת פחות מול שחקנים שלא מבלפים מספיק.</p>` : `<p>הקופה הסופית אם תשלם: ${L(`${p.pot} + ${p.bet} + ${p.bet} = ${p.pot + 2 * p.bet}BB`)}. אתה שם ${bbTxt(p.bet)} מתוכה, אז צריך לנצח לפחות ${L(right + "%")} מהפעמים כדי שהתשלום לא יפסיד.</p><p>טעות נפוצה: לחלק את ההימור בקופה שלפני התשלום (${L(wrong1 + "%")}).</p>`,
             src: "חישוב מדויק",
           });
         },
@@ -331,7 +331,7 @@ function handView(cards, board, ctx, extra) {
 
 Object.assign(DRILLS, {
   ftcall: {
-    he: "קול בשולחן גמר (ICM)", prod: "icm", desc: "4-6 שחקנים בשולחן הגמר, מישהו עושה אול-אין ואתה ב-BB", lv: 2,
+    he: "תשלום בשולחן גמר (ICM)", prod: "icm", desc: "4-6 שחקנים בשולחן הגמר, מישהו עושה אול-אין ואתה ב-BB", lv: 2,
     gen(r) {
       const n = pick(r, [4, 5, 6]), st = []; for (let k = 0; k < n; k++) st.push(pick(r, [6, 8, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40]));
       const sh = ri(r, 0, n - 2); st[sh] = pick(r, [6, 7, 8, 9, 10, 12, 14, 16, 18, 20]);
@@ -361,7 +361,7 @@ Object.assign(DRILLS, {
             right, rightTxt: right === "call" ? "משלם" : "פולד", unit: "none",
             why: close ? `כמעט שוויון בכסף (${L((d >= 0 ? "+" : "") + d.toFixed(2) + "%")} מהפרסים).` : `יש לך ${L(pct(x.eq))} מול הטווח שלו. בצ'יפים צריך ${L(pct(x.needChip))}, אבל ב-ICM צריך ${L(pct(x.needIcm))}. ${right === "call" ? "משלמים." : "מקפלים."}`,
             det: `<p>${chipRight !== right ? `<b>כאן ICM הופך את ההחלטה:</b> לפי צ'יפים בלבד ${chipRight === "call" ? "משלמים" : "מקפלים"}. ` : ""}הפסד עולה לך יותר כסף ממה שזכייה מרוויחה, ולכן צריך יותר אקוויטי מהמחיר בצ'יפים (בבל פקטור ${L(x.bf.toFixed(2))}).</p>
-              <p>כמה מהפרסים שווה כל תוצאה: פולד <b>${L(x.evFold.toFixed(1) + "%")}</b>, ניצחון ${L(x.win.toFixed(1) + "%")}, הפסד ${L(x.lose.toFixed(1) + "%")}. קול שווה בממוצע <b>${L(x.evCall.toFixed(1) + "%")}</b></p>
+              <p>כמה מהפרסים שווה כל תוצאה: פולד <b>${L(x.evFold.toFixed(1) + "%")}</b>, ניצחון ${L(x.win.toFixed(1) + "%")}, הפסד ${L(x.lose.toFixed(1) + "%")}. תשלום שווה בממוצע <b>${L(x.evCall.toFixed(1) + "%")}</b></p>
               <p>הטווח שלו: אול-אין לפי נאש ב-chip EV מ-${NAMES_N[n][p.sh]} בעומק ${L(x.effR + "BB")}, בערך ${L(pct(x.rangePct))} מהידיים.</p>
               <div class="legend">טווח האול-אין שלו:</div>${grid13((i) => (x.R[i] ? "in" : ""), p.i)}`,
             src: "ICM לפי Malmuth-Harville (חישוב מדויק על הסטאקים והפרסים). טווח האול-אין של היריב הוא נאש ב-chip EV, הנחה שלנו ולא פתרון ICM מלא",
@@ -378,11 +378,11 @@ Object.assign(DRILLS, {
       const names = Object.fromEntries(H.opts);
       return {
         view: handView(H.cards, H.board, hydrate(H.ctx)), tags: [H.src || "יד אמיתית", LV_HE[H.lv] || ""].filter(Boolean),
-        q: hydrate(H.q), sub: "", opts: H.opts.map(([k, t]) => [k, t === "קול" ? "משלם" : t]),
+        q: hydrate(H.q), sub: "", opts: H.opts.map(([k, t]) => [k, t === "משלם" ? "משלם" : t]),
         answer(a) {
           // the pro's line is one good answer; the alternatives the explanation also accepts (H.ok) count as good too
           const ok = (H.ok || []).includes(a), g = a === H.right ? { grade: "best", loss: 0 } : ok ? { grade: "good", loss: 0 } : { grade: "mistake", loss: 0 };
-          return Object.assign(g, { right: H.right, rightTxt: names[H.right] === "קול" ? "משלם" : names[H.right], unit: "none", why: a === H.right ? "זה מה שהמקצוען עשה." : ok ? `גם זה קו טוב. המקצוען בחר: ${names[H.right] === "קול" ? "משלם" : names[H.right]} - זה מה שהוא בחר, לא הפעולה הנכונה היחידה.` : `המקצוען בחר: ${names[H.right] === "קול" ? "משלם" : names[H.right]}.`, det: `<p>${hydrate(H.exp)}</p>${H.res ? `<p><b>מה קרה:</b> ${hydrate(H.res)}</p>` : ""}`, src: "יד אמיתית של שחקן חזק, עם ההסבר שלנו" });
+          return Object.assign(g, { right: H.right, rightTxt: names[H.right] === "משלם" ? "משלם" : names[H.right], unit: "none", why: a === H.right ? "זה מה שהמקצוען עשה." : ok ? `גם זה קו טוב. המקצוען בחר: ${names[H.right] === "משלם" ? "משלם" : names[H.right]} - זה מה שהוא בחר, לא הפעולה הנכונה היחידה.` : `המקצוען בחר: ${names[H.right] === "משלם" ? "משלם" : names[H.right]}.`, det: `<p>${hydrate(H.exp)}</p>${H.res ? `<p><b>מה קרה:</b> ${hydrate(H.res)}</p>` : ""}`, src: "יד אמיתית של שחקן חזק, עם ההסבר שלנו" });
         },
       };
     },
@@ -528,7 +528,7 @@ Object.assign(DRILLS, {
           return Object.assign(g, {
             right: "v" + right, rightTxt: right + "%", unit: "none",
             why: `היריב משלם ${bbTxt(bet)} כדי לזכות ב-${bbTxt(p.pot + 2 * bet)}, אז הוא צריך ${L(right + "%")}. כשהבלופים הם בדיוק ${L(right + "%")} מהטווח, התשלום שלו לא מרוויח ולא מפסיד.`,
-            det: `<p>בפועל: על כל ${L(String(value))} קומבינציות של ואליו אפשר להוסיף בערך ${L(String(bl))} קומבינציות של בלוף. הימור גדול יותר נותן לו מחיר גרוע יותר, ולכן מאפשר יותר בלופים.</p><p>מול שחקן שמשלם יותר מדי מורידים בלופים. מול שחקן שמקפל יותר מדי מוסיפים.</p>`,
+            det: `<p>בפועל: על כל ${L(String(value))} קומבינציות של ואליו אפשר להוסיף בערך ${L(String(bl))} קומבינציות של בלוף. ככל שההימור גדול יותר, המחיר שלו גרוע יותר, ואפשר לבלף יותר.</p><p>מול שחקן שמשלם יותר מדי מורידים בלופים. מול שחקן שמקפל יותר מדי מוסיפים.</p>`,
             src: "חישוב מדויק",
           });
         },
@@ -635,7 +635,7 @@ const SK = {
 const skOf = (mod, p) => { try { return SK[mod] ? SK[mod](p) : ""; } catch { return ""; } };
 const PROD = {
   spot: { he: "אתגר ספוט", desc: "המאמן בונה ספוט, כולם משחקים אותו ונכנסים לטבלה. כל שבוע יש גם אתגר לכולם.", drills: [], soon: "" },
-  icm: { he: "מאמן ICM וסטאקים קצרים", desc: "פוש, קול וריסטיל לפי נאש, וקול בשולחן גמר לפי ICM.", drills: ["push", "call", "resteal", "ftcall"], soon: "" },
+  icm: { he: "מאמן ICM וסטאקים קצרים", desc: "פוש, משלם וריסטיל לפי נאש, ותשלום בשולחן גמר לפי ICM.", drills: ["push", "call", "resteal", "ftcall"], soon: "" },
   pro: { he: "משחק כמו מקצוען", desc: "יד אמיתית של שחקן חזק, ההחלטה המרכזית, ומה הוא עשה.", drills: ["prohand"], soon: "" },
   hand: { he: "יד אחרי יד", desc: "יד שלמה עם שאלה: מה עושים כאן ולמה?", drills: ["hq"], soon: "" },
   odds: { he: "מחיר קופה ואקוויטי", desc: "כמה צריך כדי לשלם, אקוויטי מול טווח, וספירת קומבינציות.", drills: ["odds", "eqrange", "combos"], soon: "" },
