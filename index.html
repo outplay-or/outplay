@@ -8293,6 +8293,7 @@ const BBD = (() => {
       // polar 3-bet: half value from the top, half suited bluffs with a blocker / playability
       r3 += fill(byEq, "raise", tg.r3 * 0.5);
       r3 += fill(ix(BLUFF), "raise", tg.r3 - r3, 0.6);
+      if (r3 < tg.r3 - 0.05) r3 += fill(byEq, "raise", tg.r3 - r3); // bluff list used up: the rest from the top
     } else {
       // under 25BB: the re-raise is an all-in from the re-steal solve, plus a few small raises (traps and bluffs)
       // jam-or-fold alone jams wider than a solver that can also call: keep the share the solver jams (vs BTN at 20BB
