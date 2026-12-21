@@ -564,6 +564,8 @@ draw();times();info()})();
       else if (p === "/api/book/accept") { r = accept(s, who); if (r.ok) r.msg = "המקום שלך שמור"; }
       else { r = await cancel(s, who, base); if (r.ok) r.msg = r.refunded ? "השריון בוטל והאימון חזר לכרטיסייה" : "יצאת מרשימת ההמתנה"; }
       try { await saveNow(); } catch (e) { return send(500, { ok: false, error: "שמירה נכשלה" }); }
+      // a seat taken from the card (or from a waitlist offer): the same confirmation mail as a seat booked by payment
+      if (r.ok && (r.booked || p === "/api/book/accept")) notify(who, "booked", "נרשמת לאימון", [`המקום שלך שמור: <b>${esc(sessTitle(s))}</b>, ${esc(whenTxt(s.start))}.`, `אימון אחד ירד מהכרטיסייה של רמת ${LV[s.level]}. אפשר לבטל עד ${ISO(hm(deadline(s)))} ביום האימון, והאימון חוזר לכרטיסייה.`, "ביום האימון תקבל תזכורת עם קישור אישי לחדר."], ["האימונים שלי", `${base}/my`]).catch(() => {});
       return send(r.ok ? 200 : 409, r);
     }
     // coach actions
