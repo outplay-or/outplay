@@ -291,10 +291,10 @@ const BUILD = {
     const stk = p.stacks.map((x, i) => (i === p.hero ? `<b><span dir="ltr">${nm(i)} ${x}BB</span> (אתה)</b>` : `<span dir="ltr">${nm(i)} ${x}BB</span>`)).join(" · ");
     const pz = icmGymPrizes(p), pzTxt = p.kind === "ft" ? `פרסים (יחסית למקום ראשון): <span dir="ltr">${pz.join(" / ")}</span>` : p.kind === "sat" ? `${n - 1} כרטיסים שווים, ומקום ${n} יוצא בלי כלום. אין יתרון למקום ראשון: רק לא לצאת.` : `${n - 1} מקומות משלמים ומקום ${n} יוצא בלי כלום (בועה)`;
     const ctx = `${he}, ${n} שחקנים, אנטה BB. ${isPush ? `כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.` : `<b>${nm(p.sh)}</b> עושה אול-אין ראשון לקופה עם ${p.stacks[p.sh]}BB, כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.`}<br><span class="gym-stk">${stk}</span><br><span class="gym-stk">${pzTxt}</span>`;
-    const lbl = (x) => (x === "jam" ? "אול-אין" : x === "call" ? "קול" : "פולד");
+    const lbl = (x) => (x === "jam" ? "אול-אין" : x === "call" ? "משלם" : "פולד");
     return {
-      sp, title: isPush ? "ICM: פוש או פולד?" : "ICM: קול או פולד?",
-      ctx, cards, opts: isPush ? [["jam", "אול-אין"], ["fold", "פולד"]] : [["call", "קול"], ["fold", "פולד"]], right,
+      sp, title: isPush ? "ICM: פוש או פולד?" : "ICM: משלם או פולד?",
+      ctx, cards, opts: isPush ? [["jam", "אול-אין"], ["fold", "פולד"]] : [["call", "משלם"], ["fold", "פולד"]], right,
       explain(choice) {
         const ok = choice === right || close, lossPct = choice === right || close ? 0 : (100 * Math.abs(diff)) / pool;
         const evTxt = `${lbl(isPush ? "jam" : "call")} ${L((diff >= 0 ? "+" : "") + ((100 * diff) / pool).toFixed(2) + "%")} מקופת הפרסים לעומת פולד.`;
@@ -309,7 +309,7 @@ const BUILD = {
           ok, close: close && choice !== right, loss: 0, lossPct, src: "icm",
           html: `${close ? "<p><b>שתי הפעולות כמעט שוות</b>, אז שתיהן נחשבות נכונות.</p>" : ""}${lossPct ? `<p>הבחירה שלך עולה <b>${L(lossPct.toFixed(2) + "%")}</b> מקופת הפרסים לעומת ${lbl(right)}.${p.kind === "sat" ? " בסאטלייט כל הדחה עולה כרטיס שלם, אז גם טעות קטנה בצ'יפים יקרה מאוד." : ""}</p>` : ""}${why}${cmpTxt}
                  <p class="opr-src">מקור התשובה: <b>${SRC.icm}</b> (Malmuth-Harville). הטווחים נפתרו לשולחן הזה בדיוק, עם הסטאקים והפרסים שלו.</p>
-                 <div class="opr-grid"><div class="opc-t">${isPush ? "טווח הפוש שלך לפי ICM" : "טווח הקול שלך לפי ICM"}</div>${gridHTML(grid)}</div>`,
+                 <div class="opr-grid"><div class="opc-t">${isPush ? "טווח הפוש שלך לפי ICM" : "טווח התשלום שלך לפי ICM"}</div>${gridHTML(grid)}</div>`,
         };
       },
     };
@@ -319,12 +319,12 @@ const BUILD = {
     const x = realPostSpot(REALP[p.j % REALP.length]);
     const SN = { FLOP: "פלופ", TURN: "טרן", RIVER: "ריבר" }[x.street];
     const RL = { open: "פתח", call: "שילם", "3bet": "עשה " + ISO("3-bet"), "4bet+": "עשה " + ISO("4-bet"), "?": "שיחק" };
-    const HE = { fold: "פולד", call: x.bet >= x.stk ? "קול (אול-אין)" : "קול", raise: "רייז" };
+    const HE = { fold: "פולד", call: x.bet >= x.stk ? "משלם (אול-אין)" : "משלם", raise: "רייז" };
     const opts = [["fold", "פולד"], ["call", HE.call]]; if (x.canRaise) opts.push(["raise", "רייז"]);
     const ctx = `<span class="opb info">טורניר · ${SN} · ראש בראש</span> לפני הפלופ ה-${x.vp} ${RL[x.vr] || "שיחק"} ואתה ב-${x.hp}. ` +
       `בקופה <b>${x.pot}BB</b> והיריב מהמר <b>${x.bet}BB</b> (${Math.round(100 * x.bet / Math.max(0.5, x.pot))}% מהקופה). נשארו לך <b>${x.stk}BB</b>.`;
     return {
-      sp, title: "פולד, קול או רייז?", ctx, cards: x.hole, board: x.board, opts, right: x.best,
+      sp, title: "פולד, משלם או רייז?", ctx, cards: x.hole, board: x.board, opts, right: x.best,
       explain(choice) {
         const mine = x.w[choice] || 0, ok = mine >= 0.25 || choice === x.best;
         const mix = Object.keys(x.w).filter((a) => x.w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(x.w[a] * 100)}%`).join(" · ");
@@ -332,7 +332,7 @@ const BUILD = {
         return {
           ok, loss: 0, freq: mine, top: Math.max(...Object.values(x.w)), src: "approx",
           html: `<p>אקוויטי משוער מול הטווח שמהמר כאן: <b>${pct(x.eq)}</b>. מחיר הקופה דורש <b>${pct(x.need)}</b>${x.street !== "RIVER" ? ` (לפני הריבר מספיק בערך ${Math.round(x.margin * 100)}% פחות, כי עוד יש קלפים לבוא)` : ""}. לכן: <b>${mix}</b>.</p>
-                 <p>${x.eq >= 0.68 ? "יד חזקה מול הטווח: רייז לוואליו בונה קופה, קול משאיר בפנים את הבלופים שלו." : x.eq >= x.need - x.margin ? "יש מספיק אקוויטי כדי להמשיך במחיר הזה." : "אין מספיק אקוויטי מול הטווח שמהמר כאן. קול כאן מפסיד לאורך זמן."}</p>
+                 <p>${x.eq >= 0.68 ? "יד חזקה מול הטווח: רייז לוואליו בונה קופה, תשלום משאיר בפנים את הבלופים שלו." : x.eq >= x.need - x.margin ? "יש מספיק אקוויטי כדי להמשיך במחיר הזה." : "אין מספיק אקוויטי מול הטווח שמהמר כאן. תשלום כאן מפסיד לאורך זמן."}</p>
                  <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>. הטווח של היריב: ${Math.round(x.cut * 100)}% הידיים הטובות לפי מה שעשה לפני הפלופ, מסונן לפי הידיים שמהמרות על הלוח הזה. זה אומדן, לא פלט של סולבר.</p>`,
         };
       },
@@ -342,7 +342,7 @@ const BUILD = {
     const p = sp.p, eff = p.eff || 40;
     const w = bbW(p.grp, p.ante, p.osz, p.k, eff), B = w.B, acts = ["fold", "call", "raise", "jam"].filter((a) => a !== "jam" || (B && B.jam > 0));
     const best = acts.slice().sort((a, b) => (w[b] || 0) - (w[a] || 0))[0];
-    const HE = { fold: "פולד", call: "קול", raise: eff <= 25 ? "רייז קטן" : "3-bet", jam: "אול-אין" }, pot = p.osz + 1.5 + (p.ante ? 1 : 0), need = (p.osz - 1) / (pot + p.osz - 1);
+    const HE = { fold: "פולד", call: "משלם", raise: eff <= 25 ? "רייז קטן" : "3-bet", jam: "אול-אין" }, pot = p.osz + 1.5 + (p.ante ? 1 : 0), need = (p.osz - 1) / (pot + p.osz - 1);
     return {
       sp, title: "מגנים מה-BB?", cards: sampleCards(p.k), right: best, opts: acts.map((a) => [a, HE[a]]),
       ctx: `${p.ante ? "טורניר עם אנטה. " : "בלי אנטה. "}<b>${p.grp === "EP" ? "עמדה מוקדמת" : p.grp}</b> פותח ל-<b>${p.osz}BB</b>, כולם קיפלו ואתה ב-<b>BB</b>, ${B ? `עומק <b>${eff}BB</b>` : "עומק 40BB ומעלה"}.`,
@@ -358,9 +358,9 @@ const BUILD = {
   vs3bet(sp) {
     const p = sp.p;
     const w = v3W(p.me, p.three, p.k), best = Object.keys(w).filter((a) => ["fold", "call", "raise"].includes(a)).sort((a, b) => w[b] - w[a])[0];
-    const HE = { fold: "פולד", call: "קול", raise: "4-bet" }, ip = ["SB", "BB"].includes(p.three);
+    const HE = { fold: "פולד", call: "משלם", raise: "4-bet" }, ip = ["SB", "BB"].includes(p.three);
     return {
-      sp, title: "מה עושים מול 3-bet?", cards: sampleCards(p.k), right: best, opts: [["fold", "פולד"], ["call", "קול"], ["raise", "4-bet"]],
+      sp, title: "מה עושים מול 3-bet?", cards: sampleCards(p.k), right: best, opts: [["fold", "פולד"], ["call", "משלם"], ["raise", "4-bet"]],
       ctx: `עומק 100BB. פתחת מ-<b>${p.me === "EP" ? "עמדה מוקדמת" : p.me}</b> ל-2.5BB, ו-<b>${p.three}</b> עשה ${ISO("3-bet")}. כולם קיפלו אליך${ip ? " - תשחק אחרי הפלופ בעמדה" : " - תשחק אחרי הפלופ בלי עמדה"}.`,
       explain(choice) {
         const mine = w[choice] || 0, ok = mine >= 0.25 || choice === best;
@@ -387,8 +387,8 @@ const BUILD = {
           <p>${key} מה-BB מול פתיחה מ-${nm(t.a)}: ${right === "jam" ? "עושים ריסטיל" : "מקפלים"}. אול-אין: ${evTxt}.</p>
           <p>${nm(t.a)} פותח כאן בערך ${P(openPct)} מהידיים, ומשלם את האול-אין שלך רק עם ${P(callPct)} (החלק של הטווח שיש לו מספיק אקוויטי מול טווח הריסטיל). מול היד שלך הוא מקפל ב-<b>${P(sol.pf[p.i])}</b> מהפעמים, וכשהוא משלם יש לך <b>${P(sol.eqC[p.i])}</b>.</p>
           <p>${icm ? `עם ICM הפותח צריך <b>${P(sol.needO)}</b> אקוויטי כדי לשלם, לעומת ${P(sol.chipNeedO)} בלי ICM. ` : `הפותח צריך <b>${P(sol.needO)}</b> אקוויטי כדי לשלם. `}טווח הריסטיל המלא כאן: <b>${P(jamPct)}</b> מהידיים.</p>
-          <p class="opr-note">ידיים טובות לריסטיל: כאלה שמרוויחות הרבה מהפולד שלו ועדיין יש להן אקוויטי כשהוא משלם (אסים, K עם קיקר, זוגות). בתרגיל משווים רק אול-אין מול פולד: עם חלק מהידיים יש גם קול, וזה נושא של הגנה מה-BB.</p>
-          <p class="opr-src">מקור התשובה: <b>${icm ? SRC.icm : SRC.chip}</b>. טווח הפתיחה של היריב לקוח מטבלאות הפתיחה (קירוב). מכאן החישוב מלא: טווח הריסטיל שלך וטווח הקול שלו נפתרו יחד${icm ? ", עם ICM על התוצאות של היד" : ""}.</p>
+          <p class="opr-note">ידיים טובות לריסטיל: כאלה שמרוויחות הרבה מהפולד שלו ועדיין יש להן אקוויטי כשהוא משלם (אסים, K עם קיקר, זוגות). בתרגיל משווים רק אול-אין מול פולד: עם חלק מהידיים יש גם תשלום, וזה נושא של הגנה מה-BB.</p>
+          <p class="opr-src">מקור התשובה: <b>${icm ? SRC.icm : SRC.chip}</b>. טווח הפתיחה של היריב לקוח מטבלאות הפתיחה (קירוב). מכאן החישוב מלא: טווח הריסטיל שלך וטווח התשלום שלו נפתרו יחד${icm ? ", עם ICM על התוצאות של היד" : ""}.</p>
           <div class="opr-grid"><div class="opc-t">טווח הריסטיל מה-BB</div>${gridHTML((i) => ({ cls: (sol.J[i] >= 0.5 ? "in" : "") + (i === p.i ? " me" : "") }))}</div>`;
         return icm ? { ok: !wrong, close: close && choice !== right, loss: 0, lossPct: cost, src: "icm", html } : { ok: !wrong, close: close && choice !== right, loss: cost, src: "chip", html };
       },

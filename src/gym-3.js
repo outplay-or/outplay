@@ -54,7 +54,7 @@ const BUILD = {
         sp, title: "כמה קומבינציות?", cards: p.hero, board: p.board, opts: [...set].sort((a, b) => a - b).map((x) => [String(x), String(x)]), right: String(n),
         ctx: `אתה מחזיק את הקלפים שלך, ובלוח 3 קלפים. כמה קומבינציות של <b>${ISO(nm)}</b> יכולות להיות ליריב?`,
         explain(choice) {
-          return { ok: choice === String(n), loss: 0, src: "math", lvl: choice === String(n) ? "best" : Math.abs(+choice - n) === 1 ? "inacc" : "mistake", html: `<p>בלי בלוקרים יש ל-${ISO(p.cls)} <b>${full}</b> קומבינציות. אחרי הקלפים שרואים (שלך ושל הלוח) נשארו <b>${n}</b>.</p><p class="opr-note">זוג: 6 קומבינציות (כל קלף שרואים מאותה דרגה מוריד ל-3, ושניים ל-1). סוטד: 4. אופסוט: 12. כל קלף שרואים מוריד קומבינציות, וזה בדיוק מה שהופך בלוקרים לחשובים בבלוף ובקול.</p>` };
+          return { ok: choice === String(n), loss: 0, src: "math", lvl: choice === String(n) ? "best" : Math.abs(+choice - n) === 1 ? "inacc" : "mistake", html: `<p>בלי בלוקרים יש ל-${ISO(p.cls)} <b>${full}</b> קומבינציות. אחרי הקלפים שרואים (שלך ושל הלוח) נשארו <b>${n}</b>.</p><p class="opr-note">זוג: 6 קומבינציות (כל קלף שרואים מאותה דרגה מוריד ל-3, ושניים ל-1). סוטד: 4. אופסוט: 12. כל קלף שרואים מוריד קומבינציות, וזה בדיוק מה שהופך בלוקרים לחשובים בבלוף ובתשלום.</p>` };
         },
       };
     }
@@ -64,9 +64,9 @@ const BUILD = {
     const set = new Set([ans]); [ans - 10, ans + 10, ans - 17, ans + 17, ans + 25].filter((x) => x > 3 && x < 70).forEach((x) => { if (set.size < 4) set.add(x); });
     return {
       sp, title: "כמה בלופים בטווח?", cards: null, board: p.board, opts: [...set].sort((a, b) => a - b).map((x) => [String(x), x + "%"]), right: String(ans),
-      ctx: `ריבר. בקופה <b>${p.pot}BB</b> ואתה מהמר <b>${bet}BB</b> עם טווח מקוטב (ידיים חזקות ובלופים). איזה חלק מטווח ההימור צריך להיות בלופים כדי שהיריב יהיה אדיש בין קול לפולד?`,
+      ctx: `ריבר. בקופה <b>${p.pot}BB</b> ואתה מהמר <b>${bet}BB</b> עם טווח מקוטב (ידיים חזקות ובלופים). איזה חלק מטווח ההימור צריך להיות בלופים כדי שהיריב יהיה אדיש בין תשלום לפולד?`,
       explain(choice) {
-        return { ok: choice === String(ans), loss: 0, src: "math", lvl: choice === String(ans) ? "best" : Math.abs(+choice - ans) <= 10 ? "inacc" : "mistake", html: `<p>היריב משלם ${bet} כדי לזכות ב-${p.pot + 2 * bet}, אז הוא צריך ${ans}% כדי לשלם. כשהבלופים הם בדיוק <b>${ans}%</b> מהטווח, הקול שלו לא מרוויח ולא מפסיד.</p><p>לדוגמה: עם ${value} קומבינציות של ואליו, מוסיפים בערך <b>${bl}</b> קומבינציות של בלוף.</p><p class="opr-note">הימור קטן = מעט בלופים. הימור בגודל הקופה = שליש בלופים. אוברבט = יותר בלופים. בוחרים בלופים עם בלוקרים לידיים שהיריב משלם איתן.</p>` };
+        return { ok: choice === String(ans), loss: 0, src: "math", lvl: choice === String(ans) ? "best" : Math.abs(+choice - ans) <= 10 ? "inacc" : "mistake", html: `<p>היריב משלם ${bet} כדי לזכות ב-${p.pot + 2 * bet}, אז הוא צריך ${ans}% כדי לשלם. כשהבלופים הם בדיוק <b>${ans}%</b> מהטווח, התשלום שלו לא מרוויח ולא מפסיד.</p><p>לדוגמה: עם ${value} קומבינציות של ואליו, מוסיפים בערך <b>${bl}</b> קומבינציות של בלוף.</p><p class="opr-note">הימור קטן = מעט בלופים. הימור בגודל הקופה = שליש בלופים. אוברבט = יותר בלופים. בוחרים בלופים עם בלוקרים לידיים שהיריב משלם איתן.</p>` };
       },
     };
   },

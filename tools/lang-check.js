@@ -3,15 +3,21 @@
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
-const FILES = ["index.html", "lab.html", "src/pro.js", "src/lab/app.js", "server.js", "lab.js"];
-const BANNED = ["קורא", "קרא ל", "מתקפל", "דוחף", "דחף", "פוזיציה", "שתי זוגות", "גניבה", "גונב", "חוסם", "ערימה", "\u2014", "\u2013", "חשוב לציין", "באופן כללי"];
-const SOFT = ["אסטרטגיה מעורבת", "מאפשר", "ממקסם", "אופטימלי", "פוטנציאל", "בנוסף", "כלומר", "קול "];
+const FILES = ["index.html", "lab.html", "src/pro.js", "src/lab/app.js", "src/gym-2.js", "src/gym-3.js", "server.js", "lab.js", "booking.js", "content/pro-hands.json", "content/hq-hands.json"];
+const BANNED = ["קורא", "קרא ל", "מתקפל", "דוחף", "דחף", "פוזיציה", "שתי זוגות", "גניבה", "גונב", "חוסם", "ערימה", "שלישיי", "נזר", "\u2014", "\u2013", "חשוב לציין", "באופן כללי"];
+// whole words only: "קול" (call) is "משלם" / "תשלום"; the word for sound in the recording screen is allowed
+const BANNED_RE = [[/(^|[^\u05d0-\u05ea])[והלמבכ]{0,2}קול(?![\u05d0-\u05ea])/g, "קול"], [/(^|[^\u05d0-\u05ea])ש?ה?קול(?![\u05d0-\u05ea])/g, "קול"]];
+const SOUND = /מיקרופון|הקלט|ACT_EN/;
+const SOFT = ["אסטרטגיה מעורבת", "מאפשר", "ממקסם", "אופטימלי", "פוטנציאל", "בנוסף", "כלומר", "רצף"];
 let bad = 0;
 for (const f of FILES) {
   const p = path.join(ROOT, f);
   if (!fs.existsSync(p)) continue;
   const lines = fs.readFileSync(p, "utf8").split("\n");
   lines.forEach((l, i) => {
+    if (!SOUND.test(l)) for (const [re, w] of BANNED_RE) for (const m of l.matchAll(re)) {
+      bad++; console.log(`BANNED ${f}:${i + 1} "${w}" ... ${l.slice(Math.max(0, m.index - 30), m.index + 30).trim()}`);
+    }
     for (const w of BANNED) {
       let k = l.indexOf(w);
       while (k >= 0) {
