@@ -6031,7 +6031,9 @@ async function driveFinish(d){
 }
 const screenRec={drv:null,rec:null,stream:null,chunks:[],t0:0,writer:null,q:Promise.resolve(),bytes:0,werr:null,tm:null,ctx:null,mic:null,onDone:null,name:'',disk:false};
 const recPick={fh:null,name:'',ext:'',type:''};
-function screenRecSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&typeof MediaRecorder!=='undefined')}
+function screenRecSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&typeof MediaRecorder!=='undefined')&&canScreenRec()}
+// screen recording (saved to the Outplay Drive) is for coaches; a student on a licensed server does not get it
+function canScreenRec(){const c=window.CFG;return !c||!c.licensed||!!c.isCoach}
 function recLS(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}
 function recFmt(s){s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');return (h?h+':':'')+p(m)+':'+p(x)}
 function recMB(b){return b>=1073741824?(b/1073741824).toFixed(2)+' GB':Math.round(b/1048576)+' MB'}
@@ -6155,7 +6157,8 @@ function showRecDone(r){
 }
 window.addEventListener('beforeunload',e=>{if(screenRec.rec){e.preventDefault();e.returnValue='';return ''}});
 function updateRecBtn(){const b=document.getElementById('btnRec');if(b){b.style.color=screenRec.rec?'#ff5a5f':'';b.title=screenRec.rec?'עצירת הקלטה':'הקלטת מסך'}}
-setTimeout(()=>{try{const b=document.getElementById('btnRec');if(b&&!screenRecSupported())b.style.display='none'}catch(e){}},300);
+function paintRecBtn(){try{const b=document.getElementById('btnRec');if(b)b.style.display=screenRecSupported()?'':'none'}catch(e){}}
+setTimeout(paintRecBtn,300);
 renderHeroArt();
 (function(){
  const m=location.search.match(/[?&]join=([A-Za-z0-9]{4,6})/);
@@ -6165,7 +6168,7 @@ renderHeroArt();
  if(m||was)lock();
  if(m&&!localStorage.getItem(SESSION_KEY)){switchTab('remote');showRemotePane('join');$('jCode').value=m[1].toUpperCase();setTimeout(()=>{try{$('jName').focus()}catch(e){}},300)}
  // licensed server: anyone without a coach code is a player and can only join
- fetch('/api/config').then(r=>r.json()).then(d=>{window.CFG=d||{};
+ fetch('/api/config').then(r=>r.json()).then(d=>{window.CFG=d||{};paintRecBtn();
   if(d&&d.isCoach){const sb=$('libSeg_spot');if(sb)sb.classList.remove('hidden');}
   if(d&&d.isCoach&&d.roomCode){const f=$('rPermField');if(f)f.style.display='';loadBkToday();}
   if(d&&d.licensed&&d.isCoach&&!m&&!was)renderCoachHome(d);
