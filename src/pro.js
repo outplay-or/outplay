@@ -495,7 +495,7 @@ function capture(type, target) {
   const d = { hand: G.hand, street: G.street, type, label: actLabel(type, c, q, target, bb), c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(hero) };
   if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
   try { grade(d, hero, q, c, bb, type, target); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
-  try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); uriCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
+  try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
   try { trackShove(d); } catch (e) {}
   if (!C.hand || C.hand.hand !== G.hand) C.hand = { hand: G.hand, decisions: [], exploits: [] };
   C.hand.decisions.push(d);
@@ -918,28 +918,9 @@ function personaCheck(d, hero) {
   }
   if (!why) return;
   const P = PERSONAS[personaOf(v)], who = [...new Set(P.src.map((x) => x[1]))].join(", ");
-  d.exploit = P.kind === "data" || P.kind === "style" ? `${why} (נמדד על ${P.src[0][0].startsWith("UE") ? "1,237 ידיים של אורי אלברג בקאש אונליין" : "כ-24,000 ידיים של OUTPLAY ב-GG אונליין"}, לא פתרון. בלייב זו נקודת התחלה, בודקים על הידיים שלך.)`
+  d.exploit = P.kind === "data" ? `${why} (נמדד על ${P.src[0][0].startsWith("UE") ? "1,237 ידיים של אורי אלברג בקאש אונליין" : "כ-24,000 ידיים של OUTPLAY ב-GG אונליין"}, לא פתרון. בלייב זו נקודת התחלה, בודקים על הידיים שלך.)`
     : `${why} (זו טענה של מקצוענים - ${who} - על שחקני לייב, לא פתרון. בודקים אותה על הידיים שלך.)`;
   d.gtoBest = d.best; d.lvl = "good"; d.score = 85; d.grade = "good"; d.diff = 1.2;
-}
-// cash, advanced and top: grading stays on the solver, but a line that matches Uri Elberg's style is explained as an exploit, not a mistake
-function uriCheck(d, hero) {
-  if (d.exploit || !d.lvl || (d.lvl !== "inacc" && d.lvl !== "mistake") || d.street !== "PREFLOP" || d.src !== "range") return;
-  if (!(typeof isCashMode === "function" && isCashMode()) || anteOn() || ACCESS.tier < 2) return;
-  const pre = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "PREFLOP"), raisers = pre.filter((a) => a.t === "raise" || a.t === "bet");
-  const p = GTO.p(d.hole), agg = d.type === "raise" || d.type === "jam", oc = raisers.length ? seatCat(raisers[0].i) : null;
-  let why = null;
-  if (d.spotId === "vsopen" && raisers.length === 1 && d.pos === "BB" && (oc === "CO" || oc === "BTN") && agg && p < 0.29)
-    why = "זה הסגנון של אורי אלברג: מה-BB מול פתיחה מה-BTN הוא עושה 3-bet בערך ב-29% מהפעמים ומשלם רק 5%. הסולבר משלם כאן יותר ועושה 3-bet בערך 15%, אז זה ניצול של שחקנים שמקפלים הרבה מול 3-bet, לא הבסיס.";
-  else if (d.spotId === "vsopen" && raisers.length === 1 && ["HJ", "CO", "BTN"].includes(d.pos) && ["EP", "HJ", "CO"].includes(oc) && ((agg && p < 0.17) || (d.type === "fold" && p >= 0.17)))
-    why = "זה הסגנון של אורי אלברג: בעמדה מול פתיחה הוא משחק 3-bet או פולד (מול HJ בערך 17% 3-bet ורק 5% תשלום). הסולבר משלם כאן יותר, אז זה ניצול: לוקחים את היוזמה מול שחקנים שלא מגינים טוב.";
-  else if (d.spotId === "open" && (d.pos === "BTN" || d.pos === "SB") && d.type !== "raise" && d.type !== "jam" && p >= (d.pos === "BTN" ? 0.26 : 0.21))
-    why = `זה הסגנון של אורי אלברג: מה-${d.pos} הוא פותח צר יותר מהסולבר (בערך ${d.pos === "BTN" ? "26%" : "21%"}). חלק מזה בגלל המשחק המהיר (Rush & Cash), שבו שחקנים מקפלים לפני שהתור מגיע. הבסיס פותח כאן רחב יותר.`;
-  else if (d.spotId === "vs3bet" && d.type === "call")
-    why = "זה הסגנון של אורי אלברג: מול 3-bet הוא ממשיך הרבה ומשלם יותר מהסולבר. זה מתאים מול שחקנים שעושים 3-bet רחב מדי.";
-  if (!why) return;
-  d.exploit = why + " (מהידיים של אורי אלברג בקאש אונליין, 1,237 ידיים. הציון לפי הסולבר, וזה ניצול מודע, לא טעות.)";
-  d.uri = true; d.gtoBest = d.best; d.lvl = "good"; d.score = 80; d.grade = "good"; d.diff = 1.1;
 }
 function newAgg() { return { n: 0, sw: 0, ss: 0, triv: 0, dsum: 0, expl: 0, lv: { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }, src: {}, spot: {}, bb: 0, pctPool: 0 }; }
 function aggAdd(A, d) {
@@ -1295,8 +1276,7 @@ PERSONAS.cashblind = { kind: "data", he: "מקפל בביג בקאש", tip: "מ�
 // Uri Elberg's own style in the same hands (an exploit style, not the solver): BB vs a BTN open 3-bets ~29% and calls ~5%,
 // in position 3-bet or fold (vs HJ 17% / 5%), opens tight from the BTN (~26%) and SB (~21%), and keeps playing a lot vs a 3-bet.
 // Cash tables for advanced and top players only. The base bots and the grading stay on the solver.
-PERSONAS.uri = { kind: "style", he: "סגנון אורי", tip: "משחק כמו אורי אלברג בקאש: הרבה 3-bet מה-BB מול ה-BTN, 3-bet או פולד בעמדה, פותח צר מה-BTN וה-SB, וממשיך הרבה מול 3-bet. מולו פותחים צר יותר מה-BTN ומשלמים יותר את ה-3-bet שלו.", src: [["UE-STYLE", UE]] };
-const PERSONA_ORDER = ["overfold", "blindfold", "station", "shortnit", "nit", "cbetfold", "loose", "honest", "flatter", "bounty", "cashblind", "uri"];
+const PERSONA_ORDER = ["overfold", "blindfold", "station", "shortnit", "nit", "cbetfold", "loose", "honest", "flatter", "bounty", "cashblind"];
 function liveOn() { return G && G.botLevel === "live"; }
 function personaOf(seat) {
   if (!liveOn()) return null;
@@ -1307,8 +1287,8 @@ function personaOf(seat) {
     if (G.personaBase == null) G.personaBase = Math.floor(Math.random() * PERSONA_ORDER.length);
     const bots = G.p.map((x, i) => i).filter((i) => i !== hero), k = bots.indexOf(seat);
     const cash = typeof isCashMode === "function" && isCashMode();
-    const base = PERSONA_ORDER.filter((x) => x !== "cashblind" && x !== "uri");
-    const ord = cash ? base.map((x) => (x === "blindfold" ? "cashblind" : x)).filter((x) => x !== "bounty" && x !== "shortnit").concat(ACCESS.tier >= 2 ? ["uri"] : []) : base.filter((x) => x !== "bounty" || G.bountyOn);
+    const base = PERSONA_ORDER.filter((x) => x !== "cashblind");
+    const ord = cash ? base.map((x) => (x === "blindfold" ? "cashblind" : x)).filter((x) => x !== "bounty" && x !== "shortnit") : base.filter((x) => x !== "bounty" || G.bountyOn);
     G.persona[seat] = ord[(G.personaBase + Math.max(0, k)) % ord.length];
   }
   return G.persona[seat];
@@ -1333,20 +1313,6 @@ function personaData(per, seat, d, o) {
     if (p > 0.37) return { type: "fold" };
     if (p < 0.12) return isAgg ? d : GTO.raiseTo(seat, G.maxBet * 3.5);
     return { type: "call" };
-  }
-  if (per === "uri" && stackBB >= 60 && typeof isCashMode === "function" && isCashMode()) {
-    const op = raises.length === 1 && !calls.length && c > 0;
-    if (!raises.length && !calls.length && (cat === "BTN" || cat === "SB")) return p < (cat === "BTN" ? 0.26 : 0.21) ? GTO.raiseTo(seat, bb * (cat === "SB" ? 3 : 2.5)) : { type: c > 0 ? "fold" : "call" };
-    if (op && cat === "BB" && (oc === "CO" || oc === "BTN")) return p < (oc === "BTN" ? 0.29 : 0.2) ? GTO.raiseTo(seat, G.maxBet * 3.5) : p < (oc === "BTN" ? 0.34 : 0.3) ? { type: "call" } : { type: "fold" };
-    if (op && cat !== "BB" && cat !== "SB" && (oc === "EP" || oc === "HJ" || oc === "CO")) {
-      const t3 = oc === "EP" ? 0.09 : oc === "HJ" ? 0.17 : 0.15, tc = oc === "EP" ? 0.1 : oc === "HJ" ? 0.22 : 0.24;
-      return p < t3 ? GTO.raiseTo(seat, G.maxBet * 3) : p < tc ? { type: "call" } : { type: "fold" };
-    }
-    if (raises.length === 2 && raises[0].i === seat && c > 0) {
-      const rel = p / Math.max(0.08, GTO.openPct(cat, pos.m));
-      return rel < 0.1 ? GTO.raiseTo(seat, G.maxBet * 2.3) : rel < 0.75 ? { type: "call" } : { type: "fold" };
-    }
-    return null;
   }
   if (per === "shortnit" && stackBB >= 4 && stackBB <= 12) {
     if (!raises.length && !calls.length && cat !== "BB") {
