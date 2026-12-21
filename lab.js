@@ -122,7 +122,7 @@ module.exports = function makeLab(D) {
     const P = D.players(), L = linkId ? DB.links[linkId] : null, C = chId ? DB.ch[chId] : null;
     let a = P[user], isNew = false;
     if (!a) {
-      if (!L && !C) return D.sendJSON(res, 403, { ok: false, error: "ההרשמה למעבדה היא דרך קישור לתרגיל, או דרך האתר. אם כבר יש לך מנוי, היכנס עם אותו חשבון Google." });
+      if (!L && !C) return D.sendJSON(res, 403, { ok: false, noAccount: true, quiz: D.quizUrl || D.siteUrl, error: "עוד אין לך חשבון. החשבון נפתח אחרי שאלון הרמות באתר. אם כבר יש לך מנוי, היכנס עם אותו חשבון Google." });
       isNew = true;
       a = P[user] = { user, name: D.cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} },
         subUntil: -1, botsUntil: -1, labLinkOnly: true, viaLink: C ? "challenge" : "lab" };
