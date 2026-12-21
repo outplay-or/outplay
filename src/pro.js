@@ -9,6 +9,16 @@
 const OPRO = (window.OPRO = { off: false });
 /* @engine:start - also built into the new lab page (tools/build-index.js) */
 const RK = "23456789TJQKA";
+// action buttons are in English, like on every poker site; explanations stay in Hebrew
+const ACT_EN = [[/^פולד/, "Fold"], [/^צ['׳]ק-רייז/, "Check-raise"], [/^צ['׳]ק/, "Check"], [/^(משלם|קול)/, "Call"], [/^רייז/, "Raise"], [/^הימור/, "Bet"], [/^אול-אין/, "All-in"], [/^לימפ/, "Limp"]];
+function actEn(l) {
+  if (typeof l !== "string") return l;
+  // only a plain action, or an action with a size; a descriptive answer ("הימור קטן") stays as it is
+  const size = (r) => /^[\s\d.,()%xXbBל\u2066\u2069-]*$/.test(r);
+  for (const [re, en] of ACT_EN) if (re.test(l)) { const r = l.replace(re, ""); return size(r) ? en + r.replace(/^\s*ל-/, " ") : l; }
+  return l.replace(/^(\S*[34]-bet\S*)\s+ל-/, "$1 ");
+}
+try { if (typeof window !== "undefined" && window) window.actEn = actEn; } catch (e) {}
 const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
@@ -2720,7 +2730,7 @@ function show() {
     <div class="gym-qh"><span class="opb ${sp.rid ? "warn" : "info"}">${sp.rid ? "חזרה" : MODS[sp.mod].he}</span><span class="gym-n">${RUN.k + 1}/${RUN.list.length}</span><button type="button" class="opm-x" onclick="OPRO.gym.quit()">✕</button></div>
     <h3>${Q.title}</h3><p class="gym-ctx">${Q.ctx}</p>
     ${Q.cards || Q.board ? `<div class="gym-cards ltr">${(Q.cards || []).map(cardHTML).join("")}${Q.vs ? `<span class="gym-vs">מול</span>${Q.vs.map(cardHTML).join("")}` : ""}${Q.board ? `<span class="gym-vs">לוח</span><span class="gym-board">${Q.board.map(cardHTML).join("")}</span>` : ""}</div>` : ""}
-    <div class="gym-opts">${Q.opts.map(([k, l]) => `<button type="button" class="gym-opt" data-k="${esc(k)}" onclick="OPRO.gym.answer(this.dataset.k)">${esc(l)}</button>`).join("")}</div>
+    <div class="gym-opts">${Q.opts.map(([k, l]) => `<button type="button" class="gym-opt" data-k="${esc(k)}" onclick="OPRO.gym.answer(this.dataset.k)">${esc(actEn(l))}</button>`).join("")}</div>
     <div id="gymFb"></div></div>`;
 }
 GYM._why = (sd) => whySpot(sd);

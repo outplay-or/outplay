@@ -1305,7 +1305,7 @@ function exploitHTML(sp){
   const r=st.xans[sp.id];
   return `<div style="font-weight:600">${esc(x.q)}</div>
   <div class="xo">${x.opts.map((o,i)=>`<button type="button" class="xopt" data-x="${i}" ${r!==undefined?'disabled':''}>
-    <span>${esc(o[0])}${r===i?' ←':''}</span>
+    <span>${esc((window.actEn||String)(o[0]))}${r===i?' ←':''}</span>
     ${r!==undefined?`<div class="bars"><div class="bar"><span>סולבר</span><div><i style="width:${o[1]}%;background:var(--gold)"></i></div><span>${o[1]}%</span></div><div class="bar"><span>הפילד</span><div><i style="width:${o[2]}%;background:var(--muted)"></i></div><span>${o[2]}%</span></div></div>`:''}</button>`).join('')}</div>
   ${r!==undefined?`<div class="qnote" style="margin-top:10px">${esc(x.why)}</div><div style="margin-top:8px;font-weight:700;color:${r===x.rare?'var(--good)':'var(--muted)'}">${r===x.rare?'זיהית את הקו הנדיר. בונוס +30':'הקו הנדיר כאן הוא: '+esc(x.opts[x.rare][0])}</div>`:`<div class="qnote" style="margin-top:10px">${'ענה כדי לראות את תמהיל הסולבר מול מה שהפילד עושה בפועל. התוצאה מוכנסת לניקוד.'}</div>`}
   <div class="sm" style="margin-top:8px">התדירויות כאן להמחשה. בגרסה אמיתית המאמן מזין את תמהיל הסולבר, והפילד נאסף מהתשובות של כל התלמידים.</div>`;
@@ -2898,7 +2898,7 @@ function hqPlay(){
  const board=s.board||[];
  const opts=s.opts.map((o,i)=>{
   let cls='hq-opt';if(HQ.answered){const best=Math.max(...s.opts.map(x=>x[1]));cls+=(o[1]===best?' best':o[1]>0?' ok':' bad');if(HQ.picks[HQ.step]===i)cls+=' mine'}
-  return `<button type="button" class="${cls}" ${HQ.answered?'disabled':''} onclick="hqPick(${i})"><span class="hq-ol">${o[0]}</span>${HQ.answered?`<span class="hq-why">${o[2]}</span>`:''}</button>`}).join('');
+  return `<button type="button" class="${cls}" ${HQ.answered?'disabled':''} onclick="hqPick(${i})"><span class="hq-ol">${(window.actEn||String)(o[0])}</span>${HQ.answered?`<span class="hq-why">${o[2]}</span>`:''}</button>`}).join('');
  return `<div class="hq-top"><button type="button" class="btn ghost sm" onclick="HQ.view='list';hqRender()">חזרה</button><div class="hq-prog">שאלה ${HQ.step+1} מתוך ${n}</div></div>
  <div class="hq-table"><div class="hq-ptitle">${h.t}</div><div class="hq-meta">${h.pos} מול ${h.vs} · ${h.stack}</div>
   <div class="hq-board">${[0,1,2,3,4].map(i=>board[i]?hqCard(board[i]):'<span class="hqc ghost"></span>').join('')}</div>
@@ -4698,7 +4698,7 @@ function posLabels(n,inHand,sbSeat,bbSeat){
 }
 function stackText(v){return liveShowBB&&G&&G.bb?`${(v/G.bb).toFixed(1)}<small>BB</small>`:fmt(v)}
 function amtText(v){return fmtChip(v)}
-const ACT_TXT={FOLD:'פולד',CALL:'משלם',CHECK:"צ'ק",RAISE:'רייז',BET:'הימור','ALL-IN':'אול-אין'};
+const ACT_TXT={FOLD:'Fold',CALL:'Call',CHECK:'Check',RAISE:'Raise',BET:'Bet','ALL-IN':'All-in'};
 const ACT_CLS={FOLD:'fold',CALL:'call',CHECK:'check',RAISE:'raise',BET:'bet','ALL-IN':'allin'};
 function topbarHTML(){
  const alive=G.preStacks?G.p.filter((q,i)=>G.preStacks[i]>0).length:aliveIds().length,P=(l,v,c,id)=>`<span class="pill ${c||''} pk-${id||(l==='בליינדים'?'bl':l==='יד'?'hand':l==='רמה'?'lvl':'pl')}"><span>${l}</span><b${id?` id="${id}"`:''} class="num">${v}</b></span>`;
@@ -4713,14 +4713,14 @@ function topbarHTML(){
 function renderLogPanel(){
  if($('logpanel').classList.contains('hidden')||!G.hs)return;
  const hs=G.hs,pos=posLabels(G.n,hs.inHand,hs.sbSeat,hs.bbSeat),nm=i=>esc(G.p[i].name);
- const bubble=(t,txt)=>`<span class="a ${t}">${txt.replace(/(-?)([\d.,]+(?:<small>BB<\/small>| ?BB|K|M)?)$/,'$1<bdi class="lt">$2</bdi>')}</span>`;
+ const bubble=(t,txt)=>`<span class="a ${t}" dir="ltr">${txt.replace(/(-?)([\d.,]+(?:<small>BB<\/small>| ?BB|K|M)?)$/,'$1<bdi class="lt">$2</bdi>')}</span>`;
  let html=`<div class="lg-st">בליינדים <em></em></div>`;
  hs.posts.forEach(p=>{html+=`<div class="lg-row"><span class="pos">${pos[p.i]}</span><span class="who">${nm(p.i)}</span>${bubble('post',(p.t==='ante'?'אנטה ':p.t==='sb'?'SB ':'BB ')+amtText(p.v))}</div>`});
  let st='';
  hs.acts.forEach(a=>{
   if(a.st!==st){st=a.st;html+=`<div class="lg-st">${({PREFLOP:'פריפלופ',FLOP:'פלופ',TURN:'טרן',RIVER:'ריבר'})[st]||st}</div>`}
-  let t=a.ai?'allin':a.t,txt=a.t==='fold'?'פולד':a.t==='check'?"צ'ק":a.t==='call'?'משלם '+amtText(a.d):a.t==='bet'?'הימור '+amtText(a.to):'רייז ל-'+amtText(a.to);
-  if(a.ai)txt='אול-אין '+amtText(a.to);
+  let t=a.ai?'allin':a.t,txt=a.t==='fold'?'Fold':a.t==='check'?'Check':a.t==='call'?'Call '+amtText(a.d):a.t==='bet'?'Bet '+amtText(a.to):'Raise '+amtText(a.to);
+  if(a.ai)txt='All-in '+amtText(a.to);
   html+=`<div class="lg-row"><span class="pos">${pos[a.i]}</span><span class="who">${nm(a.i)}</span>${bubble(t,txt)}</div>`;
  });
  const _vb=(G.revealCount!=null&&G.revealCount<G.board.length)?G.board.slice(0,G.revealCount):G.board;if(_vb.length)html+=`<div class="lg-st">בורד <em dir="ltr" class="lt">${_vb.map(c=>(c[0]==='T'?'10':c[0])+SUIT_CH[c[1]]).join(' ')}</em></div>`;
@@ -4741,7 +4741,7 @@ function updateSizingUI(){
  const dv=unitFmt(v);
  $('raiseTo').value=dv;if($('raiseRange'))$('raiseRange').value=dv;
  const lbl=$('raiseLbl'),sub=$('raiseSub');
- if(lbl)lbl.textContent=v>=max?'אול-אין':(G.maxBet?'רייז':'הימור');
+ if(lbl)lbl.textContent=v>=max?'All-in':(G.maxBet?'Raise':'Bet');
  if(sub)sub.textContent=raiseSubText(v>=max?max:v);
  document.querySelectorAll('.presets button').forEach(b=>b.classList.toggle('active',b.dataset.k===lastPresetClicked));
 }
@@ -4762,7 +4762,7 @@ function onRaiseInput(src){
  const other=src.id==='raiseTo'?$('raiseRange'):$('raiseTo');
  if(other)other.value=unitFmt(raiseCurrentVal);
  const lbl=$('raiseLbl'),sub=$('raiseSub');
- if(lbl)lbl.textContent=raiseCurrentVal>=max?'אול-אין':(G.maxBet?'רייז':'הימור');if(sub)sub.textContent=raiseSubText(raiseCurrentVal);
+ if(lbl)lbl.textContent=raiseCurrentVal>=max?'All-in':(G.maxBet?'Raise':'Bet');if(sub)sub.textContent=raiseSubText(raiseCurrentVal);
  document.querySelectorAll('.presets button').forEach(b=>b.classList.remove('active'));
 }
 function stepRaise(dir){
@@ -4779,7 +4779,7 @@ function doRaise(){
 function dockHTML(x){
  const {mine,i,q,c,min,max,canR,showPre}=x;
  const OP=window.OPS||{};const ql=G.street==='PREFLOP'?['min'].concat((OP.pre||'2.2,2.5,3').split(',').map(x=>x.trim()).filter(x=>x&&!isNaN(x))):['min'].concat((OP.post||'33,50,75').split(',').map(x=>x.trim()).filter(x=>x&&!isNaN(x)),['pot']);
- const lab=k=>k==='min'?'מינ׳':k==='pot'?'קופה':G.street==='PREFLOP'?k+'x':k+'%';
+ const lab=k=>k==='min'?'Min':k==='pot'?'Pot':G.street==='PREFLOP'?k+'x':k+'%';
  const dis=mine?'':'disabled';
  let st='';
  if(G.ended)st='הסשן הסתיים';
@@ -4788,23 +4788,23 @@ function dockHTML(x){
  else if(G.current==null)st='';
  else if(mine)st=`<span>התור שלך לפעול</span>${c?` · <span>לשלם</span> <bdi><b class="num">${fmtChip(c)}</b></bdi>`:''} · <span>קופה</span> <bdi><b class="num">${fmtChip(G.pot)}</b></bdi> <bdi><b id="dockClock" class="num">${G.decision?G.turnLeft+'s':''}</b></bdi>`;
  else st=`<span>ממתינים לשחקן</span> <bdi><b>${esc(G.p[G.current].name)}</b></bdi> <bdi><b id="dockClock" class="num">${G.decision?G.turnLeft+'s':''}</b></bdi>`;
- let pre=showPre?`<div class="preaction-row"><button type="button" class="preaction-chip ${preActionType==='fold'?'active':''}" onclick="setPreAction('fold')"><span class="preaction-box">${preActionType==='fold'?'✓':''}</span>פולד מראש</button><button type="button" class="preaction-chip ${preActionType==='checkfold'?'active':''}" onclick="setPreAction('checkfold')"><span class="preaction-box">${preActionType==='checkfold'?'✓':''}</span>צ'ק/פולד</button></div>`:'';
+ let pre=showPre?`<div class="preaction-row"><button type="button" class="preaction-chip ${preActionType==='fold'?'active':''}" onclick="setPreAction('fold')"><span class="preaction-box">${preActionType==='fold'?'✓':''}</span>Fold</button><button type="button" class="preaction-chip ${preActionType==='checkfold'?'active':''}" onclick="setPreAction('checkfold')"><span class="preaction-box">${preActionType==='checkfold'?'✓':''}</span>Check/Fold</button></div>`:'';
  const rv=raiseCurrentVal!=null?Math.max(min||0,Math.min(max||0,raiseCurrentVal)):min;
  const us=unitSz(),dv=unitFmt(rv||0),dmin=unitFmt(min||0),dmax=unitFmt(max||0);
  const step=sizeUnit==='CH'?String(Math.max(1,G.sb||1)):'0.5';
- const callLbl=!mine||!q?"צ'ק":(c?(c>=q.stack?'משלם אול-אין':'משלם'):"צ'ק"),callSub=mine&&q&&c?fmtChip(Math.min(c,q.stack)):'';
+ const callLbl=!mine||!q?'Check':(c?(c>=q.stack?'Call All-in':'Call'):'Check'),callSub=mine&&q&&c?fmtChip(Math.min(c,q.stack)):'';
  let minor='';
  if(mine&&G.decision&&G.timeBankChips&&G.timeBankChips[i]>0)minor+=`<button type="button" class="btn sm" onclick="useTimeBank()">בנק זמן +30s (${G.timeBankChips[i]})</button>`;
  if(G.street==='SHOWDOWN'&&!G.auto&&!G.ended)minor+=`<button type="button" class="btn gold sm" onclick="nextManual()">${G.isSpot?'סיכום התרגיל':'היד הבאה'}</button>`;
  return `<div class="dock">${pre}<div class="dock-status">${st}${minor?` <span class="minorinline">${minor}</span>`:''}</div>
   <div class="sizing" ${mine?'':'style="opacity:.45;pointer-events:none"'}>
-   <div class="presets">${ql.map(k=>`<button type="button" data-k="${k}" class="${lastPresetClicked===k?'active':''}" ${dis} onclick="preset('${k}')">${lab(k)}</button>`).join('')}<button type="button" data-k="allin" class="${lastPresetClicked==='allin'?'active':''}" ${dis} onclick="preset('allin')">אול-אין</button></div>
+   <div class="presets">${ql.map(k=>`<button type="button" data-k="${k}" class="${lastPresetClicked===k?'active':''}" ${dis} onclick="preset('${k}')">${lab(k)}</button>`).join('')}<button type="button" data-k="allin" class="${lastPresetClicked==='allin'?'active':''}" ${dis} onclick="preset('allin')">All-in</button></div>
    <div class="sizerow" onwheel="wheelAdjustRaise(event)"><button type="button" class="stepbtn" ${dis} onclick="stepRaise(-1)">−</button><input id="raiseRange" type="range" min="${dmin}" max="${dmax}" step="${step}" value="${dv}" ${dis} oninput="onRaiseInput(this)"><button type="button" class="stepbtn" ${dis} onclick="stepRaise(1)">+</button><input id="raiseTo" type="number" inputmode="decimal" min="${dmin}" max="${dmax}" step="${step}" value="${dv}" ${dis} oninput="onRaiseInput(this)"></div>
   </div>
   <div class="acts">
-   <button type="button" class="abtn fold" ${dis} ${(mine&&c===0)?'style="visibility:hidden" tabindex="-1" aria-hidden="true"':''} onclick="submitAction('fold')">פולד</button>
+   <button type="button" class="abtn fold" ${dis} ${(mine&&c===0)?'style="visibility:hidden" tabindex="-1" aria-hidden="true"':''} onclick="submitAction('fold')">Fold</button>
    <button type="button" class="abtn call" ${dis} onclick="submitAction('call')">${callLbl}<small>${callSub}</small></button>
-   <button type="button" class="abtn raise" id="raiseBtn" ${(!mine||!canR)?'disabled':''} onclick="doRaise()"><span id="raiseLbl">${G.maxBet?'רייז':'הימור'}</span><small id="raiseSub">${raiseSubText(rv||0)}</small></button>
+   <button type="button" class="abtn raise" id="raiseBtn" ${(!mine||!canR)?'disabled':''} onclick="doRaise()"><span id="raiseLbl">${G.maxBet?'Raise':'Bet'}</span><small id="raiseSub">${raiseSubText(rv||0)}</small></button>
   </div>
   </div>`;
 }
@@ -5306,7 +5306,7 @@ function drawStillTable(c,H,o){
   if(!fold||won||(isH&&showH(i))||(o.all&&showH(i))){const cw=46,ch=64,side=Math.abs(sx-cx)<90?1:(sx<cx?1:-1),ox=side>0?sx+AV+10:sx-AV-10-(2*cw+4),oy=sy-ch/2-8;
    if(isH){c.save();c.shadowColor='rgba(34,209,96,.55)';c.shadowBlur=16;c.fillStyle='rgba(34,209,96,.0)';rr(ox-3,oy-3,2*cw+10,ch+6,8);c.fill();c.restore();c.lineWidth=2.5;c.strokeStyle='#22D160';rr(ox-4,oy-4,2*cw+12,ch+8,9);c.stroke()}
    if(showH(i)){card(H.hole[i][0],ox,oy,cw,ch);card(H.hole[i][1],ox+cw+4,oy,cw,ch)}else{back(ox,oy,cw,ch);back(ox+cw+4,oy,cw,ch)}
-   if(fold&&!won){c.save();c.globalAlpha=1;c.fillStyle='rgba(6,8,7,.22)';rr(ox,oy,2*cw+4,ch,6);c.fill();c.fillStyle='#101513';rr(ox+(2*cw+4)/2-27,oy+ch-9,54,22,11);c.fill();c.lineWidth=1.5;c.strokeStyle='#A3AFA9';c.stroke();c.fillStyle='#F3F6F4';c.font=`900 12px ${F}`;c.textAlign='center';c.fillText('פולד',ox+(2*cw+4)/2,oy+ch+6);c.restore()}
+   if(fold&&!won){c.save();c.globalAlpha=1;c.fillStyle='rgba(6,8,7,.22)';rr(ox,oy,2*cw+4,ch,6);c.fill();c.fillStyle='#101513';rr(ox+(2*cw+4)/2-27,oy+ch-9,54,22,11);c.fill();c.lineWidth=1.5;c.strokeStyle='#A3AFA9';c.stroke();c.fillStyle='#F3F6F4';c.font=`900 12px ${F}`;c.textAlign='center';c.fillText('FOLD',ox+(2*cw+4)/2,oy+ch+6);c.restore()}
   }
   // avatar
   if(won){c.save();c.shadowColor='rgba(34,209,96,.8)';c.shadowBlur=28;c.beginPath();c.arc(sx,sy,AV+2,0,7);c.fillStyle='#22D160';c.fill();c.restore()}
@@ -5359,7 +5359,7 @@ function handToCanvas(H,opts){
   else{const bi=ev.findIndex(e=>e.k==='board'&&e.st===st);if(bi<0)break;pot=replayStateAt(H,bi).pot}
   const entries=ev.filter(e=>e.k==='act'&&e.st===st).map(e=>{
    const t=e.ai?'allin':e.t;
-   const txt=e.t==='fold'?'פולד':e.t==='check'?"צ'ק":e.ai?'אול-אין '+u(e.to):e.t==='call'?'משלם '+u(e.d):e.t==='bet'?'הימור '+u(e.to):'רייז ל-'+u(e.to);
+   const txt=e.t==='fold'?'Fold':e.t==='check'?'Check':e.ai?'All-in '+u(e.to):e.t==='call'?'Call '+u(e.d):e.t==='bet'?'Bet '+u(e.to):'Raise '+u(e.to);
    return {kind:t,i:e.i,txt};
   });
   const cards=st==='PREFLOP'?[]:(st==='FLOP'?H.board.slice(0,3):st==='TURN'?H.board.slice(3,4):H.board.slice(4,5));
@@ -5522,7 +5522,7 @@ function rpEq(H,S,e){
  if(!H._eq[key]){const r=calcEquity(alive.map(i=>({seat:i,hole:H.hole[i]})),S.board);const m={};r.forEach(x=>m[x.seat]=x.pct);H._eq[key]=m}
  return H._eq[key];
 }
-const RP_HE={Fold:'פולד',Check:"צ'ק",Call:'משלם',Bet:'הימור',Raise:'רייז','All-In':'אול-אין'};
+const RP_HE={Fold:'Fold',Check:'Check',Call:'Call',Bet:'Bet',Raise:'Raise','All-In':'All-in'};
 function rpLabelCls(l){return l==='All-In'?'allin':l.toLowerCase()}
 function renderReplay(){
  const H=rp.H,h=H.src,hero=heroName();
@@ -6627,6 +6627,16 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 const OPRO = (window.OPRO = { off: false });
 /* @engine:start - also built into the new lab page (tools/build-index.js) */
 const RK = "23456789TJQKA";
+// action buttons are in English, like on every poker site; explanations stay in Hebrew
+const ACT_EN = [[/^פולד/, "Fold"], [/^צ['׳]ק-רייז/, "Check-raise"], [/^צ['׳]ק/, "Check"], [/^(משלם|קול)/, "Call"], [/^רייז/, "Raise"], [/^הימור/, "Bet"], [/^אול-אין/, "All-in"], [/^לימפ/, "Limp"]];
+function actEn(l) {
+  if (typeof l !== "string") return l;
+  // only a plain action, or an action with a size; a descriptive answer ("הימור קטן") stays as it is
+  const size = (r) => /^[\s\d.,()%xXbBל\u2066\u2069-]*$/.test(r);
+  for (const [re, en] of ACT_EN) if (re.test(l)) { const r = l.replace(re, ""); return size(r) ? en + r.replace(/^\s*ל-/, " ") : l; }
+  return l.replace(/^(\S*[34]-bet\S*)\s+ל-/, "$1 ");
+}
+try { if (typeof window !== "undefined" && window) window.actEn = actEn; } catch (e) {}
 const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
@@ -9338,7 +9348,7 @@ function show() {
     <div class="gym-qh"><span class="opb ${sp.rid ? "warn" : "info"}">${sp.rid ? "חזרה" : MODS[sp.mod].he}</span><span class="gym-n">${RUN.k + 1}/${RUN.list.length}</span><button type="button" class="opm-x" onclick="OPRO.gym.quit()">✕</button></div>
     <h3>${Q.title}</h3><p class="gym-ctx">${Q.ctx}</p>
     ${Q.cards || Q.board ? `<div class="gym-cards ltr">${(Q.cards || []).map(cardHTML).join("")}${Q.vs ? `<span class="gym-vs">מול</span>${Q.vs.map(cardHTML).join("")}` : ""}${Q.board ? `<span class="gym-vs">לוח</span><span class="gym-board">${Q.board.map(cardHTML).join("")}</span>` : ""}</div>` : ""}
-    <div class="gym-opts">${Q.opts.map(([k, l]) => `<button type="button" class="gym-opt" data-k="${esc(k)}" onclick="OPRO.gym.answer(this.dataset.k)">${esc(l)}</button>`).join("")}</div>
+    <div class="gym-opts">${Q.opts.map(([k, l]) => `<button type="button" class="gym-opt" data-k="${esc(k)}" onclick="OPRO.gym.answer(this.dataset.k)">${esc(actEn(l))}</button>`).join("")}</div>
     <div id="gymFb"></div></div>`;
 }
 GYM._why = (sd) => whySpot(sd);
