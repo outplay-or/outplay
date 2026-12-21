@@ -36,7 +36,7 @@ const UP_URL = cleanEnv(process.env.UPSTASH_REDIS_REST_URL).replace(/\/$/, ""), 
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "accounts.json");
 const ACCOUNTS_ON = !!ADMIN_PASSWORD;
 // coach accounts made before the display name was asked for: the full name students see (only while the name is still the username)
-const NAME_FIX = { zadok: "דניאל צדוק" };
+const NAME_FIX = { zadok: "דניאל צדוק", nezer: "אור נצר" };
 let ACCTS = {}; // username -> { user, name, salt, hash, expires(ms, 0 = none), maxRooms, disabled, created }
 async function dbLoad() {
   try {

@@ -4,7 +4,7 @@
 // manual punch-card loading in the admin center; the trial line on the join page.
 const crypto = require("crypto"), fs = require("fs"), path = require("path"), cp = require("child_process");
 const RUN = fs.mkdtempSync(path.join(require("os").tmpdir(), "opsite-")), PORT = 8183, SECRET = "s3cret", SS = "site-secret";
-fs.writeFileSync(path.join(RUN, "acc.json"), JSON.stringify({ zadok: { user: "zadok", name: "zadok", roomCode: "ZDKRM", expires: 0, created: 1 }, coachx: { user: "coachx", name: "coachx", roomCode: "CXRM1", expires: 0, created: 1 } }));
+fs.writeFileSync(path.join(RUN, "acc.json"), JSON.stringify({ zadok: { user: "zadok", name: "zadok", roomCode: "ZDKRM", expires: 0, created: 1 }, coachx: { user: "coachx", name: "coachx", roomCode: "CXRM1", expires: 0, created: 1 }, nezer: { user: "nezer", name: "nezer", roomCode: "NZRM1", expires: 0, created: 1, salt: "x", hash: "keep" } }));
 const sign = (p) => p + "." + crypto.createHmac("sha256", SECRET).update(p).digest("base64url");
 const admin = `op_admin=${encodeURIComponent(sign(`admin|1|${Date.now() + 86400000}`))}`;
 const srv = cp.spawn("node", ["./server.js"], { cwd: process.argv[2], env: Object.assign({}, process.env, { PORT, SECRET, DATA_FILE: path.join(RUN, "acc.json"), ADMIN_PASSWORD: "adminpw", BOOK_TEST: "1", SITE_SECRET: SS }), stdio: ["ignore", "pipe", "pipe"] });
@@ -47,6 +47,10 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m);
   cs = await coaches(); ok(cs.includes("מאמן בדיקה") && !cs.includes("coachx"), "after rename the site sees the new name " + JSON.stringify(cs));
   r = await req("POST", "/api/admin/rename", admin, { user: "zadok", name: "ד. צדוק" }); cs = await coaches();
   ok(cs.includes("ד. צדוק"), "an admin rename of zadok is not undone by the start-up fix");
+  r = await req("GET", "/api/admin/list", admin); const nz = r.j && (r.j.list || []).find((x) => x.user === "nezer");
+  ok(nz && nz.name === "אור נצר", "nezer shows as 'אור נצר' " + JSON.stringify(nz && nz.name));
+  const acc = JSON.parse(fs.readFileSync(path.join(RUN, "acc.json"), "utf8")).nezer || {};
+  ok(acc.user === "nezer" && acc.hash === "keep" && acc.salt === "x" && acc.roomCode === "NZRM1", "only the display name changed (login, password, room code kept)");
   // 7. punch card by hand in the admin center
   r = await req("POST", "/api/book/admin/credit", "", { email: "pc@x.com", level: 2, n: 5 }); ok(r.s === 403, "punch card: not admin -> 403");
   r = await req("POST", "/api/book/admin/credit", admin, { email: "nope", level: 2, n: 5 }); ok(r.s === 400, "punch card: bad e-mail -> 400");
