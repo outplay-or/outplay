@@ -400,9 +400,9 @@ const LEAKS = {
   foldBarrel: { he: "מקפל יותר מדי בטרן ובריבר", stat: ["barrelFold", "barrelFaced"], min: 4, test: (r) => r >= 0.6, fix: "לפני כל פולד תבדוק את המחיר. מול הימור של חצי קופה מספיק לנצח 25% מהפעמים." },
   station:    { he: "משלם יותר מדי", stat: ["barrelFold", "barrelFaced"], min: 5, test: (r) => r <= 0.25, fix: "כשמהמרים לך בטרן ובריבר, רוב הטווח של היריב הוא ואליו. תקפל ידיים חלשות - בריבר יש פחות בלופים מאשר בטרן." },
   foldSteal:  { he: "מוותר על ה-BB מול סטילים", stat: ["stealFold", "stealFaced"], min: 4, test: (r) => r >= 0.7, fix: "מול פתיחה מה-BTN או מה-SB, ה-BB צריך להגן עם כ-40% עד 50% מהידיים." },
-  fold3bet:   { he: "מקפל יותר מדי מול 3-bet", stat: ["f3Fold", "f3Faced"], min: 3, test: (r) => r >= 0.65, fix: "אם אחרי פתיחה מקפלים יותר מ-60% מול 3-bet, הבוטים מרוויחים עם כל יד. תמשיך עם ידיים חזקות, ובעמדה גם עם ידיים עם פוטנציאל." },
+  fold3bet:   { he: "מקפל יותר מדי מול 3-bet", stat: ["f3Fold", "f3Faced"], min: 3, test: (r) => r >= 0.65, fix: "אם אחרי פתיחה מקפלים יותר מ-60% מול 3-bet, הבוטים מרוויחים עם כל יד. תמשיך עם ידיים חזקות, ובעמדה גם עם מחוברים סוטד וזוגות קטנים." },
   loose:      { he: "משחק יותר מדי ידיים", stat: ["vpip", "hands"], min: 12, test: (r) => r >= 0.42, fix: "תיכנס לפחות קופות, בעיקר מעמדה מוקדמת." },
-  nit:        { he: "משחק מעט מדי ידיים", stat: ["vpip", "hands"], min: 15, test: (r) => r <= 0.13, fix: "הבוטים גונבים ממך כי אתה כמעט לא נכנס לקופות. תפתח רחב יותר מה-BTN ומה-CO." },
+  nit:        { he: "משחק מעט מדי ידיים", stat: ["vpip", "hands"], min: 15, test: (r) => r <= 0.13, fix: "הבוטים לוקחים לך את הבליינדים כי אתה כמעט לא נכנס לקופות. תפתח רחב יותר מה-BTN ומה-CO." },
 };
 function newProfile() { return { hands: 0, vpip: 0, pfr: 0, cbetFaced: 0, cbetFold: 0, barrelFaced: 0, barrelFold: 0, stealFaced: 0, stealFold: 0, f3Faced: 0, f3Fold: 0, shoveOpp: 0, shoves: 0 }; }
 OPRO.leaks = function (prof) {
@@ -524,7 +524,7 @@ function grade(d, hero, q, c, bb, type, target) {
         d.best = names[best]; d.estimate = true; d.src = "range"; d.range = { spot: sp.spot, w: wOf };
         d.grade = mine >= 0.25 ? "good" : mine > 0.05 ? "inaccuracy" : wOf[best] >= 0.85 ? "mistake" : "inaccuracy";
         d.text = `${spotTxt}, ${d.key} מ-${d.pos}, עומק ${effBB.toFixed(0)}BB. ${sp.bbd ? "לפי מודל ההגנה מה-BB" : "לפי טבלת הטווחים"}: ${mix || "פולד 100%"}.` +
-          (d.grade === "good" ? (mine < 0.95 ? " זו אסטרטגיה מעורבת, וההחלטה שלך חלק ממנה." : " ההחלטה תואמת את הטווח.") : ` הפעולה המועדפת כאן: ${names[best]}.`) +
+          (d.grade === "good" ? (mine < 0.95 ? " את היד הזו משחקים בכמה דרכים, וההחלטה שלך אחת מהן." : " ההחלטה תואמת את הטווח.") : ` הפעולה המועדפת כאן: ${names[best]}.`) +
           (sp.spot === "vs4bet" && effBB >= 120 && cls === "fold" && sp.call > 0.3 ? " בעומק כזה ומול 4-bet קטן, המחיר טוב והעמדה שווה הרבה - מגינים רחב." : "") +
           (sp.spot === "open" && effBB >= 150 && cls === "agg" && /o$/.test(d.key) && mine < 0.25 ? " בעומק גדול ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." : "") +
           (sp.bbd ? ` ${sp.freq} התדירויות לפי ${sp.bbd.src}. אילו ידיים בכל חלק - החישוב שלנו (אקוויטי מול טווח הפתיחה ומימוש), כקירוב.` : "") +
@@ -617,7 +617,7 @@ function grade(d, hero, q, c, bb, type, target) {
       if (type === "call" && c > 0 && d.pos === "SB" && ante && effBB >= 10) {
         const lw = wIn(DR.SBL, d.key), fit = lw >= 0.3 ? "לימפ" : p <= open ? "רייז" : "פולד";
         d.grade = fit === "לימפ" ? "good" : "inaccuracy"; d.estimate = true; d.best = fit === "לימפ" ? "" : fit;
-        d.text = `מה-SB עם אנטה, לימפ הוא חלק רגיל מהאסטרטגיה. היד הזו מתאימה ל${fit} לפי הטבלה (קירוב).`; return;
+        d.text = `מה-SB עם אנטה, לימפ זה מהלך רגיל. היד הזו מתאימה ל${fit} לפי הטבלה (קירוב).`; return;
       }
       if (type === "call" && c > 0) { d.grade = "warn"; d.best = "רייז או פולד"; d.text = "לימפ ראשון לקופה הוא בדרך כלל קו חלש מהעמדה הזו. ברוב המקרים עדיף לפתוח ברייז או לקפל."; return; }
       d.grade = "good"; d.text = `${d.key} מ-${d.pos}: ההחלטה מתאימה לטווח הפתיחה (בערך ${pct(open)}).`; return;
@@ -737,7 +737,7 @@ function boardGrade(d, hero, q, type, target) {
     else if (bet && type === "jam" && effBB > 15) { d.grade = "inaccuracy"; d.text = base + " אול-אין בפלופ מפחיד רק ידיים שממילא היו מקפלות. הימור קטן משיג את אותו דבר בפחות סיכון."; }
     else if (bet && cls !== "wet" && sz > 0.8) { d.grade = "inaccuracy"; d.best = `c-bet של ${sizeHe}`; d.text = base + ` הימרת בערך ${Math.round(sz * 100)}% מהקופה. בבורד כזה הימור קטן עובד עם כל הטווח וזול יותר כשאתה מבלף.`; }
     else if (!bet && pBet >= 0.8) { d.grade = "inaccuracy"; d.text = base + ` עם ${handHe} הבורד הזה טוב לטווח שלך, וצ'ק מוותר על הקופה בזול. c-bet קטן כאן כמעט תמיד.`; }
-    else { d.grade = "good"; d.text = base + (bet ? " ההימור שלך מתאים לתוכנית." : pBet >= 0.5 ? " צ'ק כאן הוא חלק מהאסטרטגיה המעורבת, במיוחד עם ידיים שרוצות לראות קלף." : " צ'ק כאן נכון עם יד כזו."); }
+    else { d.grade = "good"; d.text = base + (bet ? " ההימור שלך מתאים לתוכנית." : pBet >= 0.5 ? " צ'ק כאן נכון בחלק מהפעמים, במיוחד עם ידיים שרוצות לראות קלף." : " צ'ק כאן נכון עם יד כזו."); }
     return true;
   }
   if (hero !== pfa && pfa === v && !flop.some((a) => a.i === v)) {
@@ -1198,7 +1198,7 @@ function exploit(seat, d) {
    hypotheses about live players, not solver output. The kind "data" ones below are measured on
    OUTPLAY's own GG hands. The coach says which kind whenever it credits an exploit of one, and names the source. */
 const PERSONAS = {
-  overfold: { he: "מקפל יותר מדי", tip: "גונבים ממנו יותר, עושים c-bet הרבה, ובלוף גדול בריבר עובד מולו.",
+  overfold: { he: "מקפל יותר מדי", tip: "פותחים עליו יותר, עושים c-bet הרבה, ובלוף גדול בריבר עובד מולו.",
     src: [["YT2-024", "Jonathan Little"], ["YT2-025", "Jonathan Little"], ["YT2-034", "Garrett Adelstein"]] },
   station:  { he: "משלם יותר מדי", tip: "מהמרים לואליו דק וגדול יותר, ולא מבלפים אותו.",
     src: [["YT2-030", "Bart Hanson"], ["YT2-033", "Garrett Adelstein"], ["YT2-038", "bencb"]] },
@@ -2431,7 +2431,7 @@ function build(sp) {
         const pl = { f: "fold", c: "call", r: "raise", j: "jam" }[x.hero];
         return {
           ok, loss: 0, freq: mine, top: Math.max(...Object.values(x.w)), src: x.model === "nash" ? "chip" : "range",
-          html: `<p>${x.k} מ-${x.pos}. לפי המודל: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " זו אסטרטגיה מעורבת, והבחירה שלך חלק ממנה." : ""}</p>${why}
+          html: `<p>${x.k} מ-${x.pos}. לפי המודל: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " את היד הזו משחקים בכמה דרכים, והבחירה שלך אחת מהן." : ""}</p>${why}
                  <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>. מקור: ידיים אמיתיות מטורנירים, בלי שמות. המודל: נאש עד 25BB, טבלאות טווחים מעל 25BB, וב-BB עם אנטה מודל ההגנה מה-BB (קירוב).</p>`,
         };
       },

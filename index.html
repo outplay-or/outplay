@@ -1175,7 +1175,7 @@ const PRESETS=[
   rB:'22-JJ,A2s-AJs,K2s-KJs,Q4s+,J6s+,T6s+,95s+,85s+,74s+,64s+,53s+,43s,A2o-AJo,K8o-KJo,Q9o+,J9o+,T9o,98o,87o,76o',
   x:{q:'ה-BTN מהמר רבע פוט על A♠9♦3♣ ואתה ב-BB עם K♣Q♣. מה הקו הנדיר שהסולבר משלב?',
      opts:[['קול',58,52],['פולד',37,45],['רייז',5,3]],rare:2,
-     why:'רייז-בלוף בתדירות נמוכה עם ידיים בלי ערך מאזן את הטווח. כמעט אף אחד בפילד לא עושה את זה, אז אין צורך להתגונן מזה הרבה.'}},
+     why:'פה ושם רייז-בלוף עם ידיים בלי ערך, כדי שהרייז שלך לא יהיה רק ידיים חזקות. כמעט אף אחד בפילד לא עושה את זה, אז אין צורך להתגונן מזה הרבה.'}},
  {id:'s3',name:'UTG נגד BB',sub:'9♠ 8♠ 4♦ · לוח רטוב',A:'UTG',B:'BB',board:'9s 8s 4d',pot:'5.5',stack:'97.5',
   hist:[['UTG','Open 2.5'],['LJ','Fold'],['HJ','Fold'],['CO','Fold'],['BTN','Fold'],['SB','Fold'],['BB','Call']],
   rA:'55+,A9s+,KTs+,QTs+,JTs,T9s,98s,87s,76s,ATo+,KJo+,QJo',
@@ -1515,7 +1515,7 @@ const SPOT_LIBRARY=[
  stacks:[38000,42000,48000,42000,44000,20200],street:'PREFLOP',preFolded:[5,1,2],
  heroSeat:3,heroHole:['As','Ac'],heroPriorBet:2200,facingRaise:{seat:4,to:6600},actorSeat:3,
  setupText:'פתחתם UTG ל-2,200. HJ עשה 3-bet ל-6,600. CO, הבאטן, SB ו-BB עשו פולד. יש לכם AA, כ-42BB אפקטיביים.',
- note:'AA מול 3-bet זה כמעט תמיד 4-bet (או קול, ואז להכניס הכל אחרי הפלופ כשהעומק קטן יותר). מה שבאמת שווה ללמד כאן הוא גודל ה-4-bet מול אול-אין. ב-42BB אול-אין עדיף בדרך כלל על 4-bet קטן שמשאיר SPR לא נוח אחרי הפלופ. כדאי לעשות עם התלמידים את חשבון ה-SPR, לא רק להגיד "AA, מכניסים".'},
+ note:'AA מול 3-bet זה כמעט תמיד 4-bet (או קול, ואז להכניס הכל אחרי הפלופ כשהעומק קטן יותר). השאלה האמיתית כאן היא 4-bet קטן או אול-אין. ב-42BB אול-אין עדיף בדרך כלל על 4-bet קטן שמשאיר SPR לא נוח אחרי הפלופ. כדאי לעשות עם התלמידים את חשבון ה-SPR, לא רק להגיד "AA, מכניסים".'},
 
 {id:'icm-bubble-fold',title:'החלטת פתיחה על הבועה',category:'icm',difficulty:'intermediate',n:6,sb:1000,bb:2000,bba:2000,button:0,
  stacks:[62000,18000,44000,26000,30000,20000],street:'PREFLOP',preFolded:[3,4],heroSeat:5,
@@ -2833,7 +2833,7 @@ const HQ_HANDS=[ // level 1 ships with the page; level 2-3 come from the server 
 {"id":"h16","t":"בועה: ביג סטאק פותח, יש לך 15bb","cat":"icm","lvl":1,"pos":"BTN","vs":"CO ביג סטאק","stack":"15bb","hero":["Kh","Tc"],"setup":"טורניר, שחקן אחד לפני הכסף. ה-CO, הסטאק הכי גדול בשולחן, פותח ל-2.2bb. אתה בבאטן עם 15bb, והוא מכסה אותך.","steps":[{"board":[],"pot":"3.7bb","q":"מה עושים עם K♥T♣?","opts":[["פולד",2,"בבועה, כשאתה יכול לצאת והוא לא, ההפסד שווה הרבה יותר מהרווח. בלי ICM זה ריג׳אם טוב, אבל בבועה ומול מי שמכסה אותך KTo כבר מתחת לקו."],["אול-אין",1,"ב-chip EV זה ריג׳אם רווחי. בבועה, מול ביג סטאק שמשלם רחב, הוא מפסיד בכסף אמיתי."],["קול",0,"קול שם 15% מהסטאק בסיר שלא תוכל לשחק בו טוב, ועדיין מסכן את הטורניר."]]}],"lesson":"ב-ICM לא כל צ׳יפ שווה אותו דבר. כשאפשר לצאת לפני הכסף, נכנסים לאול-אין רק עם ידיים חזקות יותר, ובמיוחד מול מי שמכסה אותך.","live":"בבועות בארץ הביג סטאקים פותחים רחב ומשלמים רחב. מולם מצמצמים עוד יותר, ומנצלים את הלחץ מול שחקנים בינוניים שמפחדים לצאת."},
 {"id":"h17","t":"ואליו בריבר: כמה להמר?","cat":"river","lvl":1,"pos":"BTN","vs":"BB","stack":"100bb","hero":["Ks","Qd"],"setup":"קאש 100bb. פלופ K♥ 8♣ 4♦: הימרת וה-BB שילם. טרן 2♠: הימרת שוב והוא שילם. ריבר 7♥, ה-BB עושה צ׳ק.","steps":[{"board":["Kh","8c","4d","2s","7h"],"pot":"~25bb","q":"יש לך זוג עליון עם קיקר שני. מה עושים?","opts":[["הימור 75%",2,"ה-BB שילם פעמיים ויש לו הרבה Kx חלשים ו-8x. הימור גדול גובה מהם הכי הרבה."],["הימור 25%",1,"זה עדיף על צ׳ק, אבל משאיר כסף על השולחן מול ידיים שהיו משלמות יותר."],["צ׳ק",0,"צ׳ק מוותר על ואליו. הריבר לא שינה כלום, ואתה עדיין מוביל על רוב הטווח שלו."]]}],"lesson":"כשאתה מוביל בריבר, שואלים: אילו ידיים חלשות ממני ישלמו, וכמה? בוחרים את הגודל הכי גדול שהן עוד משלמות.","live":"השדה החי בארץ משלם יותר מדי בריבר עם זוג עליון. מולו מגדילים הימורי ואליו ולא מקטינים."},
 {"id":"h18","t":"88 על לוח עם Q: לשלוט בקופה","cat":"turn","lvl":1,"pos":"BTN","vs":"BB","stack":"100bb","hero":["8h","8d"],"setup":"קאש 100bb. פתחת מהבאטן, ה-BB שילם. פלופ Q♠ 5♦ 2♣: הימרת קטן והוא שילם. טרן K♥, ה-BB עושה צ׳ק.","steps":[{"board":["Qs","5d","2c","Kh"],"pot":"~9bb","q":"מה עושים עם 8♥8♦?","opts":[["צ׳ק",2,"מול ידיים טובות ממך כבר לא תקבל קפל, וידיים חלשות לא ישלמו שוב. צ׳ק מראה שואודאון זול ושומר על הקופה קטנה."],["הימור 66%",0,"הטעות הקלאסית: \"להגן על היד\". מי שמשלם פה הוא בעיקר Qx או Kx שמובילים עליך."],["אול-אין",0,"אול-אין מקפל את כל מה שאתה מנצח ומקבל קול רק ממה שמנצח אותך."]]}],"lesson":"יד בינונית מעדיפה קופה קטנה. מהמרים כשידיים חלשות ישלמו או כשידיים חזקות יקפלו. אם אף אחד מהם לא קורה, עושים צ׳ק.","live":"בשדה החי כמעט אף אחד לא מקפל Q על הטרן. זו עוד סיבה לא להמר: לא תקבל קפל, ותשלם כשתהיה מאחורה."},
-{"id":"h19","t":"8bb בבאטן: פוש","cat":"mtt","lvl":1,"pos":"BTN","vs":"SB ו-BB","stack":"8bb","hero":["Qd","7s"],"setup":"טורניר עם אנטה. 8bb אפקטיבי, כולם מקפלים אליך בבאטן.","steps":[{"board":[],"pot":"~2.5bb","q":"מה עושים עם Q♦7♠?","opts":[["אול-אין",2,"ב-8bb מהבאטן פושים בערך 45%-50% מהידיים, ו-Q7o בפנים. הבליינדים צריכים יד טובה כדי לשלם, ואתה זוכה בבליינדים ובאנטה הרבה פעמים."],["מין-רייז",1,"מין-רייז ב-8bb משאיר אותך מחויב לקופה ומאפשר לבליינדים לשחק נגדך בזול. בעומק הזה פוש פשוט יותר ורווחי יותר."],["פולד",0,"פולד מוותר על סטיל רווחי. ב-8bb כל סיבוב בלינדס ואנטה אוכל לך חלק גדול מהסטאק."]]}],"lesson":"בעומק של פחות מ-10bb משחקים פוש או פולד. מהבאטן הטווח רחב מאוד, כי רק שני שחקנים נשארו לדבר.","live":"בטורנירים בארץ הבליינדים משלמים בעיקר עם ידיים חזקות, אז הפוש רווחי עוד יותר. אם ב-BB יושב שחקן שמשלם עם כל A, מורידים את הידיים הכי חלשות, כמו 85o."},
+{"id":"h19","t":"8bb בבאטן: פוש","cat":"mtt","lvl":1,"pos":"BTN","vs":"SB ו-BB","stack":"8bb","hero":["Qd","7s"],"setup":"טורניר עם אנטה. 8bb אפקטיבי, כולם מקפלים אליך בבאטן.","steps":[{"board":[],"pot":"~2.5bb","q":"מה עושים עם Q♦7♠?","opts":[["אול-אין",2,"ב-8bb מהבאטן פושים בערך 45%-50% מהידיים, ו-Q7o בפנים. הבליינדים צריכים יד טובה כדי לשלם, ואתה זוכה בבליינדים ובאנטה הרבה פעמים."],["מין-רייז",1,"מין-רייז ב-8bb משאיר אותך תקוע בקופה ונותן לבליינדים לשחק נגדך בזול. בעומק הזה פוש פשוט יותר ורווחי יותר."],["פולד",0,"פולד מוותר על סטיל רווחי. ב-8bb כל סיבוב בלינדס ואנטה אוכל לך חלק גדול מהסטאק."]]}],"lesson":"בעומק של פחות מ-10bb משחקים פוש או פולד. מהבאטן הטווח רחב מאוד, כי רק שני שחקנים נשארו לדבר.","live":"בטורנירים בארץ הבליינדים משלמים בעיקר עם ידיים חזקות, אז הפוש רווחי עוד יותר. אם ב-BB יושב שחקן שמשלם עם כל A, מורידים את הידיים הכי חלשות, כמו 85o."},
 {"id":"h20","t":"שני לימפרים: איזולציה","cat":"cash","lvl":1,"pos":"CO","vs":"UTG ו-MP לימפ","stack":"100bb","hero":["As","Ts"],"setup":"קאש 100bb. UTG ו-MP עשו לימפ (1bb כל אחד). אתה ב-CO.","steps":[{"board":[],"pot":"3.5bb","q":"מה עושים עם A♠T♠?","opts":[["רייז ל-6bb",2,"רייז איזולציה: 4bb ועוד 1bb על כל לימפר. ATs חזקה מהטווח של הלימפרים, ומקבלים עמדה ויוזמה."],["לימפ אחריהם",1,"לא נורא, אבל מוותרים על היתרון: נכנסים לסיר של 4-5 שחקנים בלי יוזמה."],["פולד",0,"לקפל ATs מול לימפרים זו טעות גדולה. זה אחד המצבים הכי רווחיים בקאש."]]}],"lesson":"מול לימפרים עושים רייז עם ידיים טובות. הגודל: 4bb ועוד 1bb על כל לימפר.","live":"בקאש החי בארץ הרבה לימפרים משלמים כל רייז. מגדילים: 5bb ועוד 1.5bb על כל לימפר, וממשיכים להמר לערך אחרי הפלופ."}
 ];
 
@@ -6304,7 +6304,7 @@ tryResumeSession();
  // library: missed-step retry + RNG
  window.hqMissed=function(h){return h.steps.filter((s,i)=>{const o=s.opts[HQ.picks[i]];return o&&o[1]<Math.max(...s.opts.map(x=>x[1]))})};
  window.hqRetry=function(){const h=HQ.cur,m=hqMissed(h);if(!m.length)return;HQ.cur=Object.assign({},h,{steps:m,retry:true,t:h.t+' · חזרה על טעויות'});HQ.step=0;HQ.picks=[];HQ.answered=false;HQ.view='play';hqRender();window.scrollTo(0,0)};
- const _hp=window.hqPlay;window.hqPlay=function(){let h=_hp.apply(this,arguments);if(OPS.rng&&!HQ.answered){HQ.rngv=HQ.rngv||{};const k=HQ.cur.id+'_'+HQ.step;if(HQ.rngv[k]==null)HQ.rngv[k]=Math.floor(Math.random()*100);h=h.replace('<div class="hq-opts">','<div class="hq-rng">RNG: '+HQ.rngv[k]+' · באסטרטגיה מעורבת בחר לפי המספר</div><div class="hq-opts">')}return h};
+ const _hp=window.hqPlay;window.hqPlay=function(){let h=_hp.apply(this,arguments);if(OPS.rng&&!HQ.answered){HQ.rngv=HQ.rngv||{};const k=HQ.cur.id+'_'+HQ.step;if(HQ.rngv[k]==null)HQ.rngv[k]=Math.floor(Math.random()*100);h=h.replace('<div class="hq-opts">','<div class="hq-rng">RNG: '+HQ.rngv[k]+' · כשהיד משוחקת בכמה דרכים, תבחר לפי המספר</div><div class="hq-opts">')}return h};
  // V51c remote speed: long-poll client loop + continuous host loop
  const _cpi=window.clientPollInner;
  window.clientPoll=async function(){if(window.__cpBusy)return;window.__cpBusy=true;let e;try{e=await clientPollInner()}catch(x){e='err'}finally{window.__cpBusy=false}if(myRoom&&!isHost)setTimeout(window.clientPoll,e==='err'?700:15)};
@@ -7026,9 +7026,9 @@ const LEAKS = {
   foldBarrel: { he: "מקפל יותר מדי בטרן ובריבר", stat: ["barrelFold", "barrelFaced"], min: 4, test: (r) => r >= 0.6, fix: "לפני כל פולד תבדוק את המחיר. מול הימור של חצי קופה מספיק לנצח 25% מהפעמים." },
   station:    { he: "משלם יותר מדי", stat: ["barrelFold", "barrelFaced"], min: 5, test: (r) => r <= 0.25, fix: "כשמהמרים לך בטרן ובריבר, רוב הטווח של היריב הוא ואליו. תקפל ידיים חלשות - בריבר יש פחות בלופים מאשר בטרן." },
   foldSteal:  { he: "מוותר על ה-BB מול סטילים", stat: ["stealFold", "stealFaced"], min: 4, test: (r) => r >= 0.7, fix: "מול פתיחה מה-BTN או מה-SB, ה-BB צריך להגן עם כ-40% עד 50% מהידיים." },
-  fold3bet:   { he: "מקפל יותר מדי מול 3-bet", stat: ["f3Fold", "f3Faced"], min: 3, test: (r) => r >= 0.65, fix: "אם אחרי פתיחה מקפלים יותר מ-60% מול 3-bet, הבוטים מרוויחים עם כל יד. תמשיך עם ידיים חזקות, ובעמדה גם עם ידיים עם פוטנציאל." },
+  fold3bet:   { he: "מקפל יותר מדי מול 3-bet", stat: ["f3Fold", "f3Faced"], min: 3, test: (r) => r >= 0.65, fix: "אם אחרי פתיחה מקפלים יותר מ-60% מול 3-bet, הבוטים מרוויחים עם כל יד. תמשיך עם ידיים חזקות, ובעמדה גם עם מחוברים סוטד וזוגות קטנים." },
   loose:      { he: "משחק יותר מדי ידיים", stat: ["vpip", "hands"], min: 12, test: (r) => r >= 0.42, fix: "תיכנס לפחות קופות, בעיקר מעמדה מוקדמת." },
-  nit:        { he: "משחק מעט מדי ידיים", stat: ["vpip", "hands"], min: 15, test: (r) => r <= 0.13, fix: "הבוטים גונבים ממך כי אתה כמעט לא נכנס לקופות. תפתח רחב יותר מה-BTN ומה-CO." },
+  nit:        { he: "משחק מעט מדי ידיים", stat: ["vpip", "hands"], min: 15, test: (r) => r <= 0.13, fix: "הבוטים לוקחים לך את הבליינדים כי אתה כמעט לא נכנס לקופות. תפתח רחב יותר מה-BTN ומה-CO." },
 };
 function newProfile() { return { hands: 0, vpip: 0, pfr: 0, cbetFaced: 0, cbetFold: 0, barrelFaced: 0, barrelFold: 0, stealFaced: 0, stealFold: 0, f3Faced: 0, f3Fold: 0, shoveOpp: 0, shoves: 0 }; }
 OPRO.leaks = function (prof) {
@@ -7150,7 +7150,7 @@ function grade(d, hero, q, c, bb, type, target) {
         d.best = names[best]; d.estimate = true; d.src = "range"; d.range = { spot: sp.spot, w: wOf };
         d.grade = mine >= 0.25 ? "good" : mine > 0.05 ? "inaccuracy" : wOf[best] >= 0.85 ? "mistake" : "inaccuracy";
         d.text = `${spotTxt}, ${d.key} מ-${d.pos}, עומק ${effBB.toFixed(0)}BB. ${sp.bbd ? "לפי מודל ההגנה מה-BB" : "לפי טבלת הטווחים"}: ${mix || "פולד 100%"}.` +
-          (d.grade === "good" ? (mine < 0.95 ? " זו אסטרטגיה מעורבת, וההחלטה שלך חלק ממנה." : " ההחלטה תואמת את הטווח.") : ` הפעולה המועדפת כאן: ${names[best]}.`) +
+          (d.grade === "good" ? (mine < 0.95 ? " את היד הזו משחקים בכמה דרכים, וההחלטה שלך אחת מהן." : " ההחלטה תואמת את הטווח.") : ` הפעולה המועדפת כאן: ${names[best]}.`) +
           (sp.spot === "vs4bet" && effBB >= 120 && cls === "fold" && sp.call > 0.3 ? " בעומק כזה ומול 4-bet קטן, המחיר טוב והעמדה שווה הרבה - מגינים רחב." : "") +
           (sp.spot === "open" && effBB >= 150 && cls === "agg" && /o$/.test(d.key) && mine < 0.25 ? " בעומק גדול ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." : "") +
           (sp.bbd ? ` ${sp.freq} התדירויות לפי ${sp.bbd.src}. אילו ידיים בכל חלק - החישוב שלנו (אקוויטי מול טווח הפתיחה ומימוש), כקירוב.` : "") +
@@ -7243,7 +7243,7 @@ function grade(d, hero, q, c, bb, type, target) {
       if (type === "call" && c > 0 && d.pos === "SB" && ante && effBB >= 10) {
         const lw = wIn(DR.SBL, d.key), fit = lw >= 0.3 ? "לימפ" : p <= open ? "רייז" : "פולד";
         d.grade = fit === "לימפ" ? "good" : "inaccuracy"; d.estimate = true; d.best = fit === "לימפ" ? "" : fit;
-        d.text = `מה-SB עם אנטה, לימפ הוא חלק רגיל מהאסטרטגיה. היד הזו מתאימה ל${fit} לפי הטבלה (קירוב).`; return;
+        d.text = `מה-SB עם אנטה, לימפ זה מהלך רגיל. היד הזו מתאימה ל${fit} לפי הטבלה (קירוב).`; return;
       }
       if (type === "call" && c > 0) { d.grade = "warn"; d.best = "רייז או פולד"; d.text = "לימפ ראשון לקופה הוא בדרך כלל קו חלש מהעמדה הזו. ברוב המקרים עדיף לפתוח ברייז או לקפל."; return; }
       d.grade = "good"; d.text = `${d.key} מ-${d.pos}: ההחלטה מתאימה לטווח הפתיחה (בערך ${pct(open)}).`; return;
@@ -7363,7 +7363,7 @@ function boardGrade(d, hero, q, type, target) {
     else if (bet && type === "jam" && effBB > 15) { d.grade = "inaccuracy"; d.text = base + " אול-אין בפלופ מפחיד רק ידיים שממילא היו מקפלות. הימור קטן משיג את אותו דבר בפחות סיכון."; }
     else if (bet && cls !== "wet" && sz > 0.8) { d.grade = "inaccuracy"; d.best = `c-bet של ${sizeHe}`; d.text = base + ` הימרת בערך ${Math.round(sz * 100)}% מהקופה. בבורד כזה הימור קטן עובד עם כל הטווח וזול יותר כשאתה מבלף.`; }
     else if (!bet && pBet >= 0.8) { d.grade = "inaccuracy"; d.text = base + ` עם ${handHe} הבורד הזה טוב לטווח שלך, וצ'ק מוותר על הקופה בזול. c-bet קטן כאן כמעט תמיד.`; }
-    else { d.grade = "good"; d.text = base + (bet ? " ההימור שלך מתאים לתוכנית." : pBet >= 0.5 ? " צ'ק כאן הוא חלק מהאסטרטגיה המעורבת, במיוחד עם ידיים שרוצות לראות קלף." : " צ'ק כאן נכון עם יד כזו."); }
+    else { d.grade = "good"; d.text = base + (bet ? " ההימור שלך מתאים לתוכנית." : pBet >= 0.5 ? " צ'ק כאן נכון בחלק מהפעמים, במיוחד עם ידיים שרוצות לראות קלף." : " צ'ק כאן נכון עם יד כזו."); }
     return true;
   }
   if (hero !== pfa && pfa === v && !flop.some((a) => a.i === v)) {
@@ -7824,7 +7824,7 @@ function exploit(seat, d) {
    hypotheses about live players, not solver output. The kind "data" ones below are measured on
    OUTPLAY's own GG hands. The coach says which kind whenever it credits an exploit of one, and names the source. */
 const PERSONAS = {
-  overfold: { he: "מקפל יותר מדי", tip: "גונבים ממנו יותר, עושים c-bet הרבה, ובלוף גדול בריבר עובד מולו.",
+  overfold: { he: "מקפל יותר מדי", tip: "פותחים עליו יותר, עושים c-bet הרבה, ובלוף גדול בריבר עובד מולו.",
     src: [["YT2-024", "Jonathan Little"], ["YT2-025", "Jonathan Little"], ["YT2-034", "Garrett Adelstein"]] },
   station:  { he: "משלם יותר מדי", tip: "מהמרים לואליו דק וגדול יותר, ולא מבלפים אותו.",
     src: [["YT2-030", "Bart Hanson"], ["YT2-033", "Garrett Adelstein"], ["YT2-038", "bencb"]] },
@@ -9057,7 +9057,7 @@ function build(sp) {
         const pl = { f: "fold", c: "call", r: "raise", j: "jam" }[x.hero];
         return {
           ok, loss: 0, freq: mine, top: Math.max(...Object.values(x.w)), src: x.model === "nash" ? "chip" : "range",
-          html: `<p>${x.k} מ-${x.pos}. לפי המודל: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " זו אסטרטגיה מעורבת, והבחירה שלך חלק ממנה." : ""}</p>${why}
+          html: `<p>${x.k} מ-${x.pos}. לפי המודל: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " את היד הזו משחקים בכמה דרכים, והבחירה שלך אחת מהן." : ""}</p>${why}
                  <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>. מקור: ידיים אמיתיות מטורנירים, בלי שמות. המודל: נאש עד 25BB, טבלאות טווחים מעל 25BB, וב-BB עם אנטה מודל ההגנה מה-BB (קירוב).</p>`,
         };
       },
