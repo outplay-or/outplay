@@ -538,7 +538,7 @@ function grade(d, hero, q, c, bb, type, target) {
           (sp.spot === "vs4bet" && effBB >= 120 && cls === "fold" && sp.call > 0.3 ? " בעומק כזה ומול 4-bet קטן, המחיר טוב והעמדה שווה הרבה - מגינים רחב." : "") +
           (sp.spot === "open" && effBB >= 150 && cls === "agg" && /o$/.test(d.key) && mine < 0.25 ? " בעומק גדול ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." : "") +
           (sp.bbd ? ` ${sp.freq} התדירויות לפי ${sp.bbd.src}. אילו ידיים בכל חלק - החישוב שלנו (אקוויטי מול טווח הפתיחה ומימוש), כקירוב.` : "") +
-          (sp.live ? ` (טווח פתיחה לטורניר לייב, 8-9 שחקנים עם אנטה, ${sp.live.lbl}: בערך ${sp.live.pct}% מהידיים מהמקום הזה. מבוסס על טבלאות פתיחה מפורסמות לטורנירים, כקירוב.)` : "");
+          (sp.live ? ` (טווח פתיחה בטורניר עם אנטה, ${sp.live.lbl}: בערך ${sp.live.pct}% מהידיים מהמקום הזה. האחוז לפי טבלאות סולבר לטורנירים (Simple GTO, נבדק מול GTO Wizard). אילו ידיים בפנים - החישוב שלנו.)` : "");
         return;
       }
     }
@@ -1432,8 +1432,8 @@ const DR = (() => {
     BTN: P("22+,A2s+,K2s+,Q5s+,J6s+,T6s+,96s+,85s+,74s+,64s+,53s+,43s,A2o+,K8o+,Q9o+,J9o+,T8o+,98o,87o:0.5"),
     SB: P("22+,A2s+,K4s+,Q6s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A2o+,K9o+,QTo+,JTo"),
   };
-  // tournaments with a BB ante: the pot is bigger, so every position opens a bit wider. NOT PROVEN: tuned to our own hands
-  // (UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%), to be replaced with published solver numbers (DR.SRC, docs/sources.md)
+  // tournaments with a BB ante: extra hands that open wider. Only used to rank hands; how many open from each seat
+  // comes from the solver ladder (LIVE)
   const RFIA = {
     EP9: P("55-44:0.5,A8s-A6s:0.5,A5s,A4s:0.5,K9s:0.5,Q9s:0.4,J9s:0.4,T9s:0.7,98s:0.4,ATo:0.6,KJo:0.6"),
     EP: P("22+,A2s+,K7s:0.5,Q8s:0.4,J8s:0.4,T8s:0.5,97s:0.4,87s,76s:0.6,65s:0.5,A9o:0.4,KTo:0.4,QJo"),
@@ -1513,7 +1513,7 @@ const DR = (() => {
   // Our players' hands are never the source of an answer: "field" tables are listed in docs/sources.md until research replaces them.
   const SRC = {
     RFI: ["solver-style", "6-max 100BB without ante, shaped like published charts"],
-    RFIA: ["field", "opens with a BB ante were tuned to OUTPLAY GG hands (UTG ~19%, HJ ~30%, CO ~35%, BTN ~41%)"],
+    RFIA: ["field", "hand order only: how often a hand opens with an ante now comes from the solver ladder (LIVE); this table only helps rank hands"],
     SBL: ["field", "SB limp with antes tuned to OUTPLAY GG hands (~28%)"],
     BBA: ["solver-style", "BB with ante vs a small open, from the price (about 4:1)"],
     VS: ["solver-style", "facing one open, shaped like published charts"],
@@ -1525,18 +1525,24 @@ const DR = (() => {
 })();
 OPRO.ranges = DR;
 function wIn(m, k) { return m && m[k] ? m[k] : 0; }
-// ---------- live MTT opening ladder: 8-9 handed, BB ante, 25-60BB, first in (not SB) ----------
-// How much of the deck each seat opens, by players left to act behind (8 = UTG at 9-max ... 2 = BTN).
-// The percentages follow published 9-max / 8-max MTT charts with a BB ante (40BB and 25-30BB / 50-60BB pages of
-// bbzpoker, rangerpro, preflopwizard, gtogecko, sharkling, simplegto - all gave UTG ~15-17%, HJ ~26-28%, CO ~35%,
-// BTN ~50%). Our own numbers, not a copy of any one chart: the hands are ordered by how often they open from earlier
-// seats in our range tables, ties broken by all-in equity, then the seat takes its share from the top.
+// ---------- MTT opening ladder with a BB ante: first in (not SB), 20-100BB ----------
+// How much of the deck each seat opens, by players left to act behind (7 = UTG at 8-max ... 2 = BTN), by depth.
+// Source: 8-max MTT solver charts with a 12.5% BB ante (Simple GTO), 40BB checked against ThinkGTO and BBZ (within about
+// 2 points); UTG at 20/30/50/100BB and BTN at 20/100BB match the GTO Wizard blog (Carter 10/2023, Brokos 01/2023).
+// 8 behind (UTG at 9-max) is not in the charts: an estimate, 1.5 points under 8-max UTG. Which hands make up each share
+// is our own construction: hands ordered by how often they open in our range tables, ties broken by all-in equity.
 const LIVE = (() => {
+  const D = [20, 25, 30, 40, 50, 60, 80, 100];
   const T = {
-    a: { lbl: "25-35BB", 8: 16, 7: 17.5, 6: 19.5, 5: 23, 4: 28, 3: 36, 2: 50 },
-    b: { lbl: "35-50BB", 8: 15.5, 7: 17, 6: 19, 5: 23, 4: 28, 3: 36, 2: 51 },
-    c: { lbl: "50-60BB", 8: 14.5, 7: 16, 6: 18, 5: 22, 4: 27, 3: 35, 2: 50 },
+    7: [17.6, 20.2, 19.3, 18.1, 17.0, 16.4, 16.0, 15.9],
+    6: [19.7, 22.6, 21.7, 19.8, 19.5, 19.0, 18.5, 18.6],
+    5: [22.1, 24.9, 24.4, 23.7, 23.4, 22.5, 21.8, 22.1],
+    4: [25.9, 29.7, 28.6, 28.2, 28.3, 27.5, 27.3, 27.4],
+    3: [31.8, 37.0, 36.3, 37.0, 37.1, 35.9, 35.4, 36.0],
+    2: [41.2, 49.4, 48.7, 51.5, 53.5, 52.0, 52.5, 54.4],
   };
+  T[8] = T[7].map((v) => +(v - 1.5).toFixed(1));
+  const pctAt = (b, bb) => { const t = T[b], x = Math.max(D[0], Math.min(D[D.length - 1], bb)); for (let k = 1; k < D.length; k++) if (x <= D[k]) return t[k - 1] + ((t[k] - t[k - 1]) * (x - D[k - 1])) / (D[k] - D[k - 1]); return t[t.length - 1]; };
   const N = S.N, sc = new Float64Array(N), tabs = ["EP9", "EP", "HJ", "CO", "BTN"];
   S.classes.forEach((k, i) => {
     let s = 0; tabs.forEach((t) => (s += Math.max(wIn(DR.RFI[t], k), wIn(DR.RFIA[t], k))));
@@ -1545,16 +1551,15 @@ const LIVE = (() => {
   });
   const order = S.classes.map((k, i) => i).sort((x, y) => sc[y] - sc[x]);
   const cache = {};
-  const band = (bb) => (bb < 35 ? "a" : bb < 50 ? "b" : "c");
   const open = (behind, bb) => {
-    const bd = band(bb), b = Math.max(2, Math.min(8, behind)), key = bd + b;
+    const b = Math.max(2, Math.min(8, behind)), d = Math.round(Math.max(D[0], Math.min(D[D.length - 1], bb))), key = b + "|" + d;
     if (cache[key]) return cache[key];
-    const target = (T[bd][b] / 100) * 1326, m = {};
+    const pct = +pctAt(b, d).toFixed(1), target = (pct / 100) * 1326, m = {};
     let got = 0;
     for (const i of order) { const n = S.nCombos[i]; if (got >= target) break; const w = Math.min(1, (target - got) / n); m[S.classes[i]] = w; got += n * w; }
-    return (cache[key] = { m, pct: T[bd][b], lbl: T[bd].lbl });
+    return (cache[key] = { m, pct, lbl: d + "BB" });
   };
-  return { T, open, order };
+  return { T, D, open, order, pctAt };
 })();
 OPRO.live = LIVE;
 /* ---- BB re-steal solve: a first-in open, everyone folds to the BB, who answers all-in or fold (BB ante).
@@ -1565,9 +1570,10 @@ const RS = (() => {
   const CACHE = new Map();
   // seats in acting order, last two are SB and BB (the hero, who also posts the ante)
   const table = (p) => { const n = p.n, h = n - 1, sb = n - 2, a = { EP: n - 6, HJ: n - 5, CO: n - 4, BTN: n - 3, SB: n - 2 }[p.op]; return { n, h, sb, a: Math.max(0, a), T: p.stacks }; };
-  const openRange = (op) => {
-    const O = new Float32Array(S.N), t = op === "EP" ? "EP" : op;
-    for (let i = 0; i < S.N; i++) { const k = S.classes[i]; O[i] = Math.max(wIn(DR.RFI[t], k), op === "SB" ? 0 : wIn(DR.RFIA[t], k)); }
+  const BEHIND = { EP: 7, HJ: 4, CO: 3, BTN: 2 };
+  const openRange = (op, eff) => {
+    const O = new Float32Array(S.N), L = BEHIND[op] ? LIVE.open(BEHIND[op], eff || 40).m : null;
+    for (let i = 0; i < S.N; i++) { const k = S.classes[i]; O[i] = L ? wIn(L, k) : wIn(DR.RFI[op], k); }
     if (op === "SB") for (let i = 0; i < S.N; i++) O[i] = Math.max(O[i], wIn(DR.SBL, S.classes[i]) * 0.5);
     return O;
   };
@@ -1583,7 +1589,7 @@ const RS = (() => {
     // the opener calls when his equity vs the jam range beats his price (in chips or in prize money)
     // (uWin / uLose are named from the hero's side: the opener wins in uLose)
     const needO = (uSteal[t.a] - uWin[t.a]) / Math.max(1e-9, uLose[t.a] - uWin[t.a]);
-    const O = openRange(p.op);
+    const O = openRange(p.op, p.stacks[t.a]);
     const J = new Float32Array(N), C = new Float32Array(N), pf = new Float32Array(N), eqC = new Float32Array(N), ev = new Float32Array(N);
     for (let i = 0; i < N; i++) J[i] = S.inPush(1, 1, i, Math.round(M)) ? 1 : 0;
     const h = t.h, base = uFold[h];
@@ -1644,14 +1650,14 @@ const BBD = (() => {
   };
   const BLUFF = ["A5s", "A4s", "A3s", "A2s", "K9s", "76s", "65s", "K8s", "87s", "54s", "Q9s", "T8s", "98s", "J9s", "K7s", "K6s", "97s", "86s", "75s", "64s", "Q8s", "J8s", "K5s", "T7s", "53s"];
   const TRAP = ["AA", "KK", "AKs", "QQ", "AKo"];
-  const JAMSHARE = 15.9 / 35.7; // solver all-in % / our jam-or-fold % (BB vs BTN 2BB, 20BB, ante)
+  const JAMSHARE = 15.9 / 30.5; // solver all-in % / our jam-or-fold % (BB vs BTN 2BB, 20BB, ante; opener range from LIVE)
   const cache = new Map();
   // weights per class: { k: { fold, call, raise, jam } }, plus the frequencies reached and the source
   function weights(grpIn, osz, effIn) {
     const grp = grpOf(grpIn); if (!grp) return null;
     const eff = Math.max(10, Math.min(100, Math.round(effIn))), o = Math.round(osz * 10) / 10;
     const key = grp + "|" + o + "|" + eff; if (cache.has(key)) return cache.get(key);
-    const N = S.N, O = RS.openRange(grp), tg = target(grp, o, eff);
+    const N = S.N, O = RS.openRange(grp, eff), tg = target(grp, o, eff);
     const eq = new Float64Array(N), sc = new Float64Array(N);
     for (let i = 0; i < N; i++) { eq[i] = S.eqVs(i, O).eq; sc[i] = eq[i] * play(S.classes[i]); }
     const w = S.classes.map(() => ({ fold: 0, call: 0, raise: 0, jam: 0 })), left = S.classes.map(() => 1);
@@ -1721,10 +1727,10 @@ function deepSpot(seat) {
   const base = { k, cat, effBB };
   if (!raises.length) {
     if (calls.length || cat === "BB") return null;
-    if (anteOn() && effBB <= 60 && cat !== "SB" && G.p.filter((x) => (x.stack || 0) + (x.total || 0) > 0).length >= 7) {
+    if (anteOn() && !CS && effBB <= 100 && cat !== "SB") {
       let nb = 0; for (let g = 1; g < G.n; g++) { const x = G.p[(seat + g) % G.n]; if (x && !x.fold && x.hole && x.hole.length === 2) nb++; }
-      const L = LIVE.open(nb, effBB);
-      return Object.assign(base, { spot: "open", agg: wIn(L.m, k), call: 0, live: L, aggAct: () => R(bb * 2), aggName: "רייז", sizeTxt: xb(bb * 2) });
+      const L = LIVE.open(nb, effBB), sz = effBB < 60 ? 2 : cat === "BTN" ? 2.2 : 2.3;
+      return Object.assign(base, { spot: "open", agg: wIn(L.m, k), call: 0, live: L, aggAct: () => R(bb * sz), aggName: "רייז", sizeTxt: xb(bb * sz) });
     }
     let tab = TB.RFI[cat] || DR.RFI.EP;
     if (cat === "EP" && m >= 8) {
@@ -2290,7 +2296,7 @@ function realSpot(r) {
   if (!op) {
     let tab = DR.RFI[cat === "EP" && bh >= 6 ? "EP9" : cat] || DR.RFI.EP;
     let rw = wIn(tab, k);
-    if (an) rw = Math.max(rw, wIn(DR.RFIA[cat === "EP" && bh >= 6 ? "EP9" : cat] || DR.RFIA.EP, k));
+    if (an && cat !== "SB") rw = wIn(LIVE.open(Math.max(2, bh), eff).m, k);
     if (eff <= 15) {
       const st = Math.max(2, Math.round(eff)), vd = S.pushVerdict(i, Math.max(1, Math.min(8, bh)), st, an, CLOSE), ev = vd.r, diff = vd.d;
       model = "nash"; extra = { ev, diff, st, oc: vd.oc };
