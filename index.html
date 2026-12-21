@@ -4245,6 +4245,7 @@ function stateForSeat(k){
  if(G.perms&&G.perms.report)pub.__report=reportFor(k);
  return pub;
 }
+const hostSeenIds=new Set();
 async function hostLoop(){
  if(!G||!isHost||!myRoom||hostBusy)return;
  hostBusy=true;
@@ -4253,11 +4254,14 @@ async function hostLoop(){
   try{let r=await fetch('/api/kv/drain',{method:'POST',headers:authHdr(),body:JSON.stringify({key:`room_${myRoom}_queue`,wait:120})});let d=await r.json();if(d&&d.ok)items=d.items||[]}catch(e){}
   items.forEach(a=>{
     if(!G||G.ended)return;
+    if(a&&a.id!=null){if(hostSeenIds.has(a.id))return;hostSeenIds.add(a.id);if(hostSeenIds.size>3000)hostSeenIds.delete(hostSeenIds.values().next().value)}
     if(a.type==='reentry'){queueReentry(a.seat);return}
     if(a.type==='leave'){removePlayer(a.seat,'left');if(G.p[a.seat])G.p[a.seat].toBot=true;fetch('/api/room/seatfree',{method:'POST',headers:authHdr(),body:JSON.stringify({code:myRoom,seat:a.seat})}).then(()=>{_metaAt=0}).catch(()=>{});return}
     if(a.type==='showhand'){const q=G.p[a.seat];if(q&&(a.hand==null||a.hand===G.hand)&&q.hole&&q.hole.length===2&&(q.fold||G.street==='SHOWDOWN'||G.street==='WAITING')){q.shown=(q.shown|0)|(a.ix==null?3:(1<<a.ix));if(G.street==='SHOWDOWN'&&G.finishedAt){G.finishedAt=Date.now();armNext()}render()}return}
     if(a.type==='rabbit'){if(G.street==='SHOWDOWN'&&G.rabbit&&G.rabbit.length&&!G.rabbitShown){G.rabbitShown=true;render()}return}
     if(G.current!==a.seat)return;
+    // an action belongs to the turn it was clicked in (same hand, street and bet to face); an older one is dropped
+    if(a.hand!=null&&(a.hand!==G.hand||a.st!==G.street||a.mb!==G.maxBet))return;
     if(a.type==='timebank'){
       if(G.timeBankChips&&G.timeBankChips[a.seat]>0){G.timeBankChips[a.seat]--;G.turnLeft+=30;render()}
       return;
@@ -4298,7 +4302,8 @@ async function clientPollInner(){
  let lp=await storeGetLP(`room_${myRoom}_state_s${mySeat}`,clientVer,20000),raw=lp?lp.value:null;
  if(lp)clientVer=lp.ver;
  if(!raw){
-  if(lastStatus===403){if(++poll403>=4){toast('הגישה שלך לחדר הועברה למכשיר אחר');leaveRoom(true)}}
+  // a moment of 403 is normal while the server is replaced (deploy); only a seat taken elsewhere keeps refusing
+  if(lastStatus===403){if(!poll403)poll403=Date.now();if(Date.now()-poll403>15000){poll403=0;toast('הגישה שלך לחדר הועברה למכשיר אחר');leaveRoom(true)}else await new Promise(r=>setTimeout(r,1000))}
   return lp?undefined:'err';
  }
  poll403=0;
@@ -4459,7 +4464,7 @@ async function submitAction(type,amount){
  if(actionPending)return; // a click is already in flight - never queue the same intent twice
  actionPending=true;render();
  try{
-   const item={seat:mySeat,type,amount:amount||0,id:Date.now()+'_'+Math.random()};
+   const item={seat:mySeat,type,amount:amount||0,id:Date.now()+'_'+Math.random(),hand:G&&G.hand,st:G&&G.street,mb:G&&G.maxBet};
    let res=await fetch('/api/kv/append',{method:'POST',headers:authHdr(),body:JSON.stringify({key:`room_${myRoom}_queue`,item})});
    let data=await res.json().catch(()=>null);
    if(false){

@@ -195,11 +195,20 @@ function overBudget(key, newLen) {
 /* ---------- live rooms survive a restart: per-room snapshot to the archive store (Upstash or file) ---------- */
 const snapDirty = new Set();
 function snapMark(key) { const m = /^room_([A-Z0-9]{4,8})_/.exec(String(key)); if (m) snapDirty.add(m[1]); }
+// the summary that waits for a coach who vanished: sent 20 idle minutes after the last checkpoint (re-armed after a restart)
+function armPending(code, room) {
+  if (room.pendT) clearTimeout(room.pendT);
+  if (!room.pending || !room.pendMail) { room.pendT = null; return; }
+  const due = Math.max(1000, (room.pendMail.at || Date.now()) + 20 * 60 * 1000 - Date.now());
+  room.pendT = setTimeout(() => { const pl = room.pending, pm = room.pendMail || {}; room.pending = null; room.pendT = null; room.pendMail = null; if (pl) { postWebhook(pl).then((ok) => { if (!ok) console.log("webhook failed for", code); }); scheduleMail("pend:" + code, pm.toks || [], pm.base || "", 1000); } }, due);
+  if (room.pendT.unref) room.pendT.unref();
+}
+const roomJSON = (r) => JSON.parse(JSON.stringify(r, (k, v) => (k === "pendT" ? undefined : v)));
 function roomSnap(code) {
   const r = rooms.get(code); if (!r) return null;
   const pre = `room_${code}_`, kv = {};
   for (const [k, v] of store) if (k.startsWith(pre) && !/_hist_s\d+$/.test(k)) kv[k] = [v, createdAt.get(k) || Date.now()];
-  return JSON.stringify({ v: 1, ts: Date.now(), room: r, kv });
+  return JSON.stringify({ v: 1, ts: Date.now(), room: roomJSON(r), kv });
 }
 async function snapFlush() {
   if (!snapDirty.size) return;
@@ -227,16 +236,74 @@ async function snapRestore() {
       const raw = await rGet("outplay_room_snap:" + c); if (!raw) continue;
       let d; try { d = JSON.parse(raw); } catch { continue; }
       if (!d || !d.room || Date.now() - (d.ts || 0) > 24 * 3600 * 1000) continue;
-      rooms.set(c, d.room);
-      for (const [k, [v, t]] of Object.entries(d.kv || {})) if (!store.has(k)) { store.set(k, v); createdAt.set(k, t); }
+      rooms.set(c, d.room); restoredTok.set(c, tokSig(d.room)); armPending(c, d.room);
+      for (const [k, [v, t]] of Object.entries(d.kv || {})) if (!store.has(k)) { store.set(k, v); createdAt.set(k, t); kvVer.set(k, VER_BASE); }
       n++;
     }
     if (n) console.log("restored " + n + " live room(s) after restart");
   } catch (e) { console.error("room restore failed:", e.message); }
 }
 setInterval(() => { snapFlush().catch(() => {}); }, 30 * 1000);
+/* Deploy handover. Render starts the new server, moves the traffic to it, and only then stops the old one. So the new
+   server restores snapshots that can be up to 30 s old, and the old one may still take a seat or an action meanwhile.
+   On SIGTERM the old server writes a final copy of every live room; for 5 minutes after start the new server looks
+   for it and merges what it has not changed itself: keys it did not write, seat tokens it did not issue, queued
+   actions it has not seen, rooms it does not have. */
+const BOOT = crypto.randomBytes(6).toString("hex"), BOOT_TS = Date.now(), VER_BASE = Math.floor(BOOT_TS / 1000) % 1e9;
+const restoredTok = new Map(); // code -> token signature at restore
+const seatFreed = new Set(); // "code:seat" freed by the host on this server (not to be refilled from the old server)
+function tokSig(r) { return JSON.stringify([r.hostToken || null, r.seatTokens || []]); }
+async function snapFinal() {
+  const codes = [...rooms.keys()];
+  for (const c of codes) { try { const v = roomSnap(c); if (v) await rSet("outplay_room_final:" + c, v); } catch (e) { console.error("final snapshot failed:", e.message); } }
+  await rSet("outplay_room_snap_final", JSON.stringify({ boot: BOOT, ts: Date.now(), codes }));
+}
+function mergeFinal(c, d) {
+  const mine = rooms.get(c);
+  if (!mine) { rooms.set(c, d.room); armPending(c, d.room); for (const [k, [v, t]] of Object.entries(d.kv || {})) { store.set(k, v); createdAt.set(k, t); kvVer.set(k, VER_BASE); snapMark(k); } return "added"; }
+  // seat tokens: take the old server's where this server has not issued a new one
+  const was = JSON.parse(restoredTok.get(c) || tokSig({})), r = d.room;
+  if (r.hostToken && mine.hostToken === was[0]) mine.hostToken = r.hostToken;
+  mine.seatTokens = mine.seatTokens || [];
+  (r.seatTokens || []).forEach((t, i) => { if (t && (mine.seatTokens[i] || null) === (was[1][i] || null)) mine.seatTokens[i] = t; });
+  mine.reqs = Object.assign({}, r.reqs || {}, mine.reqs || {});
+  if (r.pending && r.pendMail && !mine.pending && !mine.summarized) { mine.pending = r.pending; mine.pendMail = r.pendMail; armPending(c, mine); }
+  for (const [k, [v, t]] of Object.entries(d.kv || {})) {
+    if (/_queue$/.test(k)) { // actions sent to the old server that its host did not drain
+      let a = [], b = []; try { a = JSON.parse(store.get(k) || "[]"); b = JSON.parse(v || "[]"); } catch {}
+      const add = (Array.isArray(b) ? b : []).filter((it) => it && it.id != null && !qSeen.has(String(it.id)) && !a.some((x) => x && x.id === it.id));
+      if (add.length) { add.forEach(seenId); store.set(k, JSON.stringify(a.concat(add))); kvBump(k); }
+      continue;
+    }
+    if (/_meta$/.test(k) && kvLocal.has(k)) { // both servers changed the room: keep this one's, add the seats taken on the old one
+      let a = null, b = null; try { a = JSON.parse(store.get(k)); b = JSON.parse(v); } catch {}
+      if (!a || !b || !Array.isArray(a.seats) || !Array.isArray(b.seats)) continue;
+      let ch = false;
+      b.seats.forEach((nm, i) => { if (i > 0 && nm && !a.seats[i] && !seatFreed.has(c + ":" + i) && !a.seats.some((x) => x && x.toLowerCase() === String(nm).toLowerCase())) { a.seats[i] = nm; a.uids = a.uids || []; a.avs = a.avs || []; a.uids[i] = (b.uids || [])[i] || null; a.avs[i] = (b.avs || [])[i] || null; ch = true; } });
+      if (b.ended && !a.ended) { a.ended = true; ch = true; }
+      if (ch) { store.set(k, JSON.stringify(a)); kvBump(k); }
+      continue;
+    }
+    if (kvLocal.has(k) || store.get(k) === v) continue;
+    store.set(k, v); createdAt.set(k, t); kvBump(k); kvLocal.delete(k);
+  }
+  snapDirty.add(c); return "merged";
+}
+async function handoverCheck() {
+  let f = null; try { f = JSON.parse((await rGet("outplay_room_snap_final")) || "null"); } catch {}
+  if (!f || f.boot === BOOT || !(f.ts > BOOT_TS)) return false;
+  let n = 0;
+  for (const c of Array.isArray(f.codes) ? f.codes : []) {
+    if (!/^[A-Z0-9]{4,8}$/.test(c)) continue;
+    let d = null; try { d = JSON.parse((await rGet("outplay_room_final:" + c)) || "null"); } catch {}
+    if (d && d.room && d.ts >= f.ts - 60000) { mergeFinal(c, d); n++; }
+  }
+  console.log("deploy handover: merged " + n + " room(s) from the previous server");
+  return true;
+}
+{ const until = BOOT_TS + 5 * 60 * 1000; const tick = () => { if (Date.now() > until) return; handoverCheck().then((done) => { if (!done) setTimeout(tick, 1000).unref(); }).catch(() => setTimeout(tick, 1000).unref()); }; setTimeout(tick, 1000).unref(); }
 let snapExiting = false;
-for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { if (snapExiting) return; snapExiting = true; for (const c of rooms.keys()) snapDirty.add(c); const t = setTimeout(() => process.exit(0), 8000); snapFlush().finally(() => { clearTimeout(t); process.exit(0); }); });
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { if (snapExiting) return; snapExiting = true; for (const c of rooms.keys()) snapDirty.add(c); const t = setTimeout(() => process.exit(0), 8000); snapFlush().then(() => snapFinal()).catch((e) => console.error("final snapshot failed:", e.message)).finally(() => { clearTimeout(t); process.exit(0); }); });
 
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, "index.html"));
 const sendPage = require("./static-send");
@@ -270,7 +337,9 @@ const clientIp = (req) => String(req.headers["x-forwarded-for"] || req.socket.re
 
 /* long-poll support: per-key version counter + waiters */
 const kvVer = new Map(), kvWait = new Map();
-function kvBump(key) { snapMark(key); kvVer.set(key, (kvVer.get(key) || 0) + 1); const w = kvWait.get(key); if (w) { kvWait.delete(key); for (const f of w) f(); } }
+const kvLocal = new Set(), qSeen = new Set(); // keys written and queue items seen by THIS server since it started (deploy handover)
+const seenId = (it) => { if (it && it.id != null) { qSeen.add(String(it.id)); if (qSeen.size > 20000) qSeen.delete(qSeen.values().next().value); } };
+function kvBump(key) { snapMark(key); kvLocal.add(key); kvVer.set(key, (kvVer.get(key) || 0) + 1); const w = kvWait.get(key); if (w) { kvWait.delete(key); for (const f of w) f(); } }
 function kvWaitFor(key, ms) {
   return new Promise((resolve) => {
     let t; const f = () => { clearTimeout(t); const w = kvWait.get(key); if (w) w.delete(f); resolve(); };
@@ -1953,7 +2022,7 @@ const server = http.createServer(async (req, res) => {
       const payload = { event: "session.ended", sessionId: String(b.sid), room: code, coach: room.coach ? coachName(room.coach) : "", endedAt: new Date(ts).toISOString(), hands, durationMin: Math.round((+b.durationMin || 0) * 10) / 10, players };
       if (b.partial) {
         // checkpoint: records are saved, webhook waits for the final summary; if the coach vanishes, send it after 20 idle minutes
-        if (players.length) { room.pending = Object.assign({}, payload, { partial: true }); if (room.pendT) clearTimeout(room.pendT); const pbase = baseUrl(req), ptoks = players.map((x) => x.url.split("/s/")[1]).filter(Boolean); room.pendT = setTimeout(() => { const pl = room.pending; room.pending = null; room.pendT = null; if (pl) { postWebhook(pl).then((ok) => { if (!ok) console.log("webhook failed for", code); }); scheduleMail("pend:" + code, ptoks, pbase, 1000); } }, 20 * 60 * 1000); }
+        if (players.length) { room.pending = Object.assign({}, payload, { partial: true }); room.pendMail = { base: baseUrl(req), toks: players.map((x) => x.url.split("/s/")[1]).filter(Boolean), at: Date.now() }; armPending(code, room); snapDirty.add(code); }
         return sendJSON(res, 200, { ok: true, partial: true, players: players.length });
       }
       if (players.length) postWebhook(payload).then((ok) => { if (!ok) console.log("webhook failed for", code); });
@@ -2196,7 +2265,7 @@ const server = http.createServer(async (req, res) => {
       const existing = store.has(key) ? store.get(key) : null;
       if (existing) { try { arr = JSON.parse(existing); if (!Array.isArray(arr)) arr = []; } catch { arr = []; } }
       if (arr.length > 200) arr = arr.slice(-100);
-      arr.push(item);
+      arr.push(item); seenId(item);
       const s = JSON.stringify(arr);
       if (s.length > 500_000) return sendJSON(res, 400, { ok: false, error: "queue too large" });
       if (limited(req, "kvw:" + key.slice(0, 13), 1200, 60000)) return sendJSON(res, 429, { ok: false, error: "rate limit" });
@@ -2214,7 +2283,7 @@ const server = http.createServer(async (req, res) => {
       let arr = []; try { arr = JSON.parse(store.get(key) || "[]"); } catch {}
       const dw = Math.min(5000, +body.wait || 0);
       if (!arr.length && dw > 0) { await kvWaitFor(key, dw); try { arr = JSON.parse(store.get(key) || "[]"); } catch {} }
-      store.set(key, "[]");
+      store.set(key, "[]"); snapMark(key); kvLocal.add(key); if (Array.isArray(arr)) arr.forEach(seenId);
       return sendJSON(res, 200, { ok: true, items: Array.isArray(arr) ? arr : [] });
     }
 
@@ -2282,7 +2351,7 @@ const server = http.createServer(async (req, res) => {
       if (!room || who(req, room).role !== "host") return sendJSON(res, 403, { ok: false, error: "host only" });
       const key = `room_${code}_meta`; let meta; try { meta = JSON.parse(store.get(key)); } catch { return sendJSON(res, 404, { ok: false }); }
       const seat = +b.seat; if (!Number.isInteger(seat) || seat < 1 || seat >= meta.seats.length) return sendJSON(res, 400, { ok: false });
-      meta.seats[seat] = null; if (meta.uids) meta.uids[seat] = null; if (meta.avs) meta.avs[seat] = null; if (meta.late) meta.late = meta.late.filter((x) => x !== seat);
+      seatFreed.add(code + ":" + seat); meta.seats[seat] = null; if (meta.uids) meta.uids[seat] = null; if (meta.avs) meta.avs[seat] = null; if (meta.late) meta.late = meta.late.filter((x) => x !== seat);
       room.seatTokens[seat] = newToken(); store.set(key, JSON.stringify(meta)); kvBump(key);
       return sendJSON(res, 200, { ok: true });
     }
