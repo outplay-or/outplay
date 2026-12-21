@@ -644,6 +644,19 @@ draw();times();info()})();
       try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
       return send(200, { ok: true, msg: em ? "נשמר. סיכום הבוקר יישלח לכתובת הזו" : "סיכום הבוקר כבוי" });
     }
+    // the admin center: load (or take back) punch-card sessions by hand - a bank transfer, a gift, a correction
+    if (p === "/api/book/admin/credit" && req.method === "POST") {
+      if (!D.isAdmin(req)) return send(403, { ok: false });
+      const b = await D.jsonBody(req, res, 2000); if (!b) return true;
+      const email = lowMail(b.email), lv = Math.round(+b.level), n = Math.round(+b.n);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 120) return send(400, { ok: false, error: "מייל לא תקין" });
+      if (![1, 2, 3].includes(lv)) return send(400, { ok: false, error: "רמה לא תקינה" });
+      if (!n || Math.abs(n) > 50) return send(400, { ok: false, error: "מספר אימונים בין 1 ל-50 (או מינוס להורדה)" });
+      credit(email, lv, n, "admin", String(b.note || "").slice(0, 120) || null);
+      try { await saveNow(); } catch (e) { return send(500, { ok: false, error: "השמירה נכשלה" }); }
+      const c = card(email);
+      return send(200, { ok: true, card: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, msg: `${n > 0 ? "נטענו" : "הורדו"} ${Math.abs(n)} אימונים ברמת ${LV[lv]}. יתרה ברמה הזו: ${c[lv] || 0}` });
+    }
     if (p === "/api/coach/sessions/cancel" && req.method === "POST") {
       const co = coachOf(req), ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false });
       const b = await D.jsonBody(req, res, 2000); if (!b) return true;
