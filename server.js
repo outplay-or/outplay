@@ -1696,7 +1696,7 @@ const server = http.createServer(async (req, res) => {
       const id = identOf(req), tier = tierOfReq(req);
       res.setHeader("Cache-Control", "private, no-store");
       const acc = accessOf(id);
-      return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, access: acc, plan: id && id.kind === "player" ? planOut(id.rec) : null, site: SITE_URL, trialDays: TRIAL_DAYS, hands: PRO_HANDS.filter((h) => h.lv <= tier), hq: HQ_EXTRA.filter((h) => h.lvl <= tier) });
+      return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, access: acc, plan: id && id.kind === "player" ? planOut(id.rec) : null, site: SITE_URL, trialDays: TRIAL_DAYS, hands: acc && acc.locked ? [] : PRO_HANDS.filter((h) => h.lv <= tier), hq: HQ_EXTRA.filter((h) => h.lvl <= tier) });
     }
     if (p.startsWith("/api/me")) {
       const id = identOf(req); if (!id) return sendJSON(res, 401, { ok: false, error: "לא מחובר" });
