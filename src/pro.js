@@ -850,7 +850,7 @@ function personaCheck(d, hero) {
   const has = (i, per) => personaOf(i) === per;
   if (d.spotId === "open" && d.dir === "loose") {
     // stealing: everyone left to act folds too much
-    if (live.length && live.every((i) => has(i, "overfold") || has(i, "nit") || has(i, "blindfold"))) { v = live[0]; why = `${live.length === 1 ? nm(v) + " מקפל" : "השחקנים שנשארו מקפלים"} יותר מדי מול פתיחה, אז פתיחה רחבה יותר מרוויחה מיד.`; }
+    if (live.length && live.every((i) => has(i, "overfold") || has(i, "nit") || has(i, "blindfold") || has(i, "cashblind"))) { v = live[0]; why = `${live.length === 1 ? nm(v) + " מקפל" : "השחקנים שנשארו מקפלים"} יותר מדי מול פתיחה, אז פתיחה רחבה יותר מרוויחה מיד.`; }
   } else if (d.spotId === "cbet" && live.length === 1) {
     const x = live[0];
     if (d.dir === "loose" && (has(x, "overfold") || has(x, "cbetfold"))) { v = x; why = `${nm(x)} מקפל יותר מדי מול c-bet, אז הימור קטן עם יותר ידיים מרוויח.`; }
@@ -1219,7 +1219,11 @@ Object.assign(PERSONAS, {
   honest:    { kind: "data", he: "לא מבלף בריבר", tip: "הימור גדול שלו בריבר הוא כמעט תמיד יד (בלוף רק ב-24%). משלמים מולו רק עם ידיים חזקות.", src: [["GG-RIVER", GG]] },
   bounty:    { kind: "data", he: "משלם רחב בבאונטי", tip: "בטורניר באונטי, כשהוא מכסה אותך הוא משלם אול-אין רחב יותר: עושים פוש לואליו ופחות בלופים.", src: [["GG-PKO", GG]] },
 });
-const PERSONA_ORDER = ["overfold", "blindfold", "station", "shortnit", "nit", "cbetfold", "loose", "honest", "flatter", "bounty"];
+// Measured on the villains in Uri Elberg's 1,237 online cash hands (6-max, 100BB, fast-fold pool): BB vs a CO/BTN/SB open
+// folds 47 of 75 (63%), calls 25%, 3-bets 12%. Our chart folds about 44% there. Small sample: a starting point.
+const UE = "ידיים של אורי אלברג (קאש)";
+PERSONAS.cashblind = { kind: "data", he: "מקפל בביג בקאש", tip: "מול פתיחה מה-CO, ה-BTN או ה-SB הוא מקפל בערך 63% מהפעמים. פותחים מולו רחב יותר מהעמדות המאוחרות, ופחות מבלפים אחרי שהוא משלם.", src: [["UE-CASH", UE]] };
+const PERSONA_ORDER = ["overfold", "blindfold", "station", "shortnit", "nit", "cbetfold", "loose", "honest", "flatter", "bounty", "cashblind"];
 function liveOn() { return G && G.botLevel === "live"; }
 function personaOf(seat) {
   if (!liveOn()) return null;
@@ -1229,7 +1233,9 @@ function personaOf(seat) {
     // spread the leaks around the table, starting from a random one each session (bounty only in a bounty tournament)
     if (G.personaBase == null) G.personaBase = Math.floor(Math.random() * PERSONA_ORDER.length);
     const bots = G.p.map((x, i) => i).filter((i) => i !== hero), k = bots.indexOf(seat);
-    const ord = PERSONA_ORDER.filter((x) => x !== "bounty" || G.bountyOn);
+    const cash = typeof isCashMode === "function" && isCashMode();
+    const base = PERSONA_ORDER.filter((x) => x !== "cashblind");
+    const ord = cash ? base.map((x) => (x === "blindfold" ? "cashblind" : x)).filter((x) => x !== "bounty" && x !== "shortnit") : base.filter((x) => x !== "bounty" || G.bountyOn);
     G.persona[seat] = ord[(G.personaBase + Math.max(0, k)) % ord.length];
   }
   return G.persona[seat];
@@ -1248,6 +1254,12 @@ function personaData(per, seat, d, o) {
     if (p > cont) return { type: "fold" };
     if (!late && isAgg && p > 0.033) return { type: "call" };
     return d.type === "fold" ? { type: "call" } : d;
+  }
+  if (per === "cashblind" && cat === "BB" && late && raises.length === 1 && !calls.length && c > 0 && stackBB >= 60 && G.maxBet <= bb * 3.5) {
+    // continues 37%: 3-bets 12%, calls the rest; which hands - our approximation by strength
+    if (p > 0.37) return { type: "fold" };
+    if (p < 0.12) return isAgg ? d : GTO.raiseTo(seat, G.maxBet * 3.5);
+    return { type: "call" };
   }
   if (per === "shortnit" && stackBB >= 4 && stackBB <= 12) {
     if (!raises.length && !calls.length && cat !== "BB") {
@@ -2682,6 +2694,8 @@ function pathHTML(l) {
       <em>${sc != null ? `הכי טוב: ${Math.round(sc * 100)}%${passed ? "" : " · צריך 80%"}` : open ? "פתוח" : "נפתח אחרי היחידה הקודמת"}</em></button>`;
   }).join("")}</div></div>`;
 }
+// read-only hooks for checks: the pro hands and the spot builder
+OPRO.proHands = () => PROH; OPRO.proSpot = (i) => build({ mod: "pro", p: { i } });
 GYM.render = function () {
   const root = document.getElementById("gymRoot"); if (!root) return;
   OPRO.loadContent();
