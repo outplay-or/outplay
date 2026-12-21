@@ -60,9 +60,11 @@ module.exports = function makeBooking(D) {
   async function saveNow() {
     if (saveT) { clearTimeout(saveT); saveT = null; }
     const v = JSON.stringify(DB);
-    if (D.upUrl) { const r = await fetch(D.upUrl, { method: "POST", headers: { Authorization: "Bearer " + D.upTok }, body: JSON.stringify(["SET", KEY, v]) }); const d = await r.json(); if (!d || d.error) throw new Error((d && d.error) || "db write failed"); }
+    if (D.upUrl) { const r = await fetch(D.upUrl, { method: "POST", signal: AbortSignal.timeout(10000), headers: { Authorization: "Bearer " + D.upTok }, body: JSON.stringify(["SET", KEY, v]) }); const d = await r.json(); if (!d || d.error) throw new Error((d && d.error) || "db write failed"); }
     else fs.writeFileSync(FILE, v);
   }
+  // a flag that stops a resend is written before the mail goes out: a crash mid-send can never resend in a loop
+  async function saveFirst() { try { await saveNow(); } catch (e) { console.error("sessions save failed:", e.message); } }
   function saveSoon() { if (saveT) return; saveT = setTimeout(() => { saveT = null; saveNow().catch((e) => console.error("sessions save failed:", e.message)); }, 800); }
   const READY = load();
 
@@ -206,16 +208,16 @@ module.exports = function makeBooking(D) {
       // the morning of the session day (after the 09:00 check): "don't forget, today at HH:MM", with the personal link.
       // A session that starts within 75 minutes of the check gets only the 1-hour reminder.
       if (!s.flags.remDay && s.flags.checked && s.status === "confirmed" && t < s.start - 75 * MIN) {
-        s.flags.remDay = t; saveSoon();
+        s.flags.remDay = t; await saveFirst();
         for (const b of live(s)) { const link = roomLink(base, s, b.email); await notify(b, "day", `תזכורת: היום ב-${hm(s.start)} אימון`, [`לא לשכוח: היום ב-${ISO(hm(s.start))} ${esc(sessTitle(s))}.`, "האימון מאושר. הקישור האישי נפתח חצי שעה לפני, ונשלח שוב שעה לפני."], ["הקישור האישי לאימון", link], `לא לשכוח: היום ב-${hm(s.start)} ${sessTitle(s)}. הקישור האישי שלך: ${link}`); }
       }
       if (!s.flags.remEve && t >= eveningBefore(s) && t < s.start - 2 * HOUR) {
-        s.flags.remEve = t; saveSoon();
+        s.flags.remEve = t; await saveFirst();
         for (const b of live(s)) await notify(b, "remind", "תזכורת: אימון מחר", [`מחר ${esc(whenTxt(s.start))}: ${esc(sessTitle(s))}.`, `אפשר לבטל עד ${ISO(hm(deadline(s)))} מחר בבוקר. אחרי זה האימון נשאר בכרטיסייה כמנוצל.`, ...(s.status === "open" && live(s).length < s.min ? [`כרגע רשומים ${live(s).length} מתוך ${s.min} שחקנים לפחות. אם עד ${ISO(hm(deadline(s)))} לא יגיעו ל-${s.min}, האימון יבוטל ויחזור לכרטיסייה שלך.`] : [])], ["האימונים שלי", `${base}/my`],
           `תזכורת: מחר ${whenTxt(s.start)} ${sessTitle(s)}. ביטול עד ${hm(deadline(s))}.`);
       }
       if (!s.flags.remHour && t >= s.start - HOUR && t < s.start) {
-        s.flags.remHour = t; saveSoon();
+        s.flags.remHour = t; await saveFirst();
         for (const b of live(s)) { const link = roomLink(base, s, b.email); await notify(b, "hour", "האימון מתחיל בעוד שעה", [`${esc(sessTitle(s))} מתחיל ב-${ISO(hm(s.start))}.`, "הקישור אישי: הוא נפתח רק לחשבון שלך ורק סביב שעת האימון."], ["כניסה לחדר", link], `${sessTitle(s)} מתחיל ב-${hm(s.start)}. הקישור האישי שלך: ${link}`); }
       }
       // 30 minutes before: the platform opens the coach's room, so the booked players can sit down before the coach
@@ -234,13 +236,14 @@ module.exports = function makeBooking(D) {
     for (const [user, em] of Object.entries(DB.coachMail)) {
       if (DB.coachDay[user] === day) continue;
       const list = Object.values(DB.sessions).filter((s) => s.coach === user && s.start > t && s.start <= dayEnd && s.status !== "done").sort((a, b) => a.start - b.start);
-      DB.coachDay[user] = day; saveSoon(); if (!list.length) continue;
+      DB.coachDay[user] = day; await saveFirst(); if (!list.length) continue;
       const lines = list.map((s) => s.status === "cancelled" ? `<b>${esc(hm(s.start))}</b> ${esc(s.title || "אימון " + LV[s.level])}: בוטל (פחות מ-${s.min} שחקנים)` :
         `<b>${esc(hm(s.start))}</b> ${esc(s.title || "אימון " + LV[s.level])} · ${esc(LV[s.level])} · ${live(s).length}/${s.max}: ${live(s).map((b) => esc(b.name)).join(", ") || "אין רשומים"}${waiting(s).length ? ` (${waiting(s).length} בהמתנה)` : ""}`);
       await notify({ email: em, user: null }, "coachday", `האימונים שלך היום (${list.filter((s) => s.status !== "cancelled").length})`, [...lines, "החדר נפתח לבד חצי שעה לפני כל אימון, והשחקנים יכולים להיכנס גם לפניך. כשנכנסים לפלטפורמה בכניסת המאמן, החדר מחכה בלשונית משחק מרחוק."], ["לפלטפורמה", base + "/"]);
     }
   }
-  setInterval(() => { tick().catch((e) => console.error("booking tick", e.message)); }, MIN).unref();
+  let ticking = false; // a slow mail can make one tick longer than a minute: never two at once
+  setInterval(() => { if (ticking) return; ticking = true; tick().catch((e) => console.error("booking tick", e.message)).finally(() => { ticking = false; }); }, MIN).unref();
 
   /* ---------- the room: during a session window only booked players get a seat ---------- */
   function windowSessions(roomCode) {
@@ -265,10 +268,12 @@ module.exports = function makeBooking(D) {
       start: new Date(s.start).toISOString(), end: new Date(endOf(s)).toISOString(), when: whenTxt(s.start), status: s.status,
       seats: { min: s.min, max: s.max, booked: live(s).length, left }, waitlistOpen: left === 0 && waiting(s).length < s.wait, url: `${D.publicUrl || lastBase}/book/${s.id}` };
   }
+  // the site's address, with or without www (outplaylab.co.il and www.outplaylab.co.il are the same site)
+  const bareHost = (u) => String(u || "").trim().toLowerCase().replace(/\/$/, "").replace(/^(https?:\/\/)www\./, "$1");
   function cors(req) {
     const o = String(req.headers.origin || "").replace(/\/$/, "");
     if (!SITE_ORIGINS.length) return { "Access-Control-Allow-Origin": "*" };
-    return SITE_ORIGINS.includes(o) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : {};
+    return SITE_ORIGINS.some((x) => bareHost(x) === bareHost(o)) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : { Vary: "Origin" };
   }
   function mineView(who, base) {
     const c = card(who.email), t = now();
@@ -316,7 +321,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;b
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.grid2{grid-template-columns:1fr}}</style></head><body><div class="wrap"><div class="top">${D.logo}<span><a class="mut" href="/">הבית שלי</a> · <a class="mut" href="/my">האימונים שלי</a></span></div>`;
   const FOOT = `</div></body></html>`;
   const signIn = (bookId, q) => D.googleClientId ? `<div class="card"><h2>כניסה עם Google</h2><p class="mut">השריון נשמר בחשבון לפי המייל, וכך גם הכרטיסייה.</p><div id="gbtn" style="margin-top:10px"></div><div class="msg e" id="ge"></div></div>
-<script src="https://accounts.google.com/gsi/client" async onload="google.accounts.id.initialize({client_id:${JSON.stringify(D.googleClientId)},callback:async r=>{const d=await fetch('/api/player/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:r.credential,book:${JSON.stringify(bookId || "")},q:${JSON.stringify(q || "")}})}).then(x=>x.json()).catch(()=>({}));if(d.ok)location.reload();else document.getElementById('ge').textContent=d.error||'הכניסה נכשלה'}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})"></script>`
+<script>(function(){const cfg=${JSON.stringify({ c: D.googleClientId, b: bookId || "", q: q || "" }).replace(/</g, "\\u003c")};
+function go(){google.accounts.id.initialize({client_id:cfg.c,callback:async r=>{const d=await fetch('/api/player/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:r.credential,book:cfg.b,q:cfg.q})}).then(x=>x.json()).catch(()=>({}));if(d.ok)location.reload();else document.getElementById('ge').textContent=d.error||'הכניסה נכשלה'}});google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill',width:260})}
+const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client?hl=he';s.async=true;s.onload=go;document.head.appendChild(s)})();</script>`
     : `<div class="card"><p class="mut">כניסה עם Google לא זמינה כרגע.</p></div>`;
   const CLIENT = `<script>
 const $=(i)=>document.getElementById(i);
@@ -681,5 +688,5 @@ draw();times();info()})();
   const notifyStudent = (to, subject, lines, btn, waText) => notify(to, "hw", subject, lines, btn, waText, "ההודעה נשלחה כי המאמן שלך ב-OUTPLAY שלח לך תרגול.");
   // the student home on the main screen: the same data as /my (sessions, card, open sessions at the level)
   const homeOf = (req) => { const w = me(req); return w ? mineView(w, D.baseUrl(req)) : null; };
-  return { handle, homeOf, seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
+  return { handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
 };

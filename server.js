@@ -175,10 +175,19 @@ const createdAt = new Map();
 const rooms = new Map(); // code -> { hostToken, coach, seatTokens:[], reqs:{}, created }
 
 setInterval(() => {
-  const cutoff = Date.now() - 26 * 60 * 60 * 1000;
-  for (const [k, t] of createdAt) if (t < cutoff) { store.delete(k); createdAt.delete(k); }
-  for (const [c, r] of rooms) { const idle = Date.now() - (r.touched || r.created); let ended = false; try { ended = !!JSON.parse(store.get(`room_${c}_meta`) || "{}").ended; } catch {} if (idle > 24 * 3600 * 1000 || (ended && idle > 2 * 3600 * 1000)) { rooms.delete(c); snapDirty.add(c); } }
-}, 30 * 60 * 1000);
+  const cutoff = Date.now() - 6 * 60 * 60 * 1000;
+  for (const [k, t] of createdAt) if (t < cutoff && !rooms.has((/^room_([A-Z0-9]{4,8})_/.exec(k) || [])[1])) { store.delete(k); createdAt.delete(k); kvVer.delete(k); }
+  for (const [c, r] of rooms) { const idle = Date.now() - (r.touched || r.created); let ended = false; try { ended = !!JSON.parse(store.get(`room_${c}_meta`) || "{}").ended; } catch {} if (idle > 24 * 3600 * 1000 || (ended && idle > 2 * 3600 * 1000)) { rooms.delete(c); snapDirty.add(c); dropRoomKeys(c); } }
+}, 5 * 60 * 1000);
+function dropRoomKeys(c) { const pre = "room_" + c + "_"; for (const k of [...store.keys()]) if (k.startsWith(pre)) { store.delete(k); createdAt.delete(k); kvVer.delete(k); } }
+// memory budget for the shared store (chars; Hebrew can take 2 bytes each): the whole store and one room
+const STORE_MAX = 120_000_000, ROOM_MAX = 15_000_000;
+function storeChars(pre) { let n = 0; for (const [k, v] of store) if (!pre || k.startsWith(pre)) n += k.length + (typeof v === "string" ? v.length : 0); return n; }
+function overBudget(key, newLen) {
+  const old = store.has(key) ? String(store.get(key)).length : 0, add = newLen - old; if (add <= 0) return false;
+  const rm = /^(room_[A-Z0-9]{4,8}_)/.exec(key);
+  return storeChars() + add > STORE_MAX || (rm && storeChars(rm[1]) + add > ROOM_MAX);
+}
 
 
 /* ---------- live rooms survive a restart: per-room snapshot to the archive store (Upstash or file) ---------- */
@@ -200,6 +209,14 @@ async function snapFlush() {
   }
   try { await rSet("outplay_room_snap_idx", JSON.stringify([...rooms.keys()])); } catch (e) { console.error("room snapshot index failed:", e.message); }
 }
+// last resort: log the cause where Render shows it and save the live rooms before the restart
+process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
+process.on("uncaughtException", (e) => {
+  console.error("uncaughtException", e);
+  try { for (const c of rooms.keys()) snapDirty.add(c); } catch {}
+  setTimeout(() => process.exit(1), 5000).unref();
+  snapFlush().catch(() => {}).finally(() => process.exit(1));
+});
 async function snapRestore() {
   try {
     const idx = JSON.parse((await rGet("outplay_room_snap_idx")) || "[]"); let n = 0;
@@ -338,7 +355,8 @@ function who(req, room) {
 // returns null if allowed, otherwise [status, error]
 function keyPolicy(method, key, req, itemSeat) {
   const m = /^room_([A-Z0-9]{4,8})_(.+)$/.exec(key);
-  if (!m) return null; // non-room keys (diagnostics) stay open
+  if (!m) return /^diag_\d{10,16}$/.test(key) ? null : [400, "bad key"]; // only the connection test (tiny value) outside rooms
+  if (!/^(meta|queue|chat|state|state_s\d{1,2}|hist_full|hist_s\d{1,2})$/.test(m[2])) return [400, "bad key"];
   const room = rooms.get(m[1]), suf = m[2], me = who(req, room);
   if (suf === "meta") {
     if (method === "GET") return null;
@@ -375,6 +393,7 @@ const GATE = (msg, jn) => `<!doctype html><html lang="he" dir="rtl"><head><meta 
 .pane{display:none}.pane.on{display:block}.code{text-align:center;letter-spacing:.22em;text-transform:uppercase;font-size:22px}.sub{display:flex;gap:6px;margin-bottom:6px}.sub button{flex:1;background:none;border:0;border-bottom:2px solid #222C28;color:#A3AFA9;padding:8px;font-weight:700}.sub button.on{color:#22D160;border-color:#22D160}
 .or{display:flex;align-items:center;gap:10px;color:#6F7C76;font-size:12px;margin:14px 0 4px}.or:before,.or:after{content:"";flex:1;height:1px;background:#222C28}#gbtn{display:flex;justify-content:center;margin-top:10px}
 .go-only #p1 label,.go-only #p1 input,.go-only #p1 .sub,.go-only #sgo,.go-only #guest,.go-only #l3,.go-only #gl span{display:none!important}.go-only #gbtn{margin-top:18px}.go-only #p1:after{content:'הכניסה עם Google שומרת את הסטטיסטיקות והסיכומים שלך';display:block;text-align:center;color:#6F7C76;font-size:12px;margin-top:12px}
+.ns{text-align:center}.ns h1{font-size:21px;margin:8px 0 10px}.ns p{color:#A3AFA9;font-size:14.5px;line-height:1.6;margin:0 0 6px}.ns a.go{display:block;text-decoration:none;text-align:center}.ns .nsm{font-size:13px;margin-top:14px}.ns .nsb{display:inline-block;margin-top:10px;color:#A3AFA9;font-size:13px}.ns .nsb:hover{color:#22D160}
 .wait{background:#0B0F0D;border:1px dashed #2D3A35;border-radius:14px;padding:16px;text-align:center;color:#A3AFA9;margin-top:12px;display:none}.wait b{color:#22D160}.spin{display:inline-block;width:14px;height:14px;border:2px solid #2D3A35;border-top-color:#22D160;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-inline-end:6px}@keyframes sp{to{transform:rotate(360deg)}}</style></head><body><div class="b">
 <div class="lgw">${LOGO_SVG}</div><p class="s" id="sub">מעבדת אימון פוקר</p>
 <div class="tabs" style="display:none"><button id="t1" class="on"></button><button id="t3"></button><button id="t2"></button></div>
@@ -393,6 +412,7 @@ const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search).g
 function tab(n){[1,2,3].forEach(i=>{$('t'+i).classList.toggle('on',i===n);$('p'+i).classList.toggle('on',i===n)});$('e').textContent='';$('l1').style.display=n===1?'none':'';$('l2').style.display=$('l3').style.display=n===1?'':'none';document.querySelector('#gl span').style.display=n===1?'':'none';const f={1:'su',2:'u',3:'c'}[n];try{$(f).focus()}catch(e){}}
 function sub(n){mode=n;$('s1').classList.toggle('on',n===1);$('s2').classList.toggle('on',n===2);$('regname').style.display=n===2?'block':'none';$('sgo').textContent=n===1?'כניסה':'פתיחת חשבון';$('sp').autocomplete=n===1?'current-password':'new-password'}
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json().catch(()=>({}))}
+function newStudent(d){const b=document.querySelector('.b'),q=String(d.quiz||'');if(!b||!(q.indexOf('https://')===0||q.indexOf('http://')===0))return void($('e').textContent=d.error||'');b.innerHTML='<div class="lgw">'+document.querySelector('.lgw').innerHTML+'</div><div class="ns"><h1>'+(d.name?'היי '+d.name.replace(/[<>&"]/g,'')+', ':'')+'עוד אין לך חשבון</h1><p>החשבון ב-OUTPLAY נפתח אחרי שאלון הרמות באתר. כמה שאלות קצרות, ובסוף מקבלים קישור הרשמה לקבוצה שמתאימה לך: בסיס, מתקדמים או טופ.</p><a class="go" id="nsq" href="'+q.replace(/"/g,'%22')+'">לשאלון הרמות</a><p class="nsm">כבר קנית אימון באתר? היכנס מהקישור לאימון שקיבלת, ושם החשבון נפתח.</p><a class="nsb" href="/">חזרה לכניסה</a></div>'}
 const after=()=>{location.href=Q?('/?join='+encodeURIComponent(Q)):'/'};
 async function pgo(){const user=$('su').value.trim(),password=$('sp').value;if(!user||!password){$('e').textContent='נא למלא שם משתמש וסיסמה';return}
  let d=mode===1?await post('/api/player/login',{user,password}):await post('/api/player/register',{user,password,name:$('rn').value.trim(),code:Q||''});
@@ -405,7 +425,7 @@ async function go(){const code=$('c').value.trim();if(!code)return;const d=await
 function waitFor(code,coach){clearInterval(waitT);$('wait').style.display='block';$('waitt').innerHTML='המאמן <b>'+(coach||'')+'</b> עדיין לא פתח את החדר.<br>אפשר להשאיר את העמוד פתוח, תיכנסו אוטומטית כשהחדר ייפתח.';
  waitT=setInterval(async()=>{const d=await post('/api/access',{code});if(d.ok){clearInterval(waitT);location.href='/?join='+d.room}},4000)}
 $('c').addEventListener('keydown',e=>{if(e.key==='Enter')go()});$('sp').addEventListener('keydown',e=>{if(e.key==='Enter')pgo()});$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('u').addEventListener('keydown',e=>{if(e.key==='Enter')$('pw').focus()});
-fetch('/api/config').then(r=>r.json()).then(c=>{if(c&&c.googleOnly){document.body.classList.add('go-only');$('gl').style.display='flex';$('sub').innerHTML=(Q||J)?$('sub').innerHTML:'כניסה לתלמידים עם חשבון Google';const o=document.querySelector('#gwrap .or');if(o)o.style.display='none'}if(c&&c.google){$('gwrap').style.display='block';const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>{google.accounts.id.initialize({client_id:c.google,callback:async r=>{const d=await post('/api/player/google',{credential:r.credential,code:Q||''});if(d.ok)after();else $('e').textContent=d.error||'כניסה עם Google נכשלה'}});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})};document.head.appendChild(s)}}).catch(()=>{});
+fetch('/api/config').then(r=>r.json()).then(c=>{if(c&&c.googleOnly){document.body.classList.add('go-only');$('gl').style.display='flex';$('sub').innerHTML=(Q||J)?$('sub').innerHTML:'כניסה לתלמידים עם חשבון Google';const o=document.querySelector('#gwrap .or');if(o)o.style.display='none'}if(c&&c.google){$('gwrap').style.display='block';const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>{google.accounts.id.initialize({client_id:c.google,callback:async r=>{const d=await post('/api/player/google',{credential:r.credential,code:Q||''});if(d.ok)after();else if(d.noAccount)newStudent(d);else $('e').textContent=d.error||'כניסה עם Google נכשלה'}});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill'})};document.head.appendChild(s)}}).catch(()=>{});
 if(J&&!Q){$('sub').innerHTML='הרשמה לקבוצת <b style="color:#22D160">'+J+'</b>'+(JT?'<br><span style="font-size:13px">'+JT+' ימי ניסיון בחדר הכושר ובספרייה, בלי התחייבות</span>':'');sub(2)}
 if(Q){$('sub').innerHTML='הוזמנתם לחדר <b style="color:#22D160;letter-spacing:.15em">'+Q.replace(/[^A-Za-z0-9]/g,'').toUpperCase()+'</b>';$('guest').style.display='block';$('guest').onclick=()=>{tab(3);$('c').value=Q;go()};fetch('/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:Q})}).then(r=>r.json()).then(d=>{if(d.waiting){waitFor(Q,d.coach)}}).catch(()=>{})}
 </script></body></html>`;
@@ -439,11 +459,11 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div class="stats"><div class="stat"><b id="o1">-</b><span>אימונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o2">-</b><span>שריונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o3">-</b><span>מנויי מעבדה פעילים</span></div><div class="stat"><b id="o4">-</b><span>מנויי בוטים פעילים</span></div><div class="stat"><b id="o5">-</b><span>שאלונים מהאתר (30 יום)</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div></div>
 <div class="tabs"><button id="tb0" class="on" onclick="tab(0)">סקירה</button><button id="tb6" onclick="tab(6)">אימונים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb1" onclick="tab(1)">מאמנים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb5" onclick="tab(5)">ליגה</button></div>
 <div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
-<div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:1 1 280px;justify-content:flex-end"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button><a class="b" style="text-decoration:none" href="/lab" target="_blank">בית המאמן במעבדה</a></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div class="e" id="sese"></div></div></div>
+<div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:1 1 280px;justify-content:flex-end"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button><button class="b" onclick="siteCheck()">מה האתר רואה</button><a class="b" style="text-decoration:none" href="/lab" target="_blank">בית המאמן במעבדה</a></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div id="sitechk" class="sm" style="display:none;margin-top:10px;border:1px solid #222C28;border-radius:10px;padding:10px 12px;line-height:1.7"></div><div class="e" id="sese"></div></div></div>
 <div class="pane" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 </div>
 <div class="cg" id="rows"></div><div class="e" id="te"></div></div>
-<div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מעבדה</th><th>בוטים</th><th>כרטיסייה</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
+<div class="pane" id="pn2"><div class="card" id="plinks"></div><div class="card" id="qrc"><h2>שיבוץ לרמות לפי השאלון</h2><div class="sm">אותם כללים בפלטפורמה ובאתר. השאלון: 34 נקודות, חלק א' רקע (4), חלק ב' מושגים והחלטות (22), חלק ג' קריאת יד (8).</div><div class="row" style="margin-top:8px"><div class="f">מתקדמים מ-<input id="qadv" type="number" min="1" step="1"></div><div class="f">"קרוב למתקדמים" מ-<input id="qnear" type="number" min="0" step="1"></div><div class="f">טופ: ב'+ג' לפחות<input id="qtbc" type="number" min="1" step="1"></div><div class="f">טופ: קריאת יד לפחות<input id="qtc" type="number" min="0" step="1"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="saveQR()">שמירה</button></div><div class="sm" id="qrnow" style="margin-top:8px"></div><div class="e" id="qre"></div></div><div class="card"><h2>תלמידים רשומים <span class="sm" id="pcount"></span></h2><table><thead><tr><th>שם</th><th>משתמש</th><th>רמה</th><th>מעבדה</th><th>בוטים</th><th>כרטיסייה</th><th>נרשם</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead><tbody id="prow"></tbody></table><div class="e" id="pe"></div></div></div>
 <div class="pane" id="pn5"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">ליגה חודשית</h2><div class="f" style="max-width:180px;flex:none">חודש<select id="lgm" onchange="loadLeague()"></select></div></div>
 </div><div id="lgbox"></div><div class="e" id="lge"></div></div>
 <div class="pane" id="pn3"><div class="card"><h2>חדרים פעילים</h2><table><thead><tr><th>קוד</th><th>מאמן</th><th>שחקנים</th><th>מצב</th><th>גיל / ללא פעילות</th><th></th></tr></thead><tbody id="rrow"></tbody></table><div class="e" id="re"></div></div></div>
@@ -466,7 +486,7 @@ async function loadOverview(){const d=await aget('/api/admin/overview');if(!d.ok
   +(S.ending.length?'<div style="margin-top:12px"><b style="font-size:13.5px">מסתיימים השבוע</b>'+S.ending.map(e=>'<div class="ln"><span>'+esc(e.name)+' <span class="sm">'+e.what+'</span></span><span class="st t">'+fd(e.until)+'</span></div>').join('')+'</div>':'');
  const T=d.cardTotals;$('cardsbox').innerHTML='<div class="kv" style="grid-template-columns:repeat(3,1fr)">'+[1,2,3].map(l=>'<div>'+LV[l]+'<b>'+T[l]+' אימונים</b></div>').join('')+'</div>'+(d.cards.length?'<div style="margin-top:10px;max-height:240px;overflow:auto">'+d.cards.map(c=>'<div class="ln"><span>'+esc(c.name||c.email)+'</span><span>'+[1,2,3].filter(l=>c.c[l]).map(l=>'<span class="st a">'+LV[l]+': '+c.c[l]+'</span>').join(' ')+'</span></div>').join('')+'</div>':'<div class="sm" style="margin-top:10px">אין יתרות פתוחות</div>')
   +'<div class="sm" style="margin-top:10px">'+(d.pay.txns?'תשלומים שהתקבלו: '+d.pay.txns+(d.pay.last?' · אחרון '+fdt(d.pay.last):''):'עוד לא התקבלו תשלומים')+'</div>';
- $('qrow').innerHTML=d.quiz.map(q=>'<tr><td>'+fdt(q.ts)+'</td><td>'+esc(q.name||'-')+'</td><td>'+(LV[q.level]||'-')+'</td><td>'+esc(q.score||'-')+'</td><td dir="ltr">'+esc(q.phone||'-')+'</td><td>'+(q.by?'<span class="st a">'+esc(q.by)+'</span>':'<span class="st t">עוד לא נכנס</span>')+'</td></tr>').join('')||'<tr><td colspan="6" class="sm">אין שאלונים ב-45 הימים האחרונים</td></tr>';
+ $('qrow').innerHTML=d.quiz.map(q=>'<tr><td>'+fdt(q.ts)+'</td><td>'+esc(q.name||'-')+'</td><td>'+(LV[q.level]||'-')+(q.sent&&q.sent!==q.level?' <span class="sm">(האתר שלח '+(LV[q.sent]||'-')+')</span>':'')+(q.near?' <span class="sm">(קרוב למתקדמים)</span>':'')+(q.topPending?' <span class="sm">(מאמן מאשר בשיחה)</span>':'')+(q.track==='basic'?' <span class="sm">(מסלול בסיס)</span>':'')+'</td><td>'+esc(q.score||'-')+(q.parts?' <span class="sm" dir="ltr">('+q.parts.a+'/'+q.parts.b+'/'+q.parts.c+')</span>':'')+'</td><td dir="ltr">'+esc(q.phone||'-')+'</td><td>'+(q.by?'<span class="st a">'+esc(q.by)+'</span>':'<span class="st t">עוד לא נכנס</span>')+'</td></tr>').join('')||'<tr><td colspan="6" class="sm">אין שאלונים ב-45 הימים האחרונים</td></tr>';
  const cf=$('scf'),cv=cf.value;cf.innerHTML='<option value="">כל המאמנים</option>'+d.coaches.map(c=>'<option value="'+esc(c.user)+'">'+esc(c.name)+'</option>').join('');cf.value=cv;drawSess()}
 const SST={open:'<span class="st t">פתוח</span>',confirmed:'<span class="st a">מאושר</span>',cancelled:'<span class="st x">בוטל</span>'};
 function drawSess(){if(!OV)return;const lv=+$('slf').value,co=$('scf').value,L=OV.sessions.filter(s=>(!lv||s.level===lv)&&(!co||s.coachUser===co));
@@ -482,7 +502,12 @@ async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('
  +'<div class="kv"><div>אימונים קרובים<b>'+O.upcoming+' · '+O.booked+' שריונים</b></div><div>האימון הבא<b>'+(O.next?esc(O.next):'-')+'</b></div></div>'
  +'<div class="chips">'+pc('host','אירוח')+pc('library','ספרייה')+pc('review','סקירה')+pc('export','ייצוא')+'</div>'
  +'<div class="act"><button class="b g" onclick="window.open(\\'/coach/sessions?coach=\\'+encodeURIComponent(\\''+U+'\\'))">לוח אימונים</button><button class="b" onclick="window.open(\\'/lab?coach=\\'+encodeURIComponent(\\'u:'+U+'\\'))">תלמידים</button><button class="b" onclick="ext(\\''+U+'\\',30)">+30 יום</button><button class="b" onclick="tog(\\''+U+'\\')">'+(a.disabled?'הפעל':'עצור')+'</button><details><summary class="b">עוד ▾</summary><div class="menu"><button onclick="setexp(\\''+U+'\\')">קביעת תאריך סיום</button><button onclick="pw(\\''+U+'\\')">סיסמה חדשה</button><button onclick="rooms(\\''+U+'\\','+a.maxRooms+')">מגבלת חדרים</button><button onclick="rn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button class="r" onclick="del(\\''+U+'\\')">מחיקה</button></div></details></div></div>'}).join('')||'<div class="sm">עדיין אין מאמנים</div>'}
-async function loadPlayers(){const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
+async function loadQR(){const d=await aget('/api/admin/qranges');if(!d.ok)return;const R=d.ranges||{};$('qadv').value=R.adv;$('qnear').value=R.near;$('qtbc').value=R.topBC;$('qtc').value=R.topC;$('qrnow').innerHTML=d.out.levels.map(l=>'<b>'+esc(l.he)+'</b>: '+esc(l.text)).join('<br>')+'<br><b>מסלול בסיס</b> (פחות מ-2 תשובות מלאות בשאלות 3-5): תמיד בסיס, ציון מתוך '+d.out.basicTrackMax}
+async function saveQR(){$('qre').textContent='';const d=await api('/api/admin/qranges',{adv:$('qadv').value,near:$('qnear').value,topBC:$('qtbc').value,topC:$('qtc').value});if(!d.ok){$('qre').textContent=d.error||'שגיאה';return}loadQR()}
+async function siteCheck(){const box=$('sitechk');box.style.display='block';box.innerHTML='בודק...';const c=await aget('/api/admin/sitecheck');const L=await aget('/api/public/sessions');if(!c.ok||!L.ok){box.textContent='הבדיקה נכשלה';return}
+ const n=[1,2,3].map(v=>L.sessions.filter(s=>s.level===v).length);box.innerHTML='<b>מה האתר רואה עכשיו</b><br>אימונים פתוחים לשריון: בסיס '+n[0]+' · מתקדמים '+n[1]+' · טופ '+n[2]+(L.sessions[0]?'<br>הקרוב: '+esc(L.sessions[0].when)+' · '+esc(L.sessions[0].levelHe):'')
+ +'<br>כתובות האתר שמורשות לקרוא את הרשימה: '+(c.origins.length?c.origins.map(esc).join(', ')+' (עם www ובלי)':'כל כתובת')+'<br><span class="sm">אימון שמתחיל בעוד פחות מ-15 דקות, מבוטל או מלא בלי רשימת המתנה לא יוצג כפתוח לשריון. שינוי מופיע באתר תוך דקה.</span>'}
+async function loadPlayers(){loadQR();const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
  $('plinks').innerHTML='<h2>קישורי הרשמה לפי רמה</h2>'+(d.links.length?d.links.map(l=>'<div class="ln"><b>'+esc(l.he)+'</b><span class="ex" style="flex:1;margin:0 10px">'+esc(l.url)+'</span><button class="b" onclick="cp(\\''+A(l.url)+'\\')">העתקה</button></div>').join(''):'<div class="sm">ההרשמה דרך קישורי רמה סגורה</div>')
   +'<div class="sm" style="margin-top:8px">ימי ניסיון לנרשם חדש: '+(d.trial.days?d.trial.days+(d.trial.max?' · נוצלו '+d.trial.used+' מתוך '+d.trial.max:''):'אין')+'</div>';
  $('prow').innerHTML=d.list.map(a=>{const U=A(a.user),q=a.quiz;return '<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+(q?' <span class="st t" title="'+esc((q.topics||[]).join(' · ')+(q.phone?' · '+q.phone:''))+'">שאלון'+(q.score?' '+esc(q.score):'')+'</span>':'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+(LV[+a.tier]||'-')+(a.via?' <span class="sm">מהקישור</span>':'')+'</td><td>'+subCell(a)+'</td><td>'+botsCell(a)+'</td><td>'+cardsCell(a)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b g" onclick="pext(\\''+U+'\\')">+30 יום</button><button class="b" onclick="pexp(\\''+U+'\\','+(a.subUntil>0?a.subUntil:0)+')">תאריך סיום</button><button class="b" onclick="ptier(\\''+U+'\\','+(+a.tier||1)+')">רמה</button><details style="display:inline-block;position:relative"><summary class="b">עוד ▾</summary><div class="menu"><button onclick="bext(\\''+U+'\\')">בוטים +30 יום</button><button onclick="bexp(\\''+U+'\\','+(a.botsUntil>0?a.botsUntil:0)+')">בוטים: תאריך סיום</button><button onclick="ptog(\\''+U+'\\')">'+(a.disabled?'שחרור':'חסימה')+'</button><button onclick="pmail(\\''+U+'\\')">תצוגת המיילים</button><button onclick="ppw(\\''+U+'\\')">סיסמה</button><button onclick="prn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button onclick="ppromo(\\''+U+'\\')">הפוך למאמן</button><button class="r" onclick="pdel(\\''+U+'\\')">מחיקה</button></div></details></td></tr>'}).join('')||'<tr><td colspan="10" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
@@ -698,6 +723,8 @@ const TRIAL_MAX = Math.max(0, Math.round(+process.env.TRIAL_MAX || 0)); // 0 = e
 const LEVEL_SIGNUP = String(process.env.LEVEL_SIGNUP || "1") !== "0";
 const SITE_SECRET = String(process.env.SITE_SECRET || "").trim();
 const SITE_URL = String(process.env.SITE_URL || "https://outplaylab.co.il").trim().replace(/\/$/, "");
+// the level quiz on the site: a new student with no signup link is sent there (the account opens from the quiz signup link)
+const QUIZ_URL = String(process.env.QUIZ_URL || "").trim() || SITE_URL;
 const WHATSAPP_URL = String(process.env.WHATSAPP_URL || "").trim();
 const trialsUsed = () => Object.values(PLAYERS).filter((a) => a.trialStart).length;
 function accessOf(id) {
@@ -761,9 +788,9 @@ const TOPICS = {
       { id: "aggr", he: "אגרסיביות אחרי הפלופ: לקחת את הקופות שהיריבים מוותרים עליהן", mod: "whybet" }, { id: "pre", he: "פריפלופ פשוט: אילו ידיים פותחים מכל עמדה", mod: "real" },
       { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם סטאק קצר", mod: "push" },
       { id: "cashpre", he: "קאש 100BB: אילו ידיים פותחים מכל עמדה", mod: "cash" }],
-  2: [{ id: "bbdef", he: "הגנה מה-BB: פולד, קול או 3-bet", mod: "bbdef" }, { id: "cbet", he: "c-bet או צ'ק: מתי ממשיכים להמר אחרי הפלופ", mod: "realp" },
+  2: [{ id: "bbdef", he: "הגנה מה-BB: פולד, משלם או 3-bet", mod: "bbdef" }, { id: "cbet", he: "c-bet או צ'ק: מתי ממשיכים להמר אחרי הפלופ", mod: "realp" },
       { id: "vs3bet", he: "סירים עם 3-bet: מה עושים אחרי שקיבלת 3-bet", mod: "vs3bet" }, { id: "mdf", he: "MDF: כמה צריך להגן מול הימור", mod: "odds" },
-      { id: "range", he: "טווח פוש לפי עמדה", mod: "range" }, { id: "call", he: "קול מול אול-אין לפי EV", mod: "call" },
+      { id: "range", he: "טווח פוש לפי עמדה", mod: "range" }, { id: "call", he: "תשלום מול אול-אין לפי EV", mod: "call" },
       { id: "resteal", he: "ריסטיל: אול-אין מה-BB מול פתיחה ב-12-25BB", mod: "resteal" },
       { id: "cashvs", he: "קאש 100BB: פולד, משלם או 3-bet מול פתיחה", mod: "cash" }],
   3: [{ id: "solver", he: "ICM ושולחן גמר: כשהפרסים קובעים, לא רק הצ'יפים", mod: "icm" }, { id: "combo", he: "קומבינטוריקה ובלוקרים", mod: "combo" },
@@ -795,6 +822,50 @@ function quizScore(v) {
   return { score: null, max: null, text: cleanName(t) || null };
 }
 const normName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]+/g, "");
+/* quiz levels: the rules of the site's quiz (15 questions, 34 points), one source for the platform and the site.
+   Part A background (max 4), part B concepts and decisions (max 22), part C hand reading (max 8).
+   top: B+C >= topBC and C >= topC, and a coach confirms in a short call; advanced: total >= adv (A counts);
+   basic below adv, and from `near` it is "close to advanced"; the basic track (after the gate at question 5) is always basic, out of basicMax.
+   Set in /admin. The site sends the part scores; with only a total and a level, the site's level stands. */
+const QR_DEF = { max: 34, aMax: 4, bMax: 22, cMax: 8, adv: 24, near: 17, topBC: 28, topC: 8, basicMax: 20 };
+let QRANGES = null;
+async function qrGet() {
+  if (QRANGES) return QRANGES;
+  let x = null; try { const r = await rGet("outplay_qranges"); x = r ? JSON.parse(r) : null; } catch {}
+  QRANGES = Object.assign({}, QR_DEF, x && x.v === 2 ? x : {}); return QRANGES;
+}
+const qrOk = (R) => R.adv > 0 && R.adv <= R.max && R.near >= 0 && R.near < R.adv && R.topBC > 0 && R.topBC <= R.bMax + R.cMax && R.topC >= 0 && R.topC <= R.cMax && R.basicMax > 0;
+function quizParts(b) {
+  const P = b && typeof b.parts === "object" && b.parts ? b.parts : {}, n = (v) => (v === "" || v == null ? null : +v);
+  const t = String((b && b.track) || "").toLowerCase();
+  return { a: n(P.a), b: n(P.b), c: n(P.c), track: t === "basic" ? "basic" : t === "full" ? "full" : null };
+}
+// { lv, rule, near, topPending, total } by the rules, or null when the part scores are missing
+function levelByRules(R, P) {
+  if (P.track === "basic") return { lv: 1, rule: "basicTrack" };
+  const ok = (x, m) => typeof x === "number" && isFinite(x) && x >= 0 && x <= m;
+  if (!ok(P.a, R.aMax) || !ok(P.b, R.bMax) || !ok(P.c, R.cMax)) return null;
+  const total = P.a + P.b + P.c;
+  if (P.b + P.c >= R.topBC && P.c >= R.topC) return { lv: 3, rule: "top", topPending: true, total };
+  if (total >= R.adv) return { lv: 2, rule: "advanced", total };
+  return { lv: 1, rule: "basic", near: total >= R.near, total };
+}
+// only a total (no parts, no level from the site): advanced or basic by the total; top needs the parts
+function levelOfScore(R, sc) {
+  if (!sc || typeof sc.score !== "number" || !isFinite(sc.score)) return 0;
+  const x = sc.max && sc.max !== R.max ? (sc.score * R.max) / sc.max : sc.score;
+  if (x < 0 || x > R.max + 1e-9) return 0;
+  return x >= R.adv - 1e-9 ? 2 : 1;
+}
+const qrOut = (R) => ({
+  max: R.max, parts: { a: R.aMax, b: R.bMax, c: R.cMax }, basicTrackMax: R.basicMax,
+  rules: { top: { bcMin: R.topBC, bcOf: R.bMax + R.cMax, cMin: R.topC, cOf: R.cMax, coachConfirms: true }, advanced: { totalMin: R.adv }, basic: { totalBelow: R.adv, nearFrom: R.near, nearTo: R.adv - 1 }, basicTrack: { always: "basic", max: R.basicMax } },
+  levels: [
+    { level: "basic", he: LEVEL_HE[1], from: 0, to: R.adv - 1, text: `מתחת ל-${R.adv}. בין ${R.near} ל-${R.adv - 1}: בסיס עם הערה "קרוב למתקדמים"` },
+    { level: "advanced", he: LEVEL_HE[2], from: R.adv, to: R.max, text: `${R.adv} ומעלה מתוך ${R.max}` },
+    { level: "top", he: LEVEL_HE[3], from: null, to: null, text: `לפחות ${R.topBC} מתוך ${R.bMax + R.cMax} בחלקים ב' ו-ג', וגם ${R.topC} מתוך ${R.cMax} בקריאת יד. מאמן מאשר בשיחה קצרה` },
+  ],
+});
 async function quizIdx() { try { const r = await rGet("outplay_quizidx"); const x = r ? JSON.parse(r) : []; return Array.isArray(x) ? x : []; } catch { return []; } }
 // first login: match the quiz by the id in the sign-up link, else by e-mail, else by a name that only one open quiz has
 async function claimQuiz(a, { q, email, name }) {
@@ -938,9 +1009,9 @@ const LESSONS = [null,
   { t: "תכנון יד וסיבות להמר", sub: "קורה בכל יד שמשחקים פוסט-פלופ, וכל השאר נבנה עליו", hw: "10 ידיים מהסשן האחרון, סיבה לכל בט. לסמן כל \"להגן\" או \"לבדוק\".", kpi: "80% מההימורים בתרגול עם סיבה ותוכנית לטרן", drill: "לפני כל הימור כותבים שורה: ערך או בלוף, מי משלם, מה בטרן.", ask: "מה הסיבה להימור כאן: ערך או בלוף? מי משלם, ומה התוכנית לטרן?", st: ["cb", "pfr"] },
   { t: "הגנה מהביג ומשחק מחוץ לעמדה", sub: "הספוט השכיח ביותר בטורניר, ושם הפילד מדמם הכי הרבה", hw: "לרשום את כל ההגנות מהביג בסשן הבא ולסמן ידיים שהפסידו צ'יפים מול פתיחה מוקדמת.", kpi: "פחות מ-10% טעויות הגנה, וצ'ק-רייז או probe בכל 10 ידיים", drill: "50 ידיים מהביג מול פתיחות מעמדות וגדלים שונים, עם ציון על כל החלטה.", ask: "מה קבע כאן את רוחב ההגנה: עמדת הפותח, גודל הפתיחה או העומק?", st: ["vpip", "f3"] },
   { t: "אגרסיביות פוסט-פלופ", sub: "הפילד מוותר על סירים שאפשר לקחת רק עם יוזמה", hw: "לסמן כל סיר שהגיע לריבר בלי הימור בטרן, ולשאול אם היה שם סטאב.", kpi: "ירידה בסירים שנגמרים בצ'ק-צ'ק, מהסשן הראשון לשלישי", drill: "המאמן משחק כשחקן פסיבי טיפוסי. סופרים סירים שנלקחו בהימור מול סירים שהגיעו לשואודאון בצ'ק-צ'ק.", ask: "האם היריב הראה חולשה כאן, ומה הנשק שבחרת: סטאב, דילייד c-bet או פלוט?", st: ["cb", "wtsd"] },
-  { t: "הריבר: ערך דק ופולד", sub: "הסירים הכי גדולים, והפילד טועה בהם לשני הכיוונים", hw: "לכתוב כל קול שהפסדת בריבר ומה היו הבלופים שהיריב יכול היה להחזיק.", kpi: "70% החלטות נכונות מול הסיפור וסוג היריב", drill: "כל הידיים מתחילות בריבר עם סיפור יד וסוג יריב: בט, צ'ק, קול או פולד.", ask: "איזו יד חלשה יותר משלמת לך כאן? ואם היריב מהמר, אילו בלופים יש בטווח שלו?", st: ["wtsd", "wsd"] },
-  { t: "לחץ בבועה ו-ICM", sub: "השלב שבו פסיביות עולה הכי הרבה כסף אמיתי", hw: "5 ידיים מהבועה בטורניר האחרון: מי היה בלחץ ומה היית עושה אחרת.", kpi: "הביג סטאק פותח 40%+ מ-CO ו-BTN בבועה, והבינוניים עומדים בטבלאות הקול", drill: "טורניר קצר שמתחיל 10 שחקנים לפני הכסף. אחרי כל יד: מי היה בלחץ?", ask: "מי כאן היה בלחץ ומי לחץ? איך ה-ICM שינה את ההחלטה?", st: ["ats", "f3"] },
-  { t: "ניהול ערימה גדולה", sub: "הופך הצלחה ביום 1 לתוצאה, במקום לאבד הכל בשעה", hw: "בטורניר הבא לרשום כל קופה מעל 30bb שנכנסת אליה עם ערימה גדולה, ולמה.", kpi: "ערימה מעל הממוצע ב-70% מהסימולציות", drill: "כל יד מתחילה עם המתאמן כצ'יפ לידר בשולחן של 6, ואחרי 40 ידיים מנתחים את 3 הקופות הגדולות.", ask: "האם היריב כאן יכול להוציא אותך? ואם לא, למה לא לתקוף?", st: ["vpip", "b3"] }
+  { t: "הריבר: ערך דק ופולד", sub: "הסירים הכי גדולים, והפילד טועה בהם לשני הכיוונים", hw: "לכתוב כל תשלום שהפסדת בריבר ומה היו הבלופים שהיריב יכול היה להחזיק.", kpi: "70% החלטות נכונות מול הסיפור וסוג היריב", drill: "כל הידיים מתחילות בריבר עם סיפור יד וסוג יריב: בט, צ'ק, משלם או פולד.", ask: "איזו יד חלשה יותר משלמת לך כאן? ואם היריב מהמר, אילו בלופים יש בטווח שלו?", st: ["wtsd", "wsd"] },
+  { t: "לחץ בבועה ו-ICM", sub: "השלב שבו פסיביות עולה הכי הרבה כסף אמיתי", hw: "5 ידיים מהבועה בטורניר האחרון: מי היה בלחץ ומה היית עושה אחרת.", kpi: "הביג סטאק פותח 40%+ מ-CO ו-BTN בבועה, והבינוניים עומדים בטבלאות התשלום", drill: "טורניר קצר שמתחיל 10 שחקנים לפני הכסף. אחרי כל יד: מי היה בלחץ?", ask: "מי כאן היה בלחץ ומי לחץ? איך ה-ICM שינה את ההחלטה?", st: ["ats", "f3"] },
+  { t: "ניהול סטאק גדול", sub: "הופך הצלחה ביום 1 לתוצאה, במקום לאבד הכל בשעה", hw: "בטורניר הבא לרשום כל קופה מעל 30bb שנכנסת אליה עם סטאק גדול, ולמה.", kpi: "סטאק מעל הממוצע ב-70% מהסימולציות", drill: "כל יד מתחילה עם המתאמן כצ'יפ לידר בשולחן של 6, ואחרי 40 ידיים מנתחים את 3 הקופות הגדולות.", ask: "האם היריב כאן יכול להוציא אותך? ואם לא, למה לא לתקוף?", st: ["vpip", "b3"] }
 ];
 const STAT_LABELS = { vpip: "VPIP", pfr: "PFR", b3: "3-bet", ats: "סטיל", f3: "פולד מול 3-bet", cb: "c-bet", wtsd: "הגעה לשואודאון", wsd: "ניצחון בשואודאון" };
 const pct1 = (a, b) => (b > 0 ? Math.round(1000 * (a || 0) / b) / 10 : null);
@@ -950,8 +1021,8 @@ function styleOf(st) {
   if (h < 15 || S.vpip == null) return { label: "עדיין אין מספיק ידיים לאבחון סגנון", desc: "שחקו עוד כמה עשרות ידיים כדי שנוכל לתאר את הסגנון שלכם בדיוק.", tips: [], S };
   const t = S.vpip < 18 ? 0 : S.vpip < 27 ? 1 : S.vpip < 40 ? 2 : 3;
   const ratio = S.vpip > 0 ? (S.pfr || 0) / S.vpip : 0, a = ratio < 0.5 ? 0 : ratio < 0.75 ? 1 : 2;
-  const L = [["טייט-פסיבי", "טייט", "טייט-אגרסיבי (TAG)"], ["מאוזן-פסיבי", "מאוזן", "אגרסיבי מאוזן"], ["לוז-פסיבי (קולינג סטיישן)", "לוז", "לוז-אגרסיבי (LAG)"], ["משחק יותר מדי ידיים, בעיקר בקול", "משחק יותר מדי ידיים", "משחק יותר מדי ידיים באגרסיה"]];
-  const T = ["נכנסים לקופה עם טווח צר", "נכנסים לקופה עם טווח סטנדרטי", "נכנסים לקופה עם טווח רחב", "נכנסים לקופה כמעט עם כל יד"], A = ["ובעיקר נכנסים לקופה בקול ולא ברייז.", "עם שילוב בריא של קול ורייז.", "ובעיקר נכנסים לקופה ברייז ולא בקול."];
+  const L = [["טייט-פסיבי", "טייט", "טייט-אגרסיבי (TAG)"], ["מאוזן-פסיבי", "מאוזן", "אגרסיבי מאוזן"], ["לוז-פסיבי (קולינג סטיישן)", "לוז", "לוז-אגרסיבי (LAG)"], ["משחק יותר מדי ידיים, בעיקר בתשלום", "משחק יותר מדי ידיים", "משחק יותר מדי ידיים באגרסיה"]];
+  const T = ["נכנסים לקופה עם טווח צר", "נכנסים לקופה עם טווח סטנדרטי", "נכנסים לקופה עם טווח רחב", "נכנסים לקופה כמעט עם כל יד"], A = ["ובעיקר נכנסים לקופה בתשלום ולא ברייז.", "עם שילוב בריא של תשלום ורייז.", "ובעיקר נכנסים לקופה ברייז ולא בתשלום."];
   const tips = [];
   if (S.vpip > 30 && a === 0) tips.push("הרבה קולים בלי יוזמה: נסו לפתוח ברייז יותר ידיים טובות במקום לשלם.");
   if (S.vpip < 14) tips.push("הטווח צר מאוד: אפשר להוסיף ידיים בעמדה מאוחרת.");
@@ -986,11 +1057,11 @@ function hwList(d) {
   if (h >= 15 && S.vpip != null) {
     if (S.vpip > 35) P.push([3, `${I("VPIP")} של ${S.vpip}% הוא גבוה. בסשן הבא שחקו רק ידיים מהטווח של העמדה, ויעד: עד 28%.`]);
     if (S.vpip < 14) P.push([3, `${I("VPIP")} של ${S.vpip}% צר מאוד. בסשן הבא הוסיפו בכוונה 3 סוגי ידיים בעמדה מאוחרת, ויעד: 18% לפחות.`]);
-    if (S.pfr != null && S.vpip > 0 && S.pfr / S.vpip < 0.55) P.push([3, `אתם נכנסים בעיקר בקול (${I("PFR " + S.pfr + "%")} מול ${I("VPIP " + S.vpip + "%")}). בכל יד שבה אתם משלמים לפני הפלופ, שאלו: למה לא רייז? יעד: ${I("PFR")} לפחות 70% מה-${I("VPIP")}.`]);
-    if (S.f3 != null && st.oppF3 >= 4 && S.f3 > 70) P.push([2, `מקפלים ${S.f3}% מול 3-bet. החליטו מראש אילו ידיים אתם מגנים איתן (קול או 4-bet), ויעד: פולד עד 60%.`]);
+    if (S.pfr != null && S.vpip > 0 && S.pfr / S.vpip < 0.55) P.push([3, `אתם נכנסים בעיקר בתשלום (${I("PFR " + S.pfr + "%")} מול ${I("VPIP " + S.vpip + "%")}). בכל יד שבה אתם משלמים לפני הפלופ, שאלו: למה לא רייז? יעד: ${I("PFR")} לפחות 70% מה-${I("VPIP")}.`]);
+    if (S.f3 != null && st.oppF3 >= 4 && S.f3 > 70) P.push([2, `מקפלים ${S.f3}% מול 3-bet. החליטו מראש אילו ידיים אתם מגנים איתן (משלם או 4-bet), ויעד: פולד עד 60%.`]);
     if (S.cb != null && st.oppCb >= 4 && S.cb < 40) P.push([2, `${I("c-bet")} של ${S.cb}% נמוך. בפלופים יבשים עם יוזמה, הימרו קטן, ויעד: 55% לפחות.`]);
     if (S.cb != null && st.oppCb >= 4 && S.cb > 85) P.push([2, `${I("c-bet")} של ${S.cb}% כמעט תמיד. בפלופים רטובים צ'קו לפחות חצי מהפעמים עם ידיים בינוניות.`]);
-    if (S.wtsd != null && st.sawFlop >= 6 && S.wtsd > 33 && (S.wsd == null || S.wsd < 48)) P.push([2, `מגיעים לשואודאון הרבה (${S.wtsd}%) ומנצחים בו מעט. סמנו ★ כל קול בריבר שהפסדתם בו, וכתבו מה היריב מייצג.`]);
+    if (S.wtsd != null && st.sawFlop >= 6 && S.wtsd > 33 && (S.wsd == null || S.wsd < 48)) P.push([2, `מגיעים לשואודאון הרבה (${S.wtsd}%) ומנצחים בו מעט. סמנו ★ כל תשלום בריבר שהפסדתם בו, וכתבו מה היריב מייצג.`]);
     if (S.b3 != null && st.opp3 >= 6 && S.b3 < 4) P.push([1, `3-bet של ${S.b3}% נמוך. בסשן הבא בחרו 3 ידיים חזקות ו-2 בלופים ל-3-bet.`]);
     if (S.ats != null && st.oppAts >= 4 && S.ats < 25) P.push([1, `סטיל של ${S.ats}% נמוך. מה-BTN ומה-CO תפתחו יותר, ויעד: 35%.`]);
   }
@@ -1205,15 +1276,20 @@ function smtpSend({ to, subject, html }) {
       finish(true);
     };
     const t = setTimeout(() => finish(false, "SMTP timeout"), 25000);
-    const conn = () => { sock.on("data", onData); sock.on("error", (e) => finish(false, e.message)); run().catch((e) => finish(false, e.message)).finally(() => clearTimeout(t)); };
-    if (port === 465) { sock = tlsMod.connect({ host, port, servername: host }, conn); } else { sock = netMod.connect({ host, port }, conn); }
+    const conn = () => { sock.on("data", onData); run().catch((e) => finish(false, e.message)).finally(() => clearTimeout(t)); };
+    // the error handler goes on at creation: a refused/reset connection before "connect" must not kill the process
+    try { sock = port === 465 ? tlsMod.connect({ host, port, servername: host }) : netMod.connect({ host, port }); } catch (e) { clearTimeout(t); return finish(false, e.message); }
+    sock.on("error", (e) => { clearTimeout(t); finish(false, e.message); });
+    sock.setTimeout(20000, () => { clearTimeout(t); finish(false, "SMTP idle"); });
+    sock.on("close", () => { clearTimeout(t); finish(false, "SMTP closed"); });
+    sock.once(port === 465 ? "secureConnect" : "connect", conn);
   });
 }
 async function sendMail({ to, subject, html }) {
   if (!MAIL_ON) return { ok: false, error: "שליחה במייל לא זמינה כרגע" };
   try {
     if (process.env.RESEND_API_KEY) {
-      const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${MAIL_NAME} <${MAIL_ADDR}>`, reply_to: MAIL_REPLY, to: [to], subject, html }) });
+      const r = await fetch("https://api.resend.com/emails", { signal: AbortSignal.timeout(10000), method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${MAIL_NAME} <${MAIL_ADDR}>`, reply_to: MAIL_REPLY, to: [to], subject, html }) });
       return r.ok ? { ok: true } : { ok: false, error: "Resend " + r.status };
     }
     return await smtpSend({ to, subject, html });
@@ -1321,7 +1397,7 @@ const booking = require("./booking.js")({
 
 /* ---------- the new practice lab (lab.js, /lab) ---------- */
 const lab = require("./lab.js")({
-  dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, googleClientId: GOOGLE_CLIENT_ID, siteUrl: SITE_URL, whatsappUrl: WHATSAPP_URL,
+  dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, googleClientId: GOOGLE_CLIENT_ID, siteUrl: SITE_URL, quizUrl: QUIZ_URL, whatsappUrl: WHATSAPP_URL,
   players: () => PLAYERS, playersSaveNow, cleanName, plCookie: (a) => setAccess("pl", a.user, 90), identOf, accessOf, coachFromReq, isAdmin,
   sendJSON, jsonBody, limited, baseUrl, coachName,
   // the coach home: who booked a coach's sessions, who played in his rooms, his sessions, and the coaches (for the admin)
@@ -1440,12 +1516,22 @@ const server = http.createServer(async (req, res) => {
         subs.ending.sort((x, y) => x.until - y.until);
         const idx = (await quizIdx()).filter((x) => t - (x.ts || 0) < 45 * 86400000).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 25), quiz = [];
         for (const x of idx) { let rec = null; try { const r = await rGet("outplay_quiz:" + x.id); rec = r ? JSON.parse(r) : null; } catch {} if (!rec) continue;
-          quiz.push({ ts: rec.ts, name: rec.name || "", level: rec.level || 0, score: rec.scoreText || (rec.score == null ? "" : String(rec.score)), phone: rec.phone || "", email: rec.email || "", by: rec.by ? ((PLAYERS[rec.by] || {}).name || rec.by) : "" }); }
+          quiz.push({ ts: rec.ts, name: rec.name || "", level: rec.level || 0, sent: rec.levelSent || 0, near: !!rec.near, topPending: !!rec.topPending, track: rec.track || "", parts: rec.parts || null, score: rec.scoreText || (rec.score == null ? "" : String(rec.score)), phone: rec.phone || "", email: rec.email || "", by: rec.by ? ((PLAYERS[rec.by] || {}).name || rec.by) : "" }); }
         const coaches = Object.values(ACCTS).map((a) => { const mine = bd.sessions.filter((s) => s.coachUser === a.user && !s.past && s.status !== "cancelled");
           return { user: a.user, name: a.name, status: acctStatus(a), disabled: !!a.disabled, upcoming: mine.length, next: mine[0] ? mine[0].when : "", booked: mine.reduce((m, s) => m + s.booked, 0) }; });
         await driveCfgGet();
         return sendJSON(res, 200, { ok: true, sessions: bd.sessions, cards: bd.cards, cardTotals: bd.cardTotals, pay: bd.pay, subs, quiz, coaches, players: Object.keys(PLAYERS).length,
           sys: { persistent: !!UP_URL, mail: MAIL_ON, wa: !!WHATSAPP_URL, site: !!SITE_SECRET, drive: driveConnected(), subs: SUBS_ON, google: !!GOOGLE_CLIENT_ID, pay: bd.pay.on } });
+      }
+      if (p === "/api/admin/sitecheck" && req.method === "GET") return sendJSON(res, 200, { ok: true, origins: booking.siteOrigins(), secret: !!SITE_SECRET, ranges: qrOk(await qrGet()) });
+      if (p === "/api/admin/qranges" && req.method === "GET") return sendJSON(res, 200, { ok: true, ranges: await qrGet(), out: qrOut(await qrGet()) });
+      if (p === "/api/admin/qranges" && req.method === "POST") {
+        const b = await jsonBody(req, res, 2000); if (!b) return;
+        const n = (v) => Math.round(+v * 10) / 10, cur = await qrGet();
+        const R = Object.assign({}, QR_DEF, b.clear ? {} : { adv: n(b.adv), near: n(b.near), topBC: n(b.topBC), topC: n(b.topC) }, { v: 2 });
+        if (!b.clear && !qrOk(R)) return sendJSON(res, 400, { ok: false, error: `צריך: מתקדמים מ- (עד ${cur.max}), "קרוב למתקדמים" מ- (נמוך יותר), טופ בחלקים ב'+ג' (עד ${cur.bMax + cur.cMax}) וטופ בקריאת יד (עד ${cur.cMax})` });
+        QRANGES = R;
+        await rSet("outplay_qranges", JSON.stringify(QRANGES)); return sendJSON(res, 200, { ok: true, out: qrOut(QRANGES) });
       }
       if (p === "/api/admin/sched" && req.method === "GET") { const now = Date.now(); return sendJSON(res, 200, { ok: true, list: (await schedGet()).filter((x) => x.ts > now - 86400000).sort((x, y) => x.ts - y.ts) }); }
       const b = await jsonBody(req, res, 6000); if (!b) return;
@@ -1562,6 +1648,13 @@ const server = http.createServer(async (req, res) => {
         open: bk ? bk.open.filter((s) => s.level === lv).slice(0, 4).map(sess) : [],
         hw, lab: hasPlan(a) && !acc.locked, labTrial: !!acc.trial, bots: hasPlan(a) && !!(acc.bots && acc.bots.open) });
     }
+    // the quiz score ranges for the site (the same ones the platform uses to set the level)
+    if (p === "/api/public/levels") {
+      const h = booking.cors(req);
+      if (req.method === "OPTIONS") { res.writeHead(204, Object.assign({ "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" }, h)); res.end(); return; }
+      const o = qrOut(await qrGet());
+      return sendJSON(res, 200, Object.assign({ ok: true, set: true }, o), Object.assign({ "Cache-Control": "public, max-age=60" }, h));
+    }
     if (p === "/api/config") {
       const coach = LICENSED ? coachFromReq(req) : null, id = identOf(req);
       const a = coach && coach.startsWith("u:") ? ACCTS[coach.slice(2)] : null;
@@ -1623,7 +1716,7 @@ const server = http.createServer(async (req, res) => {
       const user = "g" + String(info.sub).replace(/[^0-9a-z]/gi, "").slice(0, 28).toLowerCase();
       let a = PLAYERS[user], isNew = false;
       const jn = LEVEL_SIGNUP ? joinOf(req) : null;
-      if (!a && !joinCodeValid(b.code) && !jn && !booking.signupOk(b.book)) return sendJSON(res, 403, { ok: false, error: "ההרשמה זמינה דרך קישור ההרשמה מהאתר או הקישור שקיבלת מהמאמן" });
+      if (!a && !joinCodeValid(b.code) && !jn && !booking.signupOk(b.book)) return sendJSON(res, 403, { ok: false, noAccount: true, quiz: QUIZ_URL, name: cleanName(info.given_name || "").slice(0, 30), error: "עוד אין לך חשבון. החשבון נפתח אחרי שאלון הרמות באתר." });
       if (!a) { isNew = true; a = PLAYERS[user] = { user, name: cleanName(info.given_name || info.name || "Player").slice(0, 30) || "Player", google: info.email || "", avV: 0, created: Date.now(), stats: { base: {}, sessions: {} } }; if (jn) startPlan(a, jn.lv);
         // signed up from a session's booking page: the punch card only. The lab and the bots open when bought.
         else if (!joinCodeValid(b.code)) { a.subUntil = -1; a.botsUntil = -1; } }
@@ -1651,19 +1744,23 @@ const server = http.createServer(async (req, res) => {
       if (!siteSigOk(req, raw)) return sendJSON(res, 401, { ok: false, error: "bad signature" });
       let b = null; try { b = JSON.parse(raw); } catch {} if (!b || typeof b !== "object") return sendJSON(res, 400, { ok: false, error: "bad json" });
       if (!(Math.abs(Date.now() - (+b.ts || 0)) < 15 * 60000)) return sendJSON(res, 400, { ok: false, error: "ts must be the send time in ms (Date.now()), within 15 minutes" });
-      const lv = lvOf(b.level), email = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,}$/.test(String(b.email || "").trim()) ? String(b.email).trim().toLowerCase() : "";
+      let lv = lvOf(b.level); const email = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,}$/.test(String(b.email || "").trim()) ? String(b.email).trim().toLowerCase() : "";
       if (p === "/api/site/quiz") {
-        if (!lv) return sendJSON(res, 400, { ok: false, error: "level: basic, advanced or top" });
+        const QR = await qrGet(), PT = quizParts(b), byRule = levelByRules(QR, PT);
+        if (!lv && !byRule && !levelOfScore(QR, quizScore(b.score))) return sendJSON(res, 400, { ok: false, error: "level (basic, advanced or top), or parts {a, b, c}" });
         const name = cleanName(b.name).slice(0, 60), phone = String(b.phone || "").replace(/[^\d+]/g, "").slice(0, 20);
         if (name.length < 2) return sendJSON(res, 400, { ok: false, error: "name is required" });
         let answers = b.answers == null ? null : b.answers; try { if (JSON.stringify(answers).length > 12000) answers = null; } catch { answers = null; }
+        const sc = quizScore(b.score), score = sc.score, lvSent = lv, byScore = !byRule && !lv ? levelOfScore(QR, sc) : 0;
+        // the part scores decide by the rules; with only a total and a level, the site's level stands; a total alone gives basic or advanced
+        if (byRule) lv = byRule.lv; else if (byScore) lv = byScore;
+        const flags = byRule ? { parts: PT.track === "basic" ? undefined : { a: PT.a, b: PT.b, c: PT.c }, track: PT.track || undefined, near: byRule.near || undefined, topPending: byRule.topPending || undefined } : {};
         const id = crypto.randomBytes(8).toString("hex"), topics = pickTopics(lv, b);
-        const sc = quizScore(b.score), score = sc.score;
-        const rec = { id, ts: Date.now(), name, phone, email, level: lv, topics, score, scoreMax: sc.max, scoreText: sc.text, answers };
+        const rec = Object.assign({ id, ts: Date.now(), name, phone, email, level: lv, levelSent: lvSent && lvSent !== lv ? lvSent : undefined, topics, score, scoreMax: sc.max, scoreText: sc.text, answers }, flags);
         await rSet("outplay_quiz:" + id, JSON.stringify(rec));
         const idx = await quizIdx(); idx.push({ id, ts: rec.ts, email, phone, nameN: normName(name) }); while (idx.length > 3000) idx.shift();
         await rSet("outplay_quizidx", JSON.stringify(idx));
-        return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id, sessions: baseUrl(req) + "/sessions/" + LEVEL_KEY[lv] + "?q=" + id });
+        return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], levelSent: LEVEL_KEY[lvSent], byRules: !!byRule, byScore: !!byScore, near: !!(byRule && byRule.near), topPending: !!(byRule && byRule.topPending), basicTrack: PT.track === "basic", topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id, sessions: baseUrl(req) + "/sessions/" + LEVEL_KEY[lv] + "?q=" + id });
       }
       // a subscription paid on the site: level and either days (added to what is left) or until (YYYY-MM-DD or ms)
       if (!email) return sendJSON(res, 400, { ok: false, error: "email is required" });
@@ -2047,7 +2144,10 @@ const server = http.createServer(async (req, res) => {
       const { key, value } = body;
       if (!key || typeof key !== "string" || key.length > 200) return sendJSON(res, 400, { ok: false, error: "bad key" });
       const big = /_hist_(s\d+|full)$/.test(key);
-      if (typeof value !== "string" || value.length > (big ? 2_500_000 : 500_000)) return sendJSON(res, 400, { ok: false, error: "bad value" });
+      if (typeof value !== "string" || value.length > (big ? 2_500_000 : /^diag_/.test(key) ? 64 : 500_000)) return sendJSON(res, 400, { ok: false, error: "bad value" });
+      if (/^room_/.test(key) ? false : !/^diag_\d{10,16}$/.test(key)) return sendJSON(res, 400, { ok: false, error: "bad key" });
+      if (limited(req, "kvw:" + key.slice(0, 13), 1200, 60000)) return sendJSON(res, 429, { ok: false, error: "rate limit" });
+      if (overBudget(key, value.length)) return sendJSON(res, 507, { ok: false, error: "store full" });
       const m = /^room_([A-Z0-9]{4,8})_meta$/.exec(key);
       let outVal = value;
       const exRoom = m ? rooms.get(m[1]) : null;
@@ -2097,6 +2197,8 @@ const server = http.createServer(async (req, res) => {
       arr.push(item);
       const s = JSON.stringify(arr);
       if (s.length > 500_000) return sendJSON(res, 400, { ok: false, error: "queue too large" });
+      if (limited(req, "kvw:" + key.slice(0, 13), 1200, 60000)) return sendJSON(res, 429, { ok: false, error: "rate limit" });
+      if (overBudget(key, s.length)) return sendJSON(res, 507, { ok: false, error: "store full" });
       store.set(key, s); createdAt.set(key, Date.now()); kvBump(key);
       return sendJSON(res, 200, { ok: true });
     }
