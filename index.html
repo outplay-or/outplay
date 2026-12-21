@@ -7121,7 +7121,7 @@ function capture(type, target) {
   const d = { hand: G.hand, street: G.street, type, label: actLabel(type, c, q, target, bb), c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(hero) };
   if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
   try { grade(d, hero, q, c, bb, type, target); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
-  try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
+  try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); uriCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
   try { trackShove(d); } catch (e) {}
   if (!C.hand || C.hand.hand !== G.hand) C.hand = { hand: G.hand, decisions: [], exploits: [] };
   C.hand.decisions.push(d);
@@ -7544,9 +7544,28 @@ function personaCheck(d, hero) {
   }
   if (!why) return;
   const P = PERSONAS[personaOf(v)], who = [...new Set(P.src.map((x) => x[1]))].join(", ");
-  d.exploit = P.kind === "data" ? `${why} (נמדד על כ-24,000 ידיים של OUTPLAY ב-GG אונליין, לא פתרון. בלייב זו נקודת התחלה, בודקים על הידיים שלך.)`
+  d.exploit = P.kind === "data" || P.kind === "style" ? `${why} (נמדד על ${P.src[0][0].startsWith("UE") ? "1,237 ידיים של אורי אלברג בקאש אונליין" : "כ-24,000 ידיים של OUTPLAY ב-GG אונליין"}, לא פתרון. בלייב זו נקודת התחלה, בודקים על הידיים שלך.)`
     : `${why} (זו טענה של מקצוענים - ${who} - על שחקני לייב, לא פתרון. בודקים אותה על הידיים שלך.)`;
   d.gtoBest = d.best; d.lvl = "good"; d.score = 85; d.grade = "good"; d.diff = 1.2;
+}
+// cash, advanced and top: grading stays on the solver, but a line that matches Uri Elberg's style is explained as an exploit, not a mistake
+function uriCheck(d, hero) {
+  if (d.exploit || !d.lvl || (d.lvl !== "inacc" && d.lvl !== "mistake") || d.street !== "PREFLOP" || d.src !== "range") return;
+  if (!(typeof isCashMode === "function" && isCashMode()) || anteOn() || ACCESS.tier < 2) return;
+  const pre = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "PREFLOP"), raisers = pre.filter((a) => a.t === "raise" || a.t === "bet");
+  const p = GTO.p(d.hole), agg = d.type === "raise" || d.type === "jam", oc = raisers.length ? seatCat(raisers[0].i) : null;
+  let why = null;
+  if (d.spotId === "vsopen" && raisers.length === 1 && d.pos === "BB" && (oc === "CO" || oc === "BTN") && agg && p < 0.29)
+    why = "זה הסגנון של אורי אלברג: מה-BB מול פתיחה מה-BTN הוא עושה 3-bet בערך ב-29% מהפעמים ומשלם רק 5%. הסולבר משלם כאן יותר ועושה 3-bet בערך 15%, אז זה ניצול של שחקנים שמקפלים הרבה מול 3-bet, לא הבסיס.";
+  else if (d.spotId === "vsopen" && raisers.length === 1 && ["HJ", "CO", "BTN"].includes(d.pos) && ["EP", "HJ", "CO"].includes(oc) && ((agg && p < 0.17) || (d.type === "fold" && p >= 0.17)))
+    why = "זה הסגנון של אורי אלברג: בעמדה מול פתיחה הוא משחק 3-bet או פולד (מול HJ בערך 17% 3-bet ורק 5% תשלום). הסולבר משלם כאן יותר, אז זה ניצול: לוקחים את היוזמה מול שחקנים שלא מגינים טוב.";
+  else if (d.spotId === "open" && (d.pos === "BTN" || d.pos === "SB") && d.type !== "raise" && d.type !== "jam" && p >= (d.pos === "BTN" ? 0.26 : 0.21))
+    why = `זה הסגנון של אורי אלברג: מה-${d.pos} הוא פותח צר יותר מהסולבר (בערך ${d.pos === "BTN" ? "26%" : "21%"}). חלק מזה בגלל המשחק המהיר (Rush & Cash), שבו שחקנים מקפלים לפני שהתור מגיע. הבסיס פותח כאן רחב יותר.`;
+  else if (d.spotId === "vs3bet" && d.type === "call")
+    why = "זה הסגנון של אורי אלברג: מול 3-bet הוא ממשיך הרבה ומשלם יותר מהסולבר. זה מתאים מול שחקנים שעושים 3-bet רחב מדי.";
+  if (!why) return;
+  d.exploit = why + " (מהידיים של אורי אלברג בקאש אונליין, 1,237 ידיים. הציון לפי הסולבר, וזה ניצול מודע, לא טעות.)";
+  d.uri = true; d.gtoBest = d.best; d.lvl = "good"; d.score = 80; d.grade = "good"; d.diff = 1.1;
 }
 function newAgg() { return { n: 0, sw: 0, ss: 0, triv: 0, dsum: 0, expl: 0, lv: { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }, src: {}, spot: {}, bb: 0, pctPool: 0 }; }
 function aggAdd(A, d) {
@@ -7710,7 +7729,7 @@ function decisionBlock(d) {
 }
 function exploitBlock(tags) {
   if (!tags || !tags.length) return "";
-  const T = { range: "לפני הפלופ הבוטים שיחקו לפי טבלאות טווחים לפי עמדה ועומק.", deep: "בסטאק עמוק הבוטים לא מסכנים את כל הסטאק בלי יד חזקה: הימור במקום אול-אין, ופחות רייזים חוזרים עם ידיים בינוניות.", board: "החלטה בפלופ לפי סוג הבורד: c-bet קטן ותדיר בבורדים יבשים, יותר צ'קים בבורדים מחוברים ובצבע אחד, וכמעט בלי הימור לתוך מי שהעלה.", icm: "אול-אין או תשלום של בוט לפי ICM של השולחן: מבנה הפרסים והסטאקים של כולם.", cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או התשלום של הבוט מבוסס על טבלת נאש מחושבת." };
+  const T = { range: "לפני הפלופ הבוטים שיחקו לפי טבלאות טווחים לפי עמדה ועומק.", cash: "בקאש הבוטים שיחקו את הפלופ לפי מחקר הקאש: ברמת מקצוען c-bet בערך ב-63% מהפעמים לשליש קופה (פחות על בורד נמוך או בצבע אחד), ובוטי הלייב מקפלים יותר מול c-bet ומול רייז בסירים עם 3-bet.", deep: "בסטאק עמוק הבוטים לא מסכנים את כל הסטאק בלי יד חזקה: הימור במקום אול-אין, ופחות רייזים חוזרים עם ידיים בינוניות.", board: "החלטה בפלופ לפי סוג הבורד: c-bet קטן ותדיר בבורדים יבשים, יותר צ'קים בבורדים מחוברים ובצבע אחד, וכמעט בלי הימור לתוך מי שהעלה.", icm: "אול-אין או תשלום של בוט לפי ICM של השולחן: מבנה הפרסים והסטאקים של כולם.", cbet: "ה-c-bet הגיע עם יד חלשה, כי אתה מקפל הרבה מול c-bet.", barrel: "הימור בטרן או בריבר בלי יד, כי אתה מקפל הרבה בטרן ובריבר.", value: "הימור ואליו עם יד בינונית, כי אתה משלם הרבה.", nobluff: "הבוט ויתר על בלוף, כי אתה משלם הרבה.", steal: "סטיל עם יד חלשה, כי אתה מקפל הרבה מהבליינדים.", "3bet": "3-bet בלוף, כי אתה מקפל הרבה מול 3-bet.", widen: "הבוט נכנס עם טווח רחב יותר, כי אתה פותח הרבה ידיים.", nash: "הפוש או התשלום של הבוט מבוסס על טבלת נאש מחושבת." };
   const uniq = [...new Set(tags)];
   return `<div class="opr-x"><div class="opc-t">איך הבוטים שיחקו נגדך ביד הזו</div>${uniq.map((t) => `<div class="opc-leak">${esc(T[t] || t)}</div>`).join("")}</div>`;
 }
@@ -7899,7 +7918,11 @@ Object.assign(PERSONAS, {
 // folds 47 of 75 (63%), calls 25%, 3-bets 12%. Our chart folds about 44% there. Small sample: a starting point.
 const UE = "ידיים של אורי אלברג (קאש)";
 PERSONAS.cashblind = { kind: "data", he: "מקפל בביג בקאש", tip: "מול פתיחה מה-CO, ה-BTN או ה-SB הוא מקפל בערך 63% מהפעמים. פותחים מולו רחב יותר מהעמדות המאוחרות, ופחות מבלפים אחרי שהוא משלם.", src: [["UE-CASH", UE]] };
-const PERSONA_ORDER = ["overfold", "blindfold", "station", "shortnit", "nit", "cbetfold", "loose", "honest", "flatter", "bounty", "cashblind"];
+// Uri Elberg's own style in the same hands (an exploit style, not the solver): BB vs a BTN open 3-bets ~29% and calls ~5%,
+// in position 3-bet or fold (vs HJ 17% / 5%), opens tight from the BTN (~26%) and SB (~21%), and keeps playing a lot vs a 3-bet.
+// Cash tables for advanced and top players only. The base bots and the grading stay on the solver.
+PERSONAS.uri = { kind: "style", he: "סגנון אורי", tip: "משחק כמו אורי אלברג בקאש: הרבה 3-bet מה-BB מול ה-BTN, 3-bet או פולד בעמדה, פותח צר מה-BTN וה-SB, וממשיך הרבה מול 3-bet. מולו פותחים צר יותר מה-BTN ומשלמים יותר את ה-3-bet שלו.", src: [["UE-STYLE", UE]] };
+const PERSONA_ORDER = ["overfold", "blindfold", "station", "shortnit", "nit", "cbetfold", "loose", "honest", "flatter", "bounty", "cashblind", "uri"];
 function liveOn() { return G && G.botLevel === "live"; }
 function personaOf(seat) {
   if (!liveOn()) return null;
@@ -7910,8 +7933,8 @@ function personaOf(seat) {
     if (G.personaBase == null) G.personaBase = Math.floor(Math.random() * PERSONA_ORDER.length);
     const bots = G.p.map((x, i) => i).filter((i) => i !== hero), k = bots.indexOf(seat);
     const cash = typeof isCashMode === "function" && isCashMode();
-    const base = PERSONA_ORDER.filter((x) => x !== "cashblind");
-    const ord = cash ? base.map((x) => (x === "blindfold" ? "cashblind" : x)).filter((x) => x !== "bounty" && x !== "shortnit") : base.filter((x) => x !== "bounty" || G.bountyOn);
+    const base = PERSONA_ORDER.filter((x) => x !== "cashblind" && x !== "uri");
+    const ord = cash ? base.map((x) => (x === "blindfold" ? "cashblind" : x)).filter((x) => x !== "bounty" && x !== "shortnit").concat(ACCESS.tier >= 2 ? ["uri"] : []) : base.filter((x) => x !== "bounty" || G.bountyOn);
     G.persona[seat] = ord[(G.personaBase + Math.max(0, k)) % ord.length];
   }
   return G.persona[seat];
@@ -7936,6 +7959,20 @@ function personaData(per, seat, d, o) {
     if (p > 0.37) return { type: "fold" };
     if (p < 0.12) return isAgg ? d : GTO.raiseTo(seat, G.maxBet * 3.5);
     return { type: "call" };
+  }
+  if (per === "uri" && stackBB >= 60 && typeof isCashMode === "function" && isCashMode()) {
+    const op = raises.length === 1 && !calls.length && c > 0;
+    if (!raises.length && !calls.length && (cat === "BTN" || cat === "SB")) return p < (cat === "BTN" ? 0.26 : 0.21) ? GTO.raiseTo(seat, bb * (cat === "SB" ? 3 : 2.5)) : { type: c > 0 ? "fold" : "call" };
+    if (op && cat === "BB" && (oc === "CO" || oc === "BTN")) return p < (oc === "BTN" ? 0.29 : 0.2) ? GTO.raiseTo(seat, G.maxBet * 3.5) : p < (oc === "BTN" ? 0.34 : 0.3) ? { type: "call" } : { type: "fold" };
+    if (op && cat !== "BB" && cat !== "SB" && (oc === "EP" || oc === "HJ" || oc === "CO")) {
+      const t3 = oc === "EP" ? 0.09 : oc === "HJ" ? 0.17 : 0.15, tc = oc === "EP" ? 0.1 : oc === "HJ" ? 0.22 : 0.24;
+      return p < t3 ? GTO.raiseTo(seat, G.maxBet * 3) : p < tc ? { type: "call" } : { type: "fold" };
+    }
+    if (raises.length === 2 && raises[0].i === seat && c > 0) {
+      const rel = p / Math.max(0.08, GTO.openPct(cat, pos.m));
+      return rel < 0.1 ? GTO.raiseTo(seat, G.maxBet * 2.3) : rel < 0.75 ? { type: "call" } : { type: "fold" };
+    }
+    return null;
   }
   if (per === "shortnit" && stackBB >= 4 && stackBB <= 12) {
     if (!raises.length && !calls.length && cat !== "BB") {
@@ -8123,6 +8160,11 @@ const DR = (() => {
       "IP:CO": [P("JJ+,TT,AQs+,AJs:0.8,ATs:0.6,AKo,AQo:0.8,AJo:0.5,A5s-A2s,KQs:0.8,KJs:0.6,KTs:0.5,K9s:0.5,QJs:0.6,Q9s:0.4,JTs:0.4,J9s:0.4,T8s:0.4,98s:0.3,87s:0.3,76s:0.5,65s:0.5,54s:0.4,KQo:0.6,KJo:0.3"), P("99-44,AJs:0.2,ATs:0.4,A9s-A8s,KQs:0.2,KJs:0.4,KTs:0.5,QJs:0.4,QTs,JTs:0.6,J9s:0.5,T9s,98s:0.7,87s:0.5,76s:0.3,AQo:0.2,AJo:0.3,KQo:0.2")],
       "IP:BTN": VS["IP:BTN"],
     },
+    // opener facing a 3-bet: extra 4-bet bluffs for late openers (base bot)
+    F3B: P("A5s-A2s:0.6,K9s:0.4,K8s:0.3,Q9s:0.3,J9s:0.3,T8s:0.3,97s:0.3,AJo:0.2,KQo:0.2"),
+    // ...and the hands it keeps playing, as a tighter seat's opening range: the base bot folds ~30%, the pool ~50% (BTN ~62%)
+    F3K: { base: { EP: [["EP9", 1]], HJ: [["EP9", 1], ["EP", 0.4]], CO: [["EP", 1]], BTN: [["CO", 1]], SB: [["CO", 1]] },
+           pool: { EP: [["EP9", 0.85]], HJ: [["EP9", 0.9]], CO: [["EP", 0.85]], BTN: [["EP", 0.9]], SB: [["HJ", 0.9]] } },
   };
   return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5, CASH };
 })();
@@ -8393,7 +8435,12 @@ function deepSpot(seat) {
     const three = raises[1].i, ip = ipVs(three);
     const T = DR.F3[ip ? "IP" : "OOP"], tc = catOf(three);
     let wv = wIn(T[0], k), wb = wIn(T[1], k), wc = wIn(T[2], k);
-    if (["SB", "BB", "BTN"].includes(tc) || ["BTN", "CO", "SB"].includes(cat)) { wc = Math.max(wc, wIn(DR.F3wide, k)); if (/^(JJ|AQs)$/.test(k)) wv = Math.max(wv, 0.4); }
+    if (CS) {
+      // cash: the base bot defends a 3-bet like the solver (folds ~25-35%, 4-bets 10-15%); the pool (live bots) folds ~50%, ~60-65% from the BTN, and does not 4-bet bluff
+      const pool = liveOn();
+      if (pool) { wb = 0; } else if (["CO", "BTN", "SB"].includes(cat)) wb = Math.max(wb, wIn(DR.CASH.F3B, k));
+      (DR.CASH.F3K[pool ? "pool" : "base"][cat] || []).forEach(([t, f]) => { wc = Math.max(wc, wIn(DR.RFI[t], k) * f); });
+    } else if (["SB", "BB", "BTN"].includes(tc) || ["BTN", "CO", "SB"].includes(cat)) { wc = Math.max(wc, wIn(DR.F3wide, k)); if (/^(JJ|AQs)$/.test(k)) wv = Math.max(wv, 0.4); }
     if (G.maxBet / Math.max(bb, raises[0].to) > 4.5) wc *= 0.7;
     if (mid) wc *= /^([2-6])\1$|[2-8]s$/.test(k) ? 0.5 : 0.9;
     if (deep) { if (/^(22|33|44|55|66|77)$|^(\w)(\w)s$/.test(k)) wc = Math.min(1, wc + 0.25); if (k === "AKo") { wv = 0.6; wc = 1; } if (k === "QQ") { wv = 0.5; wc = 1; } wb *= 0.5; }
@@ -8620,6 +8667,53 @@ function mttPost(seat, d) {
   const t = Math.max(G.bb, Math.round(G.pot * size));
   return t >= q.stack ? { type: "jam" } : GTO.raiseTo(seat, t);
 }
+// cash 6-max (no ante), flop, heads-up: c-bets and answers by hand class, tuned to the cash research.
+// Classes on random flops (our measure): strong (two pair+, strong draws), pair, weak draw, air.
+// Base bot (solver): c-bets ~63% at a third of the pot, ~50% on low or one-suit boards.
+// Pool (live bots): c-bets ~52%, folds ~37% to a c-bet in a single-raised pot, and folds ~40% to a flop raise in a 3-bet pot.
+const CASHPOST = {
+  base: { other: { S: 1, M: 0.5, D: 0.8, A: 0.44 }, low: { S: 1, M: 0.5, D: 0.8, A: 0.28 }, mono: { S: 0.8, M: 0.3, D: 0.8, A: 0.15 } },
+  pool: { S: 0.9, M: 0.55, D: 0.5, A: 0.19 },
+  poolFoldAir: 0.8,
+  pool3Keep: { S: 1, M: 0.4, D: 0.6, A: 0 },
+};
+function cashPost(seat, d) {
+  if (!G || G.street !== "FLOP" || !d || G.board.length !== 3 || anteOn()) return null;
+  if (!(typeof isCashMode === "function" && isCashMode())) return null;
+  const q = G.p[seat]; if (!q || !q.hole || q.hole.length !== 2) return null;
+  const others = G.p.map((x, i) => i).filter((i) => i !== seat && !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
+  if (others.length !== 1) return null;
+  const v = others[0], effBB = Math.min(q.stack + q.bet, G.p[v].stack + G.p[v].bet) / G.bb;
+  if (effBB < 40) return null;
+  const pre = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "PREFLOP");
+  const pr = pre.filter((a) => a.t === "raise" || a.t === "bet"); if (!pr.length) return null;
+  const pfa = pr[pr.length - 1].i;
+  const fb = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "FLOP" && (a.t === "bet" || a.t === "raise"));
+  let made = 0, dr = 0; try { made = GTO.made(q.hole, G.board); dr = drawStrength(q.hole, G.board); } catch (e) { return null; }
+  const cat = made >= 0.55 || dr > 0.3 ? "S" : made >= 0.26 ? "M" : dr > 0.15 ? "D" : "A";
+  const pool = liveOn(), c = callAmt(seat);
+  const per = pool && typeof personaOf === "function" ? personaOf(seat) : null;
+  if (seat === pfa && c === 0 && !fb.length) {
+    if (per === "cbetfold" || per === "honest") return null; // their own leak decides
+    let p;
+    if (pool) p = CASHPOST.pool[cat];
+    else { const b = BX.info(G.board), k = b.mono ? "mono" : b.hi <= 7 ? "low" : "other"; p = CASHPOST.base[k][cat]; }
+    if (Math.random() >= p) return { type: "call" };
+    const t = Math.max(G.bb, Math.round(G.pot / 3));
+    return t >= q.stack ? { type: "jam" } : GTO.raiseTo(seat, t);
+  }
+  if (!pool || c <= 0 || per === "station") return null;
+  if (pr.length === 1 && seat !== pfa && fb.length === 1 && fb[0].i === pfa) {
+    if (cat === "A" && Math.random() < CASHPOST.poolFoldAir) return { type: "fold" };
+    return d.type === "fold" ? { type: "call" } : null;
+  }
+  if (pr.length >= 2 && fb.length >= 2 && fb.some((a) => a.i === seat)) {
+    if (Math.random() >= CASHPOST.pool3Keep[cat]) return { type: "fold" };
+    return d.type === "fold" ? { type: "call" } : null;
+  }
+  return null;
+}
+OPRO.cashPost = cashPost;
 // bots in ICM modes (bubble / final table): short-stack shoves and calls come from the ICM solve of this exact table
 function icmBot(seat) {
   if (!ICM.on() || !G || G.street !== "PREFLOP") return null;
@@ -8668,6 +8762,7 @@ function wrap() {
     }
     if (!OPRO.off) { try { const y = icmBot(seat); if (y && !(y.type === "jam" && G.p[seat].stack <= 0)) { d = y; tag("icm"); } } catch (e) { console.warn("icm bot", e); } }
     if (!OPRO.off) { try { const y = mttPost(seat, d); if (y && y.type !== d.type) { if (!(y.type === "raise" && !canRaise(seat))) { d = y; tag("board"); } } } catch (e) { console.warn("board bot", e); } }
+    if (!OPRO.off) { try { const y = cashPost(seat, d); if (y && !(y.type === "raise" && !canRaise(seat))) { d = y; tag("cash"); } } catch (e) { console.warn("cash bot", e); } }
     return d;
   };
   window.finishHand = finishHand = function () {
@@ -9020,7 +9115,7 @@ const GEN = {
     const pickI = (wf) => {
       let best = 0, bw = -1;
       for (let k = 0; k < 30; k++) {
-        const i = ri(0, 168), key = S.classes[i], w = wf(key), wide = DR.RFI.BTN[key] || 0;
+        const i = ri(0, 168), key = S.classes[i], w = wf(key), wide = DR.CASH.RFI.BTN[key] || 0;
         const sc = (w > 0 && w < 1 ? 3 : w >= 1 ? 1.2 : wide > 0 ? 1 : 0.15) * (0.5 + R());
         if (sc > bw) { bw = sc; best = i; }
       }
@@ -9028,13 +9123,13 @@ const GEN = {
     };
     if (lv < 2 || R() < 0.5) {
       const pos = pick(["EP", "HJ", "CO", "BTN", "SB"]);
-      return { mod: "cash", p: { t: "open", pos, i: pickI((k) => DR.RFI[pos][k] || 0) } };
+      return { mod: "cash", p: { t: "open", pos, i: pickI((k) => DR.CASH.RFI[pos][k] || 0) } };
     }
     const AFTER = { EP: ["HJ", "CO", "BTN"], HJ: ["CO", "BTN"], CO: ["BTN"] };
     const op = pick(["EP", "HJ", "CO", "BTN", "SB"]);
     const seats = (op === "SB" ? ["BB"] : op === "BTN" ? ["SB", "BB"] : ["SB", "BB"].concat(AFTER[op], AFTER[op]));
     const me = pick(seats), g = me === "BB" || me === "SB" ? me : "IP";
-    const V = DR.VS[g + ":" + op];
+    const V = DR.CASH.VS[g + ":" + op];
     return { mod: "cash", p: { t: "vs", op, me, g, i: pickI((k) => Math.min(1, (V[0][k] || 0) + (V[1][k] || 0))) } };
   },
 };
@@ -9183,23 +9278,24 @@ function build(sp) {
     const head = `<span class="opb info">קאש · 6 שחקנים · 100BB</span> `;
     let w, opts, ctx, grid, why;
     if (p.t === "open") {
-      const T = DR.RFI[p.pos], o = T[key] || 0;
+      const T = DR.CASH.RFI[p.pos], o = T[key] || 0;
       w = { raise: o, fold: 1 - o };
-      opts = [["raise", "רייז ל-2.5BB"], ["fold", "פולד"]];
+      opts = [["raise", p.pos === "SB" ? "רייז ל-3BB" : "רייז ל-2.5BB"], ["fold", "פולד"]];
       ctx = head + `כולם קיפלו אליך ב-<b>${PN[p.pos]}</b>. פותחים או מקפלים?`;
       grid = gridHTML((i) => ({ cls: ((T[S.classes[i]] || 0) >= 0.5 ? "in" : "") + (i === p.i ? " me" : "") }));
       const n = { EP: 5, HJ: 4, CO: 3, BTN: 2, SB: 1 }[p.pos];
       why = `<p>מ-${PN[p.pos]} נשארו <b>${n}</b> שחקנים אחריך${p.pos === "SB" ? " (רק ה-BB)" : ""}. ככל שיש פחות שחקנים אחריך, פחות סיכוי שמישהו מתעורר עם יד חזקה, והטווח נפתח. בקאש אין אנטה, אז הטווחים צרים יותר מבטורניר.</p>`;
     } else {
-      const V = DR.VS[p.g + ":" + p.op];
+      const V = DR.CASH.VS[p.g + ":" + p.op];
       let t = V[0][key] || 0, c = V[1][key] || 0;
-      if (t + c > 1) { const z = t + c; t /= z; c /= z; }
+      t = Math.min(1, t); c = Math.min(c, 1 - t); // same reading as the bots
       w = { raise: t, call: c, fold: Math.max(0, 1 - t - c) };
-      const sz = p.g === "IP" ? "7.5" : "11";
+      const sz = p.g === "IP" ? "7.5" : "9";
       opts = [["fold", "פולד"], ["call", "משלם"], ["raise", `\u20663-bet\u2069 ל-${sz}BB`]];
-      ctx = head + `<b>${PN[p.op]}</b> פותח ל-2.5BB, כולם קיפלו ואתה ב-<b>${PN[p.me]}</b>.`;
+      ctx = head + `<b>${PN[p.op]}</b> פותח ל-${p.op === "SB" ? "3" : "2.5"}BB, כולם קיפלו ואתה ב-<b>${PN[p.me]}</b>.`;
       grid = `<div class="opc-t">ירוק: \u20663-bet\u2069 לרוב. מסומן: משלם לרוב</div>` + gridHTML((i) => { const k = S.classes[i], a = V[0][k] || 0, b = V[1][k] || 0; return { cls: (a >= 0.5 ? "in" : "") + (i === p.i ? " me" : ""), txt: !(a >= 0.5) && b >= 0.5 ? k + "•" : null }; });
       why = p.g === "IP" ? `<p>בעמדה אחרי הפותח אפשר לשלם עם ידיים שמשחקות טוב אחרי הפלופ (זוגות, סוטד). ה-\u20663-bet\u2069 בנוי מידיים חזקות ומבלופים סוטד עם בלוקרים (אס או קינג קטן).</p>`
+        : p.g === "BB" && p.op === "SB" ? `<p>ה-SB פתח ל-3BB, אז אתה משלם 2BB כדי לזכות בקופה של 6BB (צריך כ-33% אקוויטי). כאן אתה בעמדה אחרי הפלופ, לכן מגנים רחב ועושים הרבה \u20663-bet\u2069 ל-9BB.</p>`
         : p.g === "BB" ? `<p>ב-BB כבר שמת 1BB, אז אתה משלם 1.5BB כדי לזכות בקופה של 5.5BB (צריך כ-27% אקוויטי). לכן מגנים רחב, אבל בלי עמדה אחרי הפלופ.</p>`
         : `<p>מה-SB תשחק בלי עמדה מול הפותח וה-BB עוד אחריך, אז משלמים מעט ומעדיפים \u20663-bet\u2069 או פולד.</p>`;
     }
@@ -9213,7 +9309,7 @@ function build(sp) {
         return {
           ok, loss: 0, freq: mine, top: Math.max(...Object.values(w)), src: "range",
           html: `<p>${key} ${p.t === "open" ? "מ-" + PN[p.pos] : "מ-" + PN[p.me] + " מול פתיחה מ-" + PN[p.op]}: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " כאן משחקים בכמה דרכים, והבחירה שלך חלק ממנה." : ""}</p>${why}
-                 <p class="opr-src">מקור: טבלאות טווחים לקאש 6 שחקנים ב-100BB, קירוב של פתרונות שפורסמו (פתיחה ל-2.5BB, \u20663-bet\u2069 ל-3x בעמדה ו-4x בלי עמדה).</p>
+                 <p class="opr-src">מקור: טבלאות טווחים לקאש 6 שחקנים ב-100BB, לפי פתרונות סולבר שפורסמו ומחקרי אוכלוסייה (מחקר הקאש של OUTPLAY) (פתיחה ל-2.5BB, \u20663-bet\u2069 ל-3x בעמדה ו-3.5x בלי עמדה, ה-SB פותח ל-3BB).</p>
                  <div class="opr-grid">${grid}</div>`,
         };
       },

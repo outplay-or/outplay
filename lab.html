@@ -557,6 +557,11 @@ const DR = (() => {
       "IP:CO": [P("JJ+,TT,AQs+,AJs:0.8,ATs:0.6,AKo,AQo:0.8,AJo:0.5,A5s-A2s,KQs:0.8,KJs:0.6,KTs:0.5,K9s:0.5,QJs:0.6,Q9s:0.4,JTs:0.4,J9s:0.4,T8s:0.4,98s:0.3,87s:0.3,76s:0.5,65s:0.5,54s:0.4,KQo:0.6,KJo:0.3"), P("99-44,AJs:0.2,ATs:0.4,A9s-A8s,KQs:0.2,KJs:0.4,KTs:0.5,QJs:0.4,QTs,JTs:0.6,J9s:0.5,T9s,98s:0.7,87s:0.5,76s:0.3,AQo:0.2,AJo:0.3,KQo:0.2")],
       "IP:BTN": VS["IP:BTN"],
     },
+    // opener facing a 3-bet: extra 4-bet bluffs for late openers (base bot)
+    F3B: P("A5s-A2s:0.6,K9s:0.4,K8s:0.3,Q9s:0.3,J9s:0.3,T8s:0.3,97s:0.3,AJo:0.2,KQo:0.2"),
+    // ...and the hands it keeps playing, as a tighter seat's opening range: the base bot folds ~30%, the pool ~50% (BTN ~62%)
+    F3K: { base: { EP: [["EP9", 1]], HJ: [["EP9", 1], ["EP", 0.4]], CO: [["EP", 1]], BTN: [["CO", 1]], SB: [["CO", 1]] },
+           pool: { EP: [["EP9", 0.85]], HJ: [["EP9", 0.9]], CO: [["EP", 0.85]], BTN: [["EP", 0.9]], SB: [["HJ", 0.9]] } },
   };
   return { key, parse, RFI, RFIA, SBL, BBA, VS, F3, F3wide, F4, F4deep, C4, F5, CASH };
 })();
