@@ -567,6 +567,67 @@ Object.assign(DRILLS, {
       };
     },
   },
+  cashopen: {
+    he: "קאש: פתיחה לפי עמדה", prod: "ranges", desc: "קאש 6 שחקנים, 100BB, בלי אנטה, כולם קיפלו אליך",
+    gen(r) {
+      const pos = pick(r, ["EP", "HJ", "CO", "BTN", "SB"]), T = DR.RFI[pos];
+      const i = pickHand(r, (i) => { const k = S.classes[i], w = T[k] || 0; return w > 0 && w < 1 ? 3 : w >= 1 ? 1.2 : (DR.RFI.BTN[k] || 0) > 0 ? 1 : 0.15; });
+      return { pos, i, c: ri(r, 1, 1e6) };
+    },
+    build(p) {
+      const n = 6, hero = { EP: 0, HJ: 1, CO: 2, BTN: 3, SB: 4 }[p.pos], k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
+      const T = preTable(n, hero, 100, 0, foldsUpTo(0, hero), cards);
+      return {
+        T, tags: ["קאש", "6 שחקנים", "100BB"],
+        q: "פותחים?", sub: hero === 0 ? "אתה ראשון לדבר" : `כולם קיפלו אליך ב-${posName(n, hero)}`,
+        opts: [["fold", "פולד"], ["raise", "רייז", "ל-" + bbTxt(hero === 4 ? 3 : 2.5)]],
+        answer(ch) {
+          const M = DR.RFI[p.pos], wr = M[k] || 0, w = { raise: wr, fold: 1 - wr }, best = wr >= 0.5 ? "raise" : "fold", g = gradeFreq(w, ch, best);
+          let tot = 0, inR = 0; for (let j = 0; j < S.N; j++) { const kk = S.classes[j], c = kk.length === 2 ? 6 : kk[2] === "s" ? 4 : 12; tot += c; inR += c * (M[kk] || 0); }
+          return Object.assign(g, {
+            right: best, rightTxt: best === "raise" ? "רייז" : "פולד", unit: "freq",
+            why: wr >= 0.95 ? `${k} בטווח הפתיחה מ-${posName(n, hero)}.` : wr <= 0.05 ? `${k} מחוץ לטווח הפתיחה מ-${posName(n, hero)}.` : `${k} על הגבול: פותחים בערך ${Math.round(wr * 100)}% מהפעמים.`,
+            det: `<p>מ-${posName(n, hero)} בקאש 100BB פותחים בערך <b>${L(Math.round((100 * inR) / tot) + "%")}</b> מהידיים. נשארו ${5 - hero} שחקנים אחריך: ככל שיש פחות, הטווח רחב יותר. בלי אנטה הקופה קטנה יותר מבטורניר, אז הטווחים צרים יותר.</p>
+              <div class="legend">ירוק: פותחים תמיד · ירוק כהה: לפעמים</div>${grid13((j) => { const x = M[S.classes[j]] || 0; return x >= 0.9 ? "in" : x > 0.1 ? "mx" : ""; }, p.i)}`,
+            src: "טבלאות טווחים מפורסמות לקאש 6 שחקנים ב-100BB, בעיבוד שלנו - קירוב",
+          });
+        },
+      };
+    },
+  },
+  cashvs: {
+    he: "קאש: מול פתיחה", prod: "ranges", desc: "קאש 100BB: פולד, משלם או \u20663-bet\u2069 מול פתיחה", tier: 2,
+    gen(r) {
+      const op = pick(r, ["EP", "HJ", "CO", "BTN", "SB"]), AFTER = { EP: ["HJ", "CO", "BTN"], HJ: ["CO", "BTN"], CO: ["BTN"], BTN: [], SB: [] };
+      const me = pick(r, (op === "SB" ? ["BB"] : ["SB", "BB"]).concat(AFTER[op], AFTER[op]).filter((x) => !(op === "SB" && x === "SB")));
+      const g = me === "BB" || me === "SB" ? me : "IP", V = DR.VS[g + ":" + op];
+      const i = pickHand(r, (i) => { const k = S.classes[i], a = (V[0][k] || 0) + (V[1][k] || 0); return a > 0 && a < 1 ? 3 : a >= 1 ? 1.2 : (DR.RFI.BTN[k] || 0) > 0 ? 1 : 0.15; });
+      return { op, me, g, i, c: ri(r, 1, 1e6) };
+    },
+    build(p) {
+      const n = 6, IX = { EP: 0, HJ: 1, CO: 2, BTN: 3, SB: 4, BB: 5 }, a = IX[p.op], hero = IX[p.me], k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
+      const open = a === 4 ? 3 : 2.5, to = p.g === "IP" ? 7.5 : a === 4 ? 9 : 11;
+      const T = preTable(n, hero, 100, 0, foldsUpTo(0, a).concat([[a, "r", open]]).concat(foldsUpTo(a + 1, hero)), cards);
+      const HE = { fold: "פולד", call: "משלם", raise: "\u20663-bet\u2069" };
+      const wOf = (kk) => { const V = DR.VS[p.g + ":" + p.op]; let t = V[0][kk] || 0, c = V[1][kk] || 0; if (t + c > 1) { const z = t + c; t /= z; c /= z; } return { raise: t, call: c, fold: Math.max(0, 1 - t - c) }; };
+      const paid = hero === 5 ? 1 : hero === 4 ? 0.5 : 0, need = (open - paid) / (1.5 + open + open - paid);
+      return {
+        T, tags: ["קאש", "6 שחקנים", "100BB", p.g === "IP" ? "תשחק בעמדה" : "תשחק בלי עמדה"],
+        q: "מה עושים מול הפתיחה?", sub: `${posName(n, a)} פתח ל-${bbTxt(open)}, כולם קיפלו אליך ב-${posName(n, hero)}`,
+        opts: [["fold", "פולד"], ["call", "משלם", bbTxt(open - paid)], ["raise", "\u20663-bet\u2069", "ל-" + bbTxt(to)]],
+        answer(ch) {
+          const w = wOf(k), best = ["fold", "call", "raise"].sort((x, y) => w[y] - w[x])[0], g = gradeFreq(w, ch, best);
+          return Object.assign(g, {
+            right: best, rightTxt: HE[best], unit: "freq",
+            why: `${k} כאן: ${mixTxt(w, HE)}.`,
+            det: `<p>${p.g === "IP" ? "בעמדה אחרי הפותח אפשר לשלם עם ידיים שמממשות טוב אחרי הפלופ (זוגות, סוטד מחוברים). ה-\u20663-bet\u2069 בנוי מידיים חזקות ומעט בלופים עם אס קטן סוטד." : p.g === "BB" ? `ב-BB כבר שמת ${L("1BB")}: משלמים ${bbTxt(open - paid)} כדי לזכות בקופה של ${bbTxt(1.5 + open + open - paid)}, צריך כ-${L(Math.round(need * 100) + "%")} אקוויטי. לכן מגנים רחב, אבל בלי עמדה אחרי הפלופ.` : "מה-SB תשחק בלי עמדה וה-BB עוד מדבר אחריך, אז משלמים מעט ומעדיפים \u20663-bet\u2069 או פולד."}</p>
+              <div class="legend">ירוק: \u20663-bet\u2069 לרוב · ירוק כהה: משלמים לרוב</div>${grid13((j) => { const x = wOf(S.classes[j]); return x.raise >= 0.5 ? "in" : x.call >= 0.5 ? "mx" : ""; }, p.i)}`,
+            src: "טבלאות טווחים מפורסמות לקאש 6 שחקנים ב-100BB (פתיחה ל-2.5BB, \u20663-bet\u2069 ל-3x בעמדה ו-4x בלי עמדה), בעיבוד שלנו - קירוב",
+          });
+        },
+      };
+    },
+  },
   vs3bet: {
     he: "מול \u20663-bet\u2069", prod: "ranges", tier: 2, desc: "פתחת וקיבלת \u20663-bet\u2069: פולד, משלם או \u20664-bet\u2069",
     gen(r) {
@@ -631,6 +692,8 @@ const SK = {
   combos: (p) => (p.kd === "n" ? `קומבינציות ${p.cls}` : `בלופים בריבר ${Math.round(p.f * 100)}%`),
   paint: (p) => `${p.kd === "push" ? "פוש" : "פתיחה"} ${posName(9, 8 - p.b)} · ${p.kd === "push" ? p.st : p.e}BB`,
   vs3bet: (p) => `${p.me} מול ${p.three}`,
+  cashopen: (p) => `קאש ${p.pos === "EP" ? "UTG" : p.pos} · 100BB`,
+  cashvs: (p) => `קאש ${p.me === "EP" ? "UTG" : p.me} מול ${p.op === "EP" ? "UTG" : p.op}`,
 };
 const skOf = (mod, p) => { try { return SK[mod] ? SK[mod](p) : ""; } catch { return ""; } };
 const PROD = {
@@ -639,7 +702,7 @@ const PROD = {
   pro: { he: "משחק כמו מקצוען", desc: "יד אמיתית של שחקן חזק, ההחלטה המרכזית, ומה הוא עשה.", drills: ["prohand"], soon: "" },
   hand: { he: "יד אחרי יד", desc: "יד שלמה עם שאלה: מה עושים כאן ולמה?", drills: ["hq"], soon: "" },
   odds: { he: "מחיר קופה ואקוויטי", desc: "כמה צריך כדי לשלם, אקוויטי מול טווח, וספירת קומבינציות.", drills: ["odds", "eqrange", "combos"], soon: "" },
-  ranges: { he: "בניית טווחים בפריפלופ", desc: "פתיחה לפי עמדה, צביעת טווחים, הגנה מה-BB ומול 3-bet.", drills: ["open", "paint", "bbdef", "vs3bet"], soon: "" },
+  ranges: { he: "בניית טווחים בפריפלופ", desc: "פתיחה לפי עמדה, צביעת טווחים, הגנה מה-BB ומול 3-bet.", drills: ["open", "paint", "bbdef", "vs3bet", "cashopen", "cashvs"], soon: "" },
 };
 
 /* ---------- a run of questions ---------- */

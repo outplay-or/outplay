@@ -759,14 +759,17 @@ const withCookies = (h, ...more) => ({ "Set-Cookie": [].concat(h && h["Set-Cooki
 const TOPICS = {
   1: [{ id: "whybet", he: "סיבה לכל הימור: ואליו או בלוף", mod: "whybet" }, { id: "plan", he: "תכנון יד: לדעת מה עושים בטרן כבר כשמהמרים בפלופ", mod: "pro" },
       { id: "aggr", he: "אגרסיביות אחרי הפלופ: לקחת את הקופות שהיריבים מוותרים עליהן", mod: "whybet" }, { id: "pre", he: "פריפלופ פשוט: אילו ידיים פותחים מכל עמדה", mod: "real" },
-      { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם סטאק קצר", mod: "push" }],
+      { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם סטאק קצר", mod: "push" },
+      { id: "cashpre", he: "קאש 100BB: אילו ידיים פותחים מכל עמדה", mod: "cash" }],
   2: [{ id: "bbdef", he: "הגנה מה-BB: פולד, קול או 3-bet", mod: "bbdef" }, { id: "cbet", he: "c-bet או צ'ק: מתי ממשיכים להמר אחרי הפלופ", mod: "realp" },
       { id: "vs3bet", he: "סירים עם 3-bet: מה עושים אחרי שקיבלת 3-bet", mod: "vs3bet" }, { id: "mdf", he: "MDF: כמה צריך להגן מול הימור", mod: "odds" },
       { id: "range", he: "טווח פוש לפי עמדה", mod: "range" }, { id: "call", he: "קול מול אול-אין לפי EV", mod: "call" },
-      { id: "resteal", he: "ריסטיל: אול-אין מה-BB מול פתיחה ב-12-25BB", mod: "resteal" }],
+      { id: "resteal", he: "ריסטיל: אול-אין מה-BB מול פתיחה ב-12-25BB", mod: "resteal" },
+      { id: "cashvs", he: "קאש 100BB: פולד, משלם או 3-bet מול פתיחה", mod: "cash" }],
   3: [{ id: "solver", he: "ICM ושולחן גמר: כשהפרסים קובעים, לא רק הצ'יפים", mod: "icm" }, { id: "combo", he: "קומבינטוריקה ובלוקרים", mod: "combo" },
       { id: "deep", he: "ניתוח עמוק של פלופ, טרן וריבר", mod: "realp" }, { id: "balance", he: "איזון טווחים: כמה ואליו מול כמה בלופים", mod: "combo" },
-      { id: "pros", he: "ידיים של מקצוענים: ההחלטה המרכזית", mod: "pro" }],
+      { id: "pros", he: "ידיים של מקצוענים: ההחלטה המרכזית", mod: "pro" },
+      { id: "cashvs3", he: "קאש 100BB: פריפלופ מכל עמדה, כולל הגנה מהבליינדים", mod: "cash" }],
 };
 // the site may send topic ids it chose, and answers marked right or wrong by topic; otherwise the level's first three
 function pickTopics(lv, b) {

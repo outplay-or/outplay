@@ -8712,6 +8712,7 @@ const MODS = {
   icm:    { he: "ICM: שולחן גמר ובועה", icon: "$", desc: "פוש, פולד או קול כשהפרסים קובעים, לא רק הצ'יפים", lv: [2, 3] },
   realp:  { he: "פלופ, טרן וריבר מידיים אמיתיות", icon: "♦", desc: "מול הימור אחרי הפלופ: פולד, קול או רייז", lv: [2, 3] },
   pro:    { he: "ידיים של מקצוענים", icon: "★", desc: "ההחלטה המרכזית מיד אמיתית של שחקן חזק, ומה הוא עשה", lv: [1, 2, 3] },
+  cash:   { he: "קאש 100BB פריפלופ", icon: "₪", desc: "פתיחה מכל עמדה, וברמה מתקדמת גם מול פתיחה: פולד, משלם או \u20663-bet\u2069", lv: [1, 2, 3] },
   real:   { he: "ידיים מטורנירים אמיתיים", icon: "♠", desc: "החלטות פריפלופ מתוך ידיים ששוחקו בטורנירים", lv: [1, 2, 3] },
 };
 // pro hands: real hands played by strong players (anonymized, positions only). Each stops at the key decision.
@@ -8930,6 +8931,28 @@ const GEN = {
     return { mod: "pro", p: { i } };
   },
   real(lv) { return { mod: "real", p: { j: realPick() } }; },
+  cash(lv) {
+    // a hand near the edge of the range teaches more than an obvious one: trash only now and then
+    const pickI = (wf) => {
+      let best = 0, bw = -1;
+      for (let k = 0; k < 30; k++) {
+        const i = ri(0, 168), key = S.classes[i], w = wf(key), wide = DR.RFI.BTN[key] || 0;
+        const sc = (w > 0 && w < 1 ? 3 : w >= 1 ? 1.2 : wide > 0 ? 1 : 0.15) * (0.5 + R());
+        if (sc > bw) { bw = sc; best = i; }
+      }
+      return best;
+    };
+    if (lv < 2 || R() < 0.5) {
+      const pos = pick(["EP", "HJ", "CO", "BTN", "SB"]);
+      return { mod: "cash", p: { t: "open", pos, i: pickI((k) => DR.RFI[pos][k] || 0) } };
+    }
+    const AFTER = { EP: ["HJ", "CO", "BTN"], HJ: ["CO", "BTN"], CO: ["BTN"] };
+    const op = pick(["EP", "HJ", "CO", "BTN", "SB"]);
+    const seats = (op === "SB" ? ["BB"] : op === "BTN" ? ["SB", "BB"] : ["SB", "BB"].concat(AFTER[op], AFTER[op]));
+    const me = pick(seats), g = me === "BB" || me === "SB" ? me : "IP";
+    const V = DR.VS[g + ":" + op];
+    return { mod: "cash", p: { t: "vs", op, me, g, i: pickI((k) => Math.min(1, (V[0][k] || 0) + (V[1][k] || 0))) } };
+  },
 };
 
 // level 2-3 lab modules are not in the page: the server sends /api/content/gym/2.js and 3.js only to accounts
@@ -9071,6 +9094,47 @@ function build(sp) {
       },
     };
   }
+  if (sp.mod === "cash") {
+    const key = S.classes[p.i], PN = { EP: "UTG", HJ: "HJ", CO: "CO", BTN: "BTN", SB: "SB", BB: "BB" };
+    const head = `<span class="opb info">קאש · 6 שחקנים · 100BB</span> `;
+    let w, opts, ctx, grid, why;
+    if (p.t === "open") {
+      const T = DR.RFI[p.pos], o = T[key] || 0;
+      w = { raise: o, fold: 1 - o };
+      opts = [["raise", "רייז ל-2.5BB"], ["fold", "פולד"]];
+      ctx = head + `כולם קיפלו אליך ב-<b>${PN[p.pos]}</b>. פותחים או מקפלים?`;
+      grid = gridHTML((i) => ({ cls: ((T[S.classes[i]] || 0) >= 0.5 ? "in" : "") + (i === p.i ? " me" : "") }));
+      const n = { EP: 5, HJ: 4, CO: 3, BTN: 2, SB: 1 }[p.pos];
+      why = `<p>מ-${PN[p.pos]} נשארו <b>${n}</b> שחקנים אחריך${p.pos === "SB" ? " (רק ה-BB)" : ""}. ככל שיש פחות שחקנים אחריך, פחות סיכוי שמישהו מתעורר עם יד חזקה, והטווח נפתח. בקאש אין אנטה, אז הטווחים צרים יותר מבטורניר.</p>`;
+    } else {
+      const V = DR.VS[p.g + ":" + p.op];
+      let t = V[0][key] || 0, c = V[1][key] || 0;
+      if (t + c > 1) { const z = t + c; t /= z; c /= z; }
+      w = { raise: t, call: c, fold: Math.max(0, 1 - t - c) };
+      const sz = p.g === "IP" ? "7.5" : "11";
+      opts = [["fold", "פולד"], ["call", "משלם"], ["raise", `\u20663-bet\u2069 ל-${sz}BB`]];
+      ctx = head + `<b>${PN[p.op]}</b> פותח ל-2.5BB, כולם קיפלו ואתה ב-<b>${PN[p.me]}</b>.`;
+      grid = `<div class="opc-t">ירוק: \u20663-bet\u2069 לרוב. מסומן: משלם לרוב</div>` + gridHTML((i) => { const k = S.classes[i], a = V[0][k] || 0, b = V[1][k] || 0; return { cls: (a >= 0.5 ? "in" : "") + (i === p.i ? " me" : ""), txt: !(a >= 0.5) && b >= 0.5 ? k + "•" : null }; });
+      why = p.g === "IP" ? `<p>בעמדה אחרי הפותח אפשר לשלם עם ידיים שמשחקות טוב אחרי הפלופ (זוגות, סוטד). ה-\u20663-bet\u2069 בנוי מידיים חזקות ומבלופים סוטד עם בלוקרים (אס או קינג קטן).</p>`
+        : p.g === "BB" ? `<p>ב-BB כבר שמת 1BB, אז אתה משלם 1.5BB כדי לזכות בקופה של 5.5BB (צריך כ-27% אקוויטי). לכן מגנים רחב, אבל בלי עמדה אחרי הפלופ.</p>`
+        : `<p>מה-SB תשחק בלי עמדה מול הפותח וה-BB עוד אחריך, אז משלמים מעט ומעדיפים \u20663-bet\u2069 או פולד.</p>`;
+    }
+    const right = Object.keys(w).sort((a, b) => w[b] - w[a])[0];
+    const HE = { raise: p.t === "open" ? "רייז" : "\u20663-bet\u2069", call: "משלם", fold: "פולד" };
+    return {
+      sp, title: p.t === "open" ? "פותחים או מקפלים?" : "מה עושים מול הפתיחה?", ctx, cards: sampleCards(key), opts, right,
+      explain(choice) {
+        const mine = w[choice] || 0, ok = mine >= 0.25 || choice === right;
+        const mix = Object.keys(w).filter((a) => w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
+        return {
+          ok, loss: 0, freq: mine, top: Math.max(...Object.values(w)), src: "range",
+          html: `<p>${key} ${p.t === "open" ? "מ-" + PN[p.pos] : "מ-" + PN[p.me] + " מול פתיחה מ-" + PN[p.op]}: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " זו אסטרטגיה מעורבת, והבחירה שלך חלק ממנה." : ""}</p>${why}
+                 <p class="opr-src">מקור: טבלאות טווחים לקאש 6 שחקנים ב-100BB, קירוב של פתרונות שפורסמו (פתיחה ל-2.5BB, \u20663-bet\u2069 ל-3x בעמדה ו-4x בלי עמדה).</p>
+                 <div class="opr-grid">${grid}</div>`,
+        };
+      },
+    };
+  }
   if (sp.mod === "pro") {
     const h = PROH[p.i], good = [h.right].concat(h.ok || []), lab = Object.fromEntries(h.opts);
     return {
@@ -9110,6 +9174,7 @@ const PATH = {
     { id: "b3", he: "קול מול אול-אין", desc: "מתי משלמים פוש", mods: [["call", 10]] },
     { id: "b4", he: "למה מהמרים", desc: "ואליו, בלוף או צ'ק", mods: [["whybet", 10]] },
     { id: "b5", he: "פתיחה מכל עמדה", desc: "החלטות פריפלופ מידיים אמיתיות", mods: [["real", 10]] },
+    { id: "b7", he: "קאש 100BB: פתיחה מכל עמדה", desc: "רייז או פולד כשכולם קיפלו אליך", mods: [["cash", 10]] },
     { id: "b6", he: "מבחן רמת בסיס", desc: "15 תרגילים מכל הנושאים", mods: [["odds", 3], ["push", 3], ["call", 3], ["whybet", 3], ["real", 3]], exam: true },
   ],
   2: [
@@ -9120,6 +9185,7 @@ const PATH = {
     { id: "a5", he: "אחרי הפלופ מידיים אמיתיות", desc: "פולד, קול או רייז מול הימור", mods: [["realp", 10]] },
     { id: "a7", he: "ידיים של מקצוענים", desc: "החלטות מפתח מידיים אמיתיות", mods: [["pro", 8]] },
     { id: "a8", he: "ריסטיל ב-12-25BB", desc: "אול-אין מה-BB מול פתיחה, עם אנטה BB", mods: [["resteal", 10]] },
+    { id: "a9", he: "קאש 100BB: פתיחה ומול פתיחה", desc: "פולד, משלם או \u20663-bet\u2069 ב-6 שחקנים", mods: [["cash", 10]] },
     { id: "a6", he: "מבחן רמה מתקדמת", desc: "15 תרגילים מכל הנושאים", mods: [["bbdef", 2], ["vs3bet", 3], ["odds", 2], ["realp", 2], ["real", 2], ["pro", 2], ["resteal", 2]], exam: true },
   ],
   3: [
@@ -9129,6 +9195,7 @@ const PATH = {
     { id: "t4", he: "מול 3-bet ו-4-bet בלופים", desc: "מתי 4-bet ועם מה", mods: [["vs3bet", 10]] },
     { id: "t5", he: "פוסטפלופ אמיתי", desc: "החלטות קשות מול הימור", mods: [["realp", 10]] },
     { id: "t7", he: "ידיים של מקצוענים - טופ", desc: "ריברים קשים, ואליו דק ו-bluff catching", mods: [["pro", 8]] },
+    { id: "t8", he: "קאש 100BB פריפלופ", desc: "פתיחה, הגנה מהבליינדים ו-\u20663-bet\u2069 בעמדה", mods: [["cash", 10]] },
     { id: "t6", he: "מבחן רמת טופ", desc: "15 תרגילים מכל הנושאים", mods: [["icm", 2], ["mttp", 1], ["combo", 2], ["push", 2], ["resteal", 1], ["vs3bet", 2], ["realp", 2], ["pro", 3]], exam: true },
   ],
 };
@@ -9320,7 +9387,7 @@ function show() {
 GYM._why = (sd) => whySpot(sd);
 GYM._right = () => (RUN.cur ? RUN.cur.right : null); // used by tests
 /* ---- lab grading: the same levels as the session review (best / good / inaccuracy / mistake / blunder), by how sure the answer is ---- */
-const MSRC = { push: "chip", call: "chip", range: "chip", resteal: "chip", icm: "icm", odds: "math", equity: "math", combo: "math", whybet: "approx", realp: "approx", bbdef: "range", vs3bet: "range", real: "range", mttp: "theory", pro: "pro" };
+const MSRC = { push: "chip", call: "chip", range: "chip", resteal: "chip", icm: "icm", odds: "math", equity: "math", combo: "math", whybet: "approx", realp: "approx", bbdef: "range", vs3bet: "range", real: "range", cash: "range", mttp: "theory", pro: "pro" };
 const EXACT = { chip: 1, icm: 1, math: 1 };
 function labRate(sp, ex) {
   const src = ex.src || MSRC[sp.mod] || "approx", exact = !!EXACT[src];
@@ -9383,6 +9450,7 @@ const LTIP = {
   vs3bet: "בלי עמדה משלמים צר ומעדיפים 4-bet או פולד. בעמדה אפשר לשלם רחב יותר עם ידיים סוטד וזוגות.",
   mttp: "בטורנירים ה-SPR נמוך: בבורד יבש c-bet קטן ותדיר, בבורד מחובר יותר צ'קים, ומה-BB כמעט לא עושים דונק.",
   realp: "מול הימור תשווה את האקוויטי מול הטווח שמהמר כאן למחיר הקופה. הימור גדול בטרן ובריבר מכיל פחות בלופים.",
+  cash: "בקאש 100BB אין אנטה: מ-UTG פותחים בערך 15-18% מהידיים, מה-BTN בערך 40%. מול פתיחה בעמדה משלמים עם זוגות וסוטד, ובלי עמדה מעדיפים \u20663-bet\u2069 או פולד.",
   real: "פתיחה לפי עמדה ועומק: עד 15BB פוש/פולד, 15-25BB פתיחה קטנה או פוש, ומעל זה טבלאות הפתיחה.",
   pro: "בידיים של מקצוענים תחפש את הסיבה: מה הטווח של היריב, ומה כל קו משיג מולו.",
   range: "תתחיל מהידיים החזקות ותרחיב לפי עמדה. ב-BTN וב-SB הטווח רחב בהרבה ממה שנדמה.",
