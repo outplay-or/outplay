@@ -11,5 +11,6 @@ step "Hebrew poker wording" node tools/lang-check.js
 step "every table has a source" node tools/sources.js
 for t in kv smtp l1 f1 f2; do step "stability: $t" timeout 300 node tools/stability-tests/$t.js; done
 step "regression: blinds, cards, TDA, all-in, long bot runs" timeout 600 node tools/gate/regress.js . 8071
+step "site to platform: quiz, signup, student card, coach name" timeout 120 node tools/gate/site.js .
 if [ -d ../outplay-hands ]; then step "hands data store" node tools/hands/ingest.js ../outplay-hands "$(mktemp -d)/s.json"; fi
 [ $FAIL -eq 0 ] && echo "GATE PASSED" || { echo "GATE FAILED"; exit 1; }

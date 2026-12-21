@@ -123,7 +123,9 @@ module.exports = function makeBooking(D) {
     if (waText) out.wa = await wa(to.email, to.user, kind, waText);
     return out;
   }
-  const sessTitle = (s) => `${s.title || "אימון " + LV[s.level]} עם ${s.coachName}`;
+  // the coach's current display name (renamed in admin), falling back to the name saved with the session
+  const cName = (s) => { const a = D.accts && D.accts()[s.coach]; return (a && a.name) || s.coachName || ""; };
+  const sessTitle = (s) => `${s.title || "אימון " + LV[s.level]} עם ${cName(s)}`;
 
   /* ---------- personal room link ---------- */
   const b64 = (s) => Buffer.from(s).toString("base64url");
@@ -223,7 +225,7 @@ module.exports = function makeBooking(D) {
       // 30 minutes before: the platform opens the coach's room, so the booked players can sit down before the coach
       if (!s.flags.room && s.status === "confirmed" && t >= s.start - OPEN_BEFORE && t < endOf(s) && live(s).length) {
         s.flags.room = t; saveSoon();
-        try { const r = D.openBookedRoom(s.coach, live(s).length + waiting(s).length + 1, s.coachName); if (r) s.room = r.already ? { code: r.code, already: true } : { code: r.code, ht: r.hostToken, host: r.host }; } catch (e) { console.error("open room", e.message); }
+        try { const r = D.openBookedRoom(s.coach, live(s).length + waiting(s).length + 1, cName(s)); if (r) s.room = r.already ? { code: r.code, already: true } : { code: r.code, ht: r.hostToken, host: r.host }; } catch (e) { console.error("open room", e.message); }
       }
       if (t > endOf(s) + 6 * HOUR) { s.status = "done"; saveSoon(); }
     }
@@ -264,7 +266,7 @@ module.exports = function makeBooking(D) {
   /* ---------- public view ---------- */
   function pub(s) {
     const left = seatsLeft(s);
-    return { id: s.id, level: s.level, levelKey: LVKEY[s.level], levelHe: LV[s.level], title: s.title || "אימון " + LV[s.level], coach: s.coachName,
+    return { id: s.id, level: s.level, levelKey: LVKEY[s.level], levelHe: LV[s.level], title: s.title || "אימון " + LV[s.level], coach: cName(s),
       start: new Date(s.start).toISOString(), end: new Date(endOf(s)).toISOString(), when: whenTxt(s.start), status: s.status,
       seats: { min: s.min, max: s.max, booked: live(s).length, left }, waitlistOpen: left === 0 && waiting(s).length < s.wait, url: `${D.publicUrl || lastBase}/book/${s.id}` };
   }
@@ -333,7 +335,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
   const statusPill = (s) => s.status === "cancelled" ? '<span class="pill r">בוטל</span>' : s.status === "confirmed" ? '<span class="pill g">מאושר</span>' : s.seats.left ? `<span class="pill g">${s.seats.left} מקומות פנויים</span>` : s.waitlistOpen ? '<span class="pill y">מלא, יש רשימת המתנה</span>' : '<span class="pill r">מלא</span>';
   function bookPage(s, who, base, q) {
     const p = pub(s);
-    let h = HEAD(p.title) + `<div class="card"><div class="row"><h1>${esc(p.title)}</h1>${statusPill(p)}</div><p>${esc(p.when)} · ${esc(s.coachName)} · רמת ${esc(p.levelHe)}</p>
+    let h = HEAD(p.title) + `<div class="card"><div class="row"><h1>${esc(p.title)}</h1>${statusPill(p)}</div><p>${esc(p.when)} · ${esc(cName(s))} · רמת ${esc(p.levelHe)}</p>
       <p class="mut seats">${p.seats.booked} מתוך ${p.seats.max} שחקנים. האימון יוצא לפועל מ-${p.seats.min} שחקנים. אפשר לבטל עד ${ISO(hm(deadline(s)))} ביום האימון.</p></div>`;
     if (!who) return h + signIn(s.id, q) + FOOT;
     const v = mineView(who, base), m = v.mine.find((x) => x.id === s.id), c = v.cards[s.level];
@@ -669,7 +671,7 @@ draw();times();info()})();
   function adminData() {
     const t = now();
     const sessions = Object.values(DB.sessions).filter((s) => endOf(s) > t - DAY && s.start < t + 35 * DAY).sort((a, b) => a.start - b.start).map((s) => ({
-      id: s.id, level: s.level, coach: s.coachName, coachUser: s.coach, title: s.title || "אימון " + LV[s.level], start: s.start, when: whenTxt(s.start), status: s.status,
+      id: s.id, level: s.level, coach: cName(s), coachUser: s.coach, title: s.title || "אימון " + LV[s.level], start: s.start, when: whenTxt(s.start), status: s.status,
       booked: live(s).length, min: s.min, max: s.max, wait: waiting(s).length, players: live(s).map((b) => b.name), waitlist: waiting(s).map((w) => w.name), past: endOf(s) < t }));
     const names = {}; for (const x of Object.values(DB.sessions)) for (const y of x.bk.concat(x.wl)) if (y.email && y.name) names[y.email] = y.name;
     for (const pl of Object.values(D.players())) if (pl.google) names[lowMail(pl.google)] = pl.name;
@@ -683,7 +685,7 @@ draw();times();info()})();
   function coachSessions(user) {
     const t = now();
     return Object.values(DB.sessions).filter((s) => (!user || s.coach === user) && s.status !== "cancelled" && endOf(s) > t - 21 * DAY && s.start < t + 14 * DAY).sort((a, b) => b.start - a.start).slice(0, 30)
-      .map((s) => ({ id: s.id, title: s.title || "אימון " + LV[s.level], level: s.level, when: whenTxt(s.start), start: s.start, past: endOf(s) < t, coach: s.coachName, players: live(s).filter((b) => b.user).map((b) => ({ uid: "p:" + b.user, name: b.name })) }));
+      .map((s) => ({ id: s.id, title: s.title || "אימון " + LV[s.level], level: s.level, when: whenTxt(s.start), start: s.start, past: endOf(s) < t, coach: cName(s), players: live(s).filter((b) => b.user).map((b) => ({ uid: "p:" + b.user, name: b.name })) }));
   }
   const notifyStudent = (to, subject, lines, btn, waText) => notify(to, "hw", subject, lines, btn, waText, "ההודעה נשלחה כי המאמן שלך ב-OUTPLAY שלח לך תרגול.");
   // the student home on the main screen: the same data as /my (sessions, card, open sessions at the level)
