@@ -18,5 +18,6 @@ step "live room through a restart and a deploy (old and new server side by side)
 step "practice lab: daily drill, league, coach view, server locking, page" timeout 240 node tools/gate/lab.js .
 step "live table traffic: requests per second, clocks on the players' screens" timeout 200 node tools/gate/traffic.js . 4 1
 step "punch-card validity: expiry by pack, first-to-expire used, notice, expiry" timeout 120 node tools/gate/cards.js .
+step "table video: off without keys, a token only for someone in the room" timeout 90 node tools/gate/video.js .
 if [ -d ../outplay-hands ]; then step "hands data store" node tools/hands/ingest.js ../outplay-hands "$(mktemp -d)/s.json"; fi
 [ $FAIL -eq 0 ] && echo "GATE PASSED" || { echo "GATE FAILED"; exit 1; }
