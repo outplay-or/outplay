@@ -1987,5 +1987,218 @@
 "best",
 "good"
 ]
+},
+{
+"tier": "chain",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"vhole": [
+"As",
+"Kc"
+],
+"id": "C 42o calls flop c-bet K97 -> carried from preflop",
+"hole": [
+"4s",
+"2h"
+],
+"board": [
+"Kd",
+"9h",
+"7s"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+},
+{
+"w": "v",
+"a": "bet",
+"to": 2
+},
+{
+"w": "h",
+"a": "call"
+}
+],
+"wantLvl": [
+"mistake"
+],
+"carried": "PREFLOP",
+"sure": true
+},
+{
+"tier": "chain",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"vhole": [
+"As",
+"Kc"
+],
+"id": "C 42o check-raises flop K97 -> carried",
+"hole": [
+"4s",
+"2h"
+],
+"board": [
+"Kd",
+"9h",
+"7s"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+},
+{
+"w": "v",
+"a": "bet",
+"to": 2
+},
+{
+"w": "h",
+"a": "bet",
+"to": 7
+}
+],
+"wantLvl": [
+"mistake",
+"blunder"
+],
+"carried": "PREFLOP"
+},
+{
+"tier": "chain",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"vhole": [
+"As",
+"Kc"
+],
+"id": "C 72o pays preflop, folds flop K-Q-9 -> fold stops it",
+"hole": [
+"7c",
+"2d"
+],
+"board": [
+"Kd",
+"Qh",
+"9s"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+},
+{
+"w": "v",
+"a": "bet",
+"to": 2
+},
+{
+"w": "h",
+"a": "fold"
+}
+],
+"wantLvl": [
+"best",
+"good"
+],
+"carried": null
+},
+{
+"tier": "chain",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"vhole": [
+"As",
+"Kc"
+],
+"id": "C 42o flops trips 4-4-9 -> own merits",
+"hole": [
+"4s",
+"2h"
+],
+"board": [
+"4c",
+"4d",
+"9h"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+},
+{
+"w": "v",
+"a": "bet",
+"to": 2
+},
+{
+"w": "h",
+"a": "call"
+}
+],
+"wantLvl": [
+"best",
+"good",
+"inacc"
+],
+"carried": null
+},
+{
+"tier": "chain",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"vhole": [
+"As",
+"Kc"
+],
+"id": "C 83o free check on the flop -> not carried",
+"hole": [
+"8d",
+"3c"
+],
+"board": [
+"Kd",
+"Qh",
+"Js"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+}
+],
+"carried": null,
+"want": [
+"info",
+"good"
+]
 }
 ]

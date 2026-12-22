@@ -496,6 +496,30 @@ function pkoNote(d) {
   if (d.grade === "mistake") d.grade = "inaccuracy";
   d.text = (d.text || "") + " בטורניר באונטי החישוב הזה לא כולל את הבאונטים, אז הציון רך.";
 }
+/* ---- a carried mistake ("טעות נגררת"): once the hand should not have been played (or continued), money put in later
+   without improving is part of the same mistake. The first clear mistake in the hand is the root; later calls, bets and
+   raises with no pair and no real draw are marked as carried from it and count toward it, not as new leaks. A fold stops
+   the loss and is fine. If the board changes the hand (a pair or better, or a strong draw), the decision is graded on its
+   own, and the note says the root is still the main mistake. ---- */
+const STHE = { PREFLOP: "פריפלופ", FLOP: "פלופ", TURN: "טרן", RIVER: "ריבר" };
+function chainCheck(d, prior, q) {
+  if (!prior || !prior.length) return;
+  const root = prior.find((x) => x.type !== "fold" && !x.carried && (x.lvl === "mistake" || x.lvl === "blunder") && !x.exploit);
+  if (!root) return;
+  const from = STHE[root.street] || "";
+  d.root = root.street;
+  if (d.type === "fold") { if (d.lvl && d.lvl === "best" || d.lvl === "good") d.text = (d.text || "") + ` פולד כאן עוצר את ההפסד מהטעות ב${from}.`; return; }
+  if (d.type === "call" && !(d.c > 0)) return; // a free check costs nothing
+  if (!d.lvl && d.type === "call") return; // an ungraded call keeps its own note
+  let made = 0, dr = 0;
+  if (G.board && G.board.length >= 3) { try { made = GTO.made(q.hole, G.board); dr = G.street === "RIVER" ? 0 : drawStrength(q.hole, G.board); } catch (e) {} }
+  if (made >= 0.26 || dr > 0.3) { d.text = (d.text || "") + ` היד השתפרה בבורד, אז ההחלטה הזו נבדקת לגופה. הטעות העיקרית ביד נשארת ב${from}: ${root.label} עם ${root.key}.`; return; }
+  d.carried = root.street; root.chain = (root.chain || 0) + 1;
+  if (!d.lvl) { d.soft = true; d.w = 0.6; d.dir = "loose"; d.diff = 1; d.src = d.src || "approx"; }
+  if (d.lvl !== "mistake" && d.lvl !== "blunder") { d.lvl = "mistake"; d.grade = "mistake"; d.best = "פולד"; }
+  d.exploit = null; d.sure = true; d.score = LV.mistake.s; d.spotId = root.spotId || d.spotId; d.trivial = false;
+  d.text = `טעות נגררת מה${from}: ${root.label} עם ${root.key} היה הטעות העיקרית, וכל כסף שנכנס אחר כך בלי זוג ובלי דרואו ממשיך אותה. ` + (d.text || "");
+}
 function capture(type, target) {
   const hero = soloHero();
   if (hero == null || !G || G.paused || G.ended || G.current !== hero || revealSeat !== G.current) return;
@@ -508,8 +532,9 @@ function capture(type, target) {
   if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
   try { grade(d, hero, q, c, bb, type, target); pkoNote(d); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
   try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
-  try { trackShove(d); } catch (e) {}
   if (!C.hand || C.hand.hand !== G.hand) C.hand = { hand: G.hand, decisions: [], exploits: [] };
+  try { chainCheck(d, C.hand.decisions, q); } catch (e) {}
+  try { trackShove(d); } catch (e) {}
   C.hand.decisions.push(d);
 }
 
@@ -1044,7 +1069,8 @@ function aggAdd(A, d) {
   const sk = d.src === "icm" ? "icm" : d.src === "chip" ? "chip" : "approx", s = (A.src[sk] = A.src[sk] || { n: 0, ss: 0 }); s.n++; s.ss += d.score;
   const p = (A.spot[d.spotId] = A.spot[d.spotId] || { n: 0, sw: 0, ss: 0, bad: 0, tight: 0, loose: 0, bb: 0, pct: 0, lost: 0 });
   p.n++; p.sw += d.w; p.ss += d.w * d.score; p.lost += d.w * (100 - d.score);
-  if (d.lvl === "inacc" || d.lvl === "mistake" || d.lvl === "blunder") { p.bad++; p[d.dir]++; }
+  if ((d.lvl === "inacc" || d.lvl === "mistake" || d.lvl === "blunder") && !d.carried) { p.bad++; p[d.dir]++; }
+  if (d.carried) A.carried = (A.carried || 0) + 1;
   if (d.src === "icm" && d.lossPct) { p.pct += d.lossPct; A.pctPool += d.lossPct; }
   else if (d.loss && d.lvl !== "best" && d.lvl !== "good") { p.bb += d.loss; A.bb += d.loss; }
 }
@@ -1072,7 +1098,7 @@ function afterHand() {
   rec.exploits = (G._opExploit && G._opExploit.hand === G.hand) ? G._opExploit.tags.slice() : [];
   rec.hole = G.p[hero].hole ? G.p[hero].hole.slice() : []; rec.board = G.board.slice();
   ss.hands++;
-  rec.decisions.forEach((d) => { if (d.grade === "mistake" || d.grade === "inaccuracy" || d.grade === "good") ss.graded++; if (d.grade === "mistake") ss.mistakes++; if (d.loss) ss.loss += d.loss; });
+  rec.decisions.forEach((d) => { if (d.grade === "mistake" || d.grade === "inaccuracy" || d.grade === "good") ss.graded++; if (d.grade === "mistake" && !d.carried) ss.mistakes++; if (d.carried) ss.carried = (ss.carried || 0) + 1; if (d.loss) ss.loss += d.loss; });
   rec.decisions.forEach((d) => { aggAdd(ss.agg, d); aggAdd(ss.blk, d); });
   if (ss.blk.n >= 10) playBlock(ss);
   ss.log.push(rec); if (ss.log.length > 60) ss.log.shift();
@@ -1102,21 +1128,27 @@ function captureStudent(type, target) {
   const d = { hand: G.hand, street: G.street, type, label, c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(seat), posName: seatName(seat) };
   if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
   try { grade(d, seat, q, c, bb, type, target); pkoNote(d); rate(d); } catch (e) { return; }
+  const r = stuOf(q.name); if (!r.hh || r.hh.hand !== G.hand) r.hh = { hand: G.hand, ds: [] };
+  try { chainCheck(d, r.hh.ds, q); } catch (e) {}
+  r.hh.ds.push(d);
   if (!d.lvl || d.trivial) return;
   // same scale as the solo coach: an estimate (table, rule or approximation) is never counted as a clear mistake
   const g = d.lvl === "best" || d.lvl === "good" ? "good" : d.lvl === "inacc" || (d.soft && !d.sure) ? "inaccuracy" : "mistake";
-  const r = stuOf(q.name), pre = G.street === "PREFLOP";
-  r.n++; if (g === "good") r.good++; else if (g === "inaccuracy") r.inacc++; else r.mist++;
+  const pre = G.street === "PREFLOP";
+  // a carried mistake lowers the score but counts toward its root, not as one more mistake
+  r.n++; if (g === "good") r.good++; else if (g === "inaccuracy") r.inacc++; else if (d.carried) r.carr = (r.carr || 0) + 1; else r.mist++;
   if (g !== "good" && d.soft) r.est = (r.est || 0) + 1;
   r.loss += d.loss || 0;
   const pp = pre ? r.pre : r.post; pp[0]++; if (g === "good") pp[1]++;
-  if (g !== "good") { r.log.push({ h: G.hand, st: G.street, k: d.key, hole: d.hole, pos: d.pos, lab: label, best: d.best || "", txt: String(d.text || "").replace(/[\u2066-\u2069]/g, ""), loss: Math.round((d.loss || 0) * 100) / 100, g: g === "mistake" ? "m" : "i" }); if (r.log.length > 80) r.log.shift(); }
+  if (g !== "good") { r.log.push({ h: G.hand, st: G.street, k: d.key, hole: d.hole, pos: d.pos, lab: d.carried ? "נגררת: " + label : label, cr: d.carried ? 1 : 0, best: d.best || "", txt: String(d.text || "").replace(/[\u2066-\u2069]/g, ""), loss: Math.round((d.loss || 0) * 100) / 100, g: g === "mistake" ? "m" : "i" }); if (r.log.length > 80) r.log.shift(); }
 }
 OPRO.studentReport = function (name) {
   const r = STU.sid === (G && G.sessionId) ? STU.d[name] : null; if (!r || !r.n) return null;
   const score = Math.round(100 * (r.good + 0.5 * r.inacc) / r.n);
-  const top = r.log.slice().sort((a, b) => (a.g === b.g ? b.loss - a.loss : a.g === "m" ? -1 : 1)).slice(0, 6);
-  return { score, n: r.n, good: r.good, inacc: r.inacc, mist: r.mist, est: r.est || 0, loss: Math.round(r.loss * 10) / 10, pre: r.pre, post: r.post, top };
+  // root mistakes first, then what they carried, then inaccuracies
+  const rk = (x) => (x.g === "m" ? (x.cr ? 1 : 0) : 2);
+  const top = r.log.slice().sort((a, b) => (rk(a) === rk(b) ? (a.h === b.h ? 0 : b.loss - a.loss) : rk(a) - rk(b))).slice(0, 6);
+  return { score, n: r.n, good: r.good, inacc: r.inacc, mist: r.mist, carr: r.carr || 0, est: r.est || 0, loss: Math.round(r.loss * 10) / 10, pre: r.pre, post: r.post, top };
 };
 
 // league: every 10 scored decisions vs the bots go to the league as one item, weighted by their score (the server caps it)
@@ -1128,6 +1160,7 @@ function playBlock(ss, final) {
 // a grade from a table, rule or approximation says so on the badge
 function lvlBadge(d) {
   const L = LV[d.lvl]; if (!L) return gradeBadge(d.grade);
+  if (d.carried) return `<span class="opb bad">טעות נגררת</span>`;
   const he = d.soft && !d.exploit && !(d.sure && d.lvl === "mistake") ? ({ good: "קו טוב (הערכה)", inacc: "אי-דיוק (הערכה)", mistake: "כנראה טעות (הערכה)" }[d.lvl] || L.he) : L.he;
   return `<span class="opb ${L.cls}">${he}</span>`;
 }
@@ -1184,6 +1217,7 @@ function decisionBlock(d) {
   if (off) h += `<p class="opr-note"><b>העלות: </b>${d.src === "icm" && !d.soft ? `${ISO((d.lossPct || 0).toFixed(2) + "%")} מקופת הפרסים` : d.src === "chip" && !d.soft ? `${ISO((d.loss || 0).toFixed(2) + "BB")} לפי נאש` : d.loss ? `בערך ${ISO(d.loss.toFixed(2) + "BB")} (הערכה)` : "בלי מספר מדויק: המצב נבדק לפי טבלה או כלל, ולכן הציון רך יותר"}.</p>`;
   if (d.exploit) h += `<p class="opr-expl"><span class="opb best">ניצול נכון</span> ${esc(d.exploit)}${d.gtoBest ? ` הקו של האסטרטגיה הבסיסית: <b>${esc(d.gtoBest)}</b>.` : ""}</p>`;
   if (d.trivial) h += '<p class="opr-note">פולד קל: ההחלטה מוצגת, אבל לא נכנסת לציון.</p>';
+  if (d.chain) h += `<p class="opr-note"><b>הטעות העיקרית ביד: </b>היא נגררה ל-${d.chain === 1 ? "החלטה אחת" : d.chain + " החלטות"} אחריה.</p>`;
   if (d.estimate && d.src === "approx") h += '<p class="opr-note">האקוויטי מחושב מול טווח משוער של היריב, לא מול הקלפים שלו בפועל.</p>';
   if (d.src && SRC[d.src]) h += `<p class="opr-src">מקור התשובה: <b>${SRC[d.src]}</b></p>`;
   if (d.spot && (d.spot.kind === "icmpush" || d.spot.kind === "icmcall")) {

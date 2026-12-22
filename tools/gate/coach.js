@@ -49,12 +49,13 @@ const srv = cp.spawn("node", ["server.js"], { cwd: REPO, env: Object.assign({}, 
         }
         const HH = [OPRO.coach.hand, OPRO.coach.last].find((x) => x && x.hand === G.hand && x.decisions && x.decisions.length); const dd = HH && HH.decisions; const d = dd && dd[dd.length - 1];
         if (!d) return { err: "no decision", cur: G.current, h, street: G.street, rs: revealSeat, paused: G.paused, maxBet: G.maxBet / bb, heroFold: G.p[h].fold, log: G.log.slice(-6) };
-        return d ? { lvl: d.lvl, sure: !!d.sure, exploit: !!d.exploit, grade: d.grade, pos: d.pos, best: d.best, type: d.type, c: d.c / bb, allIn: !!d.allIn, src: d.src, est: !!d.estimate, text: d.text } : { err: "no decision" };
+        return d ? { carried: d.carried || null, lvl: d.lvl, sure: !!d.sure, exploit: !!d.exploit, grade: d.grade, pos: d.pos, best: d.best, type: d.type, c: d.c / bb, allIn: !!d.allIn, src: d.src, est: !!d.estimate, text: d.text } : { err: "no decision" };
       }, sp);
       const okG = sp.wantLvl ? (sp.wantLvl.includes(r.lvl) && (sp.sure == null || sp.sure === r.sure)) : r.grade && (Array.isArray(sp.want) ? sp.want.includes(r.grade) : r.grade === sp.want);
+      const okK = sp.carried === undefined || (r.carried || null) === sp.carried;
       const okC = sp.c == null || Math.abs((r.c || 0) - sp.c) < 0.05;
       const okT = !sp.text || (r.text || "").includes(sp.text);
-      out.push({ tier: sp.tier, id: sp.id, pass: !!(okG && okC && okT && !errs.length), r, errs });
+      out.push({ tier: sp.tier, id: sp.id, pass: !!(okG && okC && okT && okK && !errs.length), r, errs });
       await p.close();
     }
   } finally { await b.close(); srv.kill(); }
