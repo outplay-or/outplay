@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
-<script>
+<script>(function(){var n=0,seen={};function send(msg,where){try{msg=String(msg||'').slice(0,300);if(!msg||seen[msg]||n>=5)return;seen[msg]=1;n++;var b=JSON.stringify({page:location.pathname.split('/')[1]||'table',msg:msg,where:String(where||'').slice(0,160),ua:(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows|Linux)/)||[''])[0]});if(navigator.sendBeacon)navigator.sendBeacon('/api/clientlog',new Blob([b],{type:'application/json'}));else fetch('/api/clientlog',{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true})}catch(e){}}
+window.addEventListener('error',function(e){if(!e||!e.message)return;send(e.message,(e.filename||'').split('/').pop()+':'+(e.lineno||0)+':'+(e.colno||0))});
+window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send('promise: '+((r&&r.message)||r),(r&&r.stack||'').split('\n')[1]||'')})})()</script><script>
 /* keep timers running at full speed when the coach's tab is in the background (Meet / screen sharing):
    browsers throttle background timers to ~1 per minute, which froze remote practice. Worker timers are not throttled. */
 (function(){try{

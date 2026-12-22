@@ -220,10 +220,21 @@ async function snapFlush() {
   }
   try { await rSet("outplay_room_snap_idx", JSON.stringify([...rooms.keys()])); } catch (e) { console.error("room snapshot index failed:", e.message); }
 }
+// error log: the last 200 errors from the server and from the table screens, kept for the admin center (no names, no cards)
+const ERRLOG = [], ERRLOG_KEY = "outplay_errlog";
+let errSaveT = null;
+function logErr(src, msg, where) {
+  const m = String(msg || "").replace(/\s+/g, " ").slice(0, 300); if (!m) return;
+  const w = String(where || "").replace(/\s+/g, " ").slice(0, 160), last = ERRLOG[ERRLOG.length - 1], t = Date.now();
+  if (last && last.src === src && last.msg === m && last.where === w && t - last.ts < 600000) { last.n++; last.ts = t; }
+  else { ERRLOG.push({ ts: t, src, msg: m, where: w, n: 1 }); if (ERRLOG.length > 200) ERRLOG.splice(0, ERRLOG.length - 200); }
+  if (!errSaveT) errSaveT = setTimeout(() => { errSaveT = null; try { rSet(ERRLOG_KEY, JSON.stringify(ERRLOG)).catch(() => {}); } catch {} }, 5000);
+}
 // last resort: log the cause where Render shows it and save the live rooms before the restart
-process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
+process.on("unhandledRejection", (e) => { console.error("unhandledRejection", e); try { logErr("server", (e && e.message) || e, (e && e.stack || "").split("\n")[1] || ""); } catch {} });
 process.on("uncaughtException", (e) => {
   console.error("uncaughtException", e);
+  try { logErr("server", "crash: " + ((e && e.message) || e), (e && e.stack || "").split("\n")[1] || ""); if (errSaveT) { clearTimeout(errSaveT); errSaveT = null; } rSet(ERRLOG_KEY, JSON.stringify(ERRLOG)).catch(() => {}); } catch {}
   try { for (const c of rooms.keys()) snapDirty.add(c); } catch {}
   setTimeout(() => process.exit(1), 5000).unref();
   snapFlush().catch(() => {}).finally(() => process.exit(1));
@@ -545,11 +556,11 @@ table{width:100%;border-collapse:collapse;min-width:760px}th{font-size:12px;colo
 table{min-width:640px}tbody tr:hover{background:#131a17}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}.g2 .card{margin-top:12px}.ln{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #1b2420;font-size:14px}.pill.bad{border-color:#6a2f2a;color:#ff9a88;cursor:default}.pill.wait{border-color:#6b5420;color:#f3d27a;cursor:default}#sys .pill{cursor:default}.pane{display:none}.pane.on{display:block}.sm{font-size:12px;color:#6F7C76}.ex{background:#0B0F0D;border:1px solid #222C28;border-radius:10px;padding:8px 10px;font-size:13px;direction:ltr;text-align:left;word-break:break-all;margin-top:6px}
 </style></head><body><div class="w"><div class="top">${LOGO_SVG}<div><div style="font-weight:800;font-size:20px">מרכז ניהול</div></div></div>
-<div id="login" class="card" style="max-width:380px"><label>סיסמת מנהל</label><input id="ap" type="password" dir="ltr"><button class="go" onclick="alogin()">כניסה</button><div class="e" id="le">${on ? "" : "הכניסה לניהול עוד לא הוגדרה."}</div></div>
+<div id="login" class="card" style="display:none;max-width:380px"><label>סיסמת מנהל</label><input id="ap" type="password" dir="ltr"><button class="go" onclick="alogin()">כניסה</button><div class="e" id="le">${on ? "" : "הכניסה לניהול עוד לא הוגדרה."}</div></div>
 <div id="main" style="display:none"><div id="warn"></div>
 <div class="stats"><div class="stat"><b id="o1">-</b><span>אימונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o2">-</b><span>שריונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o3">-</b><span>מנויי מעבדה פעילים</span></div><div class="stat"><b id="o4">-</b><span>מנויי בוטים פעילים</span></div><div class="stat"><b id="o5">-</b><span>שאלונים מהאתר (30 יום)</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div></div>
 <div class="tabs"><button id="tb0" class="on" onclick="tab(0)">סקירה</button><button id="tb6" onclick="tab(6)">אימונים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb1" onclick="tab(1)">מאמנים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb5" onclick="tab(5)">ליגה</button></div>
-<div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div><div class="sm" style="margin-top:12px">טעינה ידנית (תשלום בהעברה, מתנה, תיקון). מספר שלילי מוריד אימונים.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="pcMail" type="email" placeholder="המייל של התלמיד (Google)" style="flex:2;min-width:180px"><select id="pcLv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select><input id="pcN" type="number" value="5" min="-50" max="50" style="width:70px"><input id="pcDays" type="number" min="0" max="800" placeholder="תוקף בימים" title="ריק: לפי גודל הכרטיסייה (4: 90 יום, 8: 180 יום, בודד: 60). 0: בלי תפוגה" style="width:110px"><input id="pcNote" placeholder="הערה" style="flex:1;min-width:100px"><button class="b g" onclick="pcLoad()">טעינה</button></div><div class="sm" id="pcMsg" style="margin-top:6px"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
+<div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div><details id="errbox" style="margin-top:12px"><summary class="sm" id="errsum" style="cursor:pointer">שגיאות אחרונות</summary><div id="errlist" class="sm" style="margin-top:8px;max-height:320px;overflow:auto"></div></details></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div><div class="sm" style="margin-top:12px">טעינה ידנית (תשלום בהעברה, מתנה, תיקון). מספר שלילי מוריד אימונים.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="pcMail" type="email" placeholder="המייל של התלמיד (Google)" style="flex:2;min-width:180px"><select id="pcLv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select><input id="pcN" type="number" value="5" min="-50" max="50" style="width:70px"><input id="pcDays" type="number" min="0" max="800" placeholder="תוקף בימים" title="ריק: לפי גודל הכרטיסייה (4: 90 יום, 8: 180 יום, בודד: 60). 0: בלי תפוגה" style="width:110px"><input id="pcNote" placeholder="הערה" style="flex:1;min-width:100px"><button class="b g" onclick="pcLoad()">טעינה</button></div><div class="sm" id="pcMsg" style="margin-top:6px"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
 <div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:1 1 280px;justify-content:flex-end"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button><button class="b" onclick="siteCheck()">מה האתר רואה</button><a class="b" style="text-decoration:none" href="/lab" target="_blank">בית המאמן במעבדה</a></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div id="sitechk" class="sm" style="display:none;margin-top:10px;border:1px solid #222C28;border-radius:10px;padding:10px 12px;line-height:1.7"></div><div class="e" id="sese"></div></div></div>
 <div class="pane" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 </div>
@@ -573,6 +584,8 @@ let OV=null;const SL=(on,t)=>'<span class="pill '+(on?'on':'bad')+'">'+(on?'✓ 
 async function loadOverview(){const d=await aget('/api/admin/overview');if(!d.ok){$('oe').textContent=d.error||'שגיאה';return}OV=d;const t=Date.now(),wk=d.sessions.filter(s=>!s.past&&s.status!=='cancelled'&&s.start-t<7*864e5);
  $('o1').textContent=wk.length;$('o2').textContent=wk.reduce((m,s)=>m+s.booked,0);$('o3').textContent=d.subs.lab[1]+d.subs.lab[2]+d.subs.lab[3];$('o4').textContent=d.subs.bots;$('o5').textContent=d.quiz.filter(q=>t-q.ts<30*864e5).length;$('s2').textContent=d.players;
  const y=d.sys;$('sys').innerHTML=SL(y.persistent,'שמירת נתונים קבועה')+SL(y.subs,'אכיפת מנויים')+SL(y.google,'כניסה עם Google')+SL(y.mail,'מיילים לתלמידים')+SL(y.site,'קליטת שאלונים מהאתר')+(y.pay?SL(1,'סליקה מחוברת'):'<span class="pill wait">סליקה: סגורה עד החיבור</span>')+SL(y.drive,'Google Drive להקלטות')+SL(y.wa,'קבוצת ואטסאפ');
+ {const E=d.errs||[],day=E.filter(x=>Date.now()-x.ts<864e5).reduce((m,x)=>m+(x.n||1),0);$('errsum').textContent=E.length?('שגיאות אחרונות · '+day+' ב-24 השעות האחרונות'):'שגיאות אחרונות · אין';
+  $('errlist').innerHTML=E.length?E.map(x=>'<div style="padding:6px 0;border-bottom:1px solid #222C28"><b>'+esc(new Date(x.ts).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</b> · '+esc(String(x.src).replace(/^server$/,'שרת').replace(/^screen table$/,'מסך השולחן').replace(/^screen /,'מסך '))+(x.n>1?' · '+x.n+' פעמים':'')+'<div dir="ltr" style="text-align:left;color:#F3F6F4">'+esc(x.msg)+'</div>'+(x.where?'<div dir="ltr" style="text-align:left">'+esc(x.where)+'</div>':'')+'</div>').join(''):'אין שגיאות שנשמרו.'}
  const S=d.subs;$('subsbox').innerHTML='<div class="kv" style="grid-template-columns:repeat(3,1fr)">'+[1,2,3].map(l=>'<div>מעבדה - '+LV[l]+'<b>'+S.lab[l]+'</b></div>').join('')+'</div><div class="kv" style="grid-template-columns:repeat(3,1fr);margin-top:8px"><div>בוטים<b>'+S.bots+'</b></div><div>ניסיון מעבדה<b>'+S.trial+'</b></div><div>ניסיון בוטים<b>'+S.botsTrial+'</b></div></div>'
   +(S.ending.length?'<div style="margin-top:12px"><b style="font-size:13.5px">מסתיימים השבוע</b>'+S.ending.map(e=>'<div class="ln"><span>'+esc(e.name)+' <span class="sm">'+e.what+'</span></span><span class="st t">'+fd(e.until)+'</span></div>').join('')+'</div>':'');
  const T=d.cardTotals;$('cardsbox').innerHTML='<div class="kv" style="grid-template-columns:repeat(3,1fr)">'+[1,2,3].map(l=>'<div>'+LV[l]+'<b>'+T[l]+' אימונים</b></div>').join('')+'</div>'+(d.cards.length?'<div style="margin-top:10px;max-height:240px;overflow:auto">'+d.cards.map(c=>'<div class="ln"><span>'+esc(c.name||c.email)+'</span><span>'+[1,2,3].filter(l=>c.c[l]).map(l=>'<span class="st a">'+LV[l]+': '+c.c[l]+'</span>').join(' ')+'</span></div>').join('')+'</div>':'<div class="sm" style="margin-top:10px">אין יתרות פתוחות</div>')
@@ -646,7 +659,7 @@ function pdel(u){if(confirm('למחוק את התלמיד '+u+' ואת הנתו�
 function closeRoom(c){if(confirm('לסגור את החדר '+c+'? כל השחקנים יצאו.'))run('/api/admin/closeroom',{code:c},'re')}
 function cp(t){navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>alert('הקישור הועתק:\\n'+t))}
 setInterval(()=>{if($('main').style.display==='block'&&$('pn3').classList.contains('on'))loadRooms()},8000);
-</script></div></body></html>`;
+;(async()=>{let d=null;try{const r=await fetch('/api/admin/overview',{credentials:'same-origin'});if(r.ok)d=await r.json()}catch(e){}if(d&&d.ok){$('login').style.display='none';$('main').style.display='block';loadAll()}else $('login').style.display='block'})();</script></div></body></html>`;
 
 /* ---------- personal practice summary page (/s/TOKEN) + e-mail ---------- */
 const tlsMod = require("tls"), netMod = require("net");
@@ -1613,7 +1626,9 @@ const server = http.createServer(async (req, res) => {
         const coaches = Object.values(ACCTS).map((a) => { const mine = bd.sessions.filter((s) => s.coachUser === a.user && !s.past && s.status !== "cancelled");
           return { user: a.user, name: a.name, status: acctStatus(a), disabled: !!a.disabled, upcoming: mine.length, next: mine[0] ? mine[0].when : "", booked: mine.reduce((m, s) => m + s.booked, 0) }; });
         await driveCfgGet();
-        return sendJSON(res, 200, { ok: true, sessions: bd.sessions, cards: bd.cards, cardTotals: bd.cardTotals, pay: bd.pay, subs, quiz, coaches, players: Object.keys(PLAYERS).length,
+        if (!ERRLOG.loaded) { ERRLOG.loaded = true; try { const r = await rGet(ERRLOG_KEY), old = r ? JSON.parse(r) : []; if (Array.isArray(old)) ERRLOG.unshift(...old.filter((x) => x && x.ts && !ERRLOG.some((y) => y.ts === x.ts)).slice(-200)); ERRLOG.sort((a, b2) => a.ts - b2.ts); if (ERRLOG.length > 200) ERRLOG.splice(0, ERRLOG.length - 200); } catch {} }
+        const errs = ERRLOG.slice(-40).reverse();
+        return sendJSON(res, 200, { ok: true, errs, sessions: bd.sessions, cards: bd.cards, cardTotals: bd.cardTotals, pay: bd.pay, subs, quiz, coaches, players: Object.keys(PLAYERS).length,
           sys: { persistent: !!UP_URL, mail: MAIL_ON, wa: !!WHATSAPP_URL, site: !!SITE_SECRET, drive: driveConnected(), subs: SUBS_ON, google: !!GOOGLE_CLIENT_ID, pay: bd.pay.on } });
       }
       if (p === "/api/admin/sitecheck" && req.method === "GET") return sendJSON(res, 200, { ok: true, origins: booking.siteOrigins(), secret: !!SITE_SECRET, ranges: qrOk(await qrGet()) });
@@ -1960,6 +1975,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/api/kv/health") return sendJSON(res, 200, { ok: true });
     if (p === "/api/health") return sendJSON(res, 200, { ok: true, keys: store.size, rooms: rooms.size });
+    if (p === "/api/clientlog" && req.method === "POST") { // errors from the table screens; open to every page, capped per address
+      if (limited(req, "clog", 20, 60000)) return sendJSON(res, 429, { ok: false });
+      const b = await jsonBody(req, res, 1500); if (!b) return;
+      const page = String(b.page || "").replace(/[^\w/-]/g, "").slice(0, 30) || "page";
+      logErr("screen " + page, b.msg, String(b.where || "").replace(/https?:\/\/[^/\s]+/g, "") + (b.ua ? " · " + String(b.ua).slice(0, 40) : ""));
+      return sendJSON(res, 200, { ok: true });
+    }
 
     if (p.startsWith("/api/") && !hasAccess(req)) return sendJSON(res, 401, { ok: false, error: "no access" });
     { /* students and room-code guests may only join/play rooms, never use coach tools */
@@ -2462,6 +2484,7 @@ const server = http.createServer(async (req, res) => {
     if (!hasAccess(req)) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(GATE("", joinOf(req))); return; }
     sendPage(req, res, INDEX_HTML, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN" });
   } catch (e) {
+    try { logErr("server", (e && e.message) || e, req.method + " " + String(req.url || "").split("?")[0].slice(0, 80)); } catch {}
     sendJSON(res, 500, { ok: false, error: String((e && e.message) || e) });
   }
 });
