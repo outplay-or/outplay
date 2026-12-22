@@ -22,8 +22,8 @@ const srv = cp.spawn("node", ["server.js"], { cwd: DIR, env: Object.assign({}, p
 let log = ""; srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
-// a player acts 1.5-3 seconds after the turn comes (yoni sometimes never acts: the clock must fold him)
-const SLOW = (lazy) => { window.__auto = setInterval(() => { try { if (typeof G === "undefined" || !G || G.ended || !remoteMode || G.current !== mySeat || G.street === "SHOWDOWN" || G.street === "WAITING" || actionPending) return; const k = G.hand + "|" + G.street + "|" + G.maxBet; if (window.__k !== k) { window.__k = k; window.__t = Date.now() + 1500 + Math.random() * 1500; window.__skip = lazy && G.hand % 3 === 0; return; } if (window.__skip || Date.now() < window.__t || window.__done === k) return; window.__done = k; const c = callAmt(mySeat); submitAction("call"); } catch (e) {} }, 200); };
+// a player acts 1.5-3 seconds after the turn comes; yoni thinks 8 seconds, and every third hand never acts (the clock must act for him)
+const SLOW = (lazy) => { window.__auto = setInterval(() => { try { if (typeof G === "undefined" || !G || G.ended || !remoteMode || G.current !== mySeat || G.street === "SHOWDOWN" || G.street === "WAITING" || actionPending) return; const k = G.hand + "|" + G.street + "|" + G.maxBet; if (window.__k !== k) { window.__k = k; window.__t = Date.now() + (lazy ? 8000 : 1500 + Math.random() * 1500); window.__skip = lazy && G.hand % 3 === 0; return; } if (window.__skip || Date.now() < window.__t || window.__done === k) return; window.__done = k; const c = callAmt(mySeat); submitAction("call"); } catch (e) {} }, 200); };
 (async () => {
   for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${PORT}/api/config`); break; } catch { await wait(150); } }
   const r = await fetch(B + "/api/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: "TCOACH" }) });
@@ -34,7 +34,7 @@ const SLOW = (lazy) => { window.__auto = setInterval(() => { try { if (typeof G 
     const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(name + ": " + e.message)); await p.goto(B + "/"); await p.waitForTimeout(800); p.nm = name; return p;
   }
   const host = await page("coach", true);
-  await host.evaluate(() => { switchTab("remote"); $("rNum").value = "6"; $("rClock").value = "20"; $("rLevelMin").value = "15"; return createRoom(); }); await host.waitForTimeout(800);
+  await host.evaluate(() => { switchTab("remote"); $("rNum").value = "6"; $("rMode").value = "d100"; $("rClock").value = "20"; $("rLevelMin").value = "15"; return createRoom(); }); await host.waitForTimeout(800);
   const code = await host.evaluate(() => myRoom);
   const pl = [await page("dana"), await page("yoni")];
   for (const p of pl) { await p.evaluate((c) => { switchTab("remote"); $("jCode").value = c; }, code); await p.evaluate((n) => { $("jName").value = n; return joinRoom(); }, p.nm); await p.waitForTimeout(400); }
@@ -44,11 +44,12 @@ const SLOW = (lazy) => { window.__auto = setInterval(() => { try { if (typeof G 
   await wait(4000);
   // clocks on a player's screen: sample twice, 3 seconds apart, while someone is thinking
   let clk = null;
-  for (let k = 0; k < 40 && !clk; k++) {
-    const a = await pl[0].evaluate(() => G && G.current != null && G.decision && G.street !== "SHOWDOWN" ? { h: G.hand, s: G.street, c: G.current, mb: G.maxBet, t: G.turnLeft, l: G.levelSeconds } : null);
+  for (let k = 0; k < 120 && !clk; k++) {
+    const a = await pl[0].evaluate(() => G && G.current != null && G.p[G.current] && G.p[G.current].name === "yoni" && G.decision && G.street !== "SHOWDOWN" ? { h: G.hand, s: G.street, c: G.current, mb: G.maxBet, t: G.turnLeft, l: G.levelSeconds } : null);
     if (a && a.t >= 6) { await wait(3000); const b = await pl[0].evaluate(() => ({ h: G.hand, s: G.street, c: G.current, mb: G.maxBet, t: G.turnLeft, l: G.levelSeconds, ui: (document.querySelector("#table .seat.turn .secs") || {}).textContent || "" })); if (b.h === a.h && b.s === a.s && b.c === a.c && b.mb === a.mb) clk = { a, b }; }
     else await wait(250);
   }
+  if (!clk) console.log("     no sample; player sees " + JSON.stringify(await pl[0].evaluate(() => G && { h: G.hand, s: G.street, c: G.current, d: G.decision, t: G.turnLeft, l: G.levelSeconds, ts: G.tSeq, ended: G.ended, paused: G.paused, mode: G.mode })) + " host " + JSON.stringify(await host.evaluate(() => G && { h: G.hand, s: G.street, c: G.current, d: G.decision, t: G.turnLeft, ended: G.ended, mode: G.mode, p: G.p.map((q) => [q.name, q.stack]) })));
   ok(clk && clk.a.t - clk.b.t >= 2 && clk.a.t - clk.b.t <= 4, "turn clock runs on the player's screen " + JSON.stringify(clk));
   ok(clk && clk.a.l - clk.b.l >= 2 && clk.a.l - clk.b.l <= 4, "level clock runs on the player's screen");
   const h0 = await host.evaluate(() => G.hand * 1000 + G.log.length);

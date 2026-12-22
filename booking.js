@@ -69,12 +69,33 @@ module.exports = function makeBooking(D) {
   const READY = load();
 
   /* ---------- punch cards (by e-mail, so a payment can arrive before the account exists) ---------- */
-  const card = (email) => (DB.cards[lowMail(email)] = DB.cards[lowMail(email)] || { 1: 0, 2: 0, 3: 0 });
-  function credit(email, lv, n, why, ref) {
-    const c = card(email); c[lv] = Math.max(0, (c[lv] || 0) + n);
-    DB.ledger.push({ t: now(), email: lowMail(email), lv, n, why, ref: ref || null });
+  /* Each load of sessions (a payment, a load by hand) is a lot with its own expiry. A booking uses the lot that expires
+     first; what is left of a lot when it expires leaves the card. Sessions from before expiry existed have no expiry.
+     The period follows the size of the pack: CARD_DAYS, e.g. {"1":60,"4":90,"8":180} (the biggest size not above n). */
+  const CARD_DAYS = (() => { try { const o = JSON.parse(process.env.CARD_DAYS || "{}"); if (o && typeof o === "object" && Object.keys(o).length) return o; } catch {} return { 1: 60, 4: 90, 8: 180 }; })();
+  const daysFor = (n) => { let d = 0, best = -1; for (const [k, v] of Object.entries(CARD_DAYS)) if (+k <= n && +k > best) { best = +k; d = +v; } return d > 0 ? d : 0; };
+  const endOfDay = (ms) => { const p = tzParts(ms), noon = Date.UTC(p.y, p.m - 1, p.d, 12), off = tzParts(noon).h - 12; return Date.UTC(p.y, p.m - 1, p.d, 23, 59, 59) - off * HOUR; };
+  const card = (email) => { const c = (DB.cards[lowMail(email)] = DB.cards[lowMail(email)] || { 1: 0, 2: 0, 3: 0 }); if (!c.lots) c.lots = [1, 2, 3].filter((l) => c[l] > 0).map((l) => ({ lv: l, n: c[l], exp: null })); return c; };
+  const lotOrder = (a, b) => (a.exp == null ? Infinity : a.exp) - (b.exp == null ? Infinity : b.exp);
+  // n > 0 adds a lot (exp: the end date, null for none); n < 0 takes from the lots that expire first. Returns the expiry of what was taken.
+  function credit(email, lv, n, why, ref, exp) {
+    const c = card(email), t = now(); let used;
+    if (n > 0) {
+      const same = c.lots.find((x) => x.lv === lv && x.exp === (exp == null ? null : exp));
+      if (same) same.n += n; else c.lots.push({ lv, n, exp: exp == null ? null : exp, at: t });
+    } else if (n < 0) {
+      let need = -n; for (const x of c.lots.filter((x) => x.lv === lv && x.n > 0 && (x.exp == null || x.exp > t)).sort(lotOrder)) { const k = Math.min(need, x.n); x.n -= k; need -= k; if (used === undefined) used = x.exp; if (!need) break; }
+      c.lots = c.lots.filter((x) => x.n > 0);
+    }
+    c[lv] = Math.max(0, (c[lv] || 0) + n);
+    DB.ledger.push({ t, email: lowMail(email), lv, n, why, ref: ref || null, exp: n > 0 && exp != null ? exp : undefined });
     if (DB.ledger.length > 5000) DB.ledger.splice(0, DB.ledger.length - 5000);
+    return used === undefined ? null : used;
   }
+  // a session given back (a cancellation, a session that did not happen) returns to its lot, with at least 14 days left
+  const backExp = (b) => (b && b.lx != null ? Math.max(b.lx, endOfDay(now() + 14 * DAY)) : null);
+  const expOf = (c, lv) => { const t = now(), x = c.lots.filter((x) => x.lv === lv && x.n > 0 && x.exp != null && x.exp > t).sort(lotOrder)[0]; return x ? { n: x.n, exp: x.exp } : null; };
+  const dmy = (ms) => { const p = tzParts(ms); return `${p.d}.${p.m}.${p.y}`; };
 
   /* ---------- who ---------- */
   function me(req) {
@@ -145,10 +166,10 @@ module.exports = function makeBooking(D) {
       if (waiting(s).length < s.wait) { s.wl.push({ email: who.email, user: who.user, name: who.name, at: now(), status: "waiting" }); saveSoon(); return { ok: true, waitlist: true, place: waiting(s).length }; }
       return { ok: false, full: true, error: "האימון מלא וגם רשימת ההמתנה מלאה", alt: alternatives(s, who.email).map(pub) };
     }
-    const c = card(who.email);
+    const c = card(who.email); sweepCard(who.email, c);
     if ((c[s.level] || 0) < 1) return { ok: false, nocredit: true, error: `אין לך אימונים פנויים בכרטיסייה של רמת ${LV[s.level]}` };
-    credit(who.email, s.level, -1, "book", s.id);
-    s.bk.push({ email: who.email, user: who.user, name: who.name, at: now(), status: "booked" });
+    const lx = credit(who.email, s.level, -1, "book", s.id);
+    s.bk.push({ email: who.email, user: who.user, name: who.name, at: now(), status: "booked", lx });
     s.wl = s.wl.filter((w) => w.email !== who.email || w.status === "accepted");
     saveSoon(); return { ok: true, booked: true };
   }
@@ -156,7 +177,7 @@ module.exports = function makeBooking(D) {
     const b = s.bk.find((x) => x.email === who.email && x.status === "booked");
     if (!b) { const w = s.wl.find((x) => x.email === who.email && (x.status === "waiting" || x.status === "offered")); if (w) { w.status = "left"; saveSoon(); await offerNext(s, base); return { ok: true, left: true }; } return { ok: false, error: "לא נמצא שריון שלך באימון הזה" }; }
     if (now() >= deadline(s)) return { ok: false, error: `אפשר לבטל עד ${hm(deadline(s))} ביום האימון. אחרי זה האימון נשאר בכרטיסייה כמנוצל. אפשר לפנות למאמן.` };
-    b.status = "cancelled"; b.cancelledAt = now(); credit(who.email, s.level, +1, "cancel", s.id);
+    b.status = "cancelled"; b.cancelledAt = now(); credit(who.email, s.level, +1, "cancel", s.id, backExp(b));
     saveSoon(); await offerNext(s, base); return { ok: true, refunded: true };
   }
   // a free seat goes to the first one waiting: 30 minutes to accept, then the next
@@ -173,15 +194,15 @@ module.exports = function makeBooking(D) {
     const w = s.wl.find((x) => x.email === who.email && x.status === "offered");
     if (!w) return { ok: false, error: "אין לך הצעה פתוחה באימון הזה" };
     if (now() > w.until) return { ok: false, error: "זמן ההצעה עבר" };
-    const c = card(who.email); if ((c[s.level] || 0) < 1) return { ok: false, nocredit: true, error: `אין לך אימונים פנויים בכרטיסייה של רמת ${LV[s.level]}` };
-    credit(who.email, s.level, -1, "book", s.id);
-    w.status = "accepted"; s.bk.push({ email: who.email, user: who.user, name: who.name, at: now(), status: "booked", fromWait: true });
+    const c = card(who.email); sweepCard(who.email, c); if ((c[s.level] || 0) < 1) return { ok: false, nocredit: true, error: `אין לך אימונים פנויים בכרטיסייה של רמת ${LV[s.level]}` };
+    const lx = credit(who.email, s.level, -1, "book", s.id);
+    w.status = "accepted"; s.bk.push({ email: who.email, user: who.user, name: who.name, at: now(), status: "booked", fromWait: true, lx });
     saveSoon(); return { ok: true, booked: true };
   }
   async function cancelSession(s, why, base) {
     s.status = "cancelled"; s.cancelReason = why; saveSoon();
     for (const b of live(s)) {
-      b.status = "refunded"; credit(b.email, s.level, +1, why === "min" ? "min" : "coach", s.id);
+      b.status = "refunded"; credit(b.email, s.level, +1, why === "min" ? "min" : "coach", s.id, backExp(b));
       const alt = alternatives(s, b.email), url = `${base}/`;
       await notify(b, "cancel", "האימון בוטל, האימון חזר לכרטיסייה", [
         `${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל${why === "min" ? ` כי עד 09:00 נרשמו פחות מ-${s.min} שחקנים` : " על ידי המאמן"}.`,
@@ -193,9 +214,30 @@ module.exports = function makeBooking(D) {
   }
 
   /* ---------- the clock: deadline check, offers that ran out, reminders ---------- */
+  function sweepCard(email, c) {
+    const t = now(); let ch = false;
+    for (const x of c.lots) if (x.exp != null && x.exp <= t && x.n > 0) { c[x.lv] = Math.max(0, (c[x.lv] || 0) - x.n); DB.ledger.push({ t, email: lowMail(email), lv: x.lv, n: -x.n, why: "expired", ref: null }); x.n = 0; ch = true; }
+    if (ch) { c.lots = c.lots.filter((x) => x.n > 0); saveSoon(); }
+    return ch;
+  }
+  async function cardTick(base) {
+    const t = now();
+    for (const [email, c] of Object.entries(DB.cards)) {
+      if (!c || !c.lots) continue;
+      sweepCard(email, c);
+      for (const x of c.lots) {
+        if (x.exp == null || x.warned || x.n <= 0 || x.exp - t > 7 * DAY) continue;
+        x.warned = t; await saveFirst();
+        const pl = Object.values(D.players()).find((q) => lowMail(q.google) === email);
+        await notify({ email, user: pl ? pl.user : null }, "expiring", "אימונים בכרטיסייה שעומדים לפוג", [`יש לך ${x.n === 1 ? "אימון אחד" : x.n + " אימונים"} ברמת ${LV[x.lv]} שבתוקף עד ${dmy(x.exp)}.`, "אפשר לשריין עכשיו אימון פתוח באותה רמה."], ["לאימונים הפתוחים", base + "/my"],
+          `יש לך ${x.n} אימונים ברמת ${LV[x.lv]} בתוקף עד ${dmy(x.exp)}. לשריון: ${base}/my`);
+      }
+    }
+  }
   let lastBase = "";
   async function tick(base) {
     base = base || lastBase || D.publicUrl || ""; await READY;
+    try { await cardTick(base); } catch (e) { console.error("card expiry:", e.message); }
     const t = now();
     for (const s of Object.values(DB.sessions)) {
       if (!isOpen(s)) continue;
@@ -285,7 +327,9 @@ module.exports = function makeBooking(D) {
           canCancel: !!b && t < deadline(s) && isOpen(s), deadline: hm(deadline(s)), link: b && isOpen(s) ? roomLink(base, s, who.email) : null, linkOpen: b && t >= s.start - OPEN_BEFORE && t <= endOf(s) }); });
     const lv = +((who.rec && who.rec.intake && who.rec.intake.level) || 0);
     const open = Object.values(DB.sessions).filter((s) => isOpen(s) && s.start > t + BOOK_CLOSE && !my.some((m) => m.id === s.id) && (!lv || s.level === lv)).sort((a, b) => a.start - b.start).slice(0, 30).map(pub);
-    return { ok: true, name: who.name, email: who.email, level: lv || null, cards: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, mine: my, open, phone: DB.phones[who.email] || "" };
+    sweepCard(who.email, c);
+    const ex = {}; for (const l of [1, 2, 3]) { const e = expOf(c, l); if (e) ex[l] = { n: e.n, until: dmy(e.exp), at: e.exp }; }
+    return { ok: true, name: who.name, email: who.email, level: lv || null, cards: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, exp: ex, mine: my, open, phone: DB.phones[who.email] || "" };
   }
   function coachView(co, all) {
     const t = now();
@@ -356,7 +400,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     let h = HEAD("האימונים שלי");
     if (!who) return h + `<div class="card"><h1>האימונים שלי</h1><p class="mut">כניסה עם החשבון שאיתו נרשמת.</p></div>` + signIn("") + FOOT;
     const v = mineView(who, base), sItem = (x, extra) => `<div class="sess"><div class="row"><b>${esc(x.title)}</b>${extra || statusPill(x)}</div><div class="mut">${esc(x.when)} · ${esc(x.coach)} · ${esc(x.levelHe)}</div>`;
-    h += `<div class="card"><div class="row"><h1>שלום ${esc(who.name)}</h1><span class="mut">${esc(who.email)}</span></div><div class="bal">${[1, 2, 3].map((l) => `<div><b>${v.cards[l]}</b><span>${LV[l]}</span></div>`).join("")}</div><p class="mut" style="margin-top:10px">אימונים פנויים בכרטיסייה לפי רמה.</p></div>`;
+    h += `<div class="card"><div class="row"><h1>שלום ${esc(who.name)}</h1><span class="mut">${esc(who.email)}</span></div><div class="bal">${[1, 2, 3].map((l) => `<div><b>${v.cards[l]}</b><span>${LV[l]}</span></div>`).join("")}</div><p class="mut" style="margin-top:10px">אימונים פנויים בכרטיסייה לפי רמה.${[1, 2, 3].filter((l) => v.exp[l]).map((l) => ` ${v.exp[l].n === v.cards[l] ? "" : v.exp[l].n + " מהם "}ברמת ${LV[l]} בתוקף עד ${v.exp[l].until}.`).join("")}</p></div>`;
     h += `<div class="card"><h2>השריונים שלי</h2>${v.mine.length ? v.mine.map((x) => sItem(x, x.mine === "booked" ? '<span class="pill g">שמור</span>' : x.mine === "offered" ? '<span class="pill y">התפנה מקום</span>' : x.mine === "waiting" ? `<span class="pill y">המתנה ${x.place}</span>` : x.status === "cancelled" ? '<span class="pill r">בוטל</span>' : '<span class="pill">בוטל על ידך</span>')
       + `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/book/${x.id}">פרטים</a>${x.linkOpen ? `<a class="go" style="text-decoration:none;text-align:center" href="${esc(x.link)}">כניסה לחדר</a>` : ""}</div></div>`).join("") : '<p class="mut">עוד אין שריונים.</p>'}</div>`;
     h += `<div class="card"><h2>אימונים פתוחים${v.level ? " ברמת " + esc(LV[v.level]) : ""}</h2>${v.open.length ? v.open.map((x) => sItem(x) + `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/book/${x.id}">לשריון</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים.</p>'}</div>`;
@@ -512,7 +556,9 @@ draw();times();info()})();
       if (!txn || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !(lv >= 1 && lv <= 3) || !(sessions >= 1 && sessions <= 50)) return send(400, { ok: false, error: "missing txn, email, level (1-3) or sessions (1-50)" });
       if (DB.txns[txn]) return send(200, { ok: true, duplicate: true });
       DB.txns[txn] = { t: now(), email, lv, n: sessions, amount: b.amount || null };
-      credit(email, lv, sessions, "pay", txn);
+      const pdays = b.days != null ? Math.max(0, Math.min(800, Math.round(+b.days || 0))) : daysFor(sessions);
+      const pexp = pdays ? endOfDay(now() + pdays * DAY) : null; DB.txns[txn].exp = pexp;
+      credit(email, lv, sessions, "pay", txn, pexp);
       const pl = Object.values(D.players()).find((x) => lowMail(x.google) === email);
       const who = { email, user: pl ? pl.user : null, name: pl ? pl.name : String(b.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 30) || email.split("@")[0] };
       // paid from a session's page: book that session right away (or its waitlist); the credit stays on the card if it cannot
@@ -654,10 +700,12 @@ draw();times();info()})();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 120) return send(400, { ok: false, error: "מייל לא תקין" });
       if (![1, 2, 3].includes(lv)) return send(400, { ok: false, error: "רמה לא תקינה" });
       if (!n || Math.abs(n) > 50) return send(400, { ok: false, error: "מספר אימונים בין 1 ל-50 (או מינוס להורדה)" });
-      credit(email, lv, n, "admin", String(b.note || "").slice(0, 120) || null);
+      if (n < 0 && (card(email)[lv] || 0) < -n) return send(400, { ok: false, error: `יש רק ${card(email)[lv] || 0} אימונים ברמה הזו` });
+      const adays = n > 0 ? (b.days === "" || b.days == null ? daysFor(n) : Math.max(0, Math.min(800, Math.round(+b.days || 0)))) : 0, aexp = adays ? endOfDay(now() + adays * DAY) : null;
+      credit(email, lv, n, "admin", String(b.note || "").slice(0, 120) || null, aexp);
       try { await saveNow(); } catch (e) { return send(500, { ok: false, error: "השמירה נכשלה" }); }
       const c = card(email);
-      return send(200, { ok: true, card: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, msg: `${n > 0 ? "נטענו" : "הורדו"} ${Math.abs(n)} אימונים ברמת ${LV[lv]}. יתרה ברמה הזו: ${c[lv] || 0}` });
+      return send(200, { ok: true, card: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, exp: aexp, msg: `${n > 0 ? "נטענו" : "הורדו"} ${Math.abs(n)} אימונים ברמת ${LV[lv]}${n > 0 ? (aexp ? `, בתוקף עד ${dmy(aexp)}` : ", בלי תאריך תפוגה") : ""}. יתרה ברמה הזו: ${c[lv] || 0}` });
     }
     if (p === "/api/coach/sessions/cancel" && req.method === "POST") {
       const co = coachOf(req), ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false });
