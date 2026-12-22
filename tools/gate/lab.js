@@ -1,0 +1,77 @@
+// usage: node tools/gate/lab.js <repo>
+// The practice lab as the platform's lab: the daily drill (picked by the server, 5 questions, done once a day),
+// lab answers in the monthly league (right answers only, a spot counted once a month), the coach's view of both,
+// and locking on the server (closed account, a drill above the level). Then the page itself in a browser:
+// the daily drill and the league card on the home page, the drill played through, desktop and phone.
+const crypto = require("crypto"), fs = require("fs"), path = require("path"), cp = require("child_process");
+const { chromium } = require("playwright");
+const DIR = path.resolve(process.argv[2] || "."), RUN = fs.mkdtempSync(path.join(require("os").tmpdir(), "oplab-")), PORT = 8196, SECRET = "s3cret", B = "http://127.0.0.1:" + PORT;
+fs.writeFileSync(path.join(RUN, "acc.json"), "{}");
+const pl = (u, name, o) => Object.assign({ user: u, name, google: u + "@x.com", avV: 0, created: 1, stats: { base: {}, sessions: {} } }, o);
+fs.writeFileSync(path.join(RUN, "players.json"), JSON.stringify({
+  g101: pl("g101", "אלון", { tier: 2, subUntil: 0 }), g102: pl("g102", "בר", { tier: 2, subUntil: 1000, trialUntil: 0 }), g103: pl("g103", "חן", { tier: 3, subUntil: 0 }) }));
+const sign = (x) => x + "." + crypto.createHmac("sha256", SECRET).update(x).digest("base64url");
+const ck = (u) => "op_access=" + encodeURIComponent(sign(`pl|${u}|${Date.now() + 86400000}`)), admin = "op_admin=" + encodeURIComponent(sign(`admin|1|${Date.now() + 86400000}`));
+const srv = cp.spawn("node", ["server.js"], { cwd: DIR, env: Object.assign({}, process.env, { PORT, SECRET, DATA_FILE: path.join(RUN, "acc.json"), ADMIN_PASSWORD: "adminpw", SUBS_ON: "1", LAB_TEST: "1" }), stdio: ["ignore", "pipe", "pipe"] });
+let log = ""; srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d));
+async function req(m, u, c, body) { const r = await fetch(B + u, { method: m, headers: { "Content-Type": "application/json", Cookie: c || "" }, body: body == null ? undefined : JSON.stringify(body) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {} return { s: r.status, j }; }
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  for (let i = 0; i < 60; i++) { try { await fetch(B + "/api/config"); break; } catch { await wait(200); } }
+  const A = ck("g101");
+  let r = await req("GET", "/api/lab/me", A); const dl = r.j && r.j.daily;
+  ok(dl && dl.n === 5 && dl.k === 0 && !dl.fin && /^\d{4}-\d\d-\d\d$/.test(dl.dk), "daily drill for a level-2 student " + JSON.stringify(dl));
+  ok(dl && !["combos", "prohand", "hq"].includes(dl.mod), "daily drill is one the student has open (" + (dl && dl.mod) + ")");
+  ok((await req("GET", "/api/lab/me", A)).j.daily.mod === dl.mod, "the same daily drill all day");
+  // the daily drill played: 4 right, 1 wrong
+  let got = 0;
+  for (let k = 0; k < 5; k++) { r = await req("POST", "/api/lab/answer", A, { mod: dl.mod, grade: k === 2 ? "mistake" : "best", sk: "d" + k, daily: dl.dk }); got += (r.j.league && r.j.league.got) || 0; }
+  ok(r.j.daily && r.j.daily.fin && r.j.daily.k === 5 && r.j.daily.streak === 1 && r.j.daily.score === 86, "daily drill done: 5/5, score 86, 1 day in a row " + JSON.stringify(r.j.daily));
+  ok(got > 0, "lab answers score league points (" + got + ")");
+  r = await req("POST", "/api/lab/answer", A, { mod: dl.mod, grade: "best", sk: "d9", daily: dl.dk }); got += (r.j.league && r.j.league.got) || 0;
+  ok(r.j.daily.k === 5, "after the daily drill is done, more answers do not count in it");
+  r = await req("POST", "/api/lab/answer", A, { mod: dl.mod, grade: "best", sk: "d0" }); ok(r.j.league && r.j.league.got === 0, "the same spot again this month: no points");
+  r = await req("POST", "/api/lab/answer", A, { mod: dl.mod, grade: "mistake", sk: "w1" }); ok(r.j.league && r.j.league.got === 0, "a wrong answer: no points");
+  r = await req("GET", "/api/lab/league", A);
+  ok(r.j && r.j.pts === got && r.j.rank === 1 && r.j.divHe === "ארד" && r.j.levelHe, "league card: points, rank 1, bronze division " + JSON.stringify({ pts: r.j.pts, rank: r.j.rank, div: r.j.divHe, lv: r.j.levelHe }));
+  ok(r.j.n === 7, "league counts each new spot once (7 spots answered) n=" + r.j.n);
+  // locking on the server
+  const Bx = ck("g102");
+  r = await req("GET", "/api/lab/me", Bx); ok(r.j && !r.j.daily, "closed account: no daily drill");
+  r = await req("POST", "/api/lab/answer", Bx, { mod: "push", grade: "best", sk: "x" }); ok(r.s === 403, "closed account: answer refused (403)");
+  r = await req("GET", "/api/lab/league", Bx); ok(r.j && !r.j.pts, "closed account: no league points");
+  r = await req("POST", "/api/lab/answer", A, { mod: "combos", grade: "best", sk: "c1" }); ok(r.s === 403, "level 2: combinatorics (top) refused on the server");
+  r = await req("POST", "/api/lab/answer", ck("g103"), { mod: "combos", grade: "best", sk: "c1" }); ok(r.s === 200, "level 3: combinatorics open");
+  // the coach's view: a link from the admin, the student practises it
+  r = await req("POST", "/api/lab/link", admin, { mod: "push", n: 5 }); const lk = r.j.id; ok(lk, "admin made a drill link");
+  await req("GET", "/api/lab/link/" + lk, A); await req("POST", "/api/lab/answer", A, { mod: "push", grade: "best", sk: "lk1", link: lk });
+  r = await req("GET", "/api/lab/coach/home", admin); const st = r.j && r.j.students.find((x) => x.uid === "p:g101");
+  ok(st && st.daily && st.daily.fin && st.league && st.league.pts > 0 && st.league.div === "bronze", "coach sees the student's daily drill and league " + JSON.stringify(st && { d: st.daily, l: st.league }));
+  // the page
+  const br = await chromium.launch(), errs = [];
+  for (const [vw, nm] of [[{ width: 1280, height: 900 }, "desktop"], [{ width: 390, height: 844 }, "phone"]]) {
+    const ctx = await br.newContext({ viewport: vw }); await ctx.addCookies([{ name: "op_access", value: ck("g103").split("=")[1], url: B }]);
+    const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(nm + ": " + e.message));
+    await p.goto(B + "/lab"); await p.waitForSelector(".focus", { timeout: 15000 }); await p.waitForTimeout(1200);
+    const home = await p.evaluate(() => ({ daily: !!document.querySelector(".row.dly #goDaily"), league: (document.querySelector("#league") || {}).innerText || "", over: document.documentElement.scrollWidth > innerWidth + 1 }));
+    ok(nm === "desktop" ? home.daily : await p.evaluate(() => !!document.querySelector(".row.dly.fin")), nm + (nm === "desktop" ? ": daily drill on the home page" : ": daily drill shown as done (played on the desktop)"));
+    ok(/ליגת ארד/.test(home.league) && /מקום 1/.test(home.league), nm + ": league card shows division and rank " + JSON.stringify(home.league.slice(0, 80)));
+    ok(!home.over, nm + ": no sideways scroll");
+    if (nm === "desktop") {
+      await p.click("#goDaily");
+      for (let k = 0; k < 5; k++) { await p.waitForSelector(".acts .btn:not([disabled])"); await p.click(".acts .btn"); await p.waitForSelector("#qn"); await p.waitForTimeout(250); await p.click("#qn"); }
+      await p.waitForSelector(".sum"); await p.waitForTimeout(600);
+      const sum = await p.evaluate(() => document.querySelector(".sum").innerText);
+      ok(/התרגיל היומי הושלם/.test(sum) && !/עוד סבב/.test(sum), "daily drill played through the page: done, no 'one more round' " + JSON.stringify(sum.slice(0, 120)));
+      await p.click("#sHome"); await p.waitForSelector(".focus"); await p.waitForTimeout(500);
+      ok(await p.evaluate(() => /התרגיל היומי הושלם/.test(document.querySelector(".focus").innerText)), "home shows the daily drill as done");
+    }
+    await p.screenshot({ path: path.join(RUN, nm + ".png"), fullPage: false }); await ctx.close();
+  }
+  await br.close();
+  ok(!errs.length, "no page errors " + JSON.stringify(errs.slice(0, 3)));
+  ok(!/TypeError|ReferenceError|lab league/.test(log), "server log clean");
+  console.log("screens: " + RUN);
+  srv.kill(); console.log(fails ? `LAB FAIL ${fails}` : "ALL OK"); process.exit(fails ? 1 : 0);
+})().catch((e) => { console.log("CRASH", e.stack); console.log(log.slice(-1500)); srv.kill(); process.exit(1); });

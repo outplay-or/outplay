@@ -292,3 +292,14 @@ b.ok{color:var(--gr)}b.mid{color:var(--yl)}b.low{color:var(--or)}
 .grid13 .ext{background:#5a4a1e;color:#fff2c9}
 .legend .lg-k{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 6px 0 3px;vertical-align:middle;background:#1b2421}
 .lg-k.in{background:#1d6b3e}.lg-k.mx{background:#3f5a2a}.lg-k.miss{background:#5a2a24}.lg-k.ext{background:#5a4a1e}
+
+/* daily drill + league card */
+.focus .row.dly{border-color:#1d4a2e}
+.focus .row.dly.fin{opacity:.85}
+.lgc .lgh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lgc .t{font-weight:800}
+.lgc .s{font-size:13px;color:var(--mu)}
+.lgc .lgt{text-align:center;min-width:84px}
+.lgc .lgt b{display:block;font-size:22px;font-weight:800;color:var(--gr,#22D160)}
+.lgc .lgt span{font-size:12px;color:var(--mu)}
+.lgc .board{margin-top:10px}

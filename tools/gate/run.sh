@@ -15,5 +15,6 @@ step "live coach: seat names, push/fold, calls vs all-in, amounts" timeout 900 n
 step "site to platform: quiz, signup, student card, coach name" timeout 120 node tools/gate/site.js .
 step "funnel: quiz, Google sign-in, payment, booking, mails" timeout 120 node tools/gate/funnel.js .
 step "live room through a restart and a deploy (old and new server side by side)" timeout 300 node tools/gate/restart.js .
+step "practice lab: daily drill, league, coach view, server locking, page" timeout 240 node tools/gate/lab.js .
 if [ -d ../outplay-hands ]; then step "hands data store" node tools/hands/ingest.js ../outplay-hands "$(mktemp -d)/s.json"; fi
 [ $FAIL -eq 0 ] && echo "GATE PASSED" || { echo "GATE FAILED"; exit 1; }

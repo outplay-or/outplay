@@ -50,6 +50,29 @@ module.exports = function makeLab(D) {
     return DB.ch[id];
   }
   const PTS = { best: 100, good: 90, inacc: 65, mistake: 30, blunder: 0 };
+  // drills that open from a level (as in the page), and how hard each drill is for the league (1-3)
+  const DTIER = { eqrange: 2, combos: 3, cashvs: 2, vs3bet: 2 };
+  const DIFF = (m) => DTIER[m] || (["resteal", "ftcall", "paint"].includes(m) ? 2 : 1);
+  /* the daily drill: 5 questions picked by the server for each student, the same all day.
+     The weakness of the week first (if it is open), else a rotation of the drills open at the student's level. */
+  const DAILY_N = 5, DAILY_SKIP = new Set(["prohand", "hq"]);
+  function dailyOf(id) {
+    const pr = progOf(id.uid), dk = dayKey(Date.now()), acc = access(id);
+    if (pr.daily && pr.daily.dk === dk) return pr.daily;
+    const open = Object.keys(DRILLS).filter((m) => acc.products[DRILLS[m]] && !DAILY_SKIP.has(m) && (!DTIER[m] || DTIER[m] <= (acc.tier || 1)));
+    if (!open.length) return null;
+    const wk = summary(id).weak, h = crypto.createHash("sha256").update(id.uid + "|" + dk).digest();
+    const dayN = Math.floor(Date.parse(dk + "T12:00:00Z") / DAY);
+    const mod = wk && open.includes(wk.m) ? wk.m : open[(dayN + h[0]) % open.length];
+    pr.daily = { dk, mod, seed: h.readUInt32BE(1), n: DAILY_N, k: 0, pts: 0, fin: false, why: wk && wk.m === mod ? "weak" : "rotate" };
+    save(); return pr.daily;
+  }
+  function dailyOut(id) {
+    const x = dailyOf(id); if (!x) return null;
+    const pr = progOf(id.uid), dd = pr.dd || {};
+    let n = 0, t = Date.now(); if (!dd[dayKey(t)]) t -= DAY; while (dd[dayKey(t)]) { n++; t -= DAY; }
+    return { mod: x.mod, n: x.n, seed: x.seed, k: x.k, fin: x.fin, score: x.k ? Math.round(x.pts / x.k) : null, why: x.why, dk: x.dk, streak: n };
+  }
 
   /* ---------- storage: one JSON document (Upstash key, or a file next to DATA_FILE) ---------- */
   let DB = { prog: {}, links: {}, ch: {}, hw: {} }, saveT = null, loaded = null;
@@ -107,7 +130,7 @@ module.exports = function makeLab(D) {
       .sort((a, b) => (!!(a.done[uid] || {}).fin - !!(b.done[uid] || {}).fin) || a.due - b.due).slice(0, 12)
       .map((h) => { const d = h.done[uid] || null; return { id: h.id, title: h.title, mod: h.mod, n: h.n, seed: h.seed, due: h.due, by: h.byName || "", note: h.note || "", k: d ? d.k : 0, fin: !!(d && d.fin), score: d && d.k ? Math.round(d.pts / d.k) : null }; });
   }
-  const meOut = (id, req) => (id ? { signedIn: true, coach: id.kind === "coach" || (req && D.isAdmin(req)), admin: !!(req && D.isAdmin(req)), name: id.name, kind: id.kind, av: id.rec && id.rec.avV ? id.uid + "." + id.rec.avV : null, access: access(id), progress: summary(id) } : { signedIn: false });
+  const meOut = (id, req) => (id ? { daily: id.kind === "player" ? dailyOut(id) : null, signedIn: true, coach: id.kind === "coach" || (req && D.isAdmin(req)), admin: !!(req && D.isAdmin(req)), name: id.name, kind: id.kind, av: id.rec && id.rec.avV ? id.uid + "." + id.rec.avV : null, access: access(id), progress: summary(id) } : { signedIn: false });
   const linkOut = (L) => (L ? { id: L.id, mod: L.mod, n: L.n, seed: L.seed, title: L.title, by: L.byName || "", lv: L.lv || 0 } : null);
   function grantLink(id, L) {
     const pr = progOf(id.uid);
@@ -168,6 +191,12 @@ module.exports = function makeLab(D) {
     for (const r of pr.recent) if (r.t >= since && PTS[r.g] <= 65) { const key = r.m + "|" + (r.k || ""); const x = (R[key] = R[key] || { m: r.m, k: r.k || "", n: 0 }); x.n++; }
     return Object.values(R).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 3);
   }
+  // the league this month and today's daily drill, for the coach's list
+  async function leagueRows() { try { return await D.lgRows(); } catch { return {}; } }
+  function lgOf(rows, uid) {
+    const r = rows[uid.slice(2)], pr = DB.prog[uid], dl = pr && pr.daily && pr.daily.dk === dayKey(Date.now()) ? pr.daily : null;
+    return { league: r ? { pts: r.pts || 0, div: r.div, n: r.n || 0, acc: r.n ? Math.round((100 * (r.ok || 0)) / r.n) : null } : null, daily: dl ? { k: dl.k, n: dl.n, fin: dl.fin } : null };
+  }
   function studentRow(e, ck) {
     const P = D.players(), rec = P[e.uid.slice(2)], pr = DB.prog[e.uid], t = Date.now();
     const sm = pr ? summary({ uid: e.uid }) : { prod: {}, streak: 0, today: 0, weak: null, review: { due: 0, total: 0 }, total: 0 };
@@ -208,7 +237,7 @@ module.exports = function makeLab(D) {
     const qc = url.searchParams.get("coach");
     const ck = own || (admin && qc ? qc : null); // the admin sees all, or one coach
     if (p === "/api/lab/coach/home" && req.method === "GET") {
-      const M = studentsOf(ck), rows = [...M.values()].map((e) => studentRow(e, ck)).sort((a, b) => b.last - a.last);
+      const M = studentsOf(ck), lg = await leagueRows(), rows = [...M.values()].map((e) => Object.assign(studentRow(e, ck), lgOf(lg, e.uid))).sort((a, b) => b.last - a.last);
       const base = D.baseUrl(req);
       const links = Object.values(DB.links).filter((L) => !ck || L.by === ck).sort((a, b) => b.ts - a.ts).slice(0, 30).map((L) => Object.assign(linkOut(L), { ts: L.ts, uses: L.uses || 0, url: base + "/lab/x/" + L.id, res: linkRes(L), coach: ck ? undefined : ckName(L.by) }));
       const chs = Object.values(DB.ch).filter((C) => !ck || C.by === ck).sort((a, b) => b.ts - a.ts).slice(0, 30).map((C) => Object.assign(chOut(C, null), { url: base + "/lab/c/" + C.id, coach: ck ? undefined : ckName(C.by) }));
@@ -218,7 +247,7 @@ module.exports = function makeLab(D) {
     if (p === "/api/lab/coach/student" && req.method === "GET") {
       const uid = String(url.searchParams.get("uid") || ""), M = studentsOf(ck), e = M.get(uid);
       if (!e) return D.sendJSON(res, 404, { ok: false, error: "השחקן לא נמצא בקבוצה שלך" }), true;
-      const row = studentRow(e, ck), pr = DB.prog[uid] || { recent: [], topics: {} }, t = Date.now();
+      const row = Object.assign(studentRow(e, ck), lgOf(await leagueRows(), uid)), pr = DB.prog[uid] || { recent: [], topics: {} }, t = Date.now();
       const days = []; for (let k = 13; k >= 0; k--) { const dk = dayKey(t - k * DAY); days.push({ d: dk.slice(8, 10) + "." + dk.slice(5, 7), n: (pr.days || {})[dk] || 0 }); }
       const topics = Object.entries(pr.topics || {}).map(([m, x]) => ({ m, n: x.n, bad: x.bad, rate: x.n ? Math.round((100 * x.bad) / x.n) : 0 })).sort((a, b) => b.rate - a.rate);
       const recent = pr.recent.slice(-25).reverse().map((r) => ({ t: r.t, m: r.m, g: r.g, k: r.k || "" }));
@@ -334,6 +363,8 @@ module.exports = function makeLab(D) {
       const chx = /^[a-f0-9]{8,16}$/.test(String(b.ch || "")) ? DB.ch[b.ch] : null, hwx = /^[a-f0-9]{8,16}$/.test(String(b.hw || "")) ? DB.hw[b.hw] : null;
       const viaOther = (chx && chx.mod === m) || (hwx && hwx.mod === m && hwx.to.includes(id.uid));
       if (!acc.products[prod] && !viaLink && !viaOther) return D.sendJSON(res, 403, { ok: false, error: "התרגיל הזה לא פתוח בחשבון שלך" }), true;
+      // a drill that opens from a higher level (e.g. combinatorics at top) needs that level, unless the coach sent it
+      if (DTIER[m] && DTIER[m] > (acc.tier || 1) && !viaLink && !viaOther) return D.sendJSON(res, 403, { ok: false, error: "התרגיל הזה נפתח ברמה גבוהה יותר" }), true;
       const pr = progOf(id.uid), now = Date.now(), dk = dayKey(now);
       pr.days[dk] = (pr.days[dk] || 0) + 1;
       const keys = Object.keys(pr.days).sort(); while (keys.length > 120) delete pr.days[keys.shift()];
@@ -353,6 +384,14 @@ module.exports = function makeLab(D) {
           if (!pr.ch) pr.ch = []; if (!pr.ch.includes(ch.id)) { pr.ch.push(ch.id); if (pr.ch.length > 30) pr.ch.shift(); }
         }
       }
+      // the daily drill (counted once per question, up to its 5)
+      let league = null;
+      if (id.kind === "player") {
+        const dl = pr.daily;
+        if (dl && b.daily === dl.dk && dl.dk === dk && dl.mod === m && !dl.fin) { dl.k++; dl.pts += PTS[g]; if (dl.k >= dl.n) { dl.fin = true; const dd = (pr.dd = pr.dd || {}); dd[dk] = 1; const ks = Object.keys(dd).sort(); while (ks.length > 120) delete dd[ks.shift()]; } }
+        // the monthly league: a right answer scores by the drill's difficulty; a spot already counted this month gives nothing
+        try { league = await D.lgAdd(id.rec, [{ k: "lab:" + m + ":" + (sk || crypto.randomBytes(4).toString("hex")), d: DIFF(m), ok: PTS[g] >= 90 }]); } catch (e) { console.error("lab league", e.message); }
+      }
       // the review queue: a mistake comes back in 10 minutes, then after 1, 3 and 7 days of right answers
       const spot = cleanSpot(b.spot), rid = String(b.rid || "");
       const STEPS = [10 * 60000, DAY, 3 * DAY, 7 * DAY];
@@ -365,12 +404,16 @@ module.exports = function makeLab(D) {
         if (pr.review.length > 60) pr.review.shift();
       }
       save();
-      return D.sendJSON(res, 200, { ok: true, progress: summary(id) }), true;
+      return D.sendJSON(res, 200, { ok: true, progress: summary(id), daily: id.kind === "player" ? dailyOut(id) : null, league: league ? { got: league.got, cap: league.cap } : null }), true;
     }
     // the hands of "play like a pro" and "hand by hand", by what the account has open
     if (p === "/api/lab/content" && req.method === "GET") {
       const acc = access(id), tier = acc.tier;
       return D.sendJSON(res, 200, { ok: true, pro: acc.products.pro ? HANDS.pro.filter((h) => h.lv <= tier) : [], hq: acc.products.hand ? HANDS.hq.filter((h) => h.lvl <= tier) : [] }), true;
+    }
+    if (p === "/api/lab/league" && req.method === "GET") {
+      if (id.kind !== "player") return D.sendJSON(res, 200, { ok: true, none: true }), true;
+      return D.sendJSON(res, 200, Object.assign({ ok: true }, await D.lgMe(id.rec))), true;
     }
     if (p === "/api/lab/weekly" && req.method === "GET") {
       const C = weekly(); return D.sendJSON(res, 200, { ok: true, ch: chOut(C, id.uid), url: D.baseUrl(req) + "/lab/c/" + C.id }), true;

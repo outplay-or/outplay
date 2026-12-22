@@ -1471,6 +1471,8 @@ const lab = require("./lab.js")({
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, googleClientId: GOOGLE_CLIENT_ID, siteUrl: SITE_URL, quizUrl: QUIZ_URL, whatsappUrl: WHATSAPP_URL,
   players: () => PLAYERS, playersSaveNow, cleanName, plCookie: (a) => setAccess("pl", a.user, 90), identOf, accessOf, coachFromReq, isAdmin,
   sendJSON, jsonBody, limited, baseUrl, coachName,
+  // the monthly league: lab answers count in it like the gym's
+  lgAdd, lgMe, lgRows: async () => { await lgRoll(); return (await lgGet(lgMonthOf(Date.now()))).rows; },
   // the coach home: who booked a coach's sessions, who played in his rooms, his sessions, and the coaches (for the admin)
   coachBooked: (ck) => (!ck ? booking.coachBooked(null) : ck.startsWith("u:") ? booking.coachBooked(ck.slice(2)) : []),
   coachSessions: (ck) => (!ck ? booking.coachSessions(null) : ck.startsWith("u:") ? booking.coachSessions(ck.slice(2)) : []),

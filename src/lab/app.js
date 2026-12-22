@@ -751,7 +751,7 @@ function answer(a) {
     <button class="btn pri full" id="qn">${last ? "לסיכום" : "הבא"}</button>`;
   requestAnimationFrame(() => $("sheet").classList.add("on"));
   $("qn").onclick = next;
-  if (ME && ME.signedIn && !ME.noPlay) api("/api/lab/answer", { mod: it.mod, grade: R.grade, loss: R.loss || 0, spot: it.p, sk: skOf(it.mod, it.p), rid: it.rid || "", link: (RUN.o.link && RUN.o.link.id) || "", hw: RUN.o.hw || "", ch: RUN.o.ch ? RUN.o.ch.id : "", chi: it.chi == null ? -1 : it.chi }).then((d) => { if (d && d.progress) ME.progress = d.progress; });
+  if (ME && ME.signedIn && !ME.noPlay) api("/api/lab/answer", { mod: it.mod, grade: R.grade, loss: R.loss || 0, spot: it.p, sk: skOf(it.mod, it.p), rid: it.rid || "", link: (RUN.o.link && RUN.o.link.id) || "", hw: RUN.o.hw || "", ch: RUN.o.ch ? RUN.o.ch.id : "", chi: it.chi == null ? -1 : it.chi, daily: RUN.o.daily || "" }).then((d) => { if (d && d.progress) ME.progress = d.progress; if (d && d.daily) ME.daily = d.daily; if (d && d.league && RUN) RUN.lgGot = (RUN.lgGot || 0) + (d.league.got || 0); });
 }
 function next() { if (!RUN) return; RUN.k++; if (RUN.k >= RUN.list.length) return summaryView(); showQ(); }
 function summaryView() {
@@ -764,9 +764,11 @@ function summaryView() {
     <div class="big">${score}</div><div class="mu">ציון הסבב</div>
     <div class="bars">${Object.keys(cnt).map((g) => `<div><b>${cnt[g]}</b>${GRADE_HE[g]}</div>`).join("")}</div>
     <p>${score >= 90 ? "סבב חזק. השחקן שמחליט ככה לאורך זמן מרוויח." : score >= 70 ? "סבב טוב, עם כמה החלטות לשפר." : "יש כאן דליפה ברורה. כדאי לעבור על הטעויות ולחזור לתרגיל."}${lossBB > 0.05 ? ` הטעויות עלו ${L(lossBB.toFixed(2) + "BB")}.` : ""}</p>
+    ${o.daily && ME && ME.daily && ME.daily.fin ? `<p><b>התרגיל היומי הושלם.</b>${ME.daily.streak > 1 ? ` ${ME.daily.streak} ימים ברצף.` : ""} מחר מחכה לך תרגיל חדש.</p>` : ""}
+    ${RUN.lgGot ? `<p class="mu sm">${RUN.lgGot} נקודות לליגה החודשית</p>` : ""}
     ${bad && ME && ME.signedIn ? `<p class="mu sm">${bad} החלטות שלא היו "טוב" ומעלה נכנסו לחזרה על טעויות. הן יחזרו בעוד 10 דקות, ואחר כך במרווחים הולכים וגדלים.</p>` : ""}
     ${o.ch ? `<div class="card" id="chBoard" style="text-align:right;margin-top:14px"><div class="spin"></div></div>` : ""}
-    <div style="display:grid;gap:10px;margin-top:18px">${o.review || o.ch || o.hw ? "" : `<button class="btn pri full" id="sAgain">עוד סבב</button>`}<button class="btn full" id="sHome">${ME && ME.coach && !practiceOn() ? "לבית המאמן" : "לדף הבית"}</button></div></div>`;
+    <div style="display:grid;gap:10px;margin-top:18px">${o.review || o.ch || o.hw || o.daily ? "" : `<button class="btn pri full" id="sAgain">עוד סבב</button>`}<button class="btn full" id="sHome">${ME && ME.coach && !practiceOn() ? "לבית המאמן" : "לדף הבית"}</button></div></div>`;
   if (o.ch) setTimeout(async () => { const d = await api("/api/lab/c/" + o.ch.id), el = $("chBoard"); if (el) el.innerHTML = d.ok ? boardHTML(d.ch) : '<span class="mu sm">הטבלה לא נטענה</span>'; }, 700);
   if ($("sAgain")) $("sAgain").onclick = () => startRun(o.link ? Object.assign({}, o, { seed: (o.seed || 1) + 7919 * (RUN.res.length + Math.floor(Math.random() * 1000)) }) : o);
   $("sHome").onclick = () => { RUN = null; history.pushState({}, "", "/lab"); route(); };
@@ -809,9 +811,11 @@ function homeView() {
   h += `<div class="hello"><div class="card"><h1>שלום, ${esc(ME.name || "")}</h1><div class="mu">${A.linkOnly ? "יש לך גישה לתרגילים ששלחו לך בקישור." : "מה מתאמנים היום?"}</div>
     <div class="stats"><div class="stat"><b>${P.streak || 0}</b><span>ימים ברצף</span></div><div class="stat"><b>${P.today || 0}</b><span>החלטות היום</span></div><div class="stat"><b>${P.total || 0}</b><span>החלטות בסך הכול</span></div></div></div>
     <div class="card focus"><h2>להיום</h2>
+      ${dailyRow()}
       ${rv.due ? `<div class="row"><div><div class="t">חזרה על טעויות</div><div class="s">${rv.due} החלטות מחכות לך</div></div><button class="btn pri" id="goRev">לחזור עליהן</button></div>` : `<div class="row"><div><div class="t">חזרה על טעויות</div><div class="s">${rv.total ? "אין עכשיו. הבאות יחזרו מאוחר יותר." : "טעויות מהתרגילים יחזרו לכאן אוטומטית."}</div></div></div>`}
       ${wk && DRILLS[wk.m] ? `<div class="row"><div><div class="t">החולשה שלך השבוע: ${DRILLS[wk.m].he}</div><div class="s">ציון ${wk.score} ב-${wk.n} החלטות</div></div><button class="btn" data-go="${wk.m}">לתרגל</button></div>` : `<div class="row"><div><div class="t">החולשה שלך השבוע</div><div class="s">אחרי כמה סבבים נראה כאן במה כדאי להתמקד.</div></div></div>`}
     </div></div>`;
+  if (!A.linkOnly && ME.kind === "player") h += `<div class="sec">הליגה החודשית</div><div class="card lgc" id="league"><span class="mu sm">טוען...</span></div>`;
   const hws = A.hw || [];
   if (hws.length) {
     h += `<div class="sec">שיעורי בית</div><div class="hwl">${hws.map((x, j) => `<div class="card hwi ${x.fin ? "fin" : ""}"><div><div class="t">${esc(x.title || DRILLS[x.mod].he)}</div>
@@ -846,6 +850,25 @@ function homeView() {
   APP.querySelectorAll("[data-hw]").forEach((b) => (b.onclick = () => { const x = hws[+b.dataset.hw]; go({ mod: x.mod, n: Math.max(1, x.n - x.k), seed: x.seed + x.k, hw: x.id, title: x.title || DRILLS[x.mod].he }); }));
   if ($("pracOff")) $("pracOff").onclick = () => { practiceSet(false); homeView(); };
   if ($("weekly")) loadWeekly();
+  if ($("goDaily")) $("goDaily").onclick = () => { const x = ME.daily; go({ mod: x.mod, n: Math.max(1, x.n - x.k), seed: x.seed + x.k, daily: x.dk, title: "התרגיל היומי" }); };
+  if ($("league")) loadLeague();
+}
+// today's daily drill: 5 questions the server picked (the weakness of the week, or the day's drill)
+function dailyRow() {
+  const x = ME.daily; if (!x || !DRILLS[x.mod]) return "";
+  const st = x.streak ? (x.streak === 1 ? " · יום ראשון ברצף" : ` · ${x.streak} ימים ברצף`) : "";
+  if (x.fin) return `<div class="row dly fin"><div><div class="t">התרגיל היומי הושלם</div><div class="s">${DRILLS[x.mod].he} · ציון ${x.score}${st}</div></div><span class="tag g">הושלם</span></div>`;
+  return `<div class="row dly"><div><div class="t">התרגיל היומי: ${DRILLS[x.mod].he}</div><div class="s">${x.why === "weak" ? "על החולשה שלך השבוע" : "התרגיל של היום"} · ${x.k ? L(x.k + "/" + x.n) : x.n + " שאלות"}${st}</div></div><button class="btn pri" id="goDaily">${x.k ? "להמשיך" : "להתחיל"}</button></div>`;
+}
+const DIV_HE = { gold: "זהב", silver: "כסף", bronze: "ארד" };
+async function loadLeague() {
+  const d = await api("/api/lab/league"), el = $("league"); if (!el) return;
+  if (!d.ok || d.none) { el.remove(); return; }
+  const moved = d.moved === "up" ? `<div class="s">עלית ליגה בחודש שעבר</div>` : d.moved === "down" ? `<div class="s">ירדת ליגה בחודש שעבר. החודש אפשר לחזור</div>` : "";
+  el.innerHTML = `<div class="lgh"><div><div class="t">ליגת ${esc(d.divHe)} · ${esc(d.levelHe)}</div><div class="s">${d.rank ? `מקום ${d.rank} מתוך ${d.of}` : "עוד אין לך נקודות החודש"} · ${d.pts} נקודות · נשארו ${d.daysLeft} ימים</div>${moved}</div>
+    <div class="lgt"><b>${d.today}</b><span>היום, מתוך ${d.cap}</span></div></div>
+    ${d.top && d.top.length ? `<div class="board">${d.top.map((r) => `<div class="br ${r.me ? "me" : ""}"><span class="ps">${r.rank}</span><span class="nm">${esc(r.name)}</span><b>${r.pts}</b></div>`).join("")}</div>` : ""}
+    <div class="mu sm" style="margin-top:8px">נקודות רק על תשובה נכונה, לפי קושי התרגיל. ספוט שכבר נספר החודש לא נותן נקודות שוב. בסוף החודש שני הראשונים עולים ליגה.</div>`;
 }
 async function loadWeekly() {
   const d = await api("/api/lab/weekly"), el = $("weekly"); if (!el) return;
@@ -920,7 +943,7 @@ const mini = (sc) => (sc == null ? '<span class="mu">-</span>' : `<b class="${sc
 function stRow(s) {
   const prods = Object.keys(PROD).filter((k) => s.prod[k] && s.prod[k].n);
   return `<button class="card strow" data-uid="${esc(s.uid)}"><div class="sth"><span class="av">${esc((s.name || "?").slice(0, 1))}</span><div class="nm"><b>${esc(s.name)}</b><div class="mu sm">${agoTxt(s.played || s.last)}${s.nextSess ? " · אימון הבא " + esc(s.nextSess.when) : ""}</div></div>${s.lv ? `<span class="tag">${LV_HE[s.lv]}</span>` : ""}</div>
-    <div class="stm"><span><b>${s.streak}</b> ימים ברצף</span><span><b>${s.week}</b> החלטות השבוע</span>${s.hw.open || s.hw.done ? `<span>שיעורי בית <b>${L(s.hw.done + "/" + (s.hw.open + s.hw.done))}</b></span>` : ""}</div>
+    <div class="stm"><span><b>${s.streak}</b> ימים ברצף</span><span><b>${s.week}</b> החלטות השבוע</span>${s.hw.open || s.hw.done ? `<span>שיעורי בית <b>${L(s.hw.done + "/" + (s.hw.open + s.hw.done))}</b></span>` : ""}<span>תרגיל יומי <b>${s.daily ? (s.daily.fin ? "הושלם" : L(s.daily.k + "/" + s.daily.n)) : "-"}</b></span>${s.league && s.league.pts ? `<span>ליגה <b>${s.league.pts}</b> (${DIV_HE[s.league.div] || ""})</span>` : ""}</div>
     ${prods.length ? `<div class="stp">${prods.map((k) => `<span>${PROD[k].he} ${mini(s.prod[k].score)}</span>`).join("")}</div>` : ""}
     ${s.weak && DRILLS[s.weak.m] ? `<div class="stw">החולשה השבוע: <b>${drillHe(s.weak.m)}</b> (ציון ${s.weak.score})</div>` : ""}
     ${s.repeat.length ? `<div class="str">טעויות שחוזרות: ${s.repeat.map((r) => `<span class="tag y">${spotTxt(r.m, r.k)} <bdi>×${r.n}</bdi></span>`).join(" ")}</div>` : ""}</button>`;
