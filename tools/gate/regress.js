@@ -128,6 +128,15 @@ let fails = 0; const ok = (c, m, info) => { if (!c) { fails++; console.log("FAIL
       const pays = G.lastPay; ok("Split pot: odd chip to the first winner left of the button", pays && pays[1] - pays[2] === 1, JSON.stringify(pays));
       start(4, 10000); G.bba = G.bb; G.p.forEach((q) => (q.stack = 10000)); G.p[2].stack = Math.round(G.bb * 1.5); G.street = "SHOWDOWN"; G.lastBB = null; G.button = 0; newHand();
       ok("BB ante: blind before ante, the price stays one BB", G.p[2].bet === G.bb && callAmt(3) === G.bb);
+      // PKO: the bounty of a busted short stack goes to the winner of his pot, not to the player who won the most chips
+      start(4, 10000); $("tourneyFormat").value = "1"; startSession(); clearInterval(timer); clearTimeout(nextTimer); G.auto = false; G.botSeats = [];
+      G.p[0].stack = 1000; G.p[1].stack = 1500; G.p[2].stack = 8000; G.p[3].stack = 9000; G.street = "SHOWDOWN"; G.lastBB = null; G.button = 0; G.hand = 0; newHand();
+      G.p[0].hole = ["2c", "7d"]; G.p[1].hole = ["As", "Ah"]; G.p[2].hole = ["Ks", "Kh"]; G.p[3].hole = ["Qs", "Qh"]; G.deck = ["Td", "Jc", "5h", "8d", "4c", "3s", "9h", "6d", "2d"];
+      const b0 = G.bounty[0];
+      while (G.current != null && G.street !== "SHOWDOWN") A("jam");
+      G.pendingReveal = false; settleBounties();
+      ok("PKO: busted short stack's bounty goes to the winner of his pot (side pot won by someone else)", G.bountiesWon[1] === Math.ceil(b0 / 2) && !G.bountiesWon[2] && G.bounty[0] === 0, JSON.stringify({ b0, won: G.bountiesWon, pay: G.lastPay }));
+      $("tourneyFormat").value = "0";
       start(5, 10000); A("call"); A("call"); A("call"); A("call"); A("call");
       ok("Postflop: first live player left of the button acts first", G.street === "FLOP" && G.current === 1, "cur " + G.current);
       return R;

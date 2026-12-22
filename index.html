@@ -1952,15 +1952,15 @@ function calcEquity(contenders,board){
  }
  return contenders.map((c,i)=>({seat:c.seat,pct:total?100*wins[i]/total:0}));
 }
-function showdown(){while(G.board.length<5)dealBoard(G.board.length===0?3:1);G.sdLogN=G.log.length;let liveTot=G.p.map(q=>q.total-(q.ante||0)),antePool=G.p.reduce((a,q)=>a+(q.ante||0),0),levels=[...new Set(liveTot.filter(x=>x>0))].sort((a,b)=>a-b),prev=0,pay=Array(G.n).fill(0);
+function showdown(){while(G.board.length<5)dealBoard(G.board.length===0?3:1);G.sdLogN=G.log.length;let liveTot=G.p.map(q=>q.total-(q.ante||0)),antePool=G.p.reduce((a,q)=>a+(q.ante||0),0),levels=[...new Set(liveTot.filter(x=>x>0))].sort((a,b)=>a-b),prev=0,pay=Array(G.n).fill(0);G.potWin=[];
  const RUNS=(G.runs&&G.runs.length>1)?G.runs:null;G.runRes=RUNS?RUNS.map(()=>null):null;
- for(let lev of levels){let contributors=G.p.map((q,i)=>({q,i})).filter((x,ix)=>liveTot[ix]>=lev),amt=(lev-prev)*contributors.length+(prev===0?antePool:0),eligible=contributors.filter(x=>!x.q.fold);
-  const resolve=(bd,amtR,ri)=>{let br=null,w=[];for(let x of eligible){let r=best7([...x.q.hole,...bd]);if(!br||cmp(r,br)>0){br=r;w=[x.i]}else if(cmp(r,br)===0)w.push(x.i)}if(w.length){w.sort((a,b)=>((a-G.button-1+G.n)%G.n)-((b-G.button-1+G.n)%G.n));let each=Math.floor(amtR/w.length),rem=amtR-each*w.length;w.forEach((i,k)=>pay[i]+=each+(k===0?rem:0));if(ri!=null&&!G.runRes[ri]){let hn='';try{hn=describeHandCategory(br)}catch(e){}G.runRes[ri]={w:w.slice(),h:hn}}}};
+ for(let lev of levels){let contributors=G.p.map((q,i)=>({q,i})).filter((x,ix)=>liveTot[ix]>=lev),amt=(lev-prev)*contributors.length+(prev===0?antePool:0),eligible=contributors.filter(x=>!x.q.fold);G.potWin.push({c:contributors.map(x=>x.i),by:{}});
+  const resolve=(bd,amtR,ri)=>{let br=null,w=[];for(let x of eligible){let r=best7([...x.q.hole,...bd]);if(!br||cmp(r,br)>0){br=r;w=[x.i]}else if(cmp(r,br)===0)w.push(x.i)}if(w.length){w.sort((a,b)=>((a-G.button-1+G.n)%G.n)-((b-G.button-1+G.n)%G.n));let each=Math.floor(amtR/w.length),rem=amtR-each*w.length;const pw=G.potWin[G.potWin.length-1];w.forEach((i,k)=>{pay[i]+=each+(k===0?rem:0);if(pw)pw.by[i]=(pw.by[i]||0)+each+(k===0?rem:0)});if(ri!=null&&!G.runRes[ri]){let hn='';try{hn=describeHandCategory(br)}catch(e){}G.runRes[ri]={w:w.slice(),h:hn}}}};
   if(RUNS){const kk=RUNS.length,sh=Math.floor(amt/kk),rm=amt-sh*kk;RUNS.forEach((bd,ri)=>resolve(bd,sh+(ri===0?rm:0),ri))}else resolve(G.board,amt,null);
   prev=lev}
  G.preStacks=G.p.map(q=>q.stack);G.prePot=G.pot;G.lastPay=pay.slice();const sdWon=wonOf(pay,uncalledOf(G.p));pay.forEach((x,i)=>G.p[i].stack+=x);G.log.push(sdWon.map((x,i)=>x?`${G.p[i].name} +${fmt(x)}`:null).filter(Boolean).join(' · '));if(RUNS&&G.runRes)G.runRes.forEach((r,ri)=>{if(r)G.log.push(`Run ${ri+1}/${RUNS.length}: ${r.w.map(i=>G.p[i].name).join(', ')}${r.h?' ('+r.h+')':''}`)});finishHand(pay)}
 function calcRabbit(){if(!G.deck||G.board.length>=5)return null;const d=G.deck.slice();let b=G.board.slice();while(b.length<5){d.pop();const nn=b.length===0?3:1;for(let k=0;k<nn;k++)b.push(d.pop())}return b.slice(G.board.length)}
-function awardFold(i){let p=G.pot;const u=uncalledOf(G.p),net=Math.max(0,p-(u&&u.i===i?u.v:0));G.p[i].stack+=p;G.log.push(`${G.p[i].name} wins ${fmt(net)}`);finishHand(G.p.map((_,k)=>k===i?p:0))}
+function awardFold(i){G.potWin=null;let p=G.pot;const u=uncalledOf(G.p),net=Math.max(0,p-(u&&u.i===i?u.v:0));G.p[i].stack+=p;G.log.push(`${G.p[i].name} wins ${fmt(net)}`);finishHand(G.p.map((_,k)=>k===i?p:0))}
 /* the bet nobody called goes back to its owner: it is part of pay (for the stacks) but it is not a win.
    won = pay minus that refund - the amount every win banner, tag and log shows, the same as the replay */
 function uncalledOf(p){const t=p.map(q=>Math.max(0,(q.total||0)-(q.ante||0)));let a=-1,b=-1;t.forEach((v,i)=>{if(a<0||v>t[a]){b=a;a=i}else if(b<0||v>t[b])b=i});return(a>=0&&b>=0&&t[a]>t[b])?{i:a,v:t[a]-t[b]}:null}
@@ -1969,7 +1969,7 @@ const handWon=(h)=>h?(h.won||h.pay||null):null;
 function finishHand(pay){
  const unc=uncalledOf(G.p),won=wonOf(pay,unc);G.lastWon=won;
  try{if(screenRec.rec&&screenRec.cur!=null){const e=(Date.now()-screenRec.t0)/1000;screenRec.marks.push({h:G.hand,s:screenRec.cur,e:e,pot:Math.round((G.pot-(unc?unc.v:0))/(G.bb||1)*10)/10});screenRec.cur=null}}catch(e){}
- history.push(JSON.parse(JSON.stringify({hand:G.hand,board:G.board,p:G.p,log:G.log,pay,won,unc,button:G.button,n:G.n,sb:G.sb,bb:G.bb,bba:G.bba,hs:G.hs||null,sid:G.sessionId||0,runs:G.runs||null,runRes:G.runRes||null,mark:!!G.mark,evi:G.evInfo?{pot:G.evInfo.pot,eq:Object.fromEntries(Object.entries(G.evInfo.eq).map(([i,v])=>[G.p[i].name,v]))}:null})));
+ history.push(JSON.parse(JSON.stringify({hand:G.hand,board:G.board,p:G.p,log:G.log,pay,won,unc,button:G.button,n:G.n,sb:G.sb,bb:G.bb,bba:G.bba,hs:G.hs||null,sid:G.sessionId||0,runs:G.runs||null,runRes:G.runRes||null,potWin:G.potWin||null,mark:!!G.mark,evi:G.evInfo?{pot:G.evInfo.pot,eq:Object.fromEntries(Object.entries(G.evInfo.eq).map(([i,v])=>[G.p[i].name,v]))}:null})));
  try{if(!isCashMode()&&G.hs&&G.hs.start){/* TDA: players who bust in the same hand - the one who started it with more chips places higher */
   const nw=G.p.map((q,i)=>i).filter(i=>G.p[i].stack<=0&&!G.p[i].busted&&G.hs.start[i]>0).sort((a,b)=>G.hs.start[b]-G.hs.start[a]);
   if(nw.length){if(!G.places)G.places=Array(G.n).fill(null);const left=aliveIds().length;nw.forEach((i,k)=>{G.places[i]=left+1+k})}}}catch(e){}
@@ -1987,11 +1987,15 @@ function settleBounties(){
   if(q.stack>0||G.bustedTracked[i])return;
   G.bustedTracked[i]=true;
   if(q.removed||!last||!last.pay||!(last.hs&&last.hs.inHand&&last.hs.inHand[i]))return;
-  let maxPay=-1,winner=-1;handWon(last).forEach((amt,j)=>{if(j!==i&&amt>maxPay){maxPay=amt;winner=j}});
-  if(winner<0||maxPay<=0)return;
-  const tb=G.bounty[i]||0,cash=Math.ceil(tb/2),add=tb-cash;
-  G.bountiesWon[winner]=(G.bountiesWon[winner]||0)+cash;G.bounty[winner]=(G.bounty[winner]||0)+add;G.bounty[i]=0;
-  toast(`${G.p[winner].name} זכה ב-$${cash} על חיסול ${q.name} · $${add} נוסף לבאונטי שלו (כעת $${G.bounty[winner]})`);
+  /* the bounty goes to whoever won the busted player's last chips (the top pot he was in), split on a chop */
+  let shares=null;const lv=(last.potWin||[]).filter(x=>x.c.includes(i)).pop();
+  if(lv){const ws=Object.keys(lv.by).map(Number).filter(j=>j!==i&&lv.by[j]>0),tot=ws.reduce((a,j)=>a+lv.by[j],0);if(tot>0)shares=ws.map(j=>[j,lv.by[j]/tot])}
+  if(!shares){let maxPay=-1,winner=-1;handWon(last).forEach((amt,j)=>{if(j!==i&&amt>maxPay){maxPay=amt;winner=j}});if(winner<0||maxPay<=0)return;shares=[[winner,1]]}
+  const tb=G.bounty[i]||0;let left=tb;
+  shares.forEach(([w,f],k)=>{const part=k===shares.length-1?left:Math.round(tb*f);left-=part;const cash=Math.ceil(part/2),add=part-cash;
+   G.bountiesWon[w]=(G.bountiesWon[w]||0)+cash;G.bounty[w]=(G.bounty[w]||0)+add;
+   toast(`${G.p[w].name} זכה ב-$${cash} על חיסול ${q.name}${shares.length>1?' (חלוקה)':''} · $${add} נוסף לבאונטי שלו (כעת $${G.bounty[w]})`)});
+  G.bounty[i]=0;
  });
 }
 function finalizeHandResult(pay){
@@ -3959,7 +3963,7 @@ async function tryResumeSession(){
   G=pub;if(!G.perms)G.perms={};if(!G.reentry)G.reentry={used:Array(G.n).fill(0),pend:[],ready:[]};
   clearInterval(timer);timer=setInterval(tick,1000);
   clearInterval(levelTimer);if(G.levelMinutes>0)levelTimer=setInterval(levelTick,1000);
-  clearInterval(hostLoopTimer);hostLoopTimer=setInterval(hostLoop,350);
+  clearInterval(hostLoopTimer);hostLoopTimer=setInterval(hostLoop,350);clearInterval(hostPubTimer);hostPubTimer=setInterval(hostPublish,400);
  } else {
   history=[];statsStore={};
   G=pub;
@@ -3969,7 +3973,7 @@ async function tryResumeSession(){
  toast('חוזרים למשחק שהיה פעיל…');
  return true;
 }
-let waitPollTimer=null, hostLoopTimer=null, clientPollTimer=null;
+let waitPollTimer=null, hostLoopTimer=null, hostPubTimer=null, clientPollTimer=null;
 
 function roomCodeGen(){let chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',c='';for(let i=0;i<5;i++)c+=chars[Math.floor(Math.random()*chars.length)];return c}
 let lastStorageError=null;
@@ -4205,7 +4209,7 @@ async function hostStartRoom(){
  newHand();
  clearInterval(timer);timer=setInterval(tick,1000);
  clearInterval(levelTimer);if(G.levelMinutes>0)levelTimer=setInterval(levelTick,1000);
- clearInterval(hostLoopTimer);hostLoopTimer=setInterval(hostLoop,500);
+ clearInterval(hostLoopTimer);hostLoopTimer=setInterval(hostLoop,500);clearInterval(hostPubTimer);hostPubTimer=setInterval(hostPublish,400);
  try{if('wakeLock' in navigator)navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
 }
 function enterRemoteTable(meta){
@@ -4251,7 +4255,7 @@ async function hostLoop(){
  hostBusy=true;
  try{
   let items=[];
-  try{let r=await fetch('/api/kv/drain',{method:'POST',headers:authHdr(),body:JSON.stringify({key:`room_${myRoom}_queue`,wait:120})});let d=await r.json();if(d&&d.ok)items=d.items||[]}catch(e){}
+  try{let r=await fetch('/api/kv/drain',{method:'POST',headers:authHdr(),body:JSON.stringify({key:`room_${myRoom}_queue`,wait:1500})});let d=await r.json();if(d&&d.ok)items=d.items||[]}catch(e){}
   items.forEach(a=>{
     if(!G||G.ended)return;
     if(a&&a.id!=null){if(hostSeenIds.has(a.id))return;hostSeenIds.add(a.id);if(hostSeenIds.size>3000)hostSeenIds.delete(hostSeenIds.values().next().value)}
@@ -4269,23 +4273,53 @@ async function hostLoop(){
     revealSeat=a.seat;act(a.type,a.amount);
   });
   reentryCheck();
+ }finally{hostBusy=false}
+ hostPublish();
+}
+/* the clocks go out once per turn (and once per level); every screen counts down by itself.
+   So a ticking clock does not make the whole table state change every second. */
+const pubClk={tk:'',tl:0,tat:0,ts:0,lk:'',ls:0,lat:0,lss:0};
+function clockAnchor(){
+ const now=Date.now(),tRun=!G.paused&&G.decision&&G.current!=null,lRun=!G.paused&&G.levels&&G.levelMinutes&&!G.levelPending&&!isCashMode();
+ const tk=[G.hand,G.street,G.current,G.maxBet,G.paused?1:0,G.decision].join('|'),expT=pubClk.tl-(tRun?Math.floor((now-pubClk.tat)/1000):0);
+ if(tk!==pubClk.tk||Math.abs((G.turnLeft|0)-expT)>1){pubClk.tk=tk;pubClk.tl=G.turnLeft|0;pubClk.tat=now;pubClk.ts++}
+ const lk=[G.levelIdx,G.levelPending?1:0,G.paused?1:0,G.levelMinutes].join('|'),expL=pubClk.ls-(lRun?Math.floor((now-pubClk.lat)/1000):0);
+ if(lk!==pubClk.lk||Math.abs((G.levelSeconds|0)-expL)>1){pubClk.lk=lk;pubClk.ls=G.levelSeconds|0;pubClk.lat=now;pubClk.lss++}
+}
+function clockFix(o){o.turnLeft=pubClk.tl;o.tSeq=pubClk.ts;o.levelSeconds=pubClk.ls;o.lSeq=pubClk.lss;return o}
+const cClk={ts:null,tBase:0,tEnd:0,ls:null,lBase:0,lEnd:0};
+function clientClock(g){
+ if(!g||g.tSeq==null)return;
+ const now=Date.now();
+ if(g.tSeq!==cClk.ts){cClk.ts=g.tSeq;cClk.tBase=g.turnLeft|0;cClk.tEnd=now+cClk.tBase*1000}
+ if(g.lSeq!==cClk.ls){cClk.ls=g.lSeq;cClk.lBase=g.levelSeconds|0;cClk.lEnd=now+cClk.lBase*1000}
+ g.turnLeft=(g.paused||!g.decision||g.current==null)?cClk.tBase:Math.max(0,Math.ceil((cClk.tEnd-now)/1000));
+ g.levelSeconds=(g.paused||g.levelPending||!g.levels)?cClk.lBase:Math.max(0,Math.ceil((cClk.lEnd-now)/1000));
+}
+setInterval(()=>{try{if(typeof remoteMode!=='undefined'&&remoteMode&&!isHost&&G&&G.tSeq!=null){clientClock(G);updateClockUI()}}catch(e){}},500);
+let hostPubBusy=false,_reqAt=0;
+async function hostPublish(){
+ if(!G||!isHost||!myRoom||hostPubBusy)return;
+ hostPubBusy=true;
+ try{
   if(G){
    try{updateStatsFromHistory()}catch(e){}
    const meta=await getRoomMeta();
-   const full={...G};delete full.deck;full.acted=Array.from(G.acted);if(!G.rabbitShown)delete full.rabbit;
+   clockAnchor();
+   const full=clockFix({...G});delete full.deck;full.acted=Array.from(G.acted);if(!G.rabbitShown)delete full.rabbit;
    const jobs=[pubSet(`room_${myRoom}_state`,JSON.stringify(full))];
    const permSig=JSON.stringify(G.perms)+'|'+history.length;
    const histChanged=permSig!==lastPermSig;
    if(histChanged){lastPermSig=permSig;jobs.push(pubSet(`room_${myRoom}_hist_full`,JSON.stringify(history)))}
    for(let k=0;k<G.n;k++){
     if(k===mySeat||!meta||!meta.seats[k])continue;
-    jobs.push(pubSet(`room_${myRoom}_state_s${k}`,JSON.stringify(stateForSeat(k))));
+    jobs.push(pubSet(`room_${myRoom}_state_s${k}`,JSON.stringify(clockFix(stateForSeat(k)))));
     if(histChanged&&G.perms&&G.perms.review)jobs.push(pubSet(`room_${myRoom}_hist_s${k}`,JSON.stringify(sanitizeHistory(k))));
    }
    await Promise.all(jobs.map(j=>j.catch(()=>false)));
-   if(++reqTick%3===0)hostCheckRequests();
+   if(Date.now()-_reqAt>3000){_reqAt=Date.now();hostCheckRequests()}
   }
- }finally{hostBusy=false}
+ }finally{hostPubBusy=false}
 }
 const pubC={};
 async function pubSet(key,val){const c=pubC[key];if(c&&c.v===val&&Date.now()-c.t<15000)return true;const ok=await storeSet(key,val,true);if(ok)pubC[key]={v:val,t:Date.now()};else delete pubC[key];return ok}
@@ -4320,7 +4354,7 @@ async function clientPollInner(){
    histFetching=true;
    storeGet(`room_${myRoom}_hist_s${mySeat}`,true).then(hr=>{if(hr){try{history=JSON.parse(hr)}catch(e){}}}).finally(()=>{histFetching=false});
   }
-  G=g;render();
+  clientClock(g);G=g;render();
  }catch(e){}
 }
 /* ---------- re-entry (busted players, once, with coach approval) ---------- */
@@ -4554,7 +4588,7 @@ async function leaveRoom(silent){
   }
  }
  if(remoteMode&&!isHost&&mySeat!=null&&myRoom){try{await fetch('/api/kv/append',{method:'POST',headers:authHdr(),body:JSON.stringify({key:`room_${myRoom}_queue`,item:{seat:mySeat,type:'leave',id:Date.now()+'_'+Math.random()}})})}catch(e){}}
- clearInterval(waitPollTimer);clearInterval(hostLoopTimer);clearInterval(clientPollTimer);clearInterval(timer);clearInterval(levelTimer);
+ clearInterval(waitPollTimer);clearInterval(hostLoopTimer);clearInterval(hostPubTimer);clearInterval(clientPollTimer);clearInterval(timer);clearInterval(levelTimer);
  if(isHost&&myRoom){try{let raw=await storeGet(`room_${myRoom}_meta`,true);if(raw){let meta=JSON.parse(raw);meta.ended=true;await storeSet(`room_${myRoom}_meta`,JSON.stringify(meta),true)}}catch(e){}}
  clearSessionLocal();
  remoteMode=false;myRoom=null;mySeat=null;isHost=false;hostToken=null;seatToken=null;history=[];statsStore={};G=null;_metaCache=null;lastPermSig='';reqSig='';

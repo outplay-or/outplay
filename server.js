@@ -1430,14 +1430,14 @@ async function sendWelcome(a, base) {
 }
 
 /* the platform opens a coach's permanent room for a booked session (30 minutes before), with the room settings' defaults:
-   20BB, ante, levels every 10 minutes, 30-second clock, time bank 3 x 30, accounts only. Players with a booking can sit down
+   30BB, ante, levels every 15 minutes (a training pace, not a hyper-turbo), 30-second clock, time bank 3 x 30, accounts only. Players with a booking can sit down
    before the coach; the coach's device takes the room over as host (it gets the host token through /api/coach/today). */
 function openBookedRoom(user, seatsN, hostName) {
   const a = ACCTS[user]; if (!a || !acctActive(a) || !a.roomCode) return null;
   const code = a.roomCode, key = `room_${code}_meta`, ex = rooms.get(code);
   if (ex && store.has(key)) { let m = null; try { m = JSON.parse(store.get(key)); } catch {} if (m && !m.ended) return { code, already: true }; }
   const n = Math.max(2, Math.min(9, seatsN | 0)), seats = Array.from({ length: n }, () => null); seats[0] = cleanName(hostName || a.name).slice(0, 40) || "COACH";
-  const meta = { n, modeKey: "d20", customStack: 0, sb: 1250, bb: 2500, bba: 2500, levelMinutes: 10, clock: 30, clockPre: null, clockPost: null, timeBankChips: 3, fillBots: false, requireAccount: true,
+  const meta = { n, modeKey: "d30", customStack: 0, sb: 1000, bb: 2000, bba: 2000, levelMinutes: 15, clock: 30, clockPre: null, clockPost: null, timeBankChips: 3, fillBots: false, requireAccount: true,
     seats, perms: { report: true, hud: false, tags: false, review: false, export: false, reentry: true }, started: false, ended: false, createdAt: Date.now(),
     uids: Array.from({ length: n }, (_, i) => (i === 0 ? "c:" + a.user : null)), avs: Array.from({ length: n }, () => null), permanent: true, booked: true };
   for (const k of [...store.keys()]) if (k.startsWith(`room_${code}_`)) { store.delete(k); createdAt.delete(k); kvBump(k); }
