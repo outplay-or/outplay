@@ -44,6 +44,21 @@ const errs = []; const ok = (name, cond) => { console.log((cond ? "ok   " : "FAI
     ok("no address or name in the list", !E.some((x) => /127\.0\.0\.1|errcoach|Err Coach/.test(JSON.stringify(x))));
     const shown = await p.evaluate(() => { const d = document.getElementById("errbox"); if (d) d.open = true; return (document.getElementById("errlist") || {}).textContent || ""; });
     ok("admin center shows the list", /gateTestBoom/.test(shown) && /שגיאות אחרונות/.test(await p.evaluate(() => document.getElementById("errsum").textContent)));
+    // daily backup: admin only, a copy now, one entry per day, the download holds the accounts
+    const anonBak = (await fetch(B + "/api/admin/backup")).status;
+    ok("backup download closed without the admin sign-in", anonBak === 401 || anonBak === 403);
+    const r1 = await p.evaluate(async () => (await fetch("/api/admin/backup/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json());
+    const r2 = await p.evaluate(async () => (await fetch("/api/admin/backup/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json());
+    ok("backup runs and is listed", r1.ok && r1.list && r1.list.length === 1 && r1.list[0].coaches === 1);
+    ok("a second backup the same day replaces the first", r2.ok && r2.list.length === 1);
+    const dl = await p.evaluate(async () => { const r = await fetch("/api/admin/backup"); return { cd: r.headers.get("content-disposition"), j: await r.json() }; });
+    ok("backup download is a file with accounts, students and bookings", /attachment; filename="outplay-backup-\d{4}-\d{2}-\d{2}\.json"/.test(dl.cd || "") && dl.j.accounts && dl.j.accounts.errcoach && dl.j.players && dl.j.sessions && dl.j.sessions.sessions);
+    await p.reload(); await p.waitForTimeout(1500);
+    ok("admin center shows the last backup", /גיבוי יומי: אחרון/.test(await p.evaluate(() => document.getElementById("baktxt").textContent)));
+    // status page: open to everyone, Hebrew, the three parts, no numbers or names
+    const sp = await (await fetch(B + "/status")).text();
+    ok("status page shows the three parts", /האתר והשולחנות החיים/.test(sp) && /שמירת נתונים/.test(sp) && /מיילים ותזכורות/.test(sp) && /פעיל/.test(sp));
+    ok("status page has no names or counts", !/errcoach|Err Coach|תלמידים|\d+ אימונים/.test(sp));
     await p.screenshot({ path: process.argv[4] || path.join(RUN, "errlog.png"), fullPage: false });
   } catch (e) { errs.push("exception: " + e.message); console.log("FAIL exception", e.message); }
   finally { await b.close(); srv.kill(); }

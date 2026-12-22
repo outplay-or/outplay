@@ -560,7 +560,7 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div id="main" style="display:none"><div id="warn"></div>
 <div class="stats"><div class="stat"><b id="o1">-</b><span>אימונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o2">-</b><span>שריונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o3">-</b><span>מנויי מעבדה פעילים</span></div><div class="stat"><b id="o4">-</b><span>מנויי בוטים פעילים</span></div><div class="stat"><b id="o5">-</b><span>שאלונים מהאתר (30 יום)</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div></div>
 <div class="tabs"><button id="tb0" class="on" onclick="tab(0)">סקירה</button><button id="tb6" onclick="tab(6)">אימונים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb1" onclick="tab(1)">מאמנים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb5" onclick="tab(5)">ליגה</button></div>
-<div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div><details id="errbox" style="margin-top:12px"><summary class="sm" id="errsum" style="cursor:pointer">שגיאות אחרונות</summary><div id="errlist" class="sm" style="margin-top:8px;max-height:320px;overflow:auto"></div></details></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div><div class="sm" style="margin-top:12px">טעינה ידנית (תשלום בהעברה, מתנה, תיקון). מספר שלילי מוריד אימונים.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="pcMail" type="email" placeholder="המייל של התלמיד (Google)" style="flex:2;min-width:180px"><select id="pcLv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select><input id="pcN" type="number" value="5" min="-50" max="50" style="width:70px"><input id="pcDays" type="number" min="0" max="800" placeholder="תוקף בימים" title="ריק: לפי גודל הכרטיסייה (4: 90 יום, 8: 180 יום, בודד: 60). 0: בלי תפוגה" style="width:110px"><input id="pcNote" placeholder="הערה" style="flex:1;min-width:100px"><button class="b g" onclick="pcLoad()">טעינה</button></div><div class="sm" id="pcMsg" style="margin-top:6px"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
+<div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div><div id="bakbox" class="sm" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="baktxt"></span><button class="b" type="button" onclick="bakRun()">גיבוי עכשיו</button><a class="b" href="/api/admin/backup" download style="text-decoration:none;display:inline-block">הורדת גיבוי</a></div><details id="errbox" style="margin-top:12px"><summary class="sm" id="errsum" style="cursor:pointer">שגיאות אחרונות</summary><div id="errlist" class="sm" style="margin-top:8px;max-height:320px;overflow:auto"></div></details></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div><div class="sm" style="margin-top:12px">טעינה ידנית (תשלום בהעברה, מתנה, תיקון). מספר שלילי מוריד אימונים.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="pcMail" type="email" placeholder="המייל של התלמיד (Google)" style="flex:2;min-width:180px"><select id="pcLv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select><input id="pcN" type="number" value="5" min="-50" max="50" style="width:70px"><input id="pcDays" type="number" min="0" max="800" placeholder="תוקף בימים" title="ריק: לפי גודל הכרטיסייה (4: 90 יום, 8: 180 יום, בודד: 60). 0: בלי תפוגה" style="width:110px"><input id="pcNote" placeholder="הערה" style="flex:1;min-width:100px"><button class="b g" onclick="pcLoad()">טעינה</button></div><div class="sm" id="pcMsg" style="margin-top:6px"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
 <div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:1 1 280px;justify-content:flex-end"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button><button class="b" onclick="siteCheck()">מה האתר רואה</button><a class="b" style="text-decoration:none" href="/lab" target="_blank">בית המאמן במעבדה</a></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div id="sitechk" class="sm" style="display:none;margin-top:10px;border:1px solid #222C28;border-radius:10px;padding:10px 12px;line-height:1.7"></div><div class="e" id="sese"></div></div></div>
 <div class="pane" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 </div>
@@ -573,6 +573,7 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 const $=id=>document.getElementById(id);let ORIGIN=location.origin;
 async function api(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});return r.json().catch(()=>({ok:false,error:'שגיאת רשת'}))}
 async function aget(u){const r=await fetch(u);return r.json().catch(()=>({ok:false,error:'שגיאת רשת'}))}
+async function bakRun(){$('baktxt').textContent='מגבה...';const d=await api('/api/admin/backup/run',{});$('baktxt').textContent=d.ok?'הגיבוי נשמר':('הגיבוי נכשל: '+(d.error||''));loadAll()}
 async function alogin(){const d=await api('/api/admin/login',{password:$('ap').value});if(d.ok){$('login').style.display='none';$('main').style.display='block';loadAll()}else $('le').textContent=d.error||'שגיאה'}
 $('ap').addEventListener('keydown',e=>{if(e.key==='Enter')alogin()});
 function tab(n){[0,1,2,3,5,6].forEach(i=>{$('tb'+i).classList.toggle('on',i===n);$('pn'+i).classList.toggle('on',i===n)});loadAll()}
@@ -584,6 +585,7 @@ let OV=null;const SL=(on,t)=>'<span class="pill '+(on?'on':'bad')+'">'+(on?'✓ 
 async function loadOverview(){const d=await aget('/api/admin/overview');if(!d.ok){$('oe').textContent=d.error||'שגיאה';return}OV=d;const t=Date.now(),wk=d.sessions.filter(s=>!s.past&&s.status!=='cancelled'&&s.start-t<7*864e5);
  $('o1').textContent=wk.length;$('o2').textContent=wk.reduce((m,s)=>m+s.booked,0);$('o3').textContent=d.subs.lab[1]+d.subs.lab[2]+d.subs.lab[3];$('o4').textContent=d.subs.bots;$('o5').textContent=d.quiz.filter(q=>t-q.ts<30*864e5).length;$('s2').textContent=d.players;
  const y=d.sys;$('sys').innerHTML=SL(y.persistent,'שמירת נתונים קבועה')+SL(y.subs,'אכיפת מנויים')+SL(y.google,'כניסה עם Google')+SL(y.mail,'מיילים לתלמידים')+SL(y.site,'קליטת שאלונים מהאתר')+(y.pay?SL(1,'סליקה מחוברת'):'<span class="pill wait">סליקה: סגורה עד החיבור</span>')+SL(y.drive,'Google Drive להקלטות')+SL(y.wa,'קבוצת ואטסאפ');
+ {const K=d.baks||[],k0=K[0];$('baktxt').innerHTML=d.bakErr?'<span class="pill bad">הגיבוי האחרון נכשל</span> '+esc(d.bakErr):k0?('גיבוי יומי: אחרון '+esc(new Date(k0.ts).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+' · '+k0.students+' תלמידים, '+k0.bookings+' אימונים · נשמרים '+(K.length===1?'יום אחד':K.length+' ימים')):'גיבוי יומי: עוד לא נעשה'}
  {const E=d.errs||[],day=E.filter(x=>Date.now()-x.ts<864e5).reduce((m,x)=>m+(x.n||1),0);$('errsum').textContent=E.length?('שגיאות אחרונות · '+day+' ב-24 השעות האחרונות'):'שגיאות אחרונות · אין';
   $('errlist').innerHTML=E.length?E.map(x=>'<div style="padding:6px 0;border-bottom:1px solid #222C28"><b>'+esc(new Date(x.ts).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</b> · '+esc(String(x.src).replace(/^server$/,'שרת').replace(/^screen table$/,'מסך השולחן').replace(/^screen /,'מסך '))+(x.n>1?' · '+x.n+' פעמים':'')+'<div dir="ltr" style="text-align:left;color:#F3F6F4">'+esc(x.msg)+'</div>'+(x.where?'<div dir="ltr" style="text-align:left">'+esc(x.where)+'</div>':'')+'</div>').join(''):'אין שגיאות שנשמרו.'}
  const S=d.subs;$('subsbox').innerHTML='<div class="kv" style="grid-template-columns:repeat(3,1fr)">'+[1,2,3].map(l=>'<div>מעבדה - '+LV[l]+'<b>'+S.lab[l]+'</b></div>').join('')+'</div><div class="kv" style="grid-template-columns:repeat(3,1fr);margin-top:8px"><div>בוטים<b>'+S.bots+'</b></div><div>ניסיון מעבדה<b>'+S.trial+'</b></div><div>ניסיון בוטים<b>'+S.botsTrial+'</b></div></div>'
@@ -1487,6 +1489,56 @@ function bookedRoomLive(code, hostToken) {
 }
 
 /* ---------- booking for remote coached sessions (booking.js) ---------- */
+/* ---------- status page: is the platform working (no numbers, no names) ---------- */
+let statusCache = null;
+async function statusNow() {
+  if (statusCache && Date.now() - statusCache.at < 60000) return statusCache;
+  let store = true;
+  if (UP_URL) { try { const r = await fetch(UP_URL, { method: "POST", signal: AbortSignal.timeout(4000), headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["PING"]) }); const j = await r.json(); store = !!(j && j.result); } catch { store = false; } }
+  const recentCrash = ERRLOG.some((x) => x.src === "server" && /^crash/.test(x.msg) && Date.now() - x.ts < 3600000);
+  statusCache = { at: Date.now(), parts: [
+    { he: "האתר והשולחנות החיים", ok: !recentCrash },
+    { he: "שמירת נתונים", ok: store },
+    { he: "מיילים ותזכורות", ok: !!MAIL_ON },
+  ] };
+  return statusCache;
+}
+const STATUS_PAGE = (st) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="60"><title>סטטוס - OUTPLAY Poker Lab</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#060807;color:#F3F6F4;font-family:Heebo,Arial,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.c{background:#101513;border:1px solid #222C28;border-radius:18px;padding:28px 26px;max-width:440px;width:100%}.top{display:flex;justify-content:center;margin-bottom:18px}.top svg{width:190px;height:auto}
+h1{font-size:22px;margin:0 0 6px;text-align:center}.s{color:#A3AFA9;text-align:center;margin:0 0 20px;font-size:14px}
+.r{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #222C28;font-size:16px}
+.ok{color:#22D160;font-weight:600}.no{color:#ff9a88;font-weight:600}.d{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-start:8px;vertical-align:middle}</style></head>
+<body><main class="c"><div class="top">${LOGO_SVG}</div>${(() => { const all = st.parts.every((x) => x.ok); return `<h1>${all ? "הכל עובד" : "יש תקלה בחלק מהמערכת"}</h1><p class="s">${all ? "האימונים החיים, ההרשמה והמיילים פעילים." : "אנחנו על זה. האימונים שנקבעו נשמרים."}</p>`; })()}
+${st.parts.map((x) => `<div class="r"><span>${x.he}</span><span class="${x.ok ? "ok" : "no"}">${x.ok ? "פעיל" : "תקלה"}<span class="d" style="background:${x.ok ? "#22D160" : "#ff9a88"}"></span></span></div>`).join("")}
+<p class="s" style="margin:18px 0 0">נבדק ב-${new Date(st.at).toLocaleTimeString("he-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit" })}</p></main></body></html>`;
+
+/* ---------- daily backup: accounts, students and bookings, one copy a day, the last 14 days ---------- */
+const BAK_KEEP = 14, BAK_IDX = "outplay_bak_idx";
+const bakData = () => ({ v: 1, ts: Date.now(), accounts: ACCTS, players: PLAYERS, sessions: booking._db() });
+let bakState = { last: 0, day: "", ok: null, err: "" }, bakBusy = false;
+async function bakIndex() { try { const r = await rGet(BAK_IDX), a = r ? JSON.parse(r) : []; return Array.isArray(a) ? a : []; } catch { return []; } }
+async function backupNow(force) {
+  if (bakBusy) return bakState; bakBusy = true;
+  try {
+    const t = Date.now(), day = ilDay(t), idx = await bakIndex();
+    if (!force && idx.some((x) => x.day === day)) { const x = idx.find((y) => y.day === day); bakState = { last: x.ts, day, ok: true, err: "" }; return bakState; }
+    const data = bakData(), parts = { accounts: JSON.stringify(data.accounts), players: JSON.stringify(data.players), sessions: JSON.stringify(data.sessions) };
+    for (const [k, v] of Object.entries(parts)) await rSet("outplay_bak:" + day + ":" + k, v);
+    const rec = { day, ts: t, coaches: Object.keys(ACCTS).length, students: Object.keys(PLAYERS).length, bookings: Object.keys(data.sessions.sessions || {}).length, kb: Math.round((parts.accounts.length + parts.players.length + parts.sessions.length) / 1024) };
+    const next = [rec].concat(idx.filter((x) => x.day !== day)).sort((a, b) => b.ts - a.ts);
+    for (const old of next.slice(BAK_KEEP)) for (const k of Object.keys(parts)) await rDel("outplay_bak:" + old.day + ":" + k);
+    await rSet(BAK_IDX, JSON.stringify(next.slice(0, BAK_KEEP)));
+    bakState = { last: t, day, ok: true, err: "" };
+  } catch (e) { bakState = Object.assign({}, bakState, { ok: false, err: String(e.message || e).slice(0, 200) }); try { logErr("server", "backup failed: " + bakState.err, "daily backup"); } catch {} }
+  finally { bakBusy = false; }
+  return bakState;
+}
+// first check a few minutes after start (the data is loaded by then), then every hour: one backup per Israel day
+setTimeout(() => { if (ACCOUNTS_ON) backupNow(false).catch(() => {}); }, 5 * 60000).unref();
+setInterval(() => { if (ACCOUNTS_ON) backupNow(false).catch(() => {}); }, 3600000).unref();
+
 const booking = require("./booking.js")({
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, publicUrl: PUBLIC_URL, googleClientId: GOOGLE_CLIENT_ID,
   accts: () => ACCTS, players: () => PLAYERS, identOf, coachFromReq, isAdmin, sign, verify, tokEq, sendJSON, jsonBody, limited, baseUrl,
@@ -1627,10 +1679,16 @@ const server = http.createServer(async (req, res) => {
           return { user: a.user, name: a.name, status: acctStatus(a), disabled: !!a.disabled, upcoming: mine.length, next: mine[0] ? mine[0].when : "", booked: mine.reduce((m, s) => m + s.booked, 0) }; });
         await driveCfgGet();
         if (!ERRLOG.loaded) { ERRLOG.loaded = true; try { const r = await rGet(ERRLOG_KEY), old = r ? JSON.parse(r) : []; if (Array.isArray(old)) ERRLOG.unshift(...old.filter((x) => x && x.ts && !ERRLOG.some((y) => y.ts === x.ts)).slice(-200)); ERRLOG.sort((a, b2) => a.ts - b2.ts); if (ERRLOG.length > 200) ERRLOG.splice(0, ERRLOG.length - 200); } catch {} }
-        const errs = ERRLOG.slice(-40).reverse();
-        return sendJSON(res, 200, { ok: true, errs, sessions: bd.sessions, cards: bd.cards, cardTotals: bd.cardTotals, pay: bd.pay, subs, quiz, coaches, players: Object.keys(PLAYERS).length,
+        const errs = ERRLOG.slice(-40).reverse(), baks = await bakIndex();
+        return sendJSON(res, 200, { ok: true, errs, baks, bakErr: bakState.ok === false ? bakState.err : "", sessions: bd.sessions, cards: bd.cards, cardTotals: bd.cardTotals, pay: bd.pay, subs, quiz, coaches, players: Object.keys(PLAYERS).length,
           sys: { persistent: !!UP_URL, mail: MAIL_ON, wa: !!WHATSAPP_URL, site: !!SITE_SECRET, drive: driveConnected(), subs: SUBS_ON, google: !!GOOGLE_CLIENT_ID, pay: bd.pay.on } });
       }
+      if (p === "/api/admin/backup" && req.method === "GET") { // download everything now as one file (for a copy outside the server)
+        const day = ilDay(Date.now()), body = JSON.stringify(bakData());
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="outplay-backup-${day}.json"` });
+        res.end(body); return;
+      }
+      if (p === "/api/admin/backup/run" && req.method === "POST") { const st = await backupNow(true); return sendJSON(res, st.ok ? 200 : 500, { ok: !!st.ok, bak: st, list: await bakIndex(), error: st.err || undefined }); }
       if (p === "/api/admin/sitecheck" && req.method === "GET") return sendJSON(res, 200, { ok: true, origins: booking.siteOrigins(), secret: !!SITE_SECRET, ranges: qrOk(await qrGet()) });
       if (p === "/api/admin/qranges" && req.method === "GET") return sendJSON(res, 200, { ok: true, ranges: await qrGet(), out: qrOut(await qrGet()) });
       if (p === "/api/admin/qranges" && req.method === "POST") {
@@ -1975,6 +2033,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/api/kv/health") return sendJSON(res, 200, { ok: true });
     if (p === "/api/health") return sendJSON(res, 200, { ok: true, keys: store.size, rooms: rooms.size });
+    if (p === "/status") { const st = await statusNow(); res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(STATUS_PAGE(st)); return; }
     if (p === "/api/clientlog" && req.method === "POST") { // errors from the table screens; open to every page, capped per address
       if (limited(req, "clog", 20, 60000)) return sendJSON(res, 429, { ok: false });
       const b = await jsonBody(req, res, 1500); if (!b) return;
