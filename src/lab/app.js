@@ -699,7 +699,6 @@ const skOf = (mod, p) => { try { return SK[mod] ? SK[mod](p) : ""; } catch { ret
 const PROD = {
   spot: { he: "אתגר ספוט", desc: "המאמן בונה ספוט, כולם משחקים אותו ונכנסים לטבלה. כל שבוע יש גם אתגר לכולם.", drills: [], soon: "" },
   icm: { he: "מאמן ICM וסטאקים קצרים", desc: "פוש, משלם וריסטיל לפי נאש, ותשלום בשולחן גמר לפי ICM.", drills: ["push", "call", "resteal", "ftcall"], soon: "" },
-  pro: { he: "משחק כמו מקצוען", desc: "יד אמיתית של שחקן חזק, ההחלטה המרכזית, ומה הוא עשה.", drills: ["prohand"], soon: "" },
   hand: { he: "יד אחרי יד", desc: "יד שלמה עם שאלה: מה עושים כאן ולמה?", drills: ["hq"], soon: "" },
   odds: { he: "מחיר קופה ואקוויטי", desc: "כמה צריך כדי לשלם, אקוויטי מול טווח, וספירת קומבינציות.", drills: ["odds", "eqrange", "combos"], soon: "" },
   ranges: { he: "בניית טווחים בפריפלופ", desc: "פתיחה לפי עמדה, צביעת טווחים, הגנה מה-BB ומול 3-bet.", drills: ["open", "paint", "bbdef", "vs3bet", "cashopen", "cashvs"], soon: "" },

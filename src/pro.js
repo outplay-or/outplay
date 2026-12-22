@@ -1358,9 +1358,6 @@ Object.assign(PERSONAS, {
 // folds 47 of 75 (63%), calls 25%, 3-bets 12%. Our chart folds about 44% there. Small sample: a starting point.
 const UE = "ידיים של אורי אלברג (קאש)";
 PERSONAS.cashblind = { kind: "data", he: "מקפל בביג בקאש", tip: "מול פתיחה מה-CO, ה-BTN או ה-SB הוא מקפל בערך 63% מהפעמים. פותחים מולו רחב יותר מהעמדות המאוחרות, ופחות מבלפים אחרי שהוא משלם.", src: [["UE-CASH", UE]] };
-// Uri Elberg's own style in the same hands (an exploit style, not the solver): BB vs a BTN open 3-bets ~29% and calls ~5%,
-// in position 3-bet or fold (vs HJ 17% / 5%), opens tight from the BTN (~26%) and SB (~21%), and keeps playing a lot vs a 3-bet.
-// Cash tables for advanced and top players only. The base bots and the grading stay on the solver.
 const PERSONA_ORDER = ["overfold", "blindfold", "station", "shortnit", "nit", "cbetfold", "loose", "honest", "flatter", "bounty", "cashblind"];
 function liveOn() { return G && G.botLevel === "live"; }
 function personaOf(seat) {
