@@ -89,6 +89,7 @@ module.exports = function makeBooking(D) {
     }
     c[lv] = Math.max(0, (c[lv] || 0) + n);
     DB.ledger.push({ t, email: lowMail(email), lv, n, why, ref: ref || null, exp: n > 0 && exp != null ? exp : undefined });
+    if (n > 0 && (why === "pay" || why === "admin") && D.onBuy) D.onBuy(lowMail(email)).catch(() => {});
     if (DB.ledger.length > 5000) DB.ledger.splice(0, DB.ledger.length - 5000);
     return used === undefined ? null : used;
   }
@@ -566,8 +567,11 @@ draw();times();info()})();
       if (ps && ps.level === lv) { bk = book(ps, who); DB.txns[txn].session = ps.id; DB.txns[txn].booked = !!bk.booked; }
       if (b.phone && String(b.phone).replace(/[^0-9]/g, "").length >= 9 && !DB.phones[email]) DB.phones[email] = String(b.phone).replace(/[^0-9+]/g, "").slice(0, 16);
       await saveNow();
-      if (bk && bk.booked) notify(who, "paid", "נרשמת לאימון", [`התשלום התקבל והמקום שלך שמור: <b>${esc(sessTitle(ps))}</b>, ${esc(whenTxt(ps.start))}.`, `נטענו ${sessions} אימונים לכרטיסייה של רמת ${LV[lv]}, ואחד מהם שימש לשריון הזה.`, "ביום האימון תקבל תזכורת עם קישור אישי לחדר. הכניסה עם חשבון Google של המייל הזה."], ["האימונים שלי", `${base}/my`]).catch(() => {});
-      else notify(who, "paid", "הכרטיסייה נטענה", [`נטענו <b>${sessions}</b> אימונים לכרטיסייה של רמת ${LV[lv]}.`, bk && bk.waitlist ? `האימון שבחרת התמלא בינתיים, אז נכנסת לרשימת ההמתנה (מקום ${bk.place}). אם יתפנה מקום תקבל הודעה.` : bk ? "האימון שבחרת כבר לא פתוח לשריון. אפשר לבחור אימון אחר." : "אפשר לשריין מקום באימון הקרוב."], ["לשריון אימון", ps && !(bk && bk.waitlist) ? `${base}/sessions/${LVKEY[lv]}` : `${base}/my`]).catch(() => {});
+      // this purchase opened the lab and bots trial (credit() above calls onBuy, which sets it right away)
+      const tpl = pl && pl.trialStart && Date.now() - pl.trialStart < 120000 ? pl : null;
+      const tl = tpl ? [`עם הקנייה נפתחו לך ${D.trialDays ? D.trialDays() : 7} ימי ניסיון במעבדת התרגול ובמשחק מול הבוטים, עד ${esc(new Date(tpl.trialUntil).toLocaleDateString("he-IL", { timeZone: TZ }))}.`] : [];
+      if (bk && bk.booked) notify(who, "paid", "נרשמת לאימון", [`התשלום התקבל והמקום שלך שמור: <b>${esc(sessTitle(ps))}</b>, ${esc(whenTxt(ps.start))}.`, `נטענו ${sessions} אימונים לכרטיסייה של רמת ${LV[lv]}, ואחד מהם שימש לשריון הזה.`, "ביום האימון תקבל תזכורת עם קישור אישי לחדר. הכניסה עם חשבון Google של המייל הזה."].concat(tl), ["האימונים שלי", `${base}/my`]).catch(() => {});
+      else notify(who, "paid", "הכרטיסייה נטענה", [`נטענו <b>${sessions}</b> אימונים לכרטיסייה של רמת ${LV[lv]}.`, bk && bk.waitlist ? `האימון שבחרת התמלא בינתיים, אז נכנסת לרשימת ההמתנה (מקום ${bk.place}). אם יתפנה מקום תקבל הודעה.` : bk ? "האימון שבחרת כבר לא פתוח לשריון. אפשר לבחור אימון אחר." : "אפשר לשריין מקום באימון הקרוב."].concat(tl), ["לשריון אימון", ps && !(bk && bk.waitlist) ? `${base}/sessions/${LVKEY[lv]}` : `${base}/my`]).catch(() => {});
       return send(200, { ok: true, credited: sessions, level: lv, booked: !!(bk && bk.booked), waitlist: !!(bk && bk.waitlist), session: ps ? ps.id : null });
     }
     if (p === "/my") return html(res, myPage(me(req), base)), true;
@@ -753,5 +757,7 @@ draw();times();info()})();
   const notifyStudent = (to, subject, lines, btn, waText) => notify(to, "hw", subject, lines, btn, waText, "ההודעה נשלחה כי המאמן שלך ב-OUTPLAY שלח לך תרגול.");
   // the student home on the main screen: the same data as /my (sessions, card, open sessions at the level)
   const homeOf = (req) => { const w = me(req); return w ? mineView(w, D.baseUrl(req)) : null; };
-  return { handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
+  // bought live sessions at least once (paid through the hook or loaded by hand)
+  const bought = (email) => { const em = lowMail(email); return !!em && (Object.values(DB.txns || {}).some((x) => x.email === em && x.n > 0) || (DB.ledger || []).some((x) => x.email === em && x.n > 0 && (x.why === "pay" || x.why === "admin"))); };
+  return { bought, handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
 };

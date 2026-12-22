@@ -9,7 +9,7 @@ const DIR = path.resolve(process.argv[2] || "."), RUN = fs.mkdtempSync(path.join
 fs.writeFileSync(path.join(RUN, "acc.json"), "{}");
 const pl = (u, name, o) => Object.assign({ user: u, name, google: u + "@x.com", avV: 0, created: 1, stats: { base: {}, sessions: {} } }, o);
 fs.writeFileSync(path.join(RUN, "players.json"), JSON.stringify({
-  g101: pl("g101", "אלון", { tier: 2, subUntil: 0 }), g102: pl("g102", "בר", { tier: 2, subUntil: 1000, trialUntil: 0 }), g103: pl("g103", "חן", { tier: 3, subUntil: 0 }) }));
+  g101: pl("g101", "אלון", { tier: 2, subUntil: 0 }), g102: pl("g102", "בר", { tier: 2, subUntil: 1000, trialUntil: 0 }), g103: pl("g103", "חן", { tier: 3, subUntil: 0 }), g104: pl("g104", "דן", { tier: 2, subUntil: -1, trialStart: Date.now(), trialUntil: Date.now() + 7 * 86400000 }) }));
 const sign = (x) => x + "." + crypto.createHmac("sha256", SECRET).update(x).digest("base64url");
 const ck = (u) => "op_access=" + encodeURIComponent(sign(`pl|${u}|${Date.now() + 86400000}`)), admin = "op_admin=" + encodeURIComponent(sign(`admin|1|${Date.now() + 86400000}`));
 const srv = cp.spawn("node", ["server.js"], { cwd: DIR, env: Object.assign({}, process.env, { PORT, SECRET, DATA_FILE: path.join(RUN, "acc.json"), ADMIN_PASSWORD: "adminpw", SUBS_ON: "1", LAB_TEST: "1" }), stdio: ["ignore", "pipe", "pipe"] });
@@ -47,6 +47,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   r = await req("POST", "/api/lab/answer", Bx, { mod: r.j.ch.mod, grade: "best", ch: wkId, chi: 0 }); ok(r.s === 403, "unpaid account: the weekly challenge is locked too after 5");
   r = await req("GET", "/api/lab/me", Bx); ok(r.j.access.free.left === 0 && !Object.values(r.j.access.products).some(Boolean), "unpaid account: nothing open after 5, does not renew");
   r = await req("GET", "/api/lab/content", Bx); ok(r.j && !r.j.hq.length && !r.j.pro.length, "unpaid account: no hands content after 5");
+  // bought a live session -> 7-day trial: the whole lab of the level, no 5-hand limit
+  const Tx = ck("g104"); r = await req("GET", "/api/lab/me", Tx); ok(r.j && r.j.access && !r.j.access.free, "trial (bought a session): no free-hands limit");
+  fr = []; for (let k = 0; k < 7; k++) { r = await req("POST", "/api/lab/answer", Tx, { mod: "push", grade: "best", sk: "t" + k }); fr.push(r.s); }
+  ok(fr.every((x) => x === 200), "trial: a 6th and 7th answer are taken " + fr.join(","));
   r = await req("POST", "/api/lab/answer", A, { mod: "combos", grade: "best", sk: "c1" }); ok(r.s === 403, "level 2: combinatorics (top) refused on the server");
   r = await req("POST", "/api/lab/answer", ck("g103"), { mod: "combos", grade: "best", sk: "c1" }); ok(r.s === 200, "level 3: combinatorics open");
   // the coach's view: a link from the admin, the student practises it

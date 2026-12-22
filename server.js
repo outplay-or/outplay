@@ -504,7 +504,7 @@ const GATE = (msg, jn) => `<!doctype html><html lang="he" dir="rtl"><head><meta 
 <div class="wait" id="wait"><span class="spin"></span><span id="waitt"></span></div>
 <div class="e" id="e">${msg || ""}</div></div>
 <script>
-const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search).get('join'),J=${jn ? JSON.stringify(LEVEL_HE[jn.lv]) : "''"},JT=${jn && TRIAL_DAYS > 0 && (!TRIAL_MAX || trialsUsed() < TRIAL_MAX) ? TRIAL_DAYS : 0};let mode=1,waitT=null;if(!Q&&!J){const rb=document.getElementById('s2');if(rb)rb.style.display='none';const sb=document.querySelector('.sub');if(sb)sb.style.display='none'}if(/[?&](c|code)=1/.test(location.search))setTimeout(()=>{$('gl').style.display='flex'},0);
+const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search).get('join'),J=${jn ? JSON.stringify(LEVEL_HE[jn.lv]) : "''"};let mode=1,waitT=null;if(!Q&&!J){const rb=document.getElementById('s2');if(rb)rb.style.display='none';const sb=document.querySelector('.sub');if(sb)sb.style.display='none'}if(/[?&](c|code)=1/.test(location.search))setTimeout(()=>{$('gl').style.display='flex'},0);
 function tab(n){[1,2,3].forEach(i=>{$('t'+i).classList.toggle('on',i===n);$('p'+i).classList.toggle('on',i===n)});$('e').textContent='';$('l1').style.display=n===1?'none':'';$('l2').style.display=$('l3').style.display=n===1?'':'none';document.querySelector('#gl span').style.display=n===1?'':'none';const f={1:'su',2:'u',3:'c'}[n];try{$(f).focus()}catch(e){}}
 function sub(n){mode=n;$('s1').classList.toggle('on',n===1);$('s2').classList.toggle('on',n===2);$('regname').style.display=n===2?'block':'none';$('sgo').textContent=n===1?'כניסה':'פתיחת חשבון';$('sp').autocomplete=n===1?'current-password':'new-password'}
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json().catch(()=>({}))}
@@ -522,7 +522,7 @@ function waitFor(code,coach){clearInterval(waitT);$('wait').style.display='block
  waitT=setInterval(async()=>{const d=await post('/api/access',{code});if(d.ok){clearInterval(waitT);location.href='/?join='+d.room}},4000)}
 $('c').addEventListener('keydown',e=>{if(e.key==='Enter')go()});$('sp').addEventListener('keydown',e=>{if(e.key==='Enter')pgo()});$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('u').addEventListener('keydown',e=>{if(e.key==='Enter')$('pw').focus()});
 fetch('/api/config').then(r=>r.json()).then(c=>{if(c&&c.googleOnly){document.body.classList.add('go-only');$('gl').style.display='flex';$('sub').innerHTML=(Q||J)?$('sub').innerHTML:'כניסה לתלמידים עם חשבון Google';const o=document.querySelector('#gwrap .or');if(o)o.style.display='none'}if(c&&c.google){$('gwrap').style.display='block';const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client?hl=he';s.async=true;s.onload=()=>{google.accounts.id.initialize({client_id:c.google,callback:async r=>{const d=await post('/api/player/google',{credential:r.credential,code:Q||''});if(d.ok)after();else if(d.noAccount)newStudent(d);else $('e').textContent=d.error||'כניסה עם Google נכשלה'}});google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'he',shape:'pill',width:Math.max(200,Math.min(320,($('gbtn').clientWidth||300)-8))})};document.head.appendChild(s)}}).catch(()=>{});
-if(J&&!Q){$('sub').innerHTML='הרשמה לקבוצת <b style="color:#22D160">'+J+'</b>'+(JT?'<br><span style="font-size:13px">'+JT+' ימי ניסיון: המעבדה והמשחק מול הבוטים פתוחים, בלי התחייבות</span>':'');sub(2)}
+if(J&&!Q){$('sub').innerHTML='הרשמה לקבוצת <b style="color:#22D160">'+J+'</b>'+'<br><span style="font-size:13px">5 ידיים ראשונות במעבדה חינם</span>';sub(2)}
 if(Q){$('sub').innerHTML='הוזמנתם לחדר <b style="color:#22D160;letter-spacing:.15em">'+Q.replace(/[^A-Za-z0-9]/g,'').toUpperCase()+'</b>';$('guest').style.display='block';$('guest').onclick=()=>{tab(3);$('c').value=Q;go()};fetch('/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:Q})}).then(r=>r.json()).then(d=>{if(d.waiting){waitFor(Q,d.coach)}}).catch(()=>{})}
 </script></body></html>`;
 
@@ -615,7 +615,7 @@ async function siteCheck(){const box=$('sitechk');box.style.display='block';box.
  +'<br>כתובות האתר שמורשות לקרוא את הרשימה: '+(c.origins.length?c.origins.map(esc).join(', ')+' (עם www ובלי)':'כל כתובת')+'<br><span class="sm">אימון שמתחיל בעוד פחות מ-15 דקות, מבוטל או מלא בלי רשימת המתנה לא יוצג כפתוח לשריון. שינוי מופיע באתר תוך דקה.</span>'}
 async function loadPlayers(){loadQR();const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
  $('plinks').innerHTML='<h2>קישורי הרשמה לפי רמה</h2>'+(d.links.length?d.links.map(l=>'<div class="ln"><b>'+esc(l.he)+'</b><span class="ex" style="flex:1;margin:0 10px">'+esc(l.url)+'</span><button class="b" onclick="cp(\\''+A(l.url)+'\\')">העתקה</button></div>').join(''):'<div class="sm">ההרשמה דרך קישורי רמה סגורה</div>')
-  +'<div class="sm" style="margin-top:8px">ימי ניסיון לנרשם חדש: '+(d.trial.days?d.trial.days+(d.trial.max?' · נוצלו '+d.trial.used+' מתוך '+d.trial.max:''):'אין')+'</div>';
+  +'<div class="sm" style="margin-top:8px">ימי ניסיון למי שקנה אימון: '+(d.trial.days?d.trial.days+(d.trial.max?' · נוצלו '+d.trial.used+' מתוך '+d.trial.max:''):'אין')+'</div>';
  $('prow').innerHTML=d.list.map(a=>{const U=A(a.user),q=a.quiz;return '<tr><td>'+esc(a.name)+(a.google?' <span class="sm">Google</span>':'')+(q?' <span class="st t" title="'+esc((q.topics||[]).join(' · ')+(q.phone?' · '+q.phone:''))+'">שאלון'+(q.score?' '+esc(q.score):'')+(q.parts?' <span dir="ltr">('+q.parts.a+'/'+q.parts.b+'/'+q.parts.c+')</span>':'')+'</span>'+(q.track==='basic'?' <span class="sm">מסלול בסיס</span>':'')+(q.near?' <span class="sm">קרוב למתקדמים</span>':'')+(q.topPending?' <span class="sm">טופ - מאמן מאשר בשיחה</span>':''):'')+'</td><td dir="ltr">'+esc(a.user)+'</td><td>'+(LV[+a.tier]||'-')+(a.via?' <span class="sm">מהקישור</span>':'')+'</td><td>'+subCell(a)+'</td><td>'+botsCell(a)+'</td><td>'+cardsCell(a)+'</td><td>'+fd(a.created)+'</td><td>'+fdt(a.last)+'</td><td><span class="st '+(a.disabled?'x':'a')+'">'+(a.disabled?'חסום':'פעיל')+'</span></td><td><button class="b g" onclick="pext(\\''+U+'\\')">+30 יום</button><button class="b" onclick="pexp(\\''+U+'\\','+(a.subUntil>0?a.subUntil:0)+')">תאריך סיום</button><button class="b" onclick="ptier(\\''+U+'\\','+(+a.tier||1)+')">רמה</button><details style="display:inline-block;position:relative"><summary class="b">עוד ▾</summary><div class="menu"><button onclick="bext(\\''+U+'\\')">בוטים +30 יום</button><button onclick="bexp(\\''+U+'\\','+(a.botsUntil>0?a.botsUntil:0)+')">בוטים: תאריך סיום</button><button onclick="ptog(\\''+U+'\\')">'+(a.disabled?'שחרור':'חסימה')+'</button><button onclick="pmail(\\''+U+'\\')">תצוגת המיילים</button><button onclick="ppw(\\''+U+'\\')">סיסמה</button><button onclick="prn(\\''+U+'\\',\\''+A(a.name)+'\\')">שינוי שם</button><button onclick="ppromo(\\''+U+'\\')">הפוך למאמן</button><button class="r" onclick="pdel(\\''+U+'\\')">מחיקה</button></div></details></td></tr>'}).join('')||'<tr><td colspan="10" class="sm">עדיין אין תלמידים רשומים</td></tr>'}
 const LV=['','בסיס','מתקדמים','טופ'];
 function subCell(a){const c=a.acc||{};if(a.subUntil===null)return '<span class="sm">ללא תאריך סיום</span>';
@@ -849,7 +849,14 @@ function startPlan(a, lv) {
   delete a.labLinkOnly; // a level link opens the full lab of that level
   splitBots(a); a.tier = lv; a.viaLink = LEVEL_KEY[lv]; a.subUntil = -1; if (!(a.botsUntil > 0 || a.botsUntil === 0)) a.botsUntil = -1;
   if (!a.level) a.level = lv === 1 ? "basic" : "adv";
-  if (TRIAL_DAYS > 0 && !a.trialStart && (!TRIAL_MAX || trialsUsed() < TRIAL_MAX)) { a.trialStart = Date.now(); a.trialUntil = Date.now() + TRIAL_DAYS * 86400000; }
+}
+// the trial (lab and bots) opens only for a student who bought live coached sessions (a punch card), once per account.
+// Signing up or doing the quiz alone gives the 5 free practice hands, not a trial.
+function trialOnBuy(a) {
+  if (!a || TRIAL_DAYS <= 0 || a.trialStart || (TRIAL_MAX && trialsUsed() >= TRIAL_MAX)) return false;
+  if (a.subUntil === 0 || a.subUntil > Date.now()) return false; // already a subscriber
+  if (!a.tier) a.tier = 1;
+  a.trialStart = Date.now(); a.trialUntil = Date.now() + TRIAL_DAYS * 86400000; return true;
 }
 // an account that already exists and opens a level link: only one that has no plan and no level gets one
 // a student with a plan (level link, subscription or a level set in /admin) gets the training lab: gym, library and the bots.
@@ -1544,6 +1551,13 @@ const booking = require("./booking.js")({
   accts: () => ACCTS, players: () => PLAYERS, identOf, coachFromReq, isAdmin, sign, verify, tokEq, sendJSON, jsonBody, limited, baseUrl,
   sendMail, mailOn: () => MAIL_ON, baseCss: BASE_CSS, logo: LOGO_SVG, openBookedRoom, bookedRoomLive, whatsappUrl: WHATSAPP_URL,
   // a monthly product paid through the clearing hook: the account by e-mail, or kept until that e-mail signs in
+  // a punch card was bought (paid, or loaded by hand in the admin center): open the trial once, if the account exists
+  onBuy: async (email) => {
+    const pl = Object.values(PLAYERS).find((x) => String(x.google || "").toLowerCase() === email);
+    if (pl && trialOnBuy(pl)) { await playersSaveNow(); return pl.trialUntil; }
+    return 0;
+  },
+  trialDays: () => TRIAL_DAYS,
   grantProduct: async (email, product, lv, days, until) => {
     const pl = Object.values(PLAYERS).find((x) => String(x.google || "").toLowerCase() === email);
     if (!pl) { await subPendAdd(email, product, lv, days, until); return { pending: true }; }
@@ -1888,6 +1902,7 @@ const server = http.createServer(async (req, res) => {
         else if (!joinCodeValid(b.code)) { a.subUntil = -1; a.botsUntil = -1; } }
       else if (jn) applyLink(a, jn.lv);
       try { await subPending(a, info.email); } catch {}
+      if (info.email && booking.bought(info.email)) trialOnBuy(a);
       try { await claimQuiz(a, { q: (jn && jn.q) || String(b.q || "").replace(/[^a-f0-9]/g, "").slice(0, 32), email: info.email, name: info.name }); } catch (e) { console.error("quiz claim", e.message); }
       a.last = Date.now(); if (a.disabled) return sendJSON(res, 403, { ok: false, error: "החשבון הושהה" });
       if (isNew && info.picture) { try { const pr = await fetch(String(info.picture).replace(/=s\d+(-c)?$/, "") + "=s160-c"); const buf = Buffer.from(await pr.arrayBuffer()); if (buf.length > 800 && buf.length < 90000) { await rSet("outplay_avatar:p:" + user, "image/jpeg|" + buf.toString("base64")); a.avV = 1; } } catch {} }

@@ -46,7 +46,7 @@ async function student(n, email, lv) {
   const A = await student("alon", "alon@x.com", "advanced");
   r = await req("GET", "/api/admin/players", admin); const pa = (r.j.list || []).find((x) => x.google === "alon@x.com");
   ok(pa && +pa.tier === 2 && pa.quiz && pa.quiz.level === 2 && pa.quiz.phone, "A: level advanced and the quiz on the student card " + JSON.stringify(pa && { tier: pa.tier, quiz: pa.quiz }));
-  ok(pa && pa.trialUntil > Date.now(), "A: trial is open");
+  ok(pa && !(pa.trialUntil > 0), "A: quiz and sign-up alone open no trial (5 free hands only)");
   await wait(400); ok(mailsTo("alon@x.com").some((s) => /ברוך הבא/.test(s)), "A: welcome mail " + JSON.stringify(mailsTo("alon@x.com")));
   // the site lists the session with its booking link (coach's full name, no e-mails)
   r = await req("GET", "/api/public/sessions?level=advanced", "", null, { Origin: "https://outplaylab.co.il" });
@@ -65,14 +65,19 @@ async function student(n, email, lv) {
   ok((await pay({ txn: "T-A1", email: "alon@x.com", level: "advanced", sessions: 4, session: sid })).j.duplicate, "A: the same payment twice is not loaded twice");
   r = await req("GET", "/api/book/me", A); ok(r.j.cards[2] === 3 && r.j.mine.some((s) => s.id === sid), "A: 3 sessions left on the card, the session is in 'mine'");
   await wait(300); ok(mailsTo("alon@x.com").some((s) => s === "נרשמת לאימון"), "A: mail 'נרשמת לאימון'");
+  const trialOf = async (em) => ((await req("GET", "/api/admin/players", admin)).j.list || []).find((x) => x.google === em) || {};
+  ok((await trialOf("alon@x.com")).trialUntil > Date.now(), "A: buying the sessions opened the trial");
+  ok(mails().some((m) => m.to === "alon@x.com" && /ימי ניסיון במעבדת התרגול ובמשחק מול הבוטים/.test(m.html)), "A: the payment mail says the trial opened");
   // student B: pays for a card first (on the site, before signing in), then books from the card
   r = await pay({ txn: "T-B1", email: "bar@x.com", level: 2, sessions: 1 }); ok(r.j && r.j.ok && !r.j.booked, "B: card paid before the account exists");
   const Bc = await student("bar", "bar@x.com", "advanced");
   r = await req("GET", "/api/book/me", Bc); ok(r.j.cards[2] === 1, "B: the card waits for the account (1 session)");
+  ok((await trialOf("bar@x.com")).trialUntil > Date.now(), "B: paid before the account -> trial opens at sign-in");
   r = await req("POST", "/api/book", Bc, { id: sid }); ok(r.j && r.j.ok && r.j.booked, "B: books from the card " + JSON.stringify(r.j));
   await wait(300); ok(mailsTo("bar@x.com").some((s) => /נרשמת לאימון|המקום שלך שמור/.test(s)), "B: booking confirmation mail " + JSON.stringify(mailsTo("bar@x.com")));
   // a basic student does not see advanced sessions, and cannot book one with no card
   const Cc = await student("chen", "chen@x.com", "basic");
+  ok(!((await trialOf("chen@x.com")).trialUntil > 0), "C: quiz only, nothing bought -> no trial");
   r = await req("GET", "/api/book/me", Cc); ok(r.j.level === 1 && !r.j.open.some((s) => s.id === sid), "C: basic student does not get the advanced session in 'open'");
   r = await req("POST", "/api/book", Cc, { id: sid }); ok(r.j && !r.j.ok && r.j.nocredit, "C: no advanced card -> not booked");
   // reminders: evening before, the morning check, one hour before (with the room link)

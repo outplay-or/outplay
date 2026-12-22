@@ -98,7 +98,7 @@ module.exports = function makeLab(D) {
   const progOf = (uid) => (DB.prog[uid] = DB.prog[uid] || { days: {}, prod: {}, topics: {}, recent: [], review: [], links: [] });
   // a signed-in student with no paid lab subscription (trial included) gets FREE_N hands once per account, then the lab locks
   const FREE_N = 5;
-  const isFree = (id, acc) => !!(id && id.kind === "player" && acc.subs && !acc.sub && !acc.noEnd);
+  const isFree = (id, acc) => !!(id && id.kind === "player" && acc.subs && !acc.sub && !acc.trial && !acc.noEnd);
   function access(id) {
     const acc = D.accessOf(id), out = {};
     const pr = id && DB.prog[id.uid];

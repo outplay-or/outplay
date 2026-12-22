@@ -62,7 +62,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m);
   ok(row && row.c[2] === 3, "admin overview shows the balance " + JSON.stringify(row));
   // 8. join page: the trial line names what opens
   r = await fetch(B + "/join/advanced"); const jt = await r.text();
-  ok(!/בחדר הכושר ובספרייה/.test(jt) && /המעבדה והמשחק מול הבוטים/.test(jt), "join page trial line updated");
+  ok(!/ימי ניסיון/.test(jt), "join page promises no trial (the trial comes with buying a session)");
   console.log(fails ? fails + " FAILED" : "ALL OK");
   if (fails) console.log(log.split("\n").filter((l) => /error|Error/.test(l)).slice(0, 8).join("\n"));
   srv.kill(); process.exit(fails ? 1 : 0);
