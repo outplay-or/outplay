@@ -417,7 +417,8 @@ function identOf(req) {
 }
 const avatarId = (id) => (id && id.rec && id.rec.avV ? id.uid + "." + id.rec.avV : null);
 const isAdmin = (req) => { const c = verify(cookieOf(req, "op_admin")); return !!(c && c.kind === "admin" && ACCOUNTS_ON); };
-const adminCookie = () => ({ "Set-Cookie": `op_admin=${encodeURIComponent(sign(`admin|1|${Date.now() + 8 * 3600000}`))}; Path=/; Max-Age=${8 * 3600}; HttpOnly; SameSite=Strict${process.env.NODE_ENV === "production" || process.env.RENDER ? "; Secure" : ""}` });
+const ADMIN_DAYS = 30; // the admin stays signed in on this device for 30 days (log out ends it at once)
+const adminCookie = () => ({ "Set-Cookie": `op_admin=${encodeURIComponent(sign(`admin|1|${Date.now() + ADMIN_DAYS * 86400000}`))}; Path=/; Max-Age=${ADMIN_DAYS * 86400}; HttpOnly; SameSite=Strict${process.env.NODE_ENV === "production" || process.env.RENDER ? "; Secure" : ""}` });
 const coachName = (c) => c.startsWith("u:") ? ((ACCTS[c.slice(2)] || {}).name || c.slice(2)) : COACHES.get(c);
 const coachMaxRooms = (c) => { if (!c.startsWith("u:")) return MAX_ROOMS_PER_COACH; const a = ACCTS[c.slice(2)] || {}; return a.maxRooms === 0 ? Infinity : (a.maxRooms || MAX_ROOMS_PER_COACH); };
 function coachFromReq(req) {
