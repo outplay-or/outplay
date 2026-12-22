@@ -7552,7 +7552,7 @@ function grade(d, hero, q, c, bb, type, target) {
       d.text = type === "fold" ? `קיפלת עם בערך ${pct(eq)} אקוויטי ${vsTxt}, כשמחיר הקופה דורש ${pct(need)}.` : `שילמת עם בערך ${pct(eq)} אקוויטי ${vsTxt}, ומחיר הקופה דורש ${pct(need)}. האקוויטי כבר כולל את הקלפים שיבואו, והוא נמוך מהמחיר. התשלום הזה מפסיד, אלא אם תרוויח הרבה בהמשך כשתשפר.`;
       if (d.grade === "inaccuracy") d.text += " הפער לא גדול, והאקוויטי הוא הערכה, אז זו לא טעות חמורה.";
     }
-    else if (type === "fold" || type === "call") { d.grade = "good"; d.text = `אקוויטי משוער ${pct(eq)} מול ${pct(need)} שמחיר הקופה דורש.` + (Math.abs(eq - need) <= margin ? " זה קרוב, ושתי הפעולות סבירות." : " ההחלטה בכיוון הנכון."); }
+    else if (type === "fold" || type === "call") { d.grade = "good"; d.text = `אקוויטי משוער ${pct(eq)} מול ${pct(need)} שמחיר הקופה דורש.` + (Math.abs(eq - need) <= margin && !(air && G.street !== "RIVER") ? " זה קרוב, ושתי הפעולות סבירות." : " ההחלטה בכיוון הנכון."); }
     else { d.grade = "info"; d.text = `עשית רייז עם אקוויטי משוער של ${pct(eq)} (מחיר הקופה לתשלום: ${pct(need)}).`; }
     d.estimate = true;
     return;
