@@ -1,0 +1,1991 @@
+[
+{
+"id": "V BB 42o call vs UTG 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs UTG 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs UTG 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs UTG 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר"
+},
+{
+"id": "V BB 42o call vs UTG 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs UTG 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs UTG 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs UTG 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר"
+},
+{
+"id": "V BB 42o call vs UTG 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs UTG 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs UTG 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs UTG 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר"
+},
+{
+"id": "V BB 42o call vs UTG 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs UTG 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs UTG 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs UTG 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard / PokerNews: BB מקפל 27.4% מול UTG ב-25BB; MyPokerCoaching: BB מגן בערך 40% מול UTG בטורניר"
+},
+{
+"id": "V BB 42o call vs HJ 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs HJ 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs HJ 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs HJ 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)"
+},
+{
+"id": "V BB 42o call vs HJ 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs HJ 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs HJ 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs HJ 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)"
+},
+{
+"id": "V BB 42o call vs HJ 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs HJ 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs HJ 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs HJ 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)"
+},
+{
+"id": "V BB 42o call vs HJ 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs HJ 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs HJ 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs HJ 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"HJ": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Brokos): BB מקפל 29.6% מול HJ ב-40BB; וגם מול BTN (פותח רחב יותר) מקפלים 9.5%-13% (GTO Wizard, gtopreflop)"
+},
+{
+"id": "V BB 42o call vs CO 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs CO 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs CO 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs CO 2.5BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%"
+},
+{
+"id": "V BB 42o call vs CO 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs CO 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs CO 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs CO 2.5BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%"
+},
+{
+"id": "V BB 42o call vs CO 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs CO 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs CO 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs CO 2.5BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%"
+},
+{
+"id": "V BB 42o call vs CO 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs CO 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs CO 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs CO 2.5BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%"
+},
+{
+"id": "V BB 42o call vs BTN 2BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs BTN 2BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs BTN 2BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs BTN 2BB 20BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 20,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB"
+},
+{
+"id": "V BB 42o call vs BTN 2BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs BTN 2BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs BTN 2BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs BTN 2BB 25BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB"
+},
+{
+"id": "V BB 42o call vs BTN 2BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs BTN 2BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs BTN 2BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs BTN 2BB 30BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB"
+},
+{
+"id": "V BB 42o call vs BTN 2BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "42o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 72o call vs BTN 2BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "72o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 83o call vs BTN 2BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB",
+"why": "83o בין 6.3% הידיים החלשות ביותר באקוויטי מול טווח הפתיחה, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB 42o fold vs BTN 2BB 40BB",
+"tier": "verified",
+"n": 9,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"4s",
+"2h"
+],
+"act": "fold",
+"before": {
+"BTN": 2
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB"
+},
+{
+"id": "V live loose CO BB 42o call 28BB",
+"tier": "verified",
+"live": true,
+"persona": {
+"CO": "loose"
+},
+"n": 9,
+"seat": "BB",
+"eff": 28,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%"
+},
+{
+"id": "V live loose CO BB 42o call 30BB",
+"tier": "verified",
+"live": true,
+"persona": {
+"CO": "loose"
+},
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter) ו-Simple GTO: BB מקפל 28-30% מול CO ב-40BB; וגם מול BTN מקפלים 9.5%-13%"
+},
+{
+"id": "V live loose BTN BB 42o call 28BB",
+"tier": "verified",
+"live": true,
+"persona": {
+"BTN": "loose"
+},
+"n": 9,
+"seat": "BB",
+"eff": 28,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB"
+},
+{
+"id": "V live loose BTN BB 42o call 30BB",
+"tier": "verified",
+"live": true,
+"persona": {
+"BTN": "loose"
+},
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Carter): BB מקפל 9.5% מול 2BB מ-BTN ב-20BB; gtopreflop: BB מגן 87.2% מול מין-רייז מ-BTN ב-20BB"
+},
+{
+"id": "M CO 42o flat vs UTG 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "CO",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M CO 72o flat vs UTG 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "CO",
+"eff": 25,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M CO 83o flat vs UTG 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "CO",
+"eff": 25,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M BTN 42o flat vs CO 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "BTN",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M BTN 72o flat vs CO 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "BTN",
+"eff": 25,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M BTN 83o flat vs CO 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "BTN",
+"eff": 25,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"CO": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M SB 42o flat vs BTN 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "SB",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M SB 72o flat vs BTN 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "SB",
+"eff": 25,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M SB 83o flat vs BTN 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "SB",
+"eff": 25,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M HJ 42o flat vs UTG 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "HJ",
+"eff": 25,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M HJ 72o flat vs UTG 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "HJ",
+"eff": 25,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M HJ 83o flat vs UTG 2.5 25BB",
+"tier": "model",
+"n": 9,
+"seat": "HJ",
+"eff": 25,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"UTG": 2.5
+},
+"wantLvl": [
+"mistake"
+]
+},
+{
+"id": "M BTN 42o overlimp behind UTG 30BB",
+"tier": "model",
+"n": 9,
+"seat": "BTN",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"UTG": "call"
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true
+},
+{
+"id": "M BTN 72o overlimp behind UTG 30BB",
+"tier": "model",
+"n": 9,
+"seat": "BTN",
+"eff": 30,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"UTG": "call"
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true
+},
+{
+"id": "M BTN 83o overlimp behind UTG 30BB",
+"tier": "model",
+"n": 9,
+"seat": "BTN",
+"eff": 30,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"UTG": "call"
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true
+},
+{
+"id": "M CO 42o overlimp behind HJ 30BB",
+"tier": "model",
+"n": 9,
+"seat": "CO",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"HJ": "call"
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true
+},
+{
+"id": "M CO 72o overlimp behind HJ 30BB",
+"tier": "model",
+"n": 9,
+"seat": "CO",
+"eff": 30,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"HJ": "call"
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true
+},
+{
+"id": "M CO 83o overlimp behind HJ 30BB",
+"tier": "model",
+"n": 9,
+"seat": "CO",
+"eff": 30,
+"hole": [
+"8d",
+"3c"
+],
+"act": "call",
+"before": {
+"HJ": "call"
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true
+},
+{
+"id": "M BB check behind limps 30BB",
+"tier": "model",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": "call"
+},
+"wantLvl": [
+"good",
+"best"
+]
+},
+{
+"id": "M flop BB 42o calls c-bet K97 30BB",
+"tier": "model",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"board": [
+"Kd",
+"9h",
+"7s"
+],
+"vhole": [
+"As",
+"Kc"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+},
+{
+"w": "v",
+"a": "bet",
+"to": 2
+},
+{
+"w": "h",
+"a": "call"
+}
+],
+"wantLvl": [
+"mistake"
+],
+"sure": true
+},
+{
+"id": "M flop BB 72o pair of sevens calls c-bet K97 30BB",
+"tier": "model",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"7c",
+"2d"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"board": [
+"Kd",
+"9h",
+"7s"
+],
+"vhole": [
+"As",
+"Kc"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+},
+{
+"w": "v",
+"a": "bet",
+"to": 2
+},
+{
+"w": "h",
+"a": "call"
+}
+],
+"wantLvl": [
+"good",
+"best"
+]
+},
+{
+"id": "M flop BB 98s calls c-bet K97 30BB",
+"tier": "model",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"9h",
+"8h"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"board": [
+"Kd",
+"9h",
+"7s"
+],
+"vhole": [
+"As",
+"Kc"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+},
+{
+"w": "v",
+"a": "bet",
+"to": 2
+},
+{
+"w": "h",
+"a": "call"
+}
+],
+"wantLvl": [
+"good",
+"best"
+]
+},
+{
+"id": "M flop BB Q8s flush draw calls c-bet K97 30BB",
+"tier": "model",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"Qh",
+"8h"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"board": [
+"Kh",
+"9h",
+"4s"
+],
+"vhole": [
+"As",
+"Kc"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+},
+{
+"w": "v",
+"a": "bet",
+"to": 2
+},
+{
+"w": "h",
+"a": "call"
+}
+],
+"wantLvl": [
+"good",
+"best",
+"inacc"
+]
+},
+{
+"id": "M flop BB 42o folds to c-bet K97 30BB",
+"tier": "model",
+"n": 9,
+"seat": "BB",
+"eff": 30,
+"hole": [
+"4s",
+"2h"
+],
+"act": "call",
+"before": {
+"BTN": 2.5
+},
+"board": [
+"Kd",
+"9h",
+"7s"
+],
+"vhole": [
+"As",
+"Kc"
+],
+"post": [
+{
+"w": "h",
+"a": "check"
+},
+{
+"w": "v",
+"a": "bet",
+"to": 2
+},
+{
+"w": "h",
+"a": "fold"
+}
+],
+"wantLvl": [
+"best",
+"good"
+]
+}
+]

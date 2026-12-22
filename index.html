@@ -7295,6 +7295,12 @@ function grade(d, hero, q, c, bb, type, target) {
           (allInCall ? ` עם ${(startTotal(q) / bb).toFixed(1)}BB כל תשלום הוא אול-אין, אז זו החלטת פוש או פולד.` : nearAll ? " תשלום כאן משאיר כמעט כלום מאחור, אז הוא נבדק כמו אול-אין." : "");
         return;
       }
+      // a flat call of the open (not all-in) from any seat but the BB with a hand outside every playing range: a clear mistake
+      if (type === "call" && !asJam && d.pos !== "BB" && !wIn(DR.BBA.late, d.key) && !wIn(DR.SBL, d.key)) {
+        d.grade = "mistake"; d.sure = true; d.src = "range"; d.estimate = true; d.best = "פולד";
+        d.text = `${d.key} מ-${d.posName || d.pos} עם ${effBB.toFixed(0)}BB מול פתיחה מ-${seatName(oi)}. היד הזו מחוץ לכל טווח משחק: היא לא בטווח ההגנה הרחב של ה-BB, שמקבל את המחיר הכי טוב ליד הזו, וגם לא בטווח הלימפ של ה-SB. תשלום כאן מפסיד. פולד.`;
+        return;
+      }
     }
     // ---- first in
     if (!raises.length && !calls.length && !heroActed && d.pos !== "BB") {
@@ -7474,10 +7480,22 @@ function grade(d, hero, q, c, bb, type, target) {
         }
       }
     }
+    // ---- limped pot: a free check in the BB is fine; limping behind with a hand outside even the widest defend range is a clear mistake
+    if (!raises.length && calls.length && (type === "call" || type === "fold")) {
+      if (d.pos === "BB" && type === "call" && c <= 0) { d.grade = "good"; d.src = "range"; d.estimate = true; d.text = "צ'ק חינם מה-BB בקופה עם לימפ. אין סיבה לקפל כשאין מה לשלם."; return; }
+      const junk = !wIn(DR.BBA.late, d.key) && !wIn(DR.SBL, d.key);
+      if (type === "call" && junk && d.pos !== "SB") {
+        d.grade = "mistake"; d.sure = true; d.src = "range"; d.estimate = true; d.best = "פולד";
+        d.text = `${d.key} מ-${d.posName || d.pos} בקופה עם לימפ. היד הזו מחוץ לכל טווח משחק (היא לא בטווח ההגנה הרחב של ה-BB ולא בטווח הלימפ של ה-SB), ונכנסים איתה לקופה בלי עמדה ובלי סיכוי לפגוע חזק. פולד.`;
+        return;
+      }
+      if (type === "fold" && junk) { d.grade = "good"; d.src = "range"; d.estimate = true; d.text = `${d.key} מחוץ לכל טווח משחק, פולד נכון גם בקופה עם לימפ.`; return; }
+    }
     d.grade = "info";
     const jams = raises.filter((a) => G.p[a.i].allin).length;
     d.text = jams > 1 ? "יותר משחקן אחד באול-אין. לקופה מרובת שחקנים אין טבלה מחושבת, אז ההחלטה לא נבדקה."
       : raises.length > 1 ? "קופה עם כמה רייזים לפני הפלופ. למצב הזה אין טבלה מחושבת, אז ההחלטה לא נבדקה."
+      : !raises.length ? "קופה עם לימפ לפני הפלופ. למצב הזה אין טבלה מחושבת, אז ההחלטה לא נבדקה."
       : effBB > 25 ? `סטאק עמוק (${effBB.toFixed(0)}BB) מול רייז. כאן אין טבלת נאש, אז ההחלטה לא נבדקה.`
       : "מצב שאין לו טבלה מחושבת, אז ההחלטה לא נבדקה.";
     return;
@@ -7497,6 +7515,13 @@ function grade(d, hero, q, c, bb, type, target) {
     // the equity is an estimate against an assumed range, so only a clear gap counts as a mistake; a small one is an inaccuracy
     const gap = type === "fold" ? eq - need : type === "call" ? need - eq : 0;
     d.src = "approx";
+    let made = 1, dr = 1; try { made = GTO.made(q.hole, G.board); dr = G.street === "RIVER" ? 0 : drawStrength(q.hole, G.board); } catch (e) {}
+    const air = made < 0.26 && dr < 0.15 && !q.hole.some((x) => x[0] === "A");
+    if (type === "call" && G.street !== "RIVER" && air && eq < need) {
+      d.grade = "mistake"; d.sure = true; d.loss = Math.abs(evCall) / bb; d.best = "פולד";
+      d.text = `שילמת בלי זוג, בלי דרואו ובלי אס, עם בערך ${pct(eq)} אקוויטי ${vsTxt}, כשמחיר הקופה דורש ${pct(need)}. יד כזו כמעט לא מנצחת בשואודאון ולא משתפרת מספיק, אז מול הימור מקפלים אותה.`;
+      d.estimate = true; return;
+    }
     if ((type === "fold" || type === "call") && gap > margin) {
       d.grade = gap > 2 * margin ? "mistake" : "inaccuracy"; d.loss = Math.abs(evCall) / bb; d.best = type === "fold" ? "משלם" : "פולד";
       d.text = type === "fold" ? `קיפלת עם בערך ${pct(eq)} אקוויטי ${vsTxt}, כשמחיר הקופה דורש ${pct(need)}.` : `שילמת עם בערך ${pct(eq)} אקוויטי ${vsTxt}, ומחיר הקופה דורש ${pct(need)}. האקוויטי כבר כולל את הקלפים שיבואו, והוא נמוך מהמחיר. התשלום הזה מפסיד, אלא אם תרוויח הרבה בהמשך כשתשפר.`;
@@ -7637,8 +7662,10 @@ function rate(d) {
   } else if (d.src === "range" && d.range) {
     const w = d.range.w, mine = w[d.type === "fold" ? "fold" : d.type === "call" ? "call" : "agg"], top = Math.max(w.agg, w.call, w.fold);
     d.lvl = mine >= top - 1e-9 ? "best" : mine >= 0.25 ? "good" : mine > 0.05 ? "inacc" : top >= 0.85 ? "mistake" : "inacc";
+    // far outside the range (0% for this action, 97%+ for another): every table and solver agrees, so this is a sure mistake
+    if (d.lvl === "mistake" && mine <= 0.005 && top >= 0.97) d.sure = true;
   } else d.lvl = g === "good" ? "good" : g === "mistake" ? "mistake" : "inacc";
-  d.score = d.soft && d.lvl === "inacc" ? 75 : d.soft && d.lvl === "mistake" ? 50 : LV[d.lvl].s;
+  d.score = d.soft && d.lvl === "inacc" ? 75 : d.soft && d.lvl === "mistake" && !d.sure ? 50 : LV[d.lvl].s;
   d.w = exact ? 1 : 0.6;
   // easy folds (junk hands far from the line) say little about the player: shown, not scored
   d.trivial = d.type === "fold" && (d.lvl === "best" || d.lvl === "good") && (
@@ -7658,7 +7685,7 @@ function rate(d) {
 function botStat(seat) { try { const q = G.p[seat]; return q && typeof sessStats !== "undefined" ? sessStats[q.name] || null : null; } catch (e) { return null; } }
 const rt = (s, num, den, min) => (s && s[den] >= min ? s[num] / s[den] : null);
 function exploitCheck(d, hero) {
-  if (!d.lvl || !d.soft || (d.lvl !== "inacc" && d.lvl !== "mistake")) return;
+  if (!d.lvl || !d.soft || d.sure || (d.lvl !== "inacc" && d.lvl !== "mistake")) return;
   if (typeof remoteMode !== "undefined" && remoteMode) return;
   const acts = (G.hs && G.hs.acts) || [], pre = acts.filter((a) => a.st === "PREFLOP"), raisers = pre.filter((a) => a.t === "raise" || a.t === "bet");
   const nm = (i) => String((G.p[i] || {}).name || "הבוט");
@@ -7695,7 +7722,9 @@ function exploitCheck(d, hero) {
 // live table: a deviation that targets the known leak of the bot it is aimed at is credited as an exploit.
 // Only edge decisions (inaccuracy / mistake by the base line) qualify, and the note names the source and says it is a pro claim.
 function personaCheck(d, hero) {
-  if (!liveOn() || d.exploit || !d.lvl || (d.lvl !== "inacc" && d.lvl !== "mistake")) return;
+  if (!liveOn() || d.exploit || d.sure || !d.lvl || (d.lvl !== "inacc" && d.lvl !== "mistake")) return;
+  // before the flop an exploit moves only hands at the edge of the range (an inaccuracy), never a clear mistake
+  if (d.street === "PREFLOP" && d.lvl !== "inacc") return;
   const acts = (G.hs && G.hs.acts) || [], pre = acts.filter((a) => a.st === "PREFLOP"), raisers = pre.filter((a) => a.t === "raise" || a.t === "bet");
   const live = G.p.map((x, i) => i).filter((i) => i !== hero && !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
   const nm = (i) => String((G.p[i] || {}).name || "הבוט");
@@ -7817,7 +7846,7 @@ function playBlock(ss, final) {
 // a grade from a table, rule or approximation says so on the badge
 function lvlBadge(d) {
   const L = LV[d.lvl]; if (!L) return gradeBadge(d.grade);
-  const he = d.soft && !d.exploit ? ({ good: "קו טוב (הערכה)", inacc: "אי-דיוק (הערכה)", mistake: "כנראה טעות (הערכה)" }[d.lvl] || L.he) : L.he;
+  const he = d.soft && !d.exploit && !(d.sure && d.lvl === "mistake") ? ({ good: "קו טוב (הערכה)", inacc: "אי-דיוק (הערכה)", mistake: "כנראה טעות (הערכה)" }[d.lvl] || L.he) : L.he;
   return `<span class="opb ${L.cls}">${he}</span>`;
 }
 function gradeBadge(g) {
