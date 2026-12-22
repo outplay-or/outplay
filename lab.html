@@ -815,6 +815,8 @@ OPRO.bbd = BBD;
    S (Nash push/fold + equity), DR (range tables), LIVE (live MTT opening), RS (re-steal), BBD (BB defence).
    ===================================================================== */
 const $ = (id) => document.getElementById(id);
+// keep "מה-BB" and the like on one line (no line break right after the hyphen)
+(function(){var re=/([\u0590-\u05FF])-(?=[A-Za-z0-9])/g,skip={SCRIPT:1,STYLE:1,TEXTAREA:1};function t(n){var v=n.nodeValue;if(v&&v.indexOf('-')>=0){re.lastIndex=0;if(re.test(v)){re.lastIndex=0;n.nodeValue=v.replace(re,'$1-\u2060')}}}function f(r){if(!r)return;if(r.nodeType===3){if(!(r.parentNode&&skip[r.parentNode.nodeName]))t(r);return}if(r.nodeType!==1||skip[r.nodeName])return;var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return n.parentNode&&skip[n.parentNode.nodeName]?2:1}}),n;while((n=w.nextNode()))t(n)}function go(){f(document.body);new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='characterData')t(m.target);else for(var j=0;j<m.addedNodes.length;j++)f(m.addedNodes[j])}}).observe(document.body,{childList:true,subtree:true,characterData:true})}if(document.body)go();else document.addEventListener('DOMContentLoaded',go)})();
 const APP = $("app");
 const POS9 = ["UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO", "BTN", "SB", "BB"], POS6 = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
 const GRADE_HE = { best: "הכי טוב", good: "טוב", inacc: "אי-דיוק", mistake: "טעות", blunder: "טעות חמורה" };

@@ -244,6 +244,9 @@ main{flex:1;min-width:0;position:relative}
 .alabel.win{background:linear-gradient(180deg,#58e08f,#1f9a56);color:#05260f}
 .hud{display:flex;gap:2px;margin-top:3px;direction:ltr;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:2px 4px}
 .hud .c{flex:1;text-align:center;min-width:max(22px,calc(var(--avs,60px)*.46))}
+/* phone: the stats row under each seat is too small to read; a tap on the player opens them in full */
+body[data-kind="port"] .seat .hud,body[data-kind="land"] .seat .hud{display:none}
+body[data-kind="port"] .seat .avwrap[onclick],body[data-kind="port"] .seat .plate[onclick]{cursor:pointer}
 .hud .c i{display:block;font-style:normal;font-size:max(7px,calc(var(--avs,60px)*.125));letter-spacing:.05em;color:var(--faint);font-weight:800;line-height:1}
 .hud .c b{display:block;font-size:max(10px,calc(var(--avs,60px)*.2));line-height:1.15;font-weight:900;color:#cfd9e2;font-variant-numeric:tabular-nums}
 .hud .c b.n{color:#7d8d9c}.hud .c b.c0{color:#6cc4f4}.hud .c b.c1{color:#5fdc95}.hud .c b.c2{color:#f2c744}.hud .c b.c3{color:#ff6b6b}
@@ -4735,13 +4738,15 @@ function layoutStage(){
  const logOpen=showLog&&kind==='desk'&&window.innerWidth>1020;
  $('logpanel').classList.toggle('hidden',!logOpen);
  const padX=kind==='desk'?36:(kind==='land'?80:10),padY=kind==='desk'?66:(kind==='land'?8:6);
- let availH=Math.max(220,window.innerHeight-topH-dock-padY-(kind==='desk'?20:0));
+ // phone: room under the table for the hero's name and stack, so they sit clear of the action buttons
+ const heroRoom=kind==='port'?Math.round(Math.max(40,Math.min(60,window.innerWidth*.12))):0;
+ let availH=Math.max(220,window.innerHeight-topH-dock-padY-heroRoom-(kind==='desk'?20:0));
  let availW=Math.max(260,wrap.clientWidth-padX);
  let w,ar;
  if(kind==='desk'){ar=2.0;w=Math.min(1900,availW,availH*ar)}
  else if(kind==='land'){ar=Math.max(1.8,Math.min(2.45,availW/availH));w=Math.min(availW,availH*ar)}
  else{w=availW;let h=availH;ar=w/h;if(ar>.8){ar=.8;w=h*ar}if(ar<.56){ar=.56}}
- rail.style.width=Math.round(w)+'px';rail.style.aspectRatio=String(ar);
+ rail.style.width=Math.round(w)+'px';rail.style.aspectRatio=String(ar);rail.style.marginBottom=heroRoom?heroRoom+'px':'';
  const hgt=w/ar;
  let avs,hcw,herocw,showcw,bw;
  if(kind==='desk'){avs=Math.max(58,Math.min(150,w*.078));hcw=avs*.5;herocw=avs*.68;showcw=avs*.58;bw=Math.max(34,Math.min(80,w*.042))}
@@ -4878,8 +4883,7 @@ function dockHTML(x){
  else if(G.paused)st='המשחק מושהה';
  else if(G.street==='SHOWDOWN')st='היד הסתיימה';
  else if(G.current==null)st='';
- else if(mine)st=`<span>התור שלך לפעול</span>${c?` · <span>לשלם</span> <bdi><b class="num">${fmtChip(c)}</b></bdi>`:''} · <span>קופה</span> <bdi><b class="num">${fmtChip(G.pot)}</b></bdi> <bdi><b id="dockClock" class="num">${G.decision?G.turnLeft+'s':''}</b></bdi>`;
- else st=`<span>ממתינים לשחקן</span> <bdi><b>${esc(G.p[G.current].name)}</b></bdi> <bdi><b id="dockClock" class="num">${G.decision?G.turnLeft+'s':''}</b></bdi>`;
+ // whose turn it is shows on the table (the seat lights up, the pot in the middle, the buttons open): no status line for it
  let pre=showPre?`<div class="preaction-row"><button type="button" class="preaction-chip ${preActionType==='fold'?'active':''}" onclick="setPreAction('fold')"><span class="preaction-box">${preActionType==='fold'?'✓':''}</span>Fold</button><button type="button" class="preaction-chip ${preActionType==='checkfold'?'active':''}" onclick="setPreAction('checkfold')"><span class="preaction-box">${preActionType==='checkfold'?'✓':''}</span>Check/Fold</button></div>`:'';
  const rv=raiseCurrentVal!=null?Math.max(min||0,Math.min(max||0,raiseCurrentVal)):min;
  const us=unitSz(),dv=unitFmt(rv||0),dmin=unitFmt(min||0),dmax=unitFmt(max||0);
@@ -4888,7 +4892,7 @@ function dockHTML(x){
  let minor='';
  if(mine&&G.decision&&G.timeBankChips&&G.timeBankChips[i]>0)minor+=`<button type="button" class="btn sm" onclick="useTimeBank()">בנק זמן +30s (${G.timeBankChips[i]})</button>`;
  if(G.street==='SHOWDOWN'&&!G.auto&&!G.ended)minor+=`<button type="button" class="btn gold sm" onclick="nextManual()">${G.isSpot?'סיכום התרגיל':'היד הבאה'}</button>`;
- return `<div class="dock">${pre}<div class="dock-status">${st}${minor?` <span class="minorinline">${minor}</span>`:''}</div>
+ return `<div class="dock">${pre}${st||minor?`<div class="dock-status">${st}${minor?` <span class="minorinline">${minor}</span>`:''}</div>`:''}
   <div class="sizing" ${mine?'':'style="opacity:.45;pointer-events:none"'}>
    <div class="presets">${ql.map(k=>`<button type="button" data-k="${k}" class="${lastPresetClicked===k?'active':''}" ${dis} onclick="preset('${k}')">${lab(k)}</button>`).join('')}<button type="button" data-k="allin" class="${lastPresetClicked==='allin'?'active':''}" ${dis} onclick="preset('allin')">All-in</button></div>
    <div class="sizerow" onwheel="wheelAdjustRaise(event)"><button type="button" class="stepbtn" ${dis} onclick="stepRaise(-1)">−</button><input id="raiseRange" type="range" min="${dmin}" max="${dmax}" step="${step}" value="${dv}" ${dis} oninput="onRaiseInput(this)"><button type="button" class="stepbtn" ${dis} onclick="stepRaise(1)">+</button><input id="raiseTo" type="number" inputmode="decimal" min="${dmin}" max="${dmax}" step="${step}" value="${dv}" ${dis} oninput="onRaiseInput(this)"></div>
@@ -10193,6 +10197,8 @@ body.back-k .card.back{--b1:#121315;--b2:rgba(154,163,160,.32)}
 .stepbtn{background:#101513!important;border-color:#222C28!important}
 .sizerow input[type=range]{accent-color:#22D160!important}
 #raiseTo{border-color:#222C28!important;color:#F3F6F4!important;background:#101513!important}
+/* small phones (iPhone SE and the like): the sizing buttons stay in one row and the amount box fits the screen, so the table keeps its height */
+@media (max-width:380px){body[data-kind="port"] .presets{flex-wrap:nowrap;gap:4px}body[data-kind="port"] .presets button{min-width:0;flex:1 1 0;padding:6px 4px;font-size:12px}body[data-kind="port"] .sizerow{gap:6px}body[data-kind="port"] #raiseTo{width:72px;font-size:17px;padding:6px 4px}body[data-kind="port"] .stepbtn{width:36px;height:36px}}
 .abtn{border-radius:12px!important;font-weight:800!important;box-shadow:none!important;min-height:56px}
 .abtn.fold{background:#101513!important;border:1px solid #2E3A35!important;color:#F3F6F4!important}
 .abtn.call{background:#14241B!important;border:1.5px solid #22D160!important;color:#22D160!important}
@@ -10289,4 +10295,5 @@ body[data-kind=desk] .statspanel:not(.hidden){display:grid;position:absolute;top
 .logbody .lt,.logbody bdi{direction:ltr;unicode-bidi:isolate}
 </style>
 
+<script>/* keep "מה-BB" and the like on one line */(function(){var re=/([\u0590-\u05FF])-(?=[A-Za-z0-9])/g,skip={SCRIPT:1,STYLE:1,TEXTAREA:1};function t(n){var v=n.nodeValue;if(v&&v.indexOf('-')>=0){re.lastIndex=0;if(re.test(v)){re.lastIndex=0;n.nodeValue=v.replace(re,'$1-\u2060')}}}function f(r){if(!r)return;if(r.nodeType===3){if(!(r.parentNode&&skip[r.parentNode.nodeName]))t(r);return}if(r.nodeType!==1||skip[r.nodeName])return;var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return n.parentNode&&skip[n.parentNode.nodeName]?2:1}}),n;while((n=w.nextNode()))t(n)}function go(){f(document.body);new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='characterData')t(m.target);else for(var j=0;j<m.addedNodes.length;j++)f(m.addedNodes[j])}}).observe(document.body,{childList:true,subtree:true,characterData:true})}if(document.body)go();else document.addEventListener('DOMContentLoaded',go)})();</script>
 </body></html>

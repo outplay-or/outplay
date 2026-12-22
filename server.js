@@ -478,17 +478,17 @@ const GATE = (msg, jn) => `<!doctype html><html lang="he" dir="rtl"><head><meta 
 .or{display:flex;align-items:center;gap:10px;color:#6F7C76;font-size:12px;margin:14px 0 4px}.or:before,.or:after{content:"";flex:1;height:1px;background:#222C28}#gbtn{display:flex;justify-content:center;margin-top:10px}
 .go-only #p1 label,.go-only #p1 input,.go-only #p1 .sub,.go-only #sgo,.go-only #guest,.go-only #l3,.go-only #gl span{display:none!important}.go-only #gbtn{margin-top:18px}.go-only #p1:after{content:'הכניסה עם Google שומרת את הסטטיסטיקות והסיכומים שלך';display:block;text-align:center;color:#6F7C76;font-size:12px;margin-top:12px}
 .ns{text-align:center}.ns h1{font-size:21px;margin:8px 0 10px}.ns p{color:#A3AFA9;font-size:14.5px;line-height:1.6;margin:0 0 6px}.ns a.go{display:block;text-decoration:none;text-align:center}.ns .nsm{font-size:13px;margin-top:14px}.ns .nsb{display:inline-block;margin-top:10px;color:#A3AFA9;font-size:13px}.ns .nsb:hover{color:#22D160}
-.wait{background:#0B0F0D;border:1px dashed #2D3A35;border-radius:14px;padding:16px;text-align:center;color:#A3AFA9;margin-top:12px;display:none}.wait b{color:#22D160}.spin{display:inline-block;width:14px;height:14px;border:2px solid #2D3A35;border-top-color:#22D160;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-inline-end:6px}@keyframes sp{to{transform:rotate(360deg)}}</style></head><body><div class="b">
-<div class="lgw">${LOGO_SVG}</div><p class="s" id="sub">מעבדת אימון פוקר</p>
+.wait{background:#0B0F0D;border:1px dashed #2D3A35;border-radius:14px;padding:16px;text-align:center;color:#A3AFA9;margin-top:12px;display:none}.wait b{color:#22D160}.spin{display:inline-block;width:14px;height:14px;border:2px solid #2D3A35;border-top-color:#22D160;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-inline-end:6px}@keyframes sp{to{transform:rotate(360deg)}}.go-only #gwrap .or{display:none}#gbtn{min-height:44px}</style></head><body${GOOGLE_ONLY ? ' class="go-only"' : ""}><div class="b">
+<div class="lgw">${LOGO_SVG}</div><p class="s" id="sub">${GOOGLE_ONLY ? "כניסה לתלמידים עם חשבון Google" : "מעבדת אימון פוקר"}</p>
 <div class="tabs" style="display:none"><button id="t1" class="on"></button><button id="t3"></button><button id="t2"></button></div>
 <div class="pane on" id="p1"><div class="sub"><button id="s1" class="on" onclick="sub(1)">כניסה</button><button id="s2" onclick="sub(2)">הרשמה</button></div>
 <div id="regname" style="display:none"><label for="rn">שם להצגה בשולחן</label><input id="rn" maxlength="30" autocomplete="nickname"></div>
 <label for="su">שם משתמש</label><input id="su" autocomplete="username" dir="ltr" autocapitalize="none"><label for="sp">סיסמה</label><input id="sp" type="password" autocomplete="current-password" dir="ltr">
-<button class="go" id="sgo" onclick="pgo()">כניסה</button><div id="gwrap" style="display:none"><div class="or">או</div><div id="gbtn"></div></div>
+<button class="go" id="sgo" onclick="pgo()">כניסה</button><div id="gwrap"${GOOGLE_CLIENT_ID ? "" : ' style="display:none"'}><div class="or">או</div><div id="gbtn"></div></div>
 <button class="ghost" id="guest" onclick="tab(3)" style="display:none">המשך כאורח עם קוד חדר (ללא שמירת נתונים)</button></div>
 <div class="pane" id="p3"><label for="c">קוד חדר</label><input id="c" class="code" placeholder="ABCDE" autocomplete="off" maxlength="8"><button class="go" onclick="go()">הצטרפות</button></div>
 <div class="pane" id="p2"><label for="u">שם משתמש</label><input id="u" autocomplete="username" dir="ltr"><label for="pw">סיסמה</label><input id="pw" type="password" autocomplete="current-password" dir="ltr"><button class="go" onclick="login()">כניסת מאמן</button></div>
-<div class="gl" id="gl" style="display:none"><a href="#" id="l3" onclick="tab(3);return false">יש לי קוד חדר</a><span>·</span><a href="#" id="l2" onclick="tab(2);return false">כניסת מאמנים</a><a href="#" id="l1" onclick="tab(1);return false" style="display:none">חזרה לכניסת תלמידים</a></div>
+<div class="gl" id="gl"${GOOGLE_ONLY ? ' style="display:flex"' : ' style="display:none"'}><a href="#" id="l3" onclick="tab(3);return false">יש לי קוד חדר</a><span>·</span><a href="#" id="l2" onclick="tab(2);return false">כניסת מאמנים</a><a href="#" id="l1" onclick="tab(1);return false" style="display:none">חזרה לכניסת תלמידים</a></div>
 <div class="wait" id="wait"><span class="spin"></span><span id="waitt"></span></div>
 <div class="e" id="e">${msg || ""}</div></div>
 <script>
@@ -514,6 +514,12 @@ if(J&&!Q){$('sub').innerHTML='הרשמה לקבוצת <b style="color:#22D160">'
 if(Q){$('sub').innerHTML='הוזמנתם לחדר <b style="color:#22D160;letter-spacing:.15em">'+Q.replace(/[^A-Za-z0-9]/g,'').toUpperCase()+'</b>';$('guest').style.display='block';$('guest').onclick=()=>{tab(3);$('c').value=Q;go()};fetch('/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:Q})}).then(r=>r.json()).then(d=>{if(d.waiting){waitFor(Q,d.coach)}}).catch(()=>{})}
 </script></body></html>`;
 
+const NOT_FOUND = () => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>הדף לא נמצא - OUTPLAY Poker Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@1,700;1,900&display=swap" rel="stylesheet">
+<style>${BASE_CSS}body{display:flex;align-items:center;justify-content:center;padding:18px}.b{width:min(430px,100%);background:#101513;border:1px solid #222C28;border-radius:22px;padding:30px 24px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.lg{width:210px;max-width:80%;height:auto;margin:0 auto 18px;display:block}.n{font-size:54px;font-weight:900;color:#22D160;line-height:1;margin:6px 0 10px;letter-spacing:.04em}h1{font-size:21px;margin:0 0 8px}p{color:#A3AFA9;font-size:14.5px;line-height:1.6;margin:0 0 20px}
+a.go{display:block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;border-radius:12px;padding:13px;font-size:16px}a.go2{display:block;color:#A3AFA9;text-decoration:none;margin-top:12px;font-size:14px}a.go2:hover{color:#22D160}</style></head>
+<body><div class="b">${LOGO_SVG}<div class="n">404</div><h1>הדף הזה לא נמצא</h1><p>יכול להיות שהקישור ישן או שנפלה בו טעות.</p><a class="go" href="/">לדף הבית</a><a class="go2" href="/lab">למעבדת התרגול</a></div></body></html>`;
 const ADMIN_PAGE = (on) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OUTPLAY · ניהול</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@1,700;1,900&display=swap" rel="stylesheet">
 <style>${BASE_CSS}body{padding:22px 14px}.w{max-width:1120px;margin:0 auto}.top{display:flex;align-items:center;gap:14px;margin-bottom:6px}.lg{height:44px;width:auto}
@@ -2451,6 +2457,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     /* ---- app ---- */
+    if (p !== "/" && p !== "/index.html") { res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }); res.end(NOT_FOUND()); return; }
     if (!hasAccess(req)) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(GATE("", joinOf(req))); return; }
     sendPage(req, res, INDEX_HTML, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN" });
   } catch (e) {
