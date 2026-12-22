@@ -96,9 +96,17 @@ module.exports = function makeLab(D) {
   /* ---------- helpers ---------- */
   const dayKey = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
   const progOf = (uid) => (DB.prog[uid] = DB.prog[uid] || { days: {}, prod: {}, topics: {}, recent: [], review: [], links: [] });
+  // a signed-in student with no paid lab subscription (trial included) gets FREE_N hands once per account, then the lab locks
+  const FREE_N = 5;
+  const isFree = (id, acc) => !!(id && id.kind === "player" && acc.subs && !acc.sub && !acc.noEnd);
   function access(id) {
     const acc = D.accessOf(id), out = {};
     const pr = id && DB.prog[id.uid];
+    if (isFree(id, acc)) {
+      const used = Math.min(FREE_N, (pr && pr.freeN) || 0), left = FREE_N - used, lv = acc.level || acc.tier || 1;
+      for (const k in PRODUCTS) out[k] = left > 0 && PRODUCTS[k].lv.includes(lv);
+      return { products: out, linkOnly: false, free: { n: FREE_N, used, left }, tier: lv, links: pr ? pr.links.slice(-20) : [], hw: hwFor(id.uid), ch: [] };
+    }
     // an account made from a drill link stays "link only" until it has an open lab subscription
     const linkOnly = !!(id && id.kind === "player" && ((id.rec.labLinkOnly && (!acc.subs || acc.locked)) || (acc.subs && acc.locked)));
     for (const k in PRODUCTS) out[k] = !!id && !linkOnly && (!acc.subs || (!acc.locked && PRODUCTS[k].lv.includes(acc.tier)));
@@ -362,9 +370,15 @@ module.exports = function makeLab(D) {
       // a challenge link and homework from the coach open their drill, like a drill link
       const chx = /^[a-f0-9]{8,16}$/.test(String(b.ch || "")) ? DB.ch[b.ch] : null, hwx = /^[a-f0-9]{8,16}$/.test(String(b.hw || "")) ? DB.hw[b.hw] : null;
       const viaOther = (chx && chx.mod === m) || (hwx && hwx.mod === m && hwx.to.includes(id.uid));
+      // free hands: every answer counts (drill links and challenges too); homework from the coach stays open and does not count
+      const viaHw = !!(hwx && hwx.mod === m && hwx.to.includes(id.uid));
+      if (acc.free && !viaHw) {
+        if (acc.free.left <= 0) return D.sendJSON(res, 403, { ok: false, freeDone: true, error: "סיימת את 5 הידיים החינמיות" }), true;
+        const fp = progOf(id.uid); fp.freeN = (fp.freeN || 0) + 1;
+      } else
       if (!acc.products[prod] && !viaLink && !viaOther) return D.sendJSON(res, 403, { ok: false, error: "התרגיל הזה לא פתוח בחשבון שלך" }), true;
       // a drill that opens from a higher level (e.g. combinatorics at top) needs that level, unless the coach sent it
-      if (DTIER[m] && DTIER[m] > (acc.tier || 1) && !viaLink && !viaOther) return D.sendJSON(res, 403, { ok: false, error: "התרגיל הזה נפתח ברמה גבוהה יותר" }), true;
+      if (!acc.free && DTIER[m] && DTIER[m] > (acc.tier || 1) && !viaLink && !viaOther) return D.sendJSON(res, 403, { ok: false, error: "התרגיל הזה נפתח ברמה גבוהה יותר" }), true;
       const pr = progOf(id.uid), now = Date.now(), dk = dayKey(now);
       pr.days[dk] = (pr.days[dk] || 0) + 1;
       const keys = Object.keys(pr.days).sort(); while (keys.length > 120) delete pr.days[keys.shift()];
@@ -404,12 +418,13 @@ module.exports = function makeLab(D) {
         if (pr.review.length > 60) pr.review.shift();
       }
       save();
-      return D.sendJSON(res, 200, { ok: true, progress: summary(id), daily: id.kind === "player" ? dailyOut(id) : null, league: league ? { got: league.got, cap: league.cap } : null }), true;
+      const af = acc.free ? access(id).free : null;
+      return D.sendJSON(res, 200, { ok: true, free: af, progress: summary(id), daily: id.kind === "player" ? dailyOut(id) : null, league: league ? { got: league.got, cap: league.cap } : null }), true;
     }
     // the hands of "play like a pro" and "hand by hand", by what the account has open
     if (p === "/api/lab/content" && req.method === "GET") {
-      const acc = access(id), tier = acc.tier;
-      return D.sendJSON(res, 200, { ok: true, pro: acc.products.pro ? HANDS.pro.filter((h) => h.lv <= tier) : [], hq: acc.products.hand ? HANDS.hq.filter((h) => h.lvl <= tier) : [] }), true;
+      const acc = access(id), tier = acc.tier, cap = acc.free ? acc.free.left : Infinity;
+      return D.sendJSON(res, 200, { ok: true, pro: acc.products.pro ? HANDS.pro.filter((h) => h.lv <= tier).slice(0, cap) : [], hq: acc.products.hand ? HANDS.hq.filter((h) => h.lvl <= tier).slice(0, cap) : [] }), true;
     }
     if (p === "/api/lab/league" && req.method === "GET") {
       if (id.kind !== "player") return D.sendJSON(res, 200, { ok: true, none: true }), true;

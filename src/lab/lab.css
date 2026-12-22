@@ -303,3 +303,4 @@ b.ok{color:var(--gr)}b.mid{color:var(--yl)}b.low{color:var(--or)}
 .lgc .lgt b{display:block;font-size:22px;font-weight:800;color:var(--gr,#22D160)}
 .lgc .lgt span{font-size:12px;color:var(--mu)}
 .lgc .board{margin-top:10px}
+.freebar{margin:6px 0 14px;border-color:#22D160}.freebar b{font-size:17px}.freebar .mu{margin-top:4px}.freebar.done{border-color:#222C28}

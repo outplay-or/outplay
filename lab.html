@@ -315,6 +315,7 @@ b.ok{color:var(--gr)}b.mid{color:var(--yl)}b.low{color:var(--or)}
 .lgc .lgt b{display:block;font-size:22px;font-weight:800;color:var(--gr,#22D160)}
 .lgc .lgt span{font-size:12px;color:var(--mu)}
 .lgc .board{margin-top:10px}
+.freebar{margin:6px 0 14px;border-color:#22D160}.freebar b{font-size:17px}.freebar .mu{margin-top:4px}.freebar.done{border-color:#222C28}
 
 </style>
 </head>
@@ -1528,6 +1529,8 @@ function startRun(o) {
   if (o.review) o.review.forEach((x) => list.push({ mod: x.mod, p: x.p, rid: x.id }));
   else if (o.ch) prepCh(o.ch).spots.forEach((p, j) => { if (!(o.skip || []).includes(j)) list.push({ mod: o.ch.mod, p, chi: j }); });
   else { const r = o.seed != null ? mulberry(o.seed) : Math.random; if (DRILLS[o.mod].items) list.push(...DRILLS[o.mod].items(r, o.n)); else for (let k = 0; k < o.n; k++) list.push({ mod: o.mod, p: DRILLS[o.mod].gen(r) }); }
+  const fr = ME && ME.access && ME.access.free;
+  if (fr && !o.hw) { if (fr.left <= 0) { toast("סיימת את 5 הידיים החינמיות"); RUN = null; return; } list.splice(fr.left); }
   if (!list.length) { toast("אין כרגע שאלות בתרגיל הזה"); RUN = null; return; }
   RUN = { o, list, k: 0, res: [] };
   history.pushState({ v: "drill" }, "", location.pathname + location.search);
@@ -1563,9 +1566,10 @@ function answer(a) {
     <button class="btn pri full" id="qn">${last ? "לסיכום" : "הבא"}</button>`;
   requestAnimationFrame(() => $("sheet").classList.add("on"));
   $("qn").onclick = next;
-  if (ME && ME.signedIn && !ME.noPlay) api("/api/lab/answer", { mod: it.mod, grade: R.grade, loss: R.loss || 0, spot: it.p, sk: skOf(it.mod, it.p), rid: it.rid || "", link: (RUN.o.link && RUN.o.link.id) || "", hw: RUN.o.hw || "", ch: RUN.o.ch ? RUN.o.ch.id : "", chi: it.chi == null ? -1 : it.chi, daily: RUN.o.daily || "" }).then((d) => { if (d && d.progress) ME.progress = d.progress; if (d && d.daily) ME.daily = d.daily; if (d && d.league && RUN) RUN.lgGot = (RUN.lgGot || 0) + (d.league.got || 0); });
+  if (ME && ME.signedIn && !ME.noPlay) api("/api/lab/answer", { mod: it.mod, grade: R.grade, loss: R.loss || 0, spot: it.p, sk: skOf(it.mod, it.p), rid: it.rid || "", link: (RUN.o.link && RUN.o.link.id) || "", hw: RUN.o.hw || "", ch: RUN.o.ch ? RUN.o.ch.id : "", chi: it.chi == null ? -1 : it.chi, daily: RUN.o.daily || "" }).then((d) => { if (d && d.free && ME.access) ME.access.free = d.free; if (d && d.freeDone && ME.access && ME.access.free) ME.access.free.left = 0; if (d && d.progress) ME.progress = d.progress; if (d && d.daily) ME.daily = d.daily; if (d && d.league && RUN) RUN.lgGot = (RUN.lgGot || 0) + (d.league.got || 0); });
 }
-function next() { if (!RUN) return; RUN.k++; if (RUN.k >= RUN.list.length) return summaryView(); showQ(); }
+const freeOut = () => !!(ME && ME.access && ME.access.free && ME.access.free.left <= 0);
+function next() { if (!RUN) return; RUN.k++; if (RUN.k >= RUN.list.length || (freeOut() && !RUN.o.hw)) return summaryView(); showQ(); }
 function summaryView() {
   const res = RUN.res, n = res.length, score = n ? Math.round(res.reduce((a, r) => a + PTS[r.grade], 0) / n) : 0;
   const cnt = { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }; res.forEach((r) => cnt[r.grade]++);
@@ -1620,7 +1624,10 @@ function homeView() {
   const links = A.links || [];
   let h = topBar() + `<div class="wrap">`;
   if (ME.coach) h += `<div class="pracbar"><span class="tag g">מצב תרגול</span><button class="btn" id="pracOff">לבית המאמן</button></div>`;
-  h += `<div class="hello"><div class="card"><h1>שלום, ${esc(ME.name || "")}</h1><div class="mu">${A.linkOnly ? "יש לך גישה לתרגילים ששלחו לך בקישור." : "מה מתאמנים היום?"}</div>
+  if (A.free) h += A.free.left > 0
+    ? `<div class="card freebar"><b>${A.free.left === A.free.n ? A.free.n + " ידיים ראשונות חינם" : "נשארו לך " + (A.free.left === 1 ? "יד אחת" : A.free.left + " ידיים") + " חינם"}</b><div class="mu sm">אחרי ${A.free.n} הידיים ממשיכים עם מנוי למעבדה. <a href="${esc(CFG.site || "#")}">לפרטים ולמנוי</a></div></div>`
+    : `<div class="card freebar done"><b>סיימת את ${A.free.n} הידיים החינמיות</b><div class="mu sm">כדי להמשיך להתאמן, בוחרים מנוי למעבדה לפי הרמה שלך.</div><a class="btn pri" style="margin-top:10px;display:inline-block;text-decoration:none" href="${esc(CFG.site || "#")}">לבחירת מנוי</a></div>`;
+  h += `<div class="hello"><div class="card"><h1>שלום, ${esc(ME.name || "")}</h1><div class="mu">${A.free ? (A.free.left > 0 ? "בוחרים תרגיל ומתחילים." : "המעבדה נפתחת שוב עם מנוי.") : A.linkOnly ? "יש לך גישה לתרגילים ששלחו לך בקישור." : "מה מתאמנים היום?"}</div>
     <div class="stats"><div class="stat"><b>${P.streak || 0}</b><span>ימים ברצף</span></div><div class="stat"><b>${P.today || 0}</b><span>החלטות היום</span></div><div class="stat"><b>${P.total || 0}</b><span>החלטות בסך הכול</span></div></div></div>
     <div class="card focus"><h2>להיום</h2>
       ${dailyRow()}
@@ -1648,7 +1655,7 @@ function homeView() {
       h += dl.length ? `<div class="drills">${dl.map((d) => `<button class="drill" data-go="${d}">${DRILLS[d].he}</button>`).join("")}</div>` : "";
       if (pd.soon) h += `<div class="mu sm">${pd.soon}</div>`;
     } else {
-      h += `<div class="lock">${A.linkOnly ? `המעבדה המלאה פתוחה למנויים. <a href="${esc(CFG.site || "#")}">איך מצטרפים</a>` : `פתוח ברמת ${lv.map((x) => LV_HE[x]).join(" ו")}.`}</div>`;
+      h += `<div class="lock">${A.free ? `פתוח למנויים. <a href="${esc(CFG.site || "#")}">לבחירת מנוי</a>` : A.linkOnly ? `המעבדה המלאה פתוחה למנויים. <a href="${esc(CFG.site || "#")}">איך מצטרפים</a>` : `פתוח ברמת ${lv.map((x) => LV_HE[x]).join(" ו")}.`}</div>`;
     }
     h += `</div>`;
   }
@@ -1666,7 +1673,7 @@ function homeView() {
   if ($("league")) loadLeague();
 }
 // today's daily drill: 5 questions the server picked (the weakness of the week, or the day's drill)
-function dailyRow() {
+function dailyRow() { if (freeOut()) return `<div class="row dly"><div><div class="t">התרגיל היומי</div><div class="s">נפתח עם מנוי למעבדה</div></div><span class="tag">נעול</span></div>`;
   const x = ME.daily; if (!x || !DRILLS[x.mod]) return "";
   const st = x.streak ? (x.streak === 1 ? " · יום ראשון ברצף" : ` · ${x.streak} ימים ברצף`) : "";
   if (x.fin) return `<div class="row dly fin"><div><div class="t">התרגיל היומי הושלם</div><div class="s">${DRILLS[x.mod].he} · ציון ${x.score}${st}</div></div><span class="tag g">הושלם</span></div>`;

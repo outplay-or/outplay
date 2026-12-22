@@ -38,9 +38,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(r.j.n === 7, "league counts each new spot once (7 spots answered) n=" + r.j.n);
   // locking on the server
   const Bx = ck("g102");
-  r = await req("GET", "/api/lab/me", Bx); ok(r.j && !r.j.daily, "closed account: no daily drill");
-  r = await req("POST", "/api/lab/answer", Bx, { mod: "push", grade: "best", sk: "x" }); ok(r.s === 403, "closed account: answer refused (403)");
-  r = await req("GET", "/api/lab/league", Bx); ok(r.j && !r.j.pts, "closed account: no league points");
+  // an account with no paid subscription: 5 free hands once (drill, challenge, link alike), then locked
+  r = await req("GET", "/api/lab/me", Bx); ok(r.j && r.j.access && r.j.access.free && r.j.access.free.left === 5, "unpaid account: 5 free hands shown");
+  let fr = []; for (let k = 0; k < 5; k++) { r = await req("POST", "/api/lab/answer", Bx, { mod: "push", grade: "best", sk: "f" + k }); fr.push(r.s); }
+  ok(fr.every((x) => x === 200) && r.j.free && r.j.free.left === 0, "unpaid account: the 5 free answers are taken");
+  r = await req("POST", "/api/lab/answer", Bx, { mod: "push", grade: "best", sk: "x" }); ok(r.s === 403 && r.j && r.j.freeDone, "unpaid account: the 6th answer refused (403)");
+  r = await req("GET", "/api/lab/weekly", Bx); const wkId = r.j && r.j.ch && r.j.ch.id;
+  r = await req("POST", "/api/lab/answer", Bx, { mod: r.j.ch.mod, grade: "best", ch: wkId, chi: 0 }); ok(r.s === 403, "unpaid account: the weekly challenge is locked too after 5");
+  r = await req("GET", "/api/lab/me", Bx); ok(r.j.access.free.left === 0 && !Object.values(r.j.access.products).some(Boolean), "unpaid account: nothing open after 5, does not renew");
+  r = await req("GET", "/api/lab/content", Bx); ok(r.j && !r.j.hq.length && !r.j.pro.length, "unpaid account: no hands content after 5");
   r = await req("POST", "/api/lab/answer", A, { mod: "combos", grade: "best", sk: "c1" }); ok(r.s === 403, "level 2: combinatorics (top) refused on the server");
   r = await req("POST", "/api/lab/answer", ck("g103"), { mod: "combos", grade: "best", sk: "c1" }); ok(r.s === 200, "level 3: combinatorics open");
   // the coach's view: a link from the admin, the student practises it
