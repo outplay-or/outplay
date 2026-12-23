@@ -4750,13 +4750,13 @@ function layoutStage(){
  let w,ar;
  if(kind==='desk'){ar=2.0;w=Math.min(1900,availW,availH*ar)}
  else if(kind==='land'){ar=Math.max(1.8,Math.min(2.45,availW/availH));w=Math.min(availW,availH*ar)}
- else{w=availW;let h=availH;ar=w/h;if(ar>.8){ar=.8;w=h*ar}if(ar<.56){ar=.56}}
+ else{w=availW;let h=availH;ar=w/h;if(ar>1.2){ar=1.2;w=h*ar}if(ar<.56){ar=.56}} // short screen: wider table, same seat sizes (below)
  rail.style.width=Math.round(w)+'px';rail.style.aspectRatio=String(ar);rail.style.marginBottom=heroRoom?heroRoom+'px':'';
  const hgt=w/ar;
  let avs,hcw,herocw,showcw,bw;
  if(kind==='desk'){avs=Math.max(58,Math.min(150,w*.078));hcw=avs*.5;herocw=avs*.68;showcw=avs*.58;bw=Math.max(34,Math.min(80,w*.042))}
  else if(kind==='land'){avs=Math.max(30,Math.min(48,hgt*.17));hcw=avs*.5;herocw=avs*.85;showcw=avs*.62;bw=Math.max(24,Math.min(34,hgt*.115))}
- else{avs=Math.max(46,Math.min(w>600?84:64,w*.17));hcw=avs*.5;herocw=avs*.95;showcw=avs*.64;bw=Math.max(30,Math.min(w>600?58:42,w*.105))}
+ else{const we=Math.min(w,hgt*.8);avs=Math.max(46,Math.min(we>600?84:64,we*.17));hcw=avs*.5;herocw=avs*.95;showcw=avs*.64;bw=Math.max(30,Math.min(we>600?58:42,we*.105))}
  const st=tbl.style;
  st.setProperty('--avs',avs+'px');st.setProperty('--hcw',hcw+'px');st.setProperty('--herocw',herocw+'px');st.setProperty('--showcw',showcw+'px');st.setProperty('--bw',bw+'px');
  st.setProperty('--nmfs',Math.max(10.5,avs*.2)+'px');st.setProperty('--stkfs',Math.max(12,avs*.27)+'px');
@@ -4799,19 +4799,29 @@ function fitBets(tbl){
  const shift=(q,dx,dy)=>({l:q.l+dx,t:q.t+dy,r:q.r+dx,b:q.b+dy});
  const placed=[];
  items.forEach(it=>{
-  const R=it.R,near=obs.filter(o=>o.r>R.l-100&&o.l<R.r+100&&o.b>R.t-84&&o.t<R.b+84);
-  let best=null;
-  for(const [dx,dy] of BET_OFFS){
+  const R=it.R,A=it.A||R;let best=null;
+  // the amount is what has to stay readable: covering it costs far more than covering the chips
+  const tryAt=(dx,dy,list)=>{
    const r=shift(R,dx,dy),cx=(r.l+r.r)/2,cy=(r.t+r.b)/2;
-   if(((cx-cx0)/ax)**2+((cy-cy0)/ay)**2>.8)continue; // on the felt
-   const dOwn=Math.hypot(cx-it.own[0],cy-it.own[1]);if(seats.some(p=>Math.hypot(cx-p[0],cy-p[1])<dOwn-2))continue; // clearly this seat's bet
-   const a=it.A?shift(it.A,dx,dy):r;let c=0;
-   for(const o of near)c+=over(r,o,-1)+3*over(a,o,-1);
-   for(const o of placed)c+=over(r,o,3)+3*over(a,o,3);
-   if(!best||c<best.c)best={dx,dy,c,r};
-   if(c===0)break;
+   if(((cx-cx0)/ax)**2+((cy-cy0)/ay)**2>.8)return null; // on the felt
+   const dOwn=Math.hypot(cx-it.own[0],cy-it.own[1]);if(seats.some(p=>Math.hypot(cx-p[0],cy-p[1])<dOwn-2))return null; // clearly this seat's bet
+   const a=shift(A,dx,dy);let ca=0,cr=0;
+   for(const o of list){ca+=over(a,o,-1);cr+=over(r,o,-1)}
+   let cp=0;for(const o of placed){cp+=over(r,o.a,3);cr+=over(r,o.r,3)}
+   const c=cr+12*(ca+cp);
+   if(!best||c<best.c)best={dx,dy,c,ca:ca+cp,r,a};
+   return {c,ca};
+  };
+  const near=obs.filter(o=>o.r>R.l-100&&o.l<R.r+100&&o.b>R.t-84&&o.t<R.b+84);
+  for(const [dx,dy] of BET_OFFS){const k=tryAt(dx,dy,near);if(k&&k.c===0)break}
+  // still covered: look over the whole felt, nearest first, for a spot where the amount is clear (still nearer this seat than any other)
+  if(best&&best.ca>0){
+   const st=Math.max(8,Math.round(T.width/40)),ox=(R.l+R.r)/2,oy=(R.t+R.b)/2,cand=[];
+   for(let y=T.top;y<=T.bottom;y+=st)for(let x=T.left;x<=T.right;x+=st){const dx=Math.round(x-ox),dy=Math.round(y-oy);if(Math.abs(dx)>96||Math.abs(dy)>78)cand.push([dx,dy,dx*dx+dy*dy])}
+   cand.sort((p,q)=>p[2]-q[2]);
+   for(const [dx,dy] of cand){tryAt(dx,dy,obs);if(best.ca===0)break}
   }
-  it.dx=best?best.dx:0;it.dy=best?best.dy:0;placed.push(best?best.r:R);
+  it.dx=best?best.dx:0;it.dy=best?best.dy:0;placed.push(best?{r:best.r,a:best.a}:{r:R,a:A});
  });
  items.forEach(it=>{if(it.dx||it.dy){const b=it.b;b.style.left=(parseFloat(b.style.left)+it.dx/T.width*100).toFixed(2)+'%';b.style.top=(parseFloat(b.style.top)+it.dy/T.height*100).toFixed(2)+'%'}});
 }
@@ -4997,6 +5007,7 @@ function _renderImpl(){
  if(!G)return;
  try{sfxWatch()}catch(e){}
  const kind=layoutKind(),n=G.n,bbSeat=currentBlindSeats().bb;
+ const tb0=$('table'),tw0=(tb0&&Math.min(tb0.clientWidth,tb0.clientHeight*.8))||340,csc=kind==='desk'?1.75:(kind==='land'?1.2:Math.max(.8,Math.min(1.35,(tw0-120)/160))); // chips shrink on a small phone table
  updateStatsFromHistory();
  document.body.classList.add('ingame');$('topTools').style.display='flex';
  $('hudmini').classList.remove('hidden');$('topStatus').classList.add('hidden');
@@ -5054,7 +5065,7 @@ function _renderImpl(){
   const bnty=G.bountyOn?` <span class="bounty">$${G.bounty[k]||0}</span>`:'';
   seatsHTML+=seatMarkup({x,y,cls,cards,eq,label:lab,av:avatarSVG(q.name,q.av||((!remoteMode&&k===heroSeat()&&window.CFG&&CFG.me&&CFG.me.av)?CFG.me.av:null)),ringc:won?'#4fe08a':(tagc||'#2E3A35'),ring:(turn&&G.decision)?ringSVG(G.turnLeft,G.decision):'',secs:(turn&&G.decision)?`<div class="secs${G.turnLeft<=5?' urgent':''}">${G.turnLeft}s</div>`:'',dbtn:k===G.button&&!out,pos:pos[k]&&!out?pos[k]:'',tagc,name:q.name,stack:stk+bnty,k,hud:out?'':hudHTML(q.name),click:(can('hud')||can('tags'))?`openPlayer(${k})`:'',
    tb:(turn&&G.decision&&G.timeBankChips&&G.timeBankChips[k]>0)?`<div class="tbcount">⏱${G.timeBankChips[k]}</div>`:''});
-  if(q.bet>0&&!sdAll&&G.street!=='WAITING'){const b=betXY(x,y);betsHTML+=`<div class="betspot ${q.allin?'allin':''}" data-sx="${x.toFixed(2)}" data-sy="${y.toFixed(2)}" style="left:${b[0].toFixed(1)}%;top:${b[1].toFixed(1)}%">${chipStack(q.bet,G.bb,kind==='desk'?1.75:(kind==='land'?1.2:1.35))}<div class="amt num">${amtText(q.bet)}</div></div>`}
+  if(q.bet>0&&!sdAll&&G.street!=='WAITING'){const b=betXY(x,y);betsHTML+=`<div class="betspot ${q.allin?'allin':''}" data-sx="${x.toFixed(2)}" data-sy="${y.toFixed(2)}" style="left:${b[0].toFixed(1)}%;top:${b[1].toFixed(1)}%">${chipStack(q.bet,G.bb,csc)}<div class="amt num">${amtText(q.bet)}</div></div>`}
  });
  const pot=potTotalDisplay(),pb=potBreakdown();
  let boardHTML=visibleBoard.map((cc,k)=>card(cc,true,(k>=lastBoardShown?'deal':'')+hitCls(cc))).join('');
