@@ -266,3 +266,4 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .hh-how summary:focus-visible{outline:2px solid #22D160;outline-offset:2px;border-radius:6px}
 .hh-how p{margin:6px 0}
 .hh-how b{color:#F3F6F4}
+.hh-how .nw{white-space:nowrap}
