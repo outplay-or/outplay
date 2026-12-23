@@ -1561,6 +1561,8 @@ HH.getFrame = () => new Promise((res, rej) => {
 HH.drop = () => { try { if (HH.frame) HH.frame.remove(); } catch (e) {} HH.frame = null; };
 HH.text = "";
 HH.open = () => {
+  // students: the report opens with the bots (a card, a trial or a subscription)
+  if (isStudent() && PLAN.acc && PLAN.acc.bots && PLAN.acc.bots.open === false) { modal(`<div class="opm-h"><h3>ניתוח ידיים עם המאמן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>${botsLockHTML(PLAN.acc.bots)}`); return; }
   if (typeof remoteMode !== "undefined" && remoteMode) { modal(`<div class="opm-h"><h3>ניתוח ידיים</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div><p>אתה בתוך חדר חי. את הניתוח אפשר לעשות אחרי השיעור, מחוץ לחדר.</p><div class="opm-f"><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`); return; }
   const o = LS.get("op_hh_opt", { icm: "chip", prizes: "" }); HH.text = "";
   modal(`<div class="opm-h"><h3>ניתוח ידיים עם המאמן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
@@ -3417,18 +3419,19 @@ OPRO.canLevel = canLevel;
 const PLAN = { acc: null, plan: null, site: "https://outplaylab.co.il", key: "" };
 const dayHe = (t) => new Date(t).toLocaleDateString("he-IL");
 function lockHTML(a) {
-  const lv = ["", "בסיס", "מתקדמים", "טופ"][a.level || 1], was = a.until ? "ב-" + dayHe(a.until) : "";
+  const was = a.until ? "ב-" + dayHe(a.until) : "", bo = !!(a.bots && a.bots.open);
   return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>חדר הכושר והספרייה סגורים כרגע</b>
-  <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הגישה שלך הסתיימה."} כדי להמשיך להתאמן ברמת ${lv}, מצטרפים למנוי באתר והגישה נפתחת מחדש.</p>
-  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">להצטרפות למנוי</a>
-  <span>${a.bots && a.bots.open ? "המשחק מול הבוטים והאימונים עם המאמן נשארים פתוחים." : "האימונים עם המאמן נשארים פתוחים."}</span></div>`;
+  <p>${was ? `הגישה שלך לחדר הכושר הסתיימה ${was}.` : "חדר הכושר והספרייה לא כלולים בגישה שלך כרגע."}${bo ? " המשחק מול הבוטים ודוח הניתוח פתוחים לך." : ""}</p>
+  ${bo ? `<button type="button" class="btn gold" onclick="OPRO.hh.open()">ניתוח ידיים עם המאמן</button>` : `<a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לפרטים באתר</a>`}
+  <span>האימונים עם המאמן נשארים פתוחים.</span></div>`;
 }
-// the bots are their own monthly subscription: without it the "vs bots" mode is closed (playing all seats by hand stays open)
+// the bots and the hand report open together (with a punch card, a trial from a purchase, or a subscription):
+// without them the "vs bots" mode and the report are closed (playing all seats by hand stays open)
 function botsLockHTML(b) {
   const was = b && b.until ? "ב-" + dayHe(b.until) : "";
-  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>המשחק מול הבוטים סגור כרגע</b>
-  <p>${was ? `המנוי לבוטים הסתיים ${was}.` : "המשחק מול הבוטים הוא מנוי חודשי נפרד."} מצטרפים באתר והמשחק נפתח מחדש.</p>
-  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">למנוי הבוטים</a></div>`;
+  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>המשחק מול הבוטים ודוח הניתוח סגורים כרגע</b>
+  <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הם נפתחים עם קנייה של כרטיסייה לאימונים עם המאמן."} אחרי הקנייה הגישה נפתחת לבד.</p>
+  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לכרטיסיות באתר</a></div>`;
 }
 function applyBots(acc) {
   const closed = !!(isStudent() && acc && acc.bots && acc.bots.open === false);
@@ -3438,6 +3441,12 @@ function applyBots(acc) {
   let lk = document.getElementById("opBotsLock");
   if (closed && tf) { if (!lk) { lk = document.createElement("div"); lk.id = "opBotsLock"; tf.prepend(lk); } lk.innerHTML = botsLockHTML(acc.bots); }
   else if (lk) lk.remove();
+  // the hand report opens with the bots: a short card on the bots table, for students
+  let hc = document.getElementById("opHhCard");
+  if (isStudent() && acc && acc.bots && acc.bots.open && tf) {
+    if (!hc) { hc = document.createElement("div"); hc.id = "opHhCard"; hc.className = "op-hh-card"; tf.prepend(hc); }
+    hc.innerHTML = `<div><b>דוח ניתוח לידיים שלך</b><span>מדביקים ידיים מ-GGPoker או מ-PokerStars, והמאמן בודק כל החלטה.</span></div><button type="button" class="btn gold sm" onclick="OPRO.hh.open()">לניתוח</button>`;
+  } else if (hc) hc.remove();
   // a student with only the bots: open on the bots table, not on the closed lab
   if (!applyBots.moved && isStudent() && acc && acc.locked && acc.bots && acc.bots.open && document.body.classList.contains("student")) { applyBots.moved = 1; try { switchTab("free"); } catch (e) {} }
 }

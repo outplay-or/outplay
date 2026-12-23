@@ -192,6 +192,8 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .op-lock{max-width:520px;margin:40px auto;background:#101513;border:1px solid #222C28;border-top:4px solid #22D160;border-radius:18px;padding:28px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
 .op-lock-ic{font-size:34px}.op-lock b{font-size:20px;font-weight:800;color:#F3F6F4}.op-lock p{margin:0;color:#A3AFA9;font-size:15px;line-height:1.6}.op-lock span{color:#6F7C76;font-size:13px}
 .op-lock .btn{text-decoration:none;padding:12px 26px}
+.op-hh-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#101513;border:1px solid #222C28;border-inline-start:4px solid #22D160;border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.op-hh-card b{display:block;font-size:15px;color:#F3F6F4}.op-hh-card span{display:block;font-size:13px;color:#A3AFA9;margin-top:2px;line-height:1.5}.op-hh-card .btn{flex:none}
 .gym-plan-bar{background:#2a2410;border:1px solid #6b5420;color:#f3d27a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px}.gym-plan-bar a{color:#22D160;font-weight:700}
 .gym-plan{background:#101513;border:1px solid #222C28;border-right:4px solid #22D160;border-radius:16px;padding:16px;margin-bottom:16px}
 .gym-plan-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}.gym-plan-h b{font-size:16px}.gym-plan-h span{color:#A3AFA9;font-size:13px}

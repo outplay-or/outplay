@@ -21,6 +21,7 @@ step "live room through a restart and a deploy (old and new server side by side)
 step "practice lab: daily drill, league, coach view, server locking, page" timeout 240 node tools/gate/lab.js .
 step "live table traffic: requests per second, clocks on the players' screens" timeout 200 node tools/gate/traffic.js . 4 1
 step "punch-card validity: expiry by pack, first-to-expire used, notice, expiry" timeout 120 node tools/gate/cards.js .
+step "access: trial and card days open the bots and the report, group gift, admin settings, log, student card, prices" timeout 180 node tools/gate/access.js .
 step "data safety: failed Upstash reads never start empty or save over the data" timeout 200 node tools/gate/upstash.js . 8193
 step "end of session: summaries, page, mail with the key hands, mail status, retry, mail kept through a restart" timeout 240 node tools/gate/summary.js . 8201
 step "table video: off without keys, a token only for someone in the room" timeout 90 node tools/gate/video.js .

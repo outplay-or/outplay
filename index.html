@@ -1752,7 +1752,7 @@ function importLibrary(ev){
 function aliveIds(){return G.p.map((q,i)=>q.stack>0?i:null).filter(x=>x!==null)}function prevSeat(i){for(let k=1;k<=G.n;k++){let j=(i-k+G.n*2)%G.n;if(G.p[j].stack>0)return j}return null}function nextSeat(i,actable=false){for(let k=1;k<=G.n;k++){let j=(i+k)%G.n,q=G.p[j];if(q.stack>0&&(!actable||(!q.fold&&!q.allin)))return j}return null}
 function contrib(i,amt,live=true){let q=G.p[i],v=Math.max(0,Math.min(q.stack,amt));q.stack-=v;q.total+=v;G.pot+=v;if(live)q.bet+=v;if(q.stack===0)q.allin=true;return v}
 function currentBlindSeats(){let a=aliveIds(),sb,bb;if(a.length===2){sb=G.button;bb=nextSeat(sb)}else{sb=nextSeat(G.button);bb=nextSeat(sb)}return{sb,bb}}
-function startSession(){if(document.body.classList.contains('nobots')&&$('soloBots')&&$('soloBots').value==='1'){toast('המשחק מול הבוטים הוא מנוי נפרד, והוא סגור כרגע');return}let n=+$('num').value,m=sel==='custom'?customMode():MODES[sel],base=Math.round(m[3]*m[2]);G={sessionId:newSessionId(),n,p:[],sb:m[1],bb:m[2],bba:+$('ante').value?m[2]:0,mode:sel,button:ri(n),hand:0,street:'WAITING',board:[],deck:[],pot:0,maxBet:0,lastFullRaise:m[2],current:null,acted:new Set(),fullSeq:0,lastActSeq:Array(n).fill(-1),lastFacing:Array(n).fill(null),paused:false,ended:false,log:[],decision:parseClockOpt($('clock').value).base,clockPre:parseClockOpt($('clock').value).pre,clockPost:parseClockOpt($('clock').value).post,turnLeft:+$('clock').value,auto:+$('auto').value,timeBankChips:Array(n).fill(+($('timeBankChips')?.value||0))};
+function startSession(){if(document.body.classList.contains('nobots')&&$('soloBots')&&$('soloBots').value==='1'){toast('המשחק מול הבוטים סגור כרגע. הוא נפתח עם קניית כרטיסייה לאימונים');return}let n=+$('num').value,m=sel==='custom'?customMode():MODES[sel],base=Math.round(m[3]*m[2]);G={sessionId:newSessionId(),n,p:[],sb:m[1],bb:m[2],bba:+$('ante').value?m[2]:0,mode:sel,button:ri(n),hand:0,street:'WAITING',board:[],deck:[],pot:0,maxBet:0,lastFullRaise:m[2],current:null,acted:new Set(),fullSeq:0,lastActSeq:Array(n).fill(-1),lastFacing:Array(n).fill(null),paused:false,ended:false,log:[],decision:parseClockOpt($('clock').value).base,clockPre:parseClockOpt($('clock').value).pre,clockPost:parseClockOpt($('clock').value).post,turnLeft:+$('clock').value,auto:+$('auto').value,timeBankChips:Array(n).fill(+($('timeBankChips')?.value||0))};
  let multipliers;
  if(sel.startsWith('b')||sel==='ft40'){
    // Varied stacks (bubble / final table): spread evenly from 0.55x to 1.5x of the
@@ -4093,15 +4093,16 @@ function renderStuHome(h){const el=$('stuHome');if(!el)return;
   else nxt+=`<div class="sh-mut">ברשימת ההמתנה, מקום ${+nx.place||1}</div><a class="sh-btn off" style="cursor:pointer" href="${esc(nx.url)}">לפרטי האימון</a>`;
   if((h.next||[]).length>1)nxt+=`<div class="sh-mut" style="margin-top:8px">ועוד ${h.next.length-1} <a href="/my" style="color:#22D160">באימונים שלי</a></div>`}
  else nxt=`<div class="sh-big">אין לך אימון קרוב</div><div class="sh-mut">${(h.open||[]).length?'אפשר לשריין מקום באחד האימונים של הרמה שלך.':'אימונים חדשים יופיעו כאן.'}</div>`;
- const card=h.google?`<div class="sh-num">${+h.cards||0}</div><div class="sh-mut">אימונים פנויים בכרטיסייה של רמת ${esc(h.levelHe)}</div>`:`<div class="sh-mut">הכרטיסייה נטענת לחשבון Google. התחברו עם Google כדי לשריין אימונים.</div>`;
+ const card=h.google?`<div class="sh-num">${+h.cards||0}</div><div class="sh-mut">אימונים פנויים בכרטיסייה של רמת ${esc(h.levelHe)}</div>${h.gift?'<div class="sh-mut">קיבלת אימון תרגול מתנה מהקבוצה</div>':''}`:`<div class="sh-mut">הכרטיסייה נטענת לחשבון Google. התחברו עם Google כדי לשריין אימונים.</div>`;
  const open=(h.open||[]).map(s=>`<div class="sh-row"><span>${esc(s.when)} · ${esc(s.coach||'')} <span class="sh-mut">· ${s.seats.left?s.seats.left+' מקומות':'מלא'}</span></span><a href="${esc(s.url)}">${s.seats.left?'שריון':'המתנה'}</a></div>`).join('');
  const hw=(h.hw||[]).map(x=>`<div class="sh-row"><span>${esc(x.title||'שיעורי בית')} <span class="sh-mut">· ${+x.k||0}/${+x.n} · עד ${dt(x.due)}</span></span><a href="/lab">לתרגול</a></div>`).join('');
  el.innerHTML=`<div class="sh-top"><h2>שלום ${esc(h.name||'')}</h2><span class="sh-lv">רמת ${esc(h.levelHe)}</span></div>`
   +`<div class="sh-grid"><div class="sh-box"><h3>האימון הבא</h3>${nxt}</div><div class="sh-box"><h3>הכרטיסייה</h3>${card}</div></div>`
   +(open?`<div class="sh-box" style="margin-top:10px"><h3>אימונים לשריון ברמת ${esc(h.levelHe)}</h3>${open}<div class="sh-row"><span></span><a href="/my">כל האימונים שלי</a></div></div>`:'')
   +(hw?`<div class="sh-box" style="margin-top:10px"><h3>שיעורי בית מהמאמן</h3>${hw}</div>`:'')
-  +`<div class="ch-go"><a href="/lab"><b>המעבדה</b><span>${h.lab?'תרגול, ספרייה ואתגרים':'תרגול לפי הרמה שלך'}</span></a>`
-  +(h.bots?`<button type="button" onclick="switchTab('free');try{$('tabFree').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>משחק מול בוטים</b><span>שולחן תרגול</span></button>`:'')
+  +`<div class="ch-go"><a href="/lab"><b>המעבדה</b><span>${h.lab?'תרגול, ספרייה ואתגרים':'5 ידיים לתרגול חינם'}</span></a>`
+  +(h.bots?`<button type="button" onclick="switchTab('free');try{$('tabFree').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>משחק מול בוטים</b><span>${h.botsUntil?(h.botsTrial?'ניסיון עד ':'פתוח עד ')+dt(h.botsUntil):'שולחן תרגול'}</span></button>`:'')
+  +(h.report?`<button type="button" onclick="OPRO.hh.open()"><b>דוח ניתוח לידיים</b><span>מדביקים ידיים, המאמן בודק כל החלטה</span></button>`:'')
   +`<a href="/my"><b>האימונים שלי</b><span>שריונים, ביטולים והמתנה</span></a></div>`
   +`<button type="button" class="sh-code" onclick="stuCode()">יש לי קוד מהמאמן</button>`;
  el.classList.remove('hidden')}
@@ -6716,6 +6717,8 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .op-lock{max-width:520px;margin:40px auto;background:#101513;border:1px solid #222C28;border-top:4px solid #22D160;border-radius:18px;padding:28px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
 .op-lock-ic{font-size:34px}.op-lock b{font-size:20px;font-weight:800;color:#F3F6F4}.op-lock p{margin:0;color:#A3AFA9;font-size:15px;line-height:1.6}.op-lock span{color:#6F7C76;font-size:13px}
 .op-lock .btn{text-decoration:none;padding:12px 26px}
+.op-hh-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#101513;border:1px solid #222C28;border-inline-start:4px solid #22D160;border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.op-hh-card b{display:block;font-size:15px;color:#F3F6F4}.op-hh-card span{display:block;font-size:13px;color:#A3AFA9;margin-top:2px;line-height:1.5}.op-hh-card .btn{flex:none}
 .gym-plan-bar{background:#2a2410;border:1px solid #6b5420;color:#f3d27a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px}.gym-plan-bar a{color:#22D160;font-weight:700}
 .gym-plan{background:#101513;border:1px solid #222C28;border-right:4px solid #22D160;border-radius:16px;padding:16px;margin-bottom:16px}
 .gym-plan-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}.gym-plan-h b{font-size:16px}.gym-plan-h span{color:#A3AFA9;font-size:13px}
@@ -8342,6 +8345,8 @@ HH.getFrame = () => new Promise((res, rej) => {
 HH.drop = () => { try { if (HH.frame) HH.frame.remove(); } catch (e) {} HH.frame = null; };
 HH.text = "";
 HH.open = () => {
+  // students: the report opens with the bots (a card, a trial or a subscription)
+  if (isStudent() && PLAN.acc && PLAN.acc.bots && PLAN.acc.bots.open === false) { modal(`<div class="opm-h"><h3>ניתוח ידיים עם המאמן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>${botsLockHTML(PLAN.acc.bots)}`); return; }
   if (typeof remoteMode !== "undefined" && remoteMode) { modal(`<div class="opm-h"><h3>ניתוח ידיים</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div><p>אתה בתוך חדר חי. את הניתוח אפשר לעשות אחרי השיעור, מחוץ לחדר.</p><div class="opm-f"><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`); return; }
   const o = LS.get("op_hh_opt", { icm: "chip", prizes: "" }); HH.text = "";
   modal(`<div class="opm-h"><h3>ניתוח ידיים עם המאמן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
@@ -10198,18 +10203,19 @@ OPRO.canLevel = canLevel;
 const PLAN = { acc: null, plan: null, site: "https://outplaylab.co.il", key: "" };
 const dayHe = (t) => new Date(t).toLocaleDateString("he-IL");
 function lockHTML(a) {
-  const lv = ["", "בסיס", "מתקדמים", "טופ"][a.level || 1], was = a.until ? "ב-" + dayHe(a.until) : "";
+  const was = a.until ? "ב-" + dayHe(a.until) : "", bo = !!(a.bots && a.bots.open);
   return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>חדר הכושר והספרייה סגורים כרגע</b>
-  <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הגישה שלך הסתיימה."} כדי להמשיך להתאמן ברמת ${lv}, מצטרפים למנוי באתר והגישה נפתחת מחדש.</p>
-  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">להצטרפות למנוי</a>
-  <span>${a.bots && a.bots.open ? "המשחק מול הבוטים והאימונים עם המאמן נשארים פתוחים." : "האימונים עם המאמן נשארים פתוחים."}</span></div>`;
+  <p>${was ? `הגישה שלך לחדר הכושר הסתיימה ${was}.` : "חדר הכושר והספרייה לא כלולים בגישה שלך כרגע."}${bo ? " המשחק מול הבוטים ודוח הניתוח פתוחים לך." : ""}</p>
+  ${bo ? `<button type="button" class="btn gold" onclick="OPRO.hh.open()">ניתוח ידיים עם המאמן</button>` : `<a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לפרטים באתר</a>`}
+  <span>האימונים עם המאמן נשארים פתוחים.</span></div>`;
 }
-// the bots are their own monthly subscription: without it the "vs bots" mode is closed (playing all seats by hand stays open)
+// the bots and the hand report open together (with a punch card, a trial from a purchase, or a subscription):
+// without them the "vs bots" mode and the report are closed (playing all seats by hand stays open)
 function botsLockHTML(b) {
   const was = b && b.until ? "ב-" + dayHe(b.until) : "";
-  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>המשחק מול הבוטים סגור כרגע</b>
-  <p>${was ? `המנוי לבוטים הסתיים ${was}.` : "המשחק מול הבוטים הוא מנוי חודשי נפרד."} מצטרפים באתר והמשחק נפתח מחדש.</p>
-  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">למנוי הבוטים</a></div>`;
+  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>המשחק מול הבוטים ודוח הניתוח סגורים כרגע</b>
+  <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הם נפתחים עם קנייה של כרטיסייה לאימונים עם המאמן."} אחרי הקנייה הגישה נפתחת לבד.</p>
+  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לכרטיסיות באתר</a></div>`;
 }
 function applyBots(acc) {
   const closed = !!(isStudent() && acc && acc.bots && acc.bots.open === false);
@@ -10219,6 +10225,12 @@ function applyBots(acc) {
   let lk = document.getElementById("opBotsLock");
   if (closed && tf) { if (!lk) { lk = document.createElement("div"); lk.id = "opBotsLock"; tf.prepend(lk); } lk.innerHTML = botsLockHTML(acc.bots); }
   else if (lk) lk.remove();
+  // the hand report opens with the bots: a short card on the bots table, for students
+  let hc = document.getElementById("opHhCard");
+  if (isStudent() && acc && acc.bots && acc.bots.open && tf) {
+    if (!hc) { hc = document.createElement("div"); hc.id = "opHhCard"; hc.className = "op-hh-card"; tf.prepend(hc); }
+    hc.innerHTML = `<div><b>דוח ניתוח לידיים שלך</b><span>מדביקים ידיים מ-GGPoker או מ-PokerStars, והמאמן בודק כל החלטה.</span></div><button type="button" class="btn gold sm" onclick="OPRO.hh.open()">לניתוח</button>`;
+  } else if (hc) hc.remove();
   // a student with only the bots: open on the bots table, not on the closed lab
   if (!applyBots.moved && isStudent() && acc && acc.locked && acc.bots && acc.bots.open && document.body.classList.contains("student")) { applyBots.moved = 1; try { switchTab("free"); } catch (e) {} }
 }

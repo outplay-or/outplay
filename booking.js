@@ -15,7 +15,9 @@ module.exports = function makeBooking(D) {
   const TZ = "Asia/Jerusalem", MIN = 60000, HOUR = 3600000, DAY = 86400000;
   const LV = [null, "בסיס", "מתקדמים", "טופ"], LVKEY = [null, "basic", "advanced", "top"];
   // the fewest booked players a session needs at the 09:00 check on its day, or it is cancelled and the credits go back
-  const MIN_PLAYERS = Math.max(2, Math.min(8, Math.round(+process.env.MIN_PLAYERS || 5)));
+  // set in the admin center; MIN_PLAYERS on the server is the value until then
+  const MIN_ENV = Math.max(2, Math.min(8, Math.round(+process.env.MIN_PLAYERS || 5)));
+  const minPlayers = () => { const v = D.cfg ? Math.round(+D.cfg().minPlayers) : 0; return v >= 2 && v <= 8 ? v : MIN_ENV; };
   const OPEN_BEFORE = 30 * MIN, OFFER_MS = 30 * MIN, BOOK_CLOSE = 15 * MIN;
   const PAY_SECRET = String(process.env.PAY_SECRET || "").trim();
   const WA_TOKEN = String(process.env.WA_TOKEN || "").trim(), WA_PHONE_ID = String(process.env.WA_PHONE_ID || "").trim();
@@ -54,7 +56,8 @@ module.exports = function makeBooking(D) {
     else try { if (fs.existsSync(FILE)) DB = JSON.parse(fs.readFileSync(FILE, "utf8") || "{}"); } catch (e) { console.error("sessions load failed:", e.message); }
     DB.sessions = DB.sessions || {}; DB.cards = DB.cards || {}; DB.ledger = DB.ledger || []; DB.txns = DB.txns || {}; DB.phones = DB.phones || {};
     DB.templates = DB.templates || {}; DB.coachMail = DB.coachMail || {}; DB.coachDay = DB.coachDay || {};
-    for (const s of Object.values(DB.sessions)) if (s && s.status === "open" && !(s.flags && s.flags.checked)) s.min = MIN_PLAYERS;
+    if (D.cfgReady) await D.cfgReady; // the minimum from the admin center's settings
+    for (const s of Object.values(DB.sessions)) if (s && s.status === "open" && !(s.flags && s.flags.checked)) s.min = minPlayers();
     LOADED = true;
   }
   async function saveNow() {
@@ -74,8 +77,10 @@ module.exports = function makeBooking(D) {
      first; what is left of a lot when it expires leaves the card. Sessions from before expiry existed have no expiry.
      The period follows the size of the pack: CARD_DAYS, e.g. {"1":0,"4":90,"8":180} (the biggest size not above n; 0 = no expiry).
      A single session is bought for one session; if it is not used there (cancelled, or the waitlist), the credit never expires. */
-  const CARD_DAYS = (() => { try { const o = JSON.parse(process.env.CARD_DAYS || "{}"); if (o && typeof o === "object" && Object.keys(o).length) return o; } catch {} return { 1: 0, 4: 90, 8: 180 }; })();
-  const daysFor = (n) => { let d = 0, best = -1; for (const [k, v] of Object.entries(CARD_DAYS)) if (+k <= n && +k > best) { best = +k; d = +v; } return d > 0 ? d : 0; };
+  const CARD_ENV = (() => { try { const o = JSON.parse(process.env.CARD_DAYS || "{}"); if (o && typeof o === "object" && Object.keys(o).length) return o; } catch {} return { 1: 0, 4: 90, 8: 180 }; })();
+  // set in the admin center (valid: d1, d4, d8); CARD_DAYS on the server is the value until then
+  const cardDays = () => { const v = D.cfg && D.cfg().valid; return v && typeof v === "object" ? { 1: Math.max(0, +v.d1 || 0), 4: Math.max(0, +v.d4 || 0), 8: Math.max(0, +v.d8 || 0) } : CARD_ENV; };
+  const daysFor = (n) => { let d = 0, best = -1; for (const [k, v] of Object.entries(cardDays())) if (+k <= n && +k > best) { best = +k; d = +v; } return d > 0 ? d : 0; };
   const endOfDay = (ms) => { const p = tzParts(ms), noon = Date.UTC(p.y, p.m - 1, p.d, 12), off = tzParts(noon).h - 12; return Date.UTC(p.y, p.m - 1, p.d, 23, 59, 59) - off * HOUR; };
   const card = (email) => { const c = (DB.cards[lowMail(email)] = DB.cards[lowMail(email)] || { 1: 0, 2: 0, 3: 0 }); if (!c.lots) c.lots = [1, 2, 3].filter((l) => c[l] > 0).map((l) => ({ lv: l, n: c[l], exp: null })); return c; };
   const lotOrder = (a, b) => (a.exp == null ? Infinity : a.exp) - (b.exp == null ? Infinity : b.exp);
@@ -91,7 +96,7 @@ module.exports = function makeBooking(D) {
     }
     c[lv] = Math.max(0, (c[lv] || 0) + n);
     DB.ledger.push({ t, email: lowMail(email), lv, n, why, ref: ref || null, exp: n > 0 && exp != null ? exp : undefined });
-    if (n > 0 && (why === "pay" || why === "admin") && D.onBuy) D.onBuy(lowMail(email)).catch(() => {});
+    if (n > 0 && (why === "pay" || why === "admin") && D.onBuy) D.onBuy(lowMail(email), { t, n, lv, why }).catch(() => {});
     if (DB.ledger.length > 5000) DB.ledger.splice(0, DB.ledger.length - 5000);
     return used === undefined ? null : used;
   }
@@ -351,7 +356,7 @@ module.exports = function makeBooking(D) {
   }
   function newSession(co, o) {
     const id = crypto.randomBytes(6).toString("base64url").replace(/[-_]/g, "x");
-    const s = { id, coach: co.user, coachName: co.name, level: o.level, title: o.title || "", start: o.start, dur: o.dur, min: MIN_PLAYERS, max: 8, wait: 2, status: "open", created: now(), series: o.series || null, bk: [], wl: [], flags: {} };
+    const s = { id, coach: co.user, coachName: co.name, level: o.level, title: o.title || "", start: o.start, dur: o.dur, min: minPlayers(), max: 8, wait: 2, status: "open", created: now(), series: o.series || null, bk: [], wl: [], flags: {} };
     DB.sessions[id] = s; return s;
   }
 
@@ -419,10 +424,10 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       <details style="margin-top:10px"><summary style="cursor:pointer;color:#22D160;font-weight:700">איך זה עובד (דקה קריאה)</summary><ol class="mut" style="line-height:1.8;padding-inline-start:20px;margin:10px 0 0">
       <li>פעם בחודש או בשבועיים פותחים את הלוח: בוחרים ימים בלוח השנה, או ממלאים מהתבנית השבועית, או מעתיקים את השבועיים האחרונים קדימה.</li>
       <li>האימונים מופיעים לבד באתר. שחקנים משריינים ומשלמים שם, ושום דבר לא צריך לעשות ידנית.</li>
-      <li>ב-09:00 ביום האימון נבדק המינימום (${MIN_PLAYERS} שחקנים). פחות מזה, האימון מתבטל והשחקנים מקבלים את האימון בחזרה לכרטיסייה.</li>
+      <li>ב-09:00 ביום האימון נבדק המינימום (${minPlayers()} שחקנים). פחות מזה, האימון מתבטל והשחקנים מקבלים את האימון בחזרה לכרטיסייה.</li>
       <li>חצי שעה לפני, הפלטפורמה פותחת את החדר הקבוע שלך. השחקנים נכנסים מהקישור האישי שלהם, גם לפניך.</li>
       <li>אתה נכנס בכניסת המאמן, ובלשונית "משחק מרחוק" לוחץ "כניסה לחדר המוכן". זהו.</li></ol></details></div>`;
-    h += `<div class="card"><h1>אימון חדש</h1><p class="mut">${MIN_PLAYERS} עד 8 שחקנים ומאמן, רשימת המתנה של 2. ביטול עד 09:00 ביום האימון: אז נבדק המינימום. האימונים מופיעים לבד באתר.</p>
+    h += `<div class="card"><h1>אימון חדש</h1><p class="mut">${minPlayers()} עד 8 שחקנים ומאמן, רשימת המתנה של 2. ביטול עד 09:00 ביום האימון: אז נבדק המינימום. האימונים מופיעים לבד באתר.</p>
       ${admin ? `<label>מאמן</label><select id="co" onchange="location.href='?coach='+encodeURIComponent(this.value)">${coaches.map(([u, n]) => `<option value="${esc(u)}"${co && co.user === u ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}
       <div class="row" style="margin-top:11px"><label style="margin:0">תאריך</label><label class="mut" style="margin:0;display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="calMulti" style="width:auto;margin:0"> בחירת כמה ימים</label></div><div class="cal" id="cal" style="margin-top:6px"></div><input id="dt" type="hidden"><div class="cal-day mut" id="calDay"></div>
       <div class="grid2"><div><label>שעה (שעון ישראל)</label><select id="tm" dir="ltr"></select></div>
@@ -460,7 +465,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     const t = now(), list = Object.values(DB.sessions).filter((s) => s.level === lv && isOpen(s) && s.start > t + BOOK_CLOSE).sort((a, b) => a.start - b.start).slice(0, 30).map(pub);
     const qs = q ? "?q=" + encodeURIComponent(q) : "";
     const mine = (id) => { const s = who && DB.sessions[id]; if (!s) return ""; if (live(s).some((b) => b.email === who.email)) return "booked"; return s.wl.some((w) => w.email === who.email && (w.status === "waiting" || w.status === "offered")) ? "wait" : ""; };
-    let h = HEAD("אימונים ברמת " + LV[lv]) + `<div class="card"><h1>אימונים ברמת ${esc(LV[lv])}</h1><p class="mut">${MIN_PLAYERS} עד 8 שחקנים ומאמן, בחדר אונליין. בוחרים יום ושעה, משלמים, והמקום נשמר. ביום האימון מקבלים תזכורת עם קישור אישי לחדר.</p></div>`;
+    let h = HEAD("אימונים ברמת " + LV[lv]) + `<div class="card"><h1>אימונים ברמת ${esc(LV[lv])}</h1><p class="mut">${minPlayers()} עד 8 שחקנים ומאמן, בחדר אונליין. בוחרים יום ושעה, משלמים, והמקום נשמר. ביום האימון מקבלים תזכורת עם קישור אישי לחדר.</p></div>`;
     h += `<div class="card">${list.length ? list.map((x) => `<div class="sess"><div class="row"><b>${esc(x.when)}</b>${statusPill(x)}</div><div class="mut">${esc(x.title)} · ${esc(x.coach)}</div>${x.status === "open" && x.seats.booked < x.seats.min ? `<div class="mut" style="font-size:13px">האימון נפתח מ-${x.seats.min} שחקנים · נרשמו ${x.seats.booked}</div>` : ""}<div class="btns"><a class="${mine(x.id) ? "ghost" : "go"}" style="text-decoration:none;text-align:center" href="/book/${x.id}${qs}">${mine(x.id) === "booked" ? "המקום שלך שמור" : mine(x.id) === "wait" ? "ברשימת ההמתנה" : x.seats.left ? "לשריון מקום" : x.waitlistOpen ? "לרשימת ההמתנה" : "פרטים"}</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים ברמה הזו. נעדכן כשייפתחו.</p>'}</div>`;
     return h + FOOT;
   }
@@ -570,9 +575,8 @@ draw();times();info()})();
       if (ps && ps.level === lv) { bk = book(ps, who); DB.txns[txn].session = ps.id; DB.txns[txn].booked = !!bk.booked; }
       if (b.phone && String(b.phone).replace(/[^0-9]/g, "").length >= 9 && !DB.phones[email]) DB.phones[email] = String(b.phone).replace(/[^0-9+]/g, "").slice(0, 16);
       await saveNow();
-      // this purchase opened the lab and bots trial (credit() above calls onBuy, which sets it right away)
-      const tpl = pl && pl.trialStart && Date.now() - pl.trialStart < 120000 ? pl : null;
-      const tl = tpl ? [`עם הקנייה נפתחו לך ${D.trialDays ? D.trialDays() : 7} ימי ניסיון במעבדת התרגול ובמשחק מול הבוטים, עד ${esc(new Date(tpl.trialUntil).toLocaleDateString("he-IL", { timeZone: TZ }))}.`] : [];
+      // what this purchase opened: the trial, or the bots and the report with the card (credit() above calls onBuy, which sets it at once)
+      const tl = pl && D.buyNote ? D.buyNote(email).map(esc) : [];
       if (bk && bk.booked) notify(who, "paid", "נרשמת לאימון", [`התשלום התקבל והמקום שלך שמור: <b>${esc(sessTitle(ps))}</b>, ${esc(whenTxt(ps.start))}.`, `נטענו ${sessions} אימונים לכרטיסייה של רמת ${LV[lv]}, ואחד מהם שימש לשריון הזה.`, "ביום האימון תקבל תזכורת עם קישור אישי לחדר. הכניסה עם חשבון Google של המייל הזה."].concat(tl), ["האימונים שלי", `${base}/my`]).catch(() => {});
       else notify(who, "paid", "הכרטיסייה נטענה", [`נטענו <b>${sessions}</b> אימונים לכרטיסייה של רמת ${LV[lv]}.`, bk && bk.waitlist ? `האימון שבחרת התמלא בינתיים, אז נכנסת לרשימת ההמתנה (מקום ${bk.place}). אם יתפנה מקום תקבל הודעה.` : bk ? "האימון שבחרת כבר לא פתוח לשריון. אפשר לבחור אימון אחר." : "אפשר לשריין מקום באימון הקרוב."].concat(tl), ["לשריון אימון", ps && !(bk && bk.waitlist) ? `${base}/sessions/${LVKEY[lv]}` : `${base}/my`]).catch(() => {});
       return send(200, { ok: true, credited: sessions, level: lv, booked: !!(bk && bk.booked), waitlist: !!(bk && bk.waitlist), session: ps ? ps.id : null });
@@ -709,10 +713,13 @@ draw();times();info()})();
       if (!n || Math.abs(n) > 50) return send(400, { ok: false, error: "מספר אימונים בין 1 ל-50 (או מינוס להורדה)" });
       if (n < 0 && (card(email)[lv] || 0) < -n) return send(400, { ok: false, error: `יש רק ${card(email)[lv] || 0} אימונים ברמה הזו` });
       const adays = n > 0 ? (b.days === "" || b.days == null ? daysFor(n) : Math.max(0, Math.min(800, Math.round(+b.days || 0)))) : 0, aexp = adays ? endOfDay(now() + adays * DAY) : null;
+      const before = card(email)[lv] || 0;
       credit(email, lv, n, "admin", String(b.note || "").slice(0, 120) || null, aexp);
+      if (D.log) D.log({ what: "credit", email, from: { n: before, lv }, to: { n: before + n, lv, add: n, exp: aexp || undefined }, why: String(b.note || "").slice(0, 120) });
+      const opened = n > 0 && D.buyNote ? D.buyNote(email, true).join(" ") : "";
       try { await saveNow(); } catch (e) { return send(500, { ok: false, error: "השמירה נכשלה" }); }
       const c = card(email);
-      return send(200, { ok: true, card: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, exp: aexp, msg: `${n > 0 ? "נטענו" : "הורדו"} ${Math.abs(n)} אימונים ברמת ${LV[lv]}${n > 0 ? (aexp ? `, בתוקף עד ${dmy(aexp)}` : ", בלי תאריך תפוגה") : ""}. יתרה ברמה הזו: ${c[lv] || 0}` });
+      return send(200, { ok: true, card: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, exp: aexp, msg: `${n > 0 ? "נטענו" : "הורדו"} ${Math.abs(n)} אימונים ברמת ${LV[lv]}${n > 0 ? (aexp ? `, בתוקף עד ${dmy(aexp)}` : ", בלי תאריך תפוגה") : ""}. יתרה ברמה הזו: ${c[lv] || 0}${opened ? ". " + opened : ""}` });
     }
     if (p === "/api/coach/sessions/cancel" && req.method === "POST") {
       const co = coachOf(req), ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false });
@@ -762,5 +769,33 @@ draw();times();info()})();
   const homeOf = (req) => { const w = me(req); return w ? mineView(w, D.baseUrl(req)) : null; };
   // bought live sessions at least once (paid through the hook or loaded by hand)
   const bought = (email) => { const em = lowMail(email); return !!em && (Object.values(DB.txns || {}).some((x) => x.email === em && x.n > 0) || (DB.ledger || []).some((x) => x.email === em && x.n > 0 && (x.why === "pay" || x.why === "admin"))); };
-  return { ready: READY, bought, handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
+  // purchases of an e-mail (paid, or loaded by hand): what they open is decided in server.js (applyBuy)
+  const buys = (email) => { const em = lowMail(email); return em ? (DB.ledger || []).filter((x) => x.email === em && x.n > 0 && (x.why === "pay" || x.why === "admin")).map((x) => ({ t: x.t, n: x.n, lv: x.lv, why: x.why })) : []; };
+  // the gift for the first students from the group link: one practice session (it opens no trial), and a mail on how to book
+  async function gift(email, user, name, lv) {
+    const em = lowMail(email), d = daysFor(1), exp = d ? endOfDay(now() + d * DAY) : null, base = D.publicUrl || lastBase || "";
+    credit(em, lv, 1, "gift", null, exp); await saveNow();
+    notify({ email: em, user }, "gift", "אימון מתנה מחכה לך", [`נטען לכרטיסייה שלך אימון אחד מתנה, ברמת ${LV[lv]}.`,
+      "כדי לשריין מקום נכנסים לעמוד האימונים, בוחרים מועד ולוחצים על שריון. המקום נשמר מיד, והאימון יורד מהכרטיסייה.",
+      "ביום האימון תקבל תזכורת עם קישור אישי לחדר. הכניסה עם חשבון Google של המייל הזה."], ["לשריון אימון", `${base}/sessions/${LVKEY[lv]}`], null, "ההודעה נשלחה כי הצטרפת ל-OUTPLAY מהקבוצה.").catch(() => {});
+  }
+  // the admin took the gift back: the session leaves the card if it was not used yet
+  function giftUndo(email, lv) { const c = DB.cards[lowMail(email)]; if (!c || (card(email)[lv] || 0) < 1) return false; credit(email, lv, -1, "gift-undo"); saveSoon(); return true; }
+  // one student's card for the admin center: balance, open lots and their expiry, history, sessions
+  function cardView(email) {
+    const em = lowMail(email), c = DB.cards[em] ? card(em) : null, t = now();
+    const lots = c ? c.lots.filter((x) => x.n > 0 && (x.exp == null || x.exp > t)).sort(lotOrder).map((x) => ({ lv: x.lv, n: x.n, exp: x.exp })) : [];
+    const ledger = (DB.ledger || []).filter((x) => x.email === em).slice(-80).reverse().map((x) => ({ t: x.t, lv: x.lv, n: x.n, why: x.why, ref: x.ref || null, exp: x.exp || null }));
+    const sessions = []; let name = "";
+    for (const s of Object.values(DB.sessions)) {
+      const b = s.bk.find((x) => x.email === em) || null, w = s.wl.find((x) => x.email === em) || null; if (!b && !w) continue;
+      if (!name) name = (b || w).name || "";
+      sessions.push({ id: s.id, title: s.title || "אימון " + LV[s.level], coach: cName(s), level: s.level, when: whenTxt(s.start), start: s.start, status: s.status, mine: b ? b.status : "wl-" + w.status });
+    }
+    sessions.sort((x, y) => y.start - x.start);
+    return { cards: c ? { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 } : { 1: 0, 2: 0, 3: 0 }, lots, ledger, sessions: sessions.slice(0, 40), phone: DB.phones[em] || "", name };
+  }
+  // the minimum changed in the admin center: open sessions that were not checked yet take it
+  function applyMin() { const m = minPlayers(); let ch = 0; for (const s of Object.values(DB.sessions)) if (s && s.status === "open" && !(s.flags && s.flags.checked) && s.min !== m) { s.min = m; ch++; } if (ch) saveSoon(); return ch; }
+  return { ready: READY, bought, buys, gift, giftUndo, cardView, applyMin, cardDays, minPlayers, phone: (e) => DB.phones[lowMail(e)] || "", handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
 };
