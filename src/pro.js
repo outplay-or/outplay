@@ -2218,6 +2218,11 @@ const CASHPOST = {
   pool: { S: 0.9, M: 0.55, D: 0.5, A: 0.19 },
   poolFoldAir: 0.8,
   pool3Keep: { S: 1, M: 0.4, D: 0.6, A: 0 },
+  // base bot facing a c-bet heads-up in a single-raised pot: [fold, call, raise] by hand class. Bot behaviour only, never a grade.
+  // Tuned so the whole range folds about 30% to a third-pot bet and about 58% to an overbet, the BB vs BTN 100BB shares in the
+  // cash research (RL1222-04, GTO Wizard blog; one source, not yet verified - see docs/cash-research.md).
+  defSmall: { S: [0, 0.55, 0.45], M: [0.05, 0.9, 0.05], D: [0.05, 0.7, 0.25], A: [0.54, 0.36, 0.1] },
+  defBig: { S: [0, 0.7, 0.3], M: [0.4, 0.6, 0], D: [0.5, 0.45, 0.05], A: [0.89, 0.11, 0] },
 };
 function cashPost(seat, d) {
   if (!G || G.street !== "FLOP" || !d || G.board.length !== 3 || anteOn()) return null;
@@ -2243,6 +2248,12 @@ function cashPost(seat, d) {
     if (Math.random() >= p) return { type: "call" };
     const t = Math.max(G.bb, Math.round(G.pot / 3));
     return t >= q.stack ? { type: "jam" } : GTO.raiseTo(seat, t);
+  }
+  if (!pool && c > 0 && pr.length === 1 && seat !== pfa && fb.length === 1 && fb[0].i === pfa) {
+    const sz = c / Math.max(G.bb, G.pot - c), w = (sz >= 0.9 ? CASHPOST.defBig : CASHPOST.defSmall)[cat], r = Math.random();
+    if (r < w[0]) return { type: "fold" };
+    if (r < w[0] + w[1]) return { type: "call" };
+    const t = G.maxBet * 3; return t >= q.stack + q.bet ? { type: "jam" } : GTO.raiseTo(seat, t);
   }
   if (!pool || c <= 0 || per === "station") return null;
   if (pr.length === 1 && seat !== pfa && fb.length === 1 && fb[0].i === pfa) {
