@@ -28,7 +28,7 @@ const me = async (i) => (await req("GET", "/api/book/me", pl(i))).j;
   ok((await pay("p1@x.com", 2, 8, "c2")).j.credited === 8, "8-pack paid on top");
   v = await me(1); ok(v.cards[2] === 12 && v.exp[2].until === "3.4.2027" && v.exp[2].n === 4, "balance 12; the nearest expiry shown is the 4-pack's");
   ok((await pay("p2@x.com", 2, 1, "c3")).j.credited === 1, "single session paid");
-  ok((await me(2)).exp[2].until === "4.3.2027", "single: 60 days");
+  ok(!(await me(2)).exp[2] && (await me(2)).cards[2] === 1, "single: a credit with no expiry");
   ok((await pay("p2@x.com", 1, 2, "c4", 0)).j.credited === 2 && !(await me(2)).exp[1], "days: 0 from the site = no expiry");
   ok(!(await me(3)).exp[2] && (await me(3)).cards[2] === 2, "a card from before: 2 sessions, no expiry");
   // the page shows it
@@ -51,14 +51,23 @@ const me = async (i) => (await req("GET", "/api/book/me", pl(i))).j;
   r = await clock({ add: 3600000 }); ok(r.j.outbox.filter((m) => m.kind === "expiring" && m.to === "p3@x.com").length === 1, "the mail is not sent twice");
   r = await clock({ set: IL(2027, 1, 14, 1) }); v = await me(3);
   ok(v.cards[1] === 0 && v.cards[2] === 3 && v.cards[3] === 4, "after 13.1 the 2 sessions at level 1 expired; the rest stays " + JSON.stringify(v.cards));
-  // a cancellation after the lot's end: the session comes back with 14 days
+  // a single session that was not used (the coach cancels it): the credit stays, with no expiry
   await clock({ set: IL(2027, 3, 1, 10) });
   r = await req("POST", "/api/coach/sessions", coach("coach1"), { date: "2027-03-02", time: "12:00", level: 2, dur: 120, title: "אימון", weeks: 1 });
-  ok((await req("POST", "/api/book", pl(2), { id: r.j.created[0].id })).j.booked, "single-session player booked before the single expires");
+  ok((await req("POST", "/api/book", pl(2), { id: r.j.created[0].id })).j.booked, "single-session player booked");
   await clock({ set: IL(2027, 3, 1, 23, 30) });
-  const cs = await req("POST", "/api/coach/sessions/cancel", coach("coach1"), { id: r.j.created[0].id }); ok(cs.j && cs.j.ok, "coach cancels the session");
-  v = await me(2); ok(v.cards[2] === 1 && v.exp[2] && v.exp[2].until === "15.3.2027", "back on the card with 14 days (its lot had 3 left) " + JSON.stringify(v.exp));
-  await clock({ set: IL(2027, 3, 16, 10) }); v = await me(2); ok(v.cards[2] === 0 && v.cards[1] === 2, "after 15.3 it is gone; the no-expiry sessions stay");
+  let cs = await req("POST", "/api/coach/sessions/cancel", coach("coach1"), { id: r.j.created[0].id }); ok(cs.j && cs.j.ok, "coach cancels the session");
+  v = await me(2); ok(v.cards[2] === 1 && !v.exp[2], "the single is back on the card as a credit with no expiry " + JSON.stringify(v.exp));
+  // a cancellation after the lot's end: the session comes back with 14 days (a lot with 1 day, set by hand)
+  await clock({ set: IL(2027, 3, 1, 10) });
+  ok((await pay("p1@x.com", 3, 1, "c9", 1)).j.credited === 1, "a level-3 session with 1 day of validity");
+  r = await req("POST", "/api/coach/sessions", coach("coach1"), { date: "2027-03-02", time: "13:00", level: 3, dur: 120, title: "אימון", weeks: 1 });
+  ok((await req("POST", "/api/book", pl(1), { id: r.j.created[0].id })).j.booked, "booked on the 1-day lot");
+  await clock({ set: IL(2027, 3, 1, 23, 30) });
+  cs = await req("POST", "/api/coach/sessions/cancel", coach("coach1"), { id: r.j.created[0].id }); ok(cs.j && cs.j.ok, "coach cancels it");
+  v = await me(1); ok(v.cards[3] === 1 && v.exp[3] && v.exp[3].until === "15.3.2027", "back on the card with 14 days " + JSON.stringify(v.exp));
+  await clock({ set: IL(2027, 3, 16, 10) }); v = await me(1); ok(v.cards[3] === 0, "after 15.3 it is gone");
+  v = await me(2); ok(v.cards[2] === 1 && v.cards[1] === 2, "months later the single credit and the no-expiry sessions stay");
   ok(!/TypeError|ReferenceError|card expiry:/.test(log), "server log clean");
   srv.kill(); console.log(fails ? `CARDS FAIL ${fails}` : "ALL OK"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("CRASH", e.stack); console.log(log.slice(-1500)); srv.kill(); process.exit(1); });
