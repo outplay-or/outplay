@@ -152,6 +152,7 @@ const LONG_DASH = /[\u2013\u2014]/, norm = (t) => String(t).replace(/\u2060/g, "
   r = await req("GET", "/api/lab/me", pl(1)); ok(((r.j.access && r.j.access.hw) || []).some((q) => q.mod === "tq2" && q.fin), "the homework already submitted stays on the student's list");
   x = await topicsOf(pl(4)); ok(x.o[3].open && x.o[3].hw, "quiz only: the new topic opens with its homework");
   pg = await req("GET", "/s/" + tk1, ""); ok(pg.t.includes(T(3).title) && pg.t.includes('href="/lab/hw/3"') && !pg.t.includes(T(2).task), "the /s/ page shows the new topic");
+  ok(!pg.t.includes("<b>-</b>"), "the topic card shows only the numbers the session has");
 
   // ---- the coach sends a topic to a group ----
   r = await req("POST", "/api/lab/hw", coach, { mod: "tq4", due: Date.now() + 5 * DAY, to: ["p:g1", "p:g2", "p:g3"], note: "לפני האימון הבא" });
