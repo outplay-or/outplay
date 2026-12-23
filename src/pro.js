@@ -571,13 +571,14 @@ function grade(d, hero, q, c, bb, type, target) {
         const names = { agg: sp.aggName + (sp.sizeTxt ? " ל-" + sp.sizeTxt : ""), call: sp.spot === "open" ? "לימפ" : c ? "משלם" : "צ'ק", fold: "פולד", jam: "אול-אין" };
         const best = Object.keys(wOf).sort((x, y) => wOf[y] - wOf[x])[0];
         const mine = wOf[cls];
-        const spotTxt = { open: "פתיחה ראשונה", vsOpen: "מול רייז פתיחה", vsLimp: "מול לימפ של ה-SB", vs3bet: "מול 3-bet", vs4bet: "מול 4-bet", vs5bet: "מול 5-bet", cold: "קופה עם כמה רייזים" }[sp.spot];
+        const spotTxt = { open: "פתיחה ראשונה", vsOpen: "מול רייז פתיחה", vsLimp: "מול לימפ של ה-SB", vsIso: "אחרי לימפ, מול רייז של ה-BB", vs3bet: "מול 3-bet", vs4bet: "מול 4-bet", vs5bet: "מול 5-bet", cold: "קופה עם כמה רייזים" }[sp.spot];
         const mix = sp.mixTxt || ["agg", "call", "fold", "jam"].filter((x) => wOf[x] > 0.005).map((x) => `${names[x]} ${Math.round(wOf[x] * 100)}%`).join(" · ");
         d.best = names[best]; d.estimate = true; d.src = "range"; d.range = { spot: sp.spot, w: wOf, k: cls, near: !!sp.near };
         d.grade = mine >= 0.25 ? "good" : mine > 0.05 ? "inaccuracy" : wOf[best] >= 0.85 ? "mistake" : "inaccuracy";
-        d.text = `${spotTxt}, ${d.key} מ-${d.posName || d.pos}, עומק ${effBB.toFixed(0)}BB. ${sp.bbd ? `לפי מודל ההגנה מה-${sp.bbd.hero || "BB"}` : sp.bvl ? "לפי מודל ה-BB מול לימפ" : "לפי טבלת הטווחים"}: ${mix || "פולד 100%"}.` +
+        d.text = `${spotTxt}, ${d.key} מ-${d.posName || d.pos}, עומק ${effBB.toFixed(0)}BB. ${sp.bbd ? `לפי מודל ההגנה מה-${sp.bbd.hero || "BB"}` : sp.bvl ? "לפי מודל ה-BB מול לימפ" : sp.sbi ? "לפי חישוב מחיר הקופה" : "לפי טבלת הטווחים"}: ${mix || "פולד 100%"}.` +
           (openJam && jw < 0.05 ? " אול-אין כפתיחה ראשונה בעומק הזה: הסולברים כמעט לא עושים את זה מעל 25BB. רייז קטן מרוויח יותר עם הידיים החזקות ומסכן פחות עם החלשות." : "") +
           (sp.bvl ? ` ${sp.bvl.src} (chip EV). אילו ידיים - החישוב שלנו (אקוויטי מול טווח הלימפ): ידיים חזקות מעלות לערך, ובשאר גם צ'ק וגם רייז מתאימים.` : "") +
+          (sp.sbi ? ` ${sp.freq} ${sp.sbi.src}. אילו ידיים - החישוב שלנו (אקוויטי מול טווח הרייז של ה-BB), אז זו הערכה.` : "") +
           (d.grade === "good" ? (mine < 0.95 ? " את היד הזו משחקים בכמה דרכים, וההחלטה שלך אחת מהן." : " ההחלטה תואמת את הטווח.") : ` הפעולה המועדפת כאן: ${names[best]}.`) +
           (sp.spot === "vs4bet" && effBB >= 120 && cls === "fold" && sp.call > 0.3 ? " בעומק כזה ומול 4-bet קטן, המחיר טוב והעמדה שווה הרבה - מגינים רחב." : "") +
           (sp.spot === "open" && effBB >= 150 && cls === "agg" && /o$/.test(d.key) && mine < 0.25 ? " בעומק גדול ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." : "") +
@@ -968,6 +969,7 @@ const SPOTS = {
   open: { he: "פתיחה ראשונה", tight: "אתה מוותר על פתיחות רווחיות, בעיקר מ-CO, BTN ו-SB.", loose: "אתה פותח ידיים חלשות מדי, בעיקר מעמדות מוקדמות. ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." },
   vsopen: { he: "מול רייז פתיחה", tight: "אתה מקפל יותר מדי מול רייז, בעיקר מה-BB שמקבל מחיר טוב.", loose: "אתה משלם או עושה 3-bet עם ידיים שלא מחזיקות מול הטווח של הפותח." },
   vslimp: { he: "ה-BB מול לימפ של ה-SB", tight: "אתה עושה צ'ק עם ידיים חזקות מול לימפ של ה-SB. את הידיים האלה מעלים לערך: ה-BB מעלה בערך 40-45% מול לימפ.", loose: "אתה מעלה מול לימפ של ה-SB ידיים שעדיף לשחק בצ'ק." },
+  vsiso: { he: "ה-SB אחרי לימפ, מול רייז של ה-BB", tight: "אחרי לימפ אתה מקפל יותר מדי כשה-BB מעלה. מול רייז קטן המחיר טוב: ממשיכים עם רוב הידיים שעשית איתן לימפ, אחרת כל רייז של ה-BB מרוויח לבד.", loose: "אחרי לימפ אתה ממשיך מול רייז של ה-BB גם עם הידיים החלשות ביותר שעשית איתן לימפ. את החלק התחתון מקפלים." },
   vs3bet: { he: "מול 3-bet", tight: "אתה מקפל יותר מדי מול 3-bet, וככה כל 3-bet של היריב מרוויח.", loose: "אתה ממשיך מול 3-bet עם ידיים נשלטות. ממשיכים עם ידיים שמשחקות טוב אחרי הפלופ או עם בלוקרים." },
   vs4bet: { he: "קופות 4-bet ומעלה", tight: "אתה מקפל מול 4-bet ידיים שבעומק הזה צריך להמשיך איתן.", loose: "אתה ממשיך מול 4-bet רחב מדי. הטווח שם חזק מאוד." },
   cbet: { he: "c-bet בפלופ", tight: "אתה מוותר על c-bet בבורדים שטובים לטווח שלך. בבורד יבש מהמרים קטן ותדיר.", loose: "אתה מהמר עם ידיים חלשות בבורדים מחוברים או בגודל גדול מדי. שם עושים יותר צ'קים, וכשמהמרים, מהמרים קטן." },
@@ -980,7 +982,7 @@ function spotIdOf(d) {
   if (d.spotId) return d.spotId;
   if (d.spot && (d.spot.kind === "push" || d.spot.kind === "icmpush")) return "push";
   if (d.spot && (d.spot.kind === "call" || d.spot.kind === "icmcall")) return "callshove";
-  if (d.range) return { open: "open", vsOpen: "vsopen", vsLimp: "vslimp", vs3bet: "vs3bet" }[d.range.spot] || "vs4bet";
+  if (d.range) return { open: "open", vsOpen: "vsopen", vsLimp: "vslimp", vsIso: "vsiso", vs3bet: "vs3bet" }[d.range.spot] || "vs4bet";
   if (d.street === "PREFLOP") return "open";
   return d.c > 0 ? "facebet" : "other";
 }
@@ -1942,6 +1944,36 @@ const BVL = (() => {
   return { weights };
 })();
 OPRO.bvl = BVL;
+// the SB after its own limp, facing the BB's raise (nobody else in). No published table with two sources yet, so this is
+// computed from the price: the SB continues at least as often as the price demands (otherwise a raise with any two hands
+// wins by itself), plus 6 points, as the one published solve we have (GTO Preflop, 15BB: folds 34.9%, calls 50.7%,
+// all-in 14.4%). Which hands: by equity against the BB's raise range (BVL); the strongest re-raise, the weakest fold.
+const SBI = (() => {
+  const cache = new Map();
+  const SRC = "חישוב מחיר הקופה: ה-SB ממשיך לפחות כמו שהמחיר דורש, אחרת כל רייז של ה-BB מרוויח לבד, ועוד קצת. נבדק מול פתרון אחד שפורסם (GTO Preflop ב-15BB: פולד 34.9%, משלם 50.7%, אול-אין 14.4%), עוד לא בשני מקורות";
+  function weights(effIn, mdfIn, allin) {
+    const eff = Math.max(15, Math.min(100, Math.round(effIn))), mdf = Math.round(Math.max(allin ? 0.02 : 0.3, Math.min(0.8, mdfIn)) * 100) / 100, key = eff + "|" + mdf + "|" + (allin ? 1 : 0);
+    if (cache.has(key)) return cache.get(key);
+    const Z = SBM.mix(eff).m, V = BVL.weights(eff).w, R = new Float32Array(S.N); for (let i = 0; i < S.N; i++) R[i] = V[i];
+    const eq = S.classes.map((k, i) => S.eqVs(i, R).eq), order = S.classes.map((k, i) => i).sort((a, b) => eq[b] - eq[a]);
+    let L = 0; const l = S.classes.map((k, i) => { const x = Z[k].call || 0; L += x * S.nCombos[i]; return x; });
+    const cont = allin ? Math.min(0.6, mdf + 0.02) : Math.min(0.85, mdf + 0.06), aggSh = allin ? 0 : eff <= 30 ? 0.22 : 0.12;
+    const A = 100 * cont * aggSh, C = 100 * cont, bA = Math.max(2, 0.2 * Math.min(A, 100 - A)), bC = Math.max(allin ? 2 : 3, 0.2 * Math.min(C, 100 - C));
+    const ramp = (mid, line, b) => Math.max(0, Math.min(1, (line + b - mid) / (2 * b)));
+    const w = [], near = {}; let got = 0, ta = 0, tc = 0;
+    for (const i of order) {
+      const n = (l[i] * S.nCombos[i] * 100) / L, mid = got + n / 2, a = A > 0 ? ramp(mid, A, bA) : 0, c = ramp(mid, C, bC);
+      w[i] = { agg: a, call: Math.max(0, c - a), fold: 1 - c };
+      if (Math.abs(mid - C) < 1.5 * bC || Math.abs(mid - A) < 1.5 * bA) near[S.classes[i]] = 1;
+      ta += n * a; tc += n * c; got += n;
+    }
+    const res = { w, near, eff, mdf, allin: !!allin, cont: 100 * cont, agg: ta, call: tc - ta, fold: 100 - tc, src: SRC };
+    if (cache.size > 80) cache.clear();
+    cache.set(key, res); return res;
+  }
+  return { weights };
+})();
+OPRO.sbi = SBI;
 /* @engine:end */
 function roll(w) { return w >= 1 || Math.random() < w; }
 // deepSpot: the solver-style recommendation for a deep preflop spot, as weights.
@@ -1955,8 +1987,12 @@ function deepSpot(seat) {
   if (!others.length) return null;
   const tot = (x) => x.stack + x.bet;
   const effBB = Math.min(tot(q), Math.max(...others.map((i) => tot(G.p[i])))) / bb;
-  // 8-25BB: only the BB facing one open with an ante (the BB-defence model); everything else short is push/fold
-  if (effBB <= 8 || (effBB <= 25 && !(GTO.pos(seat).cat === "BB" && anteOn()))) return null;
+  // 8-25BB: the BB with an ante (the BB-defence model and the BB after an SB limp), and first in with an ante above 18BB
+  // (the solver opening tables: LIVE, and SBM for the SB). Everything else short is push/fold
+  // and the SB after its own limp, facing one raise (the SB-after-limp model)
+  const firstIn = !acts.some((a) => a.t !== "fold"), shortOpen = firstIn && anteOn() && effBB > 18 && GTO.pos(seat).cat !== "BB";
+  const cl = acts.filter((a) => a.t === "call"), limpIso = GTO.pos(seat).cat === "SB" && anteOn() && effBB >= 12 && cl.length === 1 && cl[0].i === seat && acts.filter((a) => a.t === "raise" || a.t === "bet").length === 1;
+  if (effBB <= 8 || (effBB <= 25 && !(GTO.pos(seat).cat === "BB" && anteOn()) && !shortOpen && !limpIso)) return null;
   const pos = GTO.pos(seat), cat = pos.cat, m = pos.m;
   const k = DR.key(q.hole[0][0], q.hole[1][0], q.hole[0][1] === q.hole[1][1]);
   const raises = acts.filter((a) => a.t === "raise" || a.t === "bet");
@@ -2005,6 +2041,12 @@ function deepSpot(seat) {
   const nR = raises.length, lastR = raises[nR - 1], opener = raises[0].i;
   const myRaises = raises.filter((a) => a.i === seat).length;
   if (G.p[lastR.i].allin) return null;
+  if (nR === 1 && !myRaises && cat === "SB" && anteOn() && !CS && calls.length === 1 && calls[0].i === seat && catOf(lastR.i) === "BB" && effBB >= 12) {
+    const P0 = Math.max(bb, G.pot - (G.maxBet - bb)), X = Math.max(bb / 2, G.maxBet - bb), I = SBI.weights(effBB, P0 / (P0 + X)), x = I.w[S.idxOf[k]], t = G.maxBet * 3;
+    const P = (v) => Math.round(v) + "%";
+    const freq = `ה-SB כאן ממשיך בערך ${P(I.cont)} מהידיים שעשה איתן לימפ: ${effBB <= 30 ? "אול-אין" : "רייז"} ${P(I.agg)}, משלם ${P(I.call)}, ופולד ${P(I.fold)}.`;
+    return Object.assign(base, { spot: "vsIso", agg: x.agg, call: x.call, sbi: I, near: true, freq, aggAct: () => (effBB <= 30 ? { type: "jam" } : jamOr(t, 0.4)), aggName: effBB <= 30 ? "אול-אין" : "רייז", sizeTxt: effBB <= 30 ? "" : xb(t) });
+  }
   if (effBB <= 25 && !(nR === 1 && !myRaises && !calls.length)) return null;
   if (nR === 1 && !myRaises) {
     if (calls.length > 1) return null;
@@ -2100,7 +2142,36 @@ function deepSpot(seat) {
 }
 const DR_R = "23456789TJQKA";
 function c0(seat) { return callAmt(seat) > 0 ? "fold" : "call"; }
+// bots facing one all-in, heads-up, after their own open or limp. The coach does not grade these spots, so this stays bot-only.
+// An opener at 30BB or less calls with the range our re-steal solve gives the opener (the same model the coach uses when the
+// student is the one who goes all-in over an open); the SB after a limp calls by the price of the all-in (SBI).
+function jamCall(seat) {
+  const q = G.p[seat]; if (!q || !q.hole || q.hole.length !== 2 || G.street !== "PREFLOP" || !anteOn()) return null;
+  if (typeof isCashMode === "function" && isCashMode()) return null;
+  const acts = ((G.hs && G.hs.acts) || []).filter((a) => a.st === "PREFLOP");
+  const raises = acts.filter((a) => a.t === "raise" || a.t === "bet"), calls = acts.filter((a) => a.t === "call");
+  if (!raises.length) return null;
+  const j = raises[raises.length - 1].i; if (j === seat || !G.p[j].allin) return null;
+  const live = G.p.map((x, i) => i).filter((i) => !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
+  if (live.length !== 2 || !live.includes(seat) || !live.includes(j)) return null;
+  const bb = G.bb, catOf = (i) => (G._opPos && G._opPos.hand === G.hand && G._opPos.map[i]) || GTO.pos(i).cat;
+  const eff = Math.min(startTotal(q), startTotal(G.p[j])) / bb, idx = S.idxOf[S.key(q.hole[0], q.hole[1])], cat = catOf(seat);
+  if (raises.length === 2 && raises[0].i === seat && !calls.length && eff <= 30 && eff > 8) {
+    const og = { EP: "EP", HJ: "HJ", CO: "CO", BTN: "BTN", SB: "SB" }[cat]; if (!og) return null;
+    const dealt = G.p.filter((x) => x.hole && x.hole.length === 2).length, n = Math.max(3, Math.min(9, dealt));
+    const T = Array(n).fill(eff), t = RS.table({ n, op: og, stacks: T });
+    T[t.a] = startTotal(q) / bb; T[t.h] = startTotal(G.p[j]) / bb;
+    const osz = Math.max(2, Math.round((raises[0].to || q.bet) / bb * 10) / 10), sol = RS.solve({ op: og, o: osz, n, stacks: T }, null);
+    return { type: sol.C[idx] >= 0.5 ? "call" : "fold" };
+  }
+  if (raises.length === 1 && cat === "SB" && calls.length === 1 && calls[0].i === seat && catOf(j) === "BB" && eff >= 12) {
+    const P0 = Math.max(bb, G.pot - (G.maxBet - bb)), X = Math.max(bb, G.maxBet - bb), I = SBI.weights(eff, P0 / (P0 + X), true), x = I.w[idx];
+    return { type: Math.random() < x.call ? "call" : "fold" };
+  }
+  return null;
+}
 function deepPre(seat, base) {
+  const jc = jamCall(seat); if (jc) { tag("range"); return jc; }
   const s = deepSpot(seat); if (!s) return base;
   const r = Math.random();
   tag("range");

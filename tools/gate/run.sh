@@ -13,6 +13,7 @@ for t in kv smtp l1 f1 f2; do step "stability: $t" timeout 300 node tools/stabil
 step "regression: blinds, cards, TDA, all-in, long bot runs" timeout 600 node tools/gate/regress.js . 8071
 step "live coach: seat names, push/fold, calls vs all-in, amounts" timeout 900 node tools/gate/coach.js .
 step "coach benchmark: trash hands vs opens 20-40BB (sourced) + limp, flat and postflop spots" timeout 900 node tools/gate/coach.js . tools/gate/bench-spots.json 8074
+step "bots: first in at 20-40BB, the SB after its limp, calls vs all-in (sourced, 2 bot levels)" timeout 300 node tools/gate/bots.js . 8260
 step "site to platform: quiz, signup, student card, coach name" timeout 120 node tools/gate/site.js .
 step "funnel: quiz, Google sign-in, payment, booking, mails" timeout 120 node tools/gate/funnel.js .
 step "live room through a restart and a deploy (old and new server side by side)" timeout 300 node tools/gate/restart.js .
