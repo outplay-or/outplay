@@ -614,6 +614,7 @@ h2{font-weight:900;font-size:22px}
 .coachhome .ch-go a,.coachhome .ch-go button{display:flex;flex-direction:column;gap:3px;align-items:flex-start;background:#0B0F0D;border:1px solid #222C28;border-radius:12px;padding:11px 12px;color:#F3F6F4;text-decoration:none;font:inherit;cursor:pointer;text-align:start}
 .stuhome .sh-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.stuhome .sh-lv{border:1px solid #22D160;color:#22D160;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
 .stuhome .sh-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;margin-top:12px}@media(max-width:700px){.stuhome .sh-grid{grid-template-columns:minmax(0,1fr)}}
+.stuhome .sh-more{background:none;border:0;padding:0;color:#22D160;font:inherit;font-weight:700;cursor:pointer}
 .stuhome .sh-box{background:#0B0F0D;border:1px solid #222C28;border-radius:12px;padding:12px 13px}.stuhome .sh-box h3{margin:0 0 6px;font-size:13px;color:#A3AFA9;font-weight:600}
 .stuhome .sh-big{font-size:16px;font-weight:700}.stuhome .sh-mut{color:#A3AFA9;font-size:13px}.stuhome .sh-num{font-size:26px;font-weight:800;color:#22D160;line-height:1.1}
 .stuhome .sh-btn{display:inline-block;margin-top:9px;background:#22D160;color:#03140A;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}.stuhome .sh-btn.off{background:#222C28;color:#A3AFA9;cursor:default}
@@ -4085,6 +4086,12 @@ function renderCoachHome(d){const el=$('coachHome');if(!el)return;d=d||window.CF
 // the student home: one place after the login with the next session, the card, booking, homework, the lab and the bots
 let STU_HOME=null;
 function loadStuHome(){fetch('/api/home',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(h=>{if(h&&h.ok){STU_HOME=h;renderStuHome(h)}}).catch(()=>{})}
+// one coached session in the student's list: date, coach, hands, result, the videos, and the summary page
+function pastRow(x){const n=x.net!=null?x.net:x.netBB,u=x.url||('/s/'+String(x.tok||'').replace(/[^a-f0-9]/g,'')),v=+x.vids||0,need=+x.need||0;
+ const d=new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',day:'numeric',month:'numeric'}).format(new Date(x.ts));
+ const vt=v?(v===1?'סרטון אחד':v+' סרטונים'):(need&&Date.now()-x.ts<864e5?'הסרטונים בהכנה':'');
+ return `<div class="sh-row"><span>${d}${x.coach?' · '+esc(x.coach):''} <span class="sh-mut">· ${+x.hands||0} ידיים${n!=null&&isFinite(n)?` · <bdi dir="ltr">${n>0?'+':''}${+n}BB</bdi>`:''}${vt?' · '+vt:''}</span></span><a href="${esc(u)}">לסיכום</a></div>`}
+function stuPastAll(){fetch('/api/me/summaries',{cache:'no-store'}).then(r=>r.json()).then(d=>{const box=$('shPast');if(!box||!d||!d.ok)return;box.innerHTML='<h3>האימונים והסרטונים שלי</h3>'+d.list.map(pastRow).join('')}).catch(()=>{})}
 function stuCode(){document.body.classList.remove('stu-nojoin');try{switchTab('remote');showRemotePane('join');$('tabRemote').scrollIntoView({behavior:'smooth'});setTimeout(()=>{try{$('jCode').focus()}catch(e){}},300)}catch(e){}}
 function renderStuHome(h){const el=$('stuHome');if(!el)return;
  const dt=ms=>new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',day:'numeric',month:'numeric'}).format(new Date(ms));
@@ -4102,6 +4109,7 @@ function renderStuHome(h){const el=$('stuHome');if(!el)return;
   +`<div class="sh-grid"><div class="sh-box"><h3>האימון הבא</h3>${nxt}</div><div class="sh-box"><h3>הכרטיסייה</h3>${card}</div></div>`
   +(open?`<div class="sh-box" style="margin-top:10px"><h3>אימונים לשריון ברמת ${esc(h.levelHe)}</h3>${open}<div class="sh-row"><span></span><a href="/my">כל האימונים שלי</a></div></div>`:'')
   +(hw?`<div class="sh-box" style="margin-top:10px"><h3>שיעורי בית מהמאמן</h3>${hw}</div>`:'')
+  +`<div class="sh-box" id="shPast" style="margin-top:10px"><h3>האימונים והסרטונים שלי</h3>${(h.past||[]).map(pastRow).join('')||'<div class="sh-mut">אחרי כל אימון עם מאמן יופיעו כאן הסיכום ושני סרטוני ידיים שלך.</div>'}${(+h.pastN||0)>(h.past||[]).length?`<div class="sh-row"><span></span><button type="button" class="sh-more" onclick="stuPastAll()">כל הסיכומים (${+h.pastN})</button></div>`:''}</div>`
   +`<div class="ch-go"><a href="/lab"><b>המעבדה</b><span>${h.lab?'תרגול, ספרייה ואתגרים':'5 ידיים לתרגול חינם'}</span></a>`
   +(h.bots?`<button type="button" onclick="switchTab('free');try{$('tabFree').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>משחק מול בוטים</b><span>${h.botsUntil?(h.botsTrial?'ניסיון עד ':'פתוח עד ')+dt(h.botsUntil):'שולחן תרגול'}</span></button>`:'')
   +(h.report?`<button type="button" onclick="OPRO.hh.open()"><b>דוח ניתוח לידיים</b><span>מדביקים ידיים, המאמן בודק כל החלטה</span></button>`:'')

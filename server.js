@@ -824,6 +824,11 @@ function keyClean(h) {
 }
 const mailTimers = {};
 function playerByTok(tok) { for (const pl of Object.values(PLAYERS)) if ((pl.summaries || []).some((x) => x.tok === tok)) return pl; return null; }
+// the student's list says how many of the key-hand videos are ready, without reading the summary itself
+function sumVids(tok, d) {
+  const pl = playerByTok(tok), r = pl && pl.summaries.find((x) => x.tok === tok); if (!r) return;
+  r.need = Array.isArray(d.key) ? d.key.length : 0; r.vids = Array.isArray(d.vid) ? d.vid.filter(Boolean).length : 0; playersSaveSoon();
+}
 async function sendSummaryMails(toks, base, force) {
   const out = [];
   if (!MAIL_ON) return out;
@@ -1556,7 +1561,7 @@ ${lessonBlock(d)}<div class="card"><h2>סגנון המשחק שלך</h2><p class
 ${B.stats}${B.positions}${B.progress}
 <div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">הידיים שהכי כדאי ללמוד מהן מהאימון. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[d.lesson] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[d.lesson].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}${labHwBlock(d)}
 <div class="ft">OUTPLAY POKER LAB</div></div>
-<script>const KEY=${json};const WHY=${JSON.stringify(KEY_WHY)};const VID=${JSON.stringify((d.vid || []).map((v, i) => (v && d.tok ? "/v/" + d.tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") : null)))};const SU={s:"♠",h:"♥",d:"♦",c:"♣"};
+<script>const KEY=${json};const WHY=${JSON.stringify(KEY_WHY)};const VID=${JSON.stringify((d.vid || []).map((v, i) => (v && d.tok ? "/v/" + d.tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") + (v.ts ? "?t=" + v.ts : "") : null)))};const SU={s:"♠",h:"♥",d:"♦",c:"♣"};
 function cd(c,back){if(back||!c)return'<div class="cd bk">.</div>';const r=c[0]==='T'?'10':c[0];return'<div class="cd '+((c[1]==='h'||c[1]==='d')?'r':'')+'"><span>'+r+'</span><span>'+SU[c[1]]+'</span></div>'}
 function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
 function why(h){return h&&Object.prototype.hasOwnProperty.call(WHY,h.why)?'<p style="margin:2px 0 6px;color:#22D160;font-size:13px;font-weight:700">'+esc(WHY[h.why])+'</p>':''}
@@ -1629,7 +1634,7 @@ function keyVidBlock(d, url) {
   const key = (d.key || []).slice(0, 2); if (!key.length) return "";
   const tok = (String(url).match(/\/s\/([a-f0-9]+)/) || [])[1] || "", base = String(url).replace(/\/s\/[a-f0-9]+\/?$/, "");
   const rows = key.map((h, i) => {
-    const v = d.vid && d.vid[i], href = v && tok ? base + "/v/" + tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") : url;
+    const v = d.vid && d.vid[i], href = v && tok ? base + "/v/" + tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") + (v.ts ? "?t=" + v.ts : "") : url;
     const net = h && h.net != null ? (h.net > 0 ? "+" : "") + h.net : "";
     return `<a href="${escH(href)}" style="display:block;text-decoration:none;border-radius:10px;padding:11px 14px;margin:8px 0;background:${i ? BR.sf2 : BR.gr};color:${i ? BR.tx : BR.on};border:1px solid ${i ? BR.bd : BR.gr}"><b>▶ יד ${i + 1}${h && h.h ? " (#" + escH(h.h) + ")" : ""}</b>${h && h.head ? " - " + ltrRuns(h.head) : ""}${keyWhy(h) ? `<span style="display:block;font-size:13px;font-weight:700">${escH(keyWhy(h))}</span>` : ""}<span style="display:block;font-size:12px;opacity:.85">${v ? "סרטון של היד" : "צפייה ביד צעד אחר צעד"}${net ? ` · תוצאה: <span dir="ltr" style="unicode-bidi:embed">${escH(net)} BB</span>` : ""}</span></a>`;
   }).join("");
@@ -1852,10 +1857,10 @@ const server = http.createServer(async (req, res) => {
       const vi = dd && dd.vid && dd.vid[+vm[2]];
       if (!vi) { res.writeHead(404); res.end(); return; }
       // the joined video is kept for a few minutes, so each Range request does not rebuild it (audit P1-3)
-      const vk = vm[1] + ":" + vm[2]; let buf = VIDC.get(vk) && VIDC.get(vk).cnt === vi.cnt ? VIDC.get(vk).buf : null;
+      const vk = vm[1] + ":" + vm[2]; let buf = VIDC.get(vk) && VIDC.get(vk).cnt === vi.cnt && VIDC.get(vk).ts === (vi.ts || 0) ? VIDC.get(vk).buf : null;
       if (!buf) {
         const parts = []; for (let i = 0; i < vi.cnt; i++) { const c = await rGet("outplay_vid:" + vm[1] + ":" + vm[2] + ":" + i); if (!c) { res.writeHead(404); res.end(); return; } parts.push(Buffer.from(c, "base64")); }
-        buf = Buffer.concat(parts); VIDC.delete(vk); VIDC.set(vk, { buf, cnt: vi.cnt, t: Date.now() });
+        buf = Buffer.concat(parts); VIDC.delete(vk); VIDC.set(vk, { buf, cnt: vi.cnt, ts: vi.ts || 0, t: Date.now() });
         while (VIDC.size > 3) VIDC.delete(VIDC.keys().next().value);
       }
       const total = buf.length, type = vi.type === "video/webm" ? "video/webm" : "video/mp4";
@@ -2214,7 +2219,9 @@ const server = http.createServer(async (req, res) => {
         next: mine.slice(0, 3).map((m) => Object.assign(sess(m), { mine: m.mine, place: m.place || 0, offerUntil: m.offerUntil || null, room: m.mine === "booked" ? m.link : null, roomOpen: m.mine === "booked" && !!m.linkOpen })),
         open: bk ? bk.open.filter((s) => s.level === lv).slice(0, 4).map(sess) : [],
         hw, lab: hasPlan(a) && !acc.locked, labTrial: !!acc.trial, bots: hasPlan(a) && !!(acc.bots && acc.bots.open), report: hasPlan(a) && !!(acc.bots && acc.bots.open),
-        botsUntil: acc.bots && acc.bots.open && !acc.bots.noEnd ? acc.bots.until || 0 : 0, botsTrial: !!(acc.bots && acc.bots.trial), gift: a.gift ? { lv: a.gift.lv } : null });
+        botsUntil: acc.bots && acc.bots.open && !acc.bots.noEnd ? acc.bots.until || 0 : 0, botsTrial: !!(acc.bots && acc.bots.trial), gift: a.gift ? { lv: a.gift.lv } : null,
+        past: (a.summaries || []).slice(-4).reverse().map((r) => ({ ts: r.ts, coach: r.coach || "", hands: r.hands || 0, net: r.netBB == null ? null : r.netBB, url: "/s/" + r.tok, need: r.need == null ? null : r.need, vids: r.vids || 0 })),
+        pastN: (a.summaries || []).length });
     }
     // the quiz score ranges for the site (the same ones the platform uses to set the level)
     if (p === "/api/public/levels") {
@@ -2521,6 +2528,7 @@ const server = http.createServer(async (req, res) => {
         const kh = b.keyHands && Array.isArray(b.keyHands[nm]) ? b.keyHands[nm].slice(0, 2).map(keyClean).filter(Boolean) : [];
         const lesson = Math.max(0, Math.min(6, +b.lesson || 0));
         let prevD = null; try { const pr = await rGet("outplay_sum:" + tok); prevD = pr ? JSON.parse(pr) : null; } catch {}
+        rec.need = kh.length; rec.vids = prevD && Array.isArray(prevD.vid) ? prevD.vid.filter(Boolean).length : 0;
         const pageData = { v: 1, ck: room.coach || "", vid: (prevD && prevD.vid) || undefined, name: pl.name, coach: rec.coach, ts, room: code, hands, net, st: clean, style: styleOf(Object.assign({ hands }, clean)), key: kh, x: xx || (prevD && prevD.x) || null, prev: prevInfo, lesson, level: pl.level || null, quiz: pl.quiz == null ? null : pl.quiz, sessions: (pl.summaries || []).length, game: b.game === "cash" ? "cash" : "mtt", depth: Math.max(0, Math.min(1000, Math.round(+b.bbDepth || 0))) || null };
         try { await rSet("outplay_sum:" + tok, JSON.stringify(pageData)); } catch (e) { console.error("summary page save failed", e.message); failed.push(pl.name); continue; }
         players.push({ user: pl.user, name: pl.name, google: pl.google || "", email: !!pl.google, netBB: net, hands, stats: clean, url: baseUrl(req) + "/s/" + tok });
@@ -2641,7 +2649,7 @@ const server = http.createServer(async (req, res) => {
       await rSet("outplay_vid:" + tok + ":" + n + ":" + i, data);
       if (i === cnt - 1) {
         d.vid = Array.isArray(d.vid) ? d.vid : []; d.vid[n] = { cnt, type: b.type === "video/webm" ? "video/webm" : "video/mp4", size: Math.round(+b.size) || 0, ts: Date.now() };
-        await rSet("outplay_sum:" + tok, JSON.stringify(d));
+        await rSet("outplay_sum:" + tok, JSON.stringify(d)); sumVids(tok, d);
         const need = Math.min(2, (d.key || []).length || 2);
         if (!d.mailed && d.vid.filter(Boolean).length >= need) scheduleMail("sum:" + tok, [tok], d.base || baseUrl(req), Math.max(5000, (+d.ts || 0) + PICK_MS - Date.now()));
       }
@@ -2662,7 +2670,7 @@ const server = http.createServer(async (req, res) => {
       if (n > d.key.length) return sendJSON(res, 400, { ok: false, error: "bad" });
       h.why = "coach"; d.key[n] = h;
       if (Array.isArray(d.vid) && d.vid[n]) d.vid[n] = null;
-      await rSet("outplay_sum:" + tok, JSON.stringify(d));
+      await rSet("outplay_sum:" + tok, JSON.stringify(d)); sumVids(tok, d);
       if (!d.mailed) scheduleMail("sum:" + tok, [tok], d.base || baseUrl(req), 25 * 60000);
       return sendJSON(res, 200, { ok: true, mailed: !!d.mailed });
     }
