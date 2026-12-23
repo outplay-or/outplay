@@ -71,8 +71,9 @@ module.exports = function makeBooking(D) {
   /* ---------- punch cards (by e-mail, so a payment can arrive before the account exists) ---------- */
   /* Each load of sessions (a payment, a load by hand) is a lot with its own expiry. A booking uses the lot that expires
      first; what is left of a lot when it expires leaves the card. Sessions from before expiry existed have no expiry.
-     The period follows the size of the pack: CARD_DAYS, e.g. {"1":60,"4":90,"8":180} (the biggest size not above n). */
-  const CARD_DAYS = (() => { try { const o = JSON.parse(process.env.CARD_DAYS || "{}"); if (o && typeof o === "object" && Object.keys(o).length) return o; } catch {} return { 1: 60, 4: 90, 8: 180 }; })();
+     The period follows the size of the pack: CARD_DAYS, e.g. {"1":0,"4":90,"8":180} (the biggest size not above n; 0 = no expiry).
+     A single session is bought for one session; if it is not used there (cancelled, or the waitlist), the credit never expires. */
+  const CARD_DAYS = (() => { try { const o = JSON.parse(process.env.CARD_DAYS || "{}"); if (o && typeof o === "object" && Object.keys(o).length) return o; } catch {} return { 1: 0, 4: 90, 8: 180 }; })();
   const daysFor = (n) => { let d = 0, best = -1; for (const [k, v] of Object.entries(CARD_DAYS)) if (+k <= n && +k > best) { best = +k; d = +v; } return d > 0 ? d : 0; };
   const endOfDay = (ms) => { const p = tzParts(ms), noon = Date.UTC(p.y, p.m - 1, p.d, 12), off = tzParts(noon).h - 12; return Date.UTC(p.y, p.m - 1, p.d, 23, 59, 59) - off * HOUR; };
   const card = (email) => { const c = (DB.cards[lowMail(email)] = DB.cards[lowMail(email)] || { 1: 0, 2: 0, 3: 0 }); if (!c.lots) c.lots = [1, 2, 3].filter((l) => c[l] > 0).map((l) => ({ lv: l, n: c[l], exp: null })); return c; };
