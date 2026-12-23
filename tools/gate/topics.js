@@ -284,6 +284,27 @@ const LONG_DASH = /[\u2013\u2014]/, norm = (t) => String(t).replace(/\u2060/g, "
   ok(!posted.length, "a preview saves no answers");
   await ctx.close();
 
+  // the coach room: the 8 topics in the room, and the summary window changes the session's topic (its homework goes out)
+  ctx = await ctxOf(coach, { viewport: { width: 1280, height: 900 } }); page = await ctx.newPage();
+  const cerr = []; page.on("pageerror", (e) => cerr.push(e.message));
+  await page.goto(B + "/");
+  await page.waitForFunction(() => { const s = document.getElementById("rLesson"); return s && s.options.length === 9 && window.CFG && Array.isArray(CFG.topics); }, null, { timeout: 15000 }).catch(() => {});
+  const ro = (await page.$$eval("#rLesson option", (o) => o.map((y) => y.textContent))).map(norm);
+  ok(ro.length === 9 && ro[2] === "2 - " + T(2).title && ro[8] === "8 - " + T(8).title, "the coach room lists the 8 topics (" + ro.length + " choices) " + JSON.stringify(ro[2]));
+  const sw = await page.evaluate(({ B, tk1 }) => {
+    window._sumHist = []; window._lastSum = { sid: "TS1", topic: 3, list: [{ user: "g1", name: "אלון", email: true, url: B + "/s/" + tk1 }], mail: true, ts: Date.now(), keys: {} };
+    showEmailSummary(); const s = document.getElementById("sumLesson"); return s ? { v: s.value, n: s.options.length } : null;
+  }, { B, tk1 });
+  ok(sw && sw.v === "3" && sw.n === 9, "the summary window shows the session's topic " + JSON.stringify(sw));
+  await page.evaluate(() => { document.getElementById("sumLesson").value = "6"; window.__toasts = []; const t0 = window.toast; window.toast = (m, ms) => { window.__toasts.push(m); return t0(m, ms); }; });
+  await page.evaluate(() => saveSummaryMeta(false));
+  const toasts = await page.evaluate(() => window.__toasts.slice());
+  ok(toasts.some((m) => m.includes('בנושא "' + T(6).title + '"') && /נשלחו ל-4 תלמידים/.test(m)), "saving the new topic tells the coach its homework went to the 4 students " + JSON.stringify(toasts));
+  x = await topicsOf(pl(2)); ok(x.o[6] && x.o[6].hw && x.o[6].hw.n === spotsOf(6, 2).length, "the student has the new topic's homework");
+  r = await req("GET", "/api/me/summaries", pl(2)); ok(r.j && (r.j.list || []).some((y) => y.topicT === T(6).title), "the student's past sessions show the new topic");
+  ok(!cerr.length, "no errors in the coach room " + cerr.join(" | ").slice(0, 200));
+  await ctx.close();
+
   // ---- the BB defence with an ante (the 21.12 gap): the model against the published solver numbers ----
   page = await (await br.newContext()).newPage();
   await page.route("**/*", (q) => (q.request().url().startsWith("file:") ? q.continue() : q.abort()));
