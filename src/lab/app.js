@@ -416,6 +416,117 @@ Object.assign(DRILLS, {
     },
   },
 });
+/* ---------- topic homework: the coaching topics, a short question and an explanation after each answer ----------
+   "tq" and the topic number. The questions come from the server (/api/lab/topic/<n>, or with an item of the review queue),
+   and the server grades the answer. The order of the answers is shuffled every time a question is shown. */
+const TQM = (m) => { const x = /^tq(\d{1,2})$/.exec(String(m || "")); return x ? +x[1] : 0; };
+const TQX = {}, TQS = {};
+let PEND_TP = 0;
+const tqTitle = (tid) => { const t = (CFG.topics || []).find((x) => x.id === tid); return t ? t.title : "נושא " + tid; };
+function regTopics() {
+  for (const t of CFG.topics || []) if (!DRILLS["tq" + t.id]) DRILLS["tq" + t.id] = {
+    he: t.title, prod: "topics", desc: "שאלות על נושא האימון, עם הסבר אחרי כל תשובה", content: "tq", tq: t.id,
+    gen() { return { t: t.id, id: "" }; },
+    build(p) { return tqBuild(t.id, p); },
+  };
+}
+const splitCards = (x) => String(x || "").match(/[2-9TJQKA][shdc]/g) || [];
+const revList = (list) => { (list || []).forEach((r) => { if (r.x && r.x.id) TQX[r.x.id] = r.x; }); return list; };
+function tqBuild(tid, p) {
+  const S = TQX[p && p.id]; if (!S) return missingQ();
+  const ord = S.opts.map((x, j) => j);
+  for (let k = ord.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [ord[k], ord[r]] = [ord[r], ord[k]]; }
+  const cards = splitCards(S.cards), board = splitCards(S.board);
+  const felt = cards.length || board.length ? `<div class="hview tqf"><div class="hv-row">${board.length ? `<div><div class="hv-l">הלוח</div><div class="hv-cards">${board.map(cardHTML).join("")}</div></div>` : ""}${cards.length ? `<div><div class="hv-l">${cards.length === 1 ? "הקלף שלך" : "היד שלך"}</div><div class="hv-cards">${cards.map(cardHTML).join("")}</div></div>` : ""}</div></div>` : "";
+  return {
+    view: `${felt}<div class="card tqq">${esc(S.q)}</div>`, tags: ["נושא " + tid], q: "", sub: "",
+    list: S.opts.length > 4 || S.opts.some((o) => String(o).length > 12), opts: ord.map((j) => ["o" + j, esc(S.opts[j])]),
+    answer(a) {
+      const j = +String(a).slice(1), right = j === S.ans;
+      return { grade: right ? "best" : "mistake", loss: 0, choice: j, label: right ? "נכון" : "לא נכון", ansLbl: "התשובה הנכונה", right: "o" + S.ans, rightTxt: esc(S.opts[S.ans]), unit: "none", why: esc(S.why), det: "", src: "" };
+    },
+  };
+}
+// the server's answer to a topic question: the homework count and the student's answers on the topic page
+function tqGot(it, d) {
+  const tid = TQM(it.mod), T = tid && TQS[tid]; if (!T || !d || !d.ok) return;
+  if (d.hw) T.hw = d.hw;
+  if (it.p && it.p.id) (T.mine = T.mine || {})[it.p.id] = d.right ? 1 : 0;
+}
+const bindOut = () => { if ($("out")) $("out").onclick = async () => { await api("/api/lab/logout", {}); ME = { signedIn: false }; history.pushState({}, "", "/lab"); route(); }; };
+const lvList = (L2) => L2.map((l) => LV_HE[l]).join(", ").replace(/, ([^,]+)$/, " ו$1");
+async function openTopic(tid, lv) {
+  regTopics();
+  if (location.pathname !== "/lab/hw/" + tid) history.pushState({}, "", "/lab/hw/" + tid);
+  APP.innerHTML = '<div class="spin"></div>';
+  const d = await api("/api/lab/topic/" + tid + (lv ? "?lv=" + lv : ""));
+  if (!d.ok && d._status === 401) { ME = { signedIn: false }; PEND_TP = tid; return loginView(null); }
+  if (!d.ok) return topicLocked(tid, d);
+  d.spots.forEach((x) => (TQX[x.id] = x));
+  TQS[tid] = d; topicView(tid);
+}
+function topicView(tid) {
+  const d = TQS[tid], T = d.topic, co = !!d.coach, mine = d.mine || {}, hw = d.hw, ids = d.spots.map((x) => x.id);
+  const done = co ? 0 : ids.filter((x) => x in mine).length, right = co ? 0 : ids.filter((x) => mine[x] === 1).length;
+  const hwOpen = !co && hw && !hw.fin, pend = co ? ids : hwOpen ? ids.filter((x) => !hw.ids.includes(x)) : ids.filter((x) => !(x in mine));
+  const started = hwOpen ? hw.k > 0 : done > 0, coTop = ME.coach && !practiceOn();
+  APP.innerHTML = (coTop ? coachTop() : topBar()) + `<div class="wrap"><div class="card tqp">
+    <div class="tqtags"><span class="tag g">נושא ${T.id}</span><span class="tag">${co ? "רמת " : ""}${LV_HE[d.lv] || ""}</span>${co && d.hidden ? '<span class="tag y">מוסתר מהתלמידים</span>' : ""}</div>
+    <h1>${esc(T.title)}</h1><p class="mu">${esc(T.sub)}</p>
+    <div class="tqk"><b>המשימה אחרי האימון</b>${esc(T.task)}</div>
+    <div class="tqk"><b>היעד לאימון הבא</b>${esc(T.kpi)}</div>
+    ${co ? `<div class="chips" style="margin-top:14px">${T.levels.map((l) => `<button class="chip ${l === d.lv ? "on" : ""}" data-lv="${l}">${LV_HE[l]}</button>`).join("")}</div><p class="mu sm">תצוגה מקדימה: ${ids.length} שאלות ברמה הזאת, כמו שהתלמידים רואים אותן. התשובות לא נשמרות.</p>`
+      : `<div class="tqst">${hw ? `<div><b>${hw.fin ? "הוגש" : L(hw.k + "/" + hw.n)}</b><span>שיעורי בית${hw.by ? " מאת " + esc(hw.by) : ""}${hw.fin ? "" : " · להגיש עד " + dateTxt(hw.due)}</span></div>` : ""}<div><b>${L(done + "/" + ids.length)}</b><span>שאלות שענית</span></div><div><b>${right}</b><span>תשובות נכונות</span></div></div>`}
+    <div style="display:grid;gap:10px;margin-top:16px"><button class="btn pri full" id="tqGo">${co ? "לתצוגה מקדימה" : pend.length ? (started ? "להמשיך" : "להתחיל") : "לתרגל שוב"}</button><button class="btn full" id="tqHome">${coTop ? "לבית המאמן" : "לדף הבית"}</button></div>
+  </div></div>`;
+  if (coTop) bindTop(); else bindOut();
+  APP.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = () => openTopic(tid, +b.dataset.lv)));
+  const runIds = pend.length ? pend : ids;
+  $("tqGo").onclick = () => startRun({ tq: tid, title: T.title, preview: co, hw: hwOpen ? hw.id : "", list: runIds.map((id) => ({ mod: "tq" + tid, p: { t: tid, id } })) });
+  $("tqHome").onclick = () => { history.pushState({}, "", "/lab"); route(); };
+}
+function topicLocked(tid, d) {
+  const T = d.topic, why = d.locked;
+  const msg = why === "hidden" ? "הנושא הזה לא זמין כרגע." : why === "level" && T ? `הנושא הזה נלמד ${T.levels.length > 1 ? "ברמות" : "ברמת"} ${lvList(T.levels)}.`
+    : why === "buy" ? "הנושא הזה נפתח עם כרטיסיית אימונים. עם כרטיסייה, אחרי כל אימון חי מקבלים את השאלות של הנושא, וכל הנושאים של הרמה שלך פתוחים לתרגול." : d.error || "הנושא לא נמצא.";
+  APP.innerHTML = topBar() + `<div class="wrap"><div class="card tqp">
+    <div class="tqtags"><span class="tag">נושא ${tid}</span><span class="tag">נעול</span></div>
+    <h1>${esc(T ? T.title : "שיעורי בית לפי נושא")}</h1>${T ? `<p class="mu">${esc(T.sub)}</p>` : ""}<p>${esc(msg)}</p>
+    <div style="display:grid;gap:10px;margin-top:16px">${why === "buy" ? `<a class="btn pri full" style="text-decoration:none" href="${esc(d.buy || CFG.site || "#")}">לרכישת כרטיסייה</a>` : ""}<button class="btn full" id="tqHome">לדף הבית</button></div></div></div>`;
+  bindOut(); $("tqHome").onclick = () => { history.pushState({}, "", "/lab"); route(); };
+}
+// the end of a topic run: the score, what to go over again, the task after the session
+async function tqSummary() {
+  const o = RUN.o, tid = o.tq, res = RUN.res, n = res.length;
+  if (RUN.post) { APP.innerHTML = '<div class="spin"></div>'; await Promise.race([RUN.post, new Promise((r) => setTimeout(r, 2500))]); }
+  if (!RUN) return;
+  const d = TQS[tid] || {}, T = d.topic || { title: o.title || tqTitle(tid), task: "", kpi: "" }, hw = d.hw;
+  const ok = res.filter((r) => r.grade === "best").length, pct = n ? Math.round((100 * ok) / n) : 0;
+  const bad = res.filter((r) => r.grade !== "best").map((r) => TQX[r.p && r.p.id]).filter(Boolean);
+  APP.innerHTML = `<div class="sum">
+    <div class="mu">${esc(T.title)}${o.preview ? " · תצוגה מקדימה" : ""}</div>
+    <div class="big">${pct}</div><div class="mu">ציון: ${ok} מתוך ${n} תשובות נכונות</div>
+    <p>${pct >= 90 ? "שליטה טובה בנושא." : pct >= 70 ? "בסיס טוב בנושא, עם כמה דברים לחזק." : "כדאי לעבור שוב על ההסברים ולנסות שוב."}</p>
+    ${o.preview || !hw ? "" : hw.fin ? `<p><b>שיעורי הבית הוגשו.</b></p>` : o.hw ? `<p class="mu sm">בשיעורי הבית ענית על ${L(hw.k + "/" + hw.n)} שאלות. להגיש עד ${dateTxt(hw.due)}.</p>` : ""}
+    ${bad.length ? `<div class="card tqr"><h2>מה לחזור עליו</h2>${bad.map((S) => `<div class="tqri"><div>${esc(S.q)}</div><div class="mu sm">התשובה הנכונה: <b>${esc(S.opts[S.ans])}</b></div></div>`).join("")}${!o.preview && ME && ME.signedIn ? `<p class="mu sm" style="margin:8px 0 0">השאלות האלה נכנסו לחזרה על טעויות. הן יחזרו בעוד 10 דקות, ואחר כך במרווחים הולכים וגדלים.</p>` : ""}</div>` : ""}
+    ${T.task ? `<div class="card tqr"><h2>המשימה אחרי האימון</h2><div>${esc(T.task)}</div>${T.kpi ? `<div class="mu sm" style="margin-top:6px">היעד לאימון הבא: ${esc(T.kpi)}</div>` : ""}</div>` : ""}
+    <div style="display:grid;gap:10px;margin-top:18px"><button class="btn pri full" id="sTopic">חזרה לנושא</button><button class="btn full" id="sHome">${ME && ME.coach && !practiceOn() ? "לבית המאמן" : "לדף הבית"}</button></div></div>`;
+  $("sTopic").onclick = () => { RUN = null; openTopic(tid, o.preview ? d.lv : 0); };
+  $("sHome").onclick = () => { RUN = null; history.pushState({}, "", "/lab"); route(); };
+}
+// the topics on the student's home: open ones with progress, the rest locked (with the way to open them)
+async function loadTopics() {
+  const d = await api("/api/lab/topics"), el = $("topics"); if (!el) return;
+  if (!d.ok || !d.topics || !d.topics.length) { const sec = $("topicsSec"); if (sec) sec.remove(); el.remove(); return; }
+  const co = !!d.coach;
+  el.innerHTML = d.topics.map((t) => {
+    const open = co || t.open, pg = t.prog || { n: 0, done: 0, right: 0 }, hwo = t.hw && !t.hw.fin;
+    const st = co ? "ברמות " + lvList(t.levels) : !open ? (t.why === "level" ? `נלמד ${t.levels.length > 1 ? "ברמות" : "ברמת"} ${lvList(t.levels)}` : "נפתח עם כרטיסיית אימונים")
+      : hwo ? `שיעורי בית: ${L(t.hw.k + "/" + t.hw.n)} · להגיש עד ${dateTxt(t.hw.due)}` : pg.done ? `${L(pg.done + "/" + pg.n)} שאלות · ${pg.right} נכונות` : `${pg.n} שאלות`;
+    return `<div class="card tqc ${open ? "" : "locked"}"><div><div class="t"><span class="tqn">${t.id}</span><span>${esc(t.title)}</span></div><div class="s">${st}</div></div>${open ? `<button class="btn ${hwo ? "pri" : ""}" data-tp="${t.id}">${hwo ? (t.hw.k ? "להמשיך" : "להתחיל") : pg.done ? "לנושא" : "להתחיל"}</button>` : `<span class="tag">נעול</span>`}</div>`;
+  }).join("") + (d.mode === "teaser" && d.topics.some((t) => !t.open && t.why === "buy") ? `<div class="card tqbuy"><div><b>כל הנושאים נפתחים עם כרטיסיית אימונים</b><div class="mu sm">אחרי כל אימון חי מקבלים את השאלות של הנושא, וכל הנושאים של הרמה שלך פתוחים לתרגול.</div></div><a class="btn pri" style="text-decoration:none" href="${esc(d.buy || CFG.site || "#")}">לרכישת כרטיסייה</a></div>` : "");
+  el.querySelectorAll("[data-tp]").forEach((b) => (b.onclick = () => openTopic(+b.dataset.tp)));
+}
 function missingQ() { return { view: handView([], [], "היד לא נמצאה"), tags: [], q: "", sub: "", opts: [["skip", "הבא"]], answer() { return { grade: "good", loss: 0, right: "skip", rightTxt: "", unit: "none", why: "", det: "", src: "" }; } }; }
 /* ---------- more drills: equity vs a range, combinatorics, painting a range, facing a \u20663-bet\u2069 ---------- */
 // every concrete two-card combo of a class like "AKs", "AKo", "AK", "QQ"
@@ -716,9 +827,10 @@ function startRun(o) {
   const list = [];
   if (o.review) o.review.forEach((x) => list.push({ mod: x.mod, p: x.p, rid: x.id }));
   else if (o.ch) prepCh(o.ch).spots.forEach((p, j) => { if (!(o.skip || []).includes(j)) list.push({ mod: o.ch.mod, p, chi: j }); });
+  else if (o.list) list.push(...o.list);
   else { const r = o.seed != null ? mulberry(o.seed) : Math.random; if (DRILLS[o.mod].items) list.push(...DRILLS[o.mod].items(r, o.n)); else for (let k = 0; k < o.n; k++) list.push({ mod: o.mod, p: DRILLS[o.mod].gen(r) }); }
   const fr = ME && ME.access && ME.access.free;
-  if (fr && !o.hw) { if (fr.left <= 0) { toast("סיימת את 5 הידיים החינמיות"); RUN = null; return; } list.splice(fr.left); }
+  if (fr && !o.hw && !o.tq) { let left = fr.left; const keep = list.filter((x) => TQM(x.mod) || left-- > 0); if (!keep.length) { toast("סיימת את 5 הידיים החינמיות"); RUN = null; return; } list.splice(0, list.length, ...keep); }
   if (!list.length) { toast("אין כרגע שאלות בתרגיל הזה"); RUN = null; return; }
   RUN = { o, list, k: 0, res: [] };
   history.pushState({ v: "drill" }, "", location.pathname + location.search);
@@ -730,10 +842,10 @@ function showQ() {
   const title = RUN.o.review ? "חזרה על טעויות" : RUN.o.ch ? RUN.o.ch.title || "אתגר ספוט" : RUN.o.title || D.he;
   APP.innerHTML = `<div class="drillv">
     <div class="dbar"><button class="x" id="qx" aria-label="יציאה">✕</button><div class="tt"><b>${esc(title)}</b><div class="prog"><i style="width:${(100 * RUN.k) / RUN.list.length}%"></i></div></div><span class="mu sm">${L(RUN.k + 1 + "/" + RUN.list.length)}</span></div>
-    <div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}${RUN.o.review ? `<span class="tag y">${esc(D.he)}</span>` : ""}</div>
+    <div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}${RUN.o.review ? `<span class="tag y">${esc(D.he)}</span>` : ""}${RUN.o.preview ? '<span class="tag y">תצוגה מקדימה</span>' : ""}</div>
     ${Q.view || tableHTML(Q.T) + (Q.extra || "")}
     <div class="prompt"><div class="q">${Q.q}</div><div class="a">${Q.sub}</div></div>
-    <div class="acts" style="--n:${Q.opts.length}">${Q.opts.map((o, j) => `<button class="btn ${({ fold: "f", call: "c", raise: "r", jam: "j" })[o[0]] || "o"}" data-a="${o[0]}" data-k="${j + 1}">${actEn(o[1])}${o[2] ? `<small>${String(o[2]).replace(/^ל-/, "")}</small>` : ""}</button>`).join("")}</div>
+    <div class="acts${Q.list ? " list" : ""}" style="--n:${Q.opts.length}">${Q.opts.map((o, j) => `<button class="btn ${({ fold: "f", call: "c", raise: "r", jam: "j" })[o[0]] || "o"}" data-a="${o[0]}" data-k="${j + 1}">${actEn(o[1])}${o[2] ? `<small>${String(o[2]).replace(/^ל-/, "")}</small>` : ""}</button>`).join("")}</div>
   </div><div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>`;
   $("qx").onclick = () => { RUN = null; route(); };
   APP.querySelectorAll(".acts .btn").forEach((b) => (b.onclick = () => answer(b.dataset.a)));
@@ -743,22 +855,23 @@ function answer(a) {
   if (!RUN || RUN.done) return;
   RUN.done = true;
   const it = RUN.list[RUN.k], R = RUN.q.answer(a);
-  RUN.res.push({ mod: it.mod, grade: R.grade, loss: R.loss || 0 });
+  RUN.res.push({ mod: it.mod, grade: R.grade, loss: R.loss || 0, p: it.p });
   APP.querySelectorAll(".acts .btn").forEach((b) => { b.disabled = true; if (b.dataset.a === R.right) b.style.outline = "2px solid #22D160"; });
   const cost = R.unit === "bb" && R.loss > 0 ? `עלה לך ${L(R.loss.toFixed(2) + "BB")}` : R.unit === "freq" ? "לפי תדירויות (קירוב)" : "";
   const last = RUN.k + 1 >= RUN.list.length;
-  $("sheetIn").innerHTML = `<div class="gr"><span class="gchip g-${R.grade}">${GRADE_HE[R.grade]}</span><span class="cost">${cost}</span></div>
+  $("sheetIn").innerHTML = `<div class="gr"><span class="gchip g-${R.grade}">${R.label || GRADE_HE[R.grade]}</span><span class="cost">${cost}</span></div>
     <div class="why">${R.why}</div>
-    ${R.grade !== "best" && R.rightTxt ? `<div class="ansl">התשובה הכי טובה: <b>${R.rightTxt}</b></div>` : ""}
-    <details class="more"><summary>עוד פרטים</summary><div class="det">${R.det}${R.src && /קירוב|הערכה|הנחה/.test(R.src) ? `<div class="src">${R.src}</div>` : ""}</div></details>
+    ${R.grade !== "best" && R.rightTxt ? `<div class="ansl">${R.ansLbl || "התשובה הכי טובה"}: <b>${R.rightTxt}</b></div>` : ""}
+    ${R.det || (R.src && /קירוב|הערכה|הנחה/.test(R.src)) ? `<details class="more"><summary>עוד פרטים</summary><div class="det">${R.det}${R.src && /קירוב|הערכה|הנחה/.test(R.src) ? `<div class="src">${R.src}</div>` : ""}</div></details>` : ""}
     <button class="btn pri full" id="qn">${last ? "לסיכום" : "הבא"}</button>`;
   requestAnimationFrame(() => $("sheet").classList.add("on"));
   $("qn").onclick = next;
-  if (ME && ME.signedIn && !ME.noPlay) api("/api/lab/answer", { mod: it.mod, grade: R.grade, loss: R.loss || 0, spot: it.p, sk: skOf(it.mod, it.p), rid: it.rid || "", link: (RUN.o.link && RUN.o.link.id) || "", hw: RUN.o.hw || "", ch: RUN.o.ch ? RUN.o.ch.id : "", chi: it.chi == null ? -1 : it.chi, daily: RUN.o.daily || "" }).then((d) => { if (d && d.free && ME.access) ME.access.free = d.free; if (d && d.freeDone && ME.access && ME.access.free) ME.access.free.left = 0; if (d && d.progress) ME.progress = d.progress; if (d && d.daily) ME.daily = d.daily; if (d && d.league && RUN) RUN.lgGot = (RUN.lgGot || 0) + (d.league.got || 0); });
+  if (ME && ME.signedIn && !ME.noPlay && !RUN.o.preview) RUN.post = api("/api/lab/answer", { mod: it.mod, choice: R.choice, grade: R.grade, loss: R.loss || 0, spot: it.p, sk: skOf(it.mod, it.p), rid: it.rid || "", link: (RUN.o.link && RUN.o.link.id) || "", hw: RUN.o.hw || "", ch: RUN.o.ch ? RUN.o.ch.id : "", chi: it.chi == null ? -1 : it.chi, daily: RUN.o.daily || "" }).then((d) => { tqGot(it, d); if (d && d.free && ME.access) ME.access.free = d.free; if (d && d.freeDone && ME.access && ME.access.free) ME.access.free.left = 0; if (d && d.progress) ME.progress = d.progress; if (d && d.daily) ME.daily = d.daily; if (d && d.league && RUN) RUN.lgGot = (RUN.lgGot || 0) + (d.league.got || 0); });
 }
 const freeOut = () => !!(ME && ME.access && ME.access.free && ME.access.free.left <= 0);
-function next() { if (!RUN) return; RUN.k++; if (RUN.k >= RUN.list.length || (freeOut() && !RUN.o.hw)) return summaryView(); showQ(); }
+function next() { if (!RUN) return; RUN.k++; if (RUN.k >= RUN.list.length || (freeOut() && !RUN.o.hw && !RUN.o.tq && !TQM(RUN.list[RUN.k].mod))) return summaryView(); showQ(); }
 function summaryView() {
+  if (RUN.o.tq) return tqSummary();
   const res = RUN.res, n = res.length, score = n ? Math.round(res.reduce((a, r) => a + PTS[r.grade], 0) / n) : 0;
   const cnt = { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }; res.forEach((r) => cnt[r.grade]++);
   const lossBB = res.reduce((a, r) => a + (r.loss || 0), 0), bad = cnt.inacc + cnt.mistake + cnt.blunder;
@@ -784,11 +897,12 @@ function loginView(link, ch) {
     <h1>מעבדת התרגול</h1>
     ${link ? `<div class="linkbox"><span class="mu sm">שלחו לך תרגיל</span><b>${esc(link.title || DRILLS[link.mod].he)}</b><span class="mu sm">${link.n} שאלות${link.by ? " · מאת " + esc(link.by) : ""}</span></div>` : ""}
     ${ch ? `<div class="linkbox"><span class="mu sm">אתגר ספוט</span><b>${esc(ch.title || DRILLS[ch.mod].he)}</b><span class="mu sm">${ch.spots.length} ${ch.spots.length > 1 ? "ספוטים" : "ספוט"}${ch.by ? " · מאת " + esc(ch.by) : ""}${ch.players ? ` · ${ch.players} כבר בטבלה` : ""}</span></div>` : ""}
-    <p>${link || ch ? "נכנסים עם Google ומתחילים מיד." : "החלטות פוקר על שולחן אמיתי, משוב מיד אחרי כל החלטה, והתקדמות שנשמרת."}</p>
+    ${!link && !ch && PEND_TP ? `<div class="linkbox"><span class="mu sm">שיעורי בית לפי נושא</span><b>${esc(tqTitle(PEND_TP))}</b><span class="mu sm">שאלות קצרות עם הסבר אחרי כל תשובה</span></div>` : ""}
+    <p>${link || ch || PEND_TP ? "נכנסים עם Google ומתחילים מיד." : "החלטות פוקר על שולחן אמיתי, משוב מיד אחרי כל החלטה, והתקדמות שנשמרת."}</p>
     <div class="gbtn" id="gbtn"></div>
     <div class="err" id="lerr"></div>
     ${CFG.test ? `<div class="testlog"><input id="tsub" placeholder="שרת בדיקות: מזהה" value="1"><button class="btn" id="tgo">כניסה לבדיקה</button></div>` : ""}
-    </div><p class="mu sm" style="margin-top:16px">${link || ch ? "" : `עוד אין לך מנוי? <a href="${esc(CFG.site || "#")}">לפרטים באתר</a>`}</p></div>`;
+    </div><p class="mu sm" style="margin-top:16px">${link || ch || PEND_TP ? "" : `עוד אין לך מנוי? <a href="${esc(CFG.site || "#")}">לפרטים באתר</a>`}</p></div>`;
   const done = (d) => { if (d.ok) { ME = d; if (ch) startRun({ ch }); else afterLogin(link); } else if (d.noAccount && /^https?:\/\//.test(d.quiz || "")) $("lerr").innerHTML = `${esc(d.error)}<br><a class="btn pri" style="display:inline-block;margin-top:10px;text-decoration:none" href="${esc(d.quiz)}">לשאלון הרמות</a>`; else $("lerr").textContent = d.error || "הכניסה נכשלה"; };
   if (CFG.google) {
     const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client?hl=he"; s.async = true;
@@ -797,7 +911,7 @@ function loginView(link, ch) {
   }
   if ($("tgo")) $("tgo").onclick = async () => done(await api("/api/lab/testlogin", { sub: $("tsub").value, name: "בודק " + $("tsub").value, link: link ? link.id : "", ch: ch ? ch.id : "" }));
 }
-function afterLogin(link) { if (link) startRun({ mod: link.mod, n: link.n, seed: link.seed, link, title: link.title }); else homeView(); }
+function afterLogin(link) { if (link) startRun({ mod: link.mod, n: link.n, seed: link.seed, link, title: link.title }); else if (PEND_TP) { const t = PEND_TP; PEND_TP = 0; openTopic(t); } else homeView(); }
 
 /* ---------- home ---------- */
 function topBar() {
@@ -826,12 +940,13 @@ function homeView() {
   const hws = A.hw || [];
   if (hws.length) {
     h += `<div class="sec">שיעורי בית</div><div class="hwl">${hws.map((x, j) => `<div class="card hwi ${x.fin ? "fin" : ""}"><div><div class="t">${esc(x.title || DRILLS[x.mod].he)}</div>
-      <div class="s">${x.by ? "מאת " + esc(x.by) + " · " : ""}${DRILLS[x.mod].he} · ${x.fin ? `הוגש${x.score != null ? ", ציון " + x.score : ""}` : `${x.k ? L(x.k + "/" + x.n) + " · " : ""}להגיש עד ${dateTxt(x.due)}`}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ""}</div>
+      <div class="s">${x.by ? "מאת " + esc(x.by) + " · " : ""}${TQM(x.mod) ? "שאלות על נושא האימון" : DRILLS[x.mod].he} · ${x.fin ? `הוגש${x.score != null ? ", ציון " + x.score : ""}` : `${x.k ? L(x.k + "/" + x.n) + " · " : ""}להגיש עד ${dateTxt(x.due)}`}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ""}</div>
       ${x.fin ? '<span class="tag g">הוגש</span>' : `<button class="btn pri" data-hw="${j}">${x.k ? "להמשיך" : "להתחיל"}</button>`}</div>`).join("")}</div>`;
   }
   if (links.length) {
     h += `<div class="sec">תרגילים ששלחו לך</div><div class="drills" id="links"><span class="mu sm">טוען...</span></div>`;
   }
+  if ((CFG.topics || []).length) h += `<div class="sec" id="topicsSec">שיעורי בית לפי נושא</div><div class="tql" id="topics"><span class="mu sm">טוען...</span></div>`;
   h += `<div class="sec">המעבדה</div><div class="prods">`;
   for (const k of Object.keys(PROD)) {
     const pd = PROD[k], open = !!A.products[k], sc = P.prod && P.prod[k] ? P.prod[k].score : null, lv = (prods[k] && prods[k].lv) || [];
@@ -851,14 +966,15 @@ function homeView() {
   h += `<p class="mu sm" style="text-align:center;margin-top:30px">${CFG.whatsapp ? `צריך עזרה? <a href="${esc(CFG.whatsapp)}" target="_blank" rel="noopener">כתבו לנו בוואטסאפ</a> · ` : ""}<a href="/">לבית שלי</a></p></div>`;
   APP.innerHTML = h;
   $("out").onclick = async () => { await api("/api/lab/logout", {}); ME = { signedIn: false }; history.pushState({}, "", "/lab"); route(); };
-  APP.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go({ mod: b.dataset.go, n: DRILLS[b.dataset.go].content ? 5 : 10 })));
-  if ($("goRev")) $("goRev").onclick = async () => { const d = await api("/api/lab/review"); if (d.ok && d.list.length) startRun({ review: d.list }); else toast("אין כרגע טעויות לחזור עליהן"); };
+  APP.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => (TQM(b.dataset.go) ? openTopic(TQM(b.dataset.go)) : go({ mod: b.dataset.go, n: DRILLS[b.dataset.go].content ? 5 : 10 }))));
+  if ($("goRev")) $("goRev").onclick = async () => { const d = await api("/api/lab/review"); if (d.ok && d.list.length) startRun({ review: revList(d.list) }); else toast("אין כרגע טעויות לחזור עליהן"); };
   if (links.length) loadLinks(links);
-  APP.querySelectorAll("[data-hw]").forEach((b) => (b.onclick = () => { const x = hws[+b.dataset.hw]; go({ mod: x.mod, n: Math.max(1, x.n - x.k), seed: x.seed + x.k, hw: x.id, title: x.title || DRILLS[x.mod].he }); }));
+  APP.querySelectorAll("[data-hw]").forEach((b) => (b.onclick = () => { const x = hws[+b.dataset.hw]; if (TQM(x.mod)) return openTopic(TQM(x.mod)); go({ mod: x.mod, n: Math.max(1, x.n - x.k), seed: x.seed + x.k, hw: x.id, title: x.title || DRILLS[x.mod].he }); }));
   if ($("pracOff")) $("pracOff").onclick = () => { practiceSet(false); homeView(); };
   if ($("weekly")) loadWeekly();
   if ($("goDaily")) $("goDaily").onclick = () => { const x = ME.daily; go({ mod: x.mod, n: Math.max(1, x.n - x.k), seed: x.seed + x.k, daily: x.dk, title: "התרגיל היומי" }); };
   if ($("league")) loadLeague();
+  if ($("topics")) loadTopics();
 }
 // today's daily drill: 5 questions the server picked (the weakness of the week, or the day's drill)
 function dailyRow() { if (freeOut()) return `<div class="row dly"><div><div class="t">התרגיל היומי</div><div class="s">נפתח עם מנוי למעבדה</div></div><span class="tag">נעול</span></div>`;
@@ -906,7 +1022,8 @@ function agoTxt(ms) {
 const SRC_HE = { book: "נרשם לאימון", room: "שיחק בחדר", link: "מקישור", ch: "מאתגר", hw: "שיעורי בית" };
 const drillHe = (m) => (DRILLS[m] ? DRILLS[m].he : m);
 // a drill and its spot, each isolated so the positions and stacks read in order
-const spotTxt = (m, k) => `<bdi>${drillHe(m)}</bdi>${k ? ` · <bdi>${esc(k)}</bdi>` : ""}`;
+const tqKey = (m, k) => { const x = TQM(m) && /^t\d+-l(\d)-(\d+)$/.exec(String(k)); return x ? `${LV_HE[+x[1]]}, שאלה ${x[2]}` : k; };
+const spotTxt = (m, k) => `<bdi>${drillHe(m)}</bdi>${k ? ` · <bdi>${esc(tqKey(m, k))}</bdi>` : ""}`;
 function boardHTML(c) {
   prepCh(c);
   if (!c.board.length) return `<h2>הטבלה</h2><div class="mu sm">עוד אף אחד לא שיחק.</div>`;
@@ -1061,14 +1178,17 @@ function tabMake() {
 function tabHw() {
   const canMake = !CO.admin || CO.coach, st = CO.students;
   const sessions = (CO.sessions || []).filter((x) => x.players.length);
-  if (CO.preSess) { const ss = sessions.find((x) => x.id === CO.preSess); if (ss) { CO.preTo = ss.players.map((p) => p.uid); CO.hwSess = ss.id; } CO.preSess = null; }
+  const tqOn = (tid) => (CO.topics || []).some((t) => t.id === tid && !t.hidden);
+  if (CO.preSess) { const ss = sessions.find((x) => x.id === CO.preSess); if (ss) { CO.preTo = ss.players.map((p) => p.uid); CO.hwSess = ss.id; if (ss.topic && tqOn(ss.topic)) CO.preMod = "tq" + ss.topic; } CO.preSess = null; }
   const sel = new Set(CO.preTo || []);
   const due = new Date(Date.now() + 7 * 86400000), dueV = due.getFullYear() + "-" + String(due.getMonth() + 1).padStart(2, "0") + "-" + String(due.getDate()).padStart(2, "0");
   let h = "";
+  if ((CO.topics || []).length) h += `<div class="card"><h2>שיעורי בית לפי נושא</h2><div class="mu sm">אחרי אימון עם נושא, מי שישב באימון מקבל את השאלות של הנושא ברמה שלו, עם 7 ימים להגשה. אפשר גם לשלוח נושא מכאן לקבוצה של אימון.</div>
+    <div class="tql" style="margin-top:10px">${CO.topics.map((t) => `<div class="tqc in"><div><div class="t"><span class="tqn">${t.id}</span><span>${esc(t.title)}</span>${t.hidden ? '<span class="tag y">מוסתר</span>' : ""}</div><div class="s">שאלות: ${t.levels.map((l) => LV_HE[l] + " " + (t.n[l] || 0)).join(" · ")}</div></div><div class="tqb"><button class="btn sm2" data-pv="${t.id}">תצוגה מקדימה</button>${canMake && !t.hidden ? `<button class="btn sm2 pri" data-tqs="${t.id}">לשליחה</button>` : ""}</div></div>`).join("")}</div></div>`;
   if (canMake) {
     h += `<div class="card"><h2>שיעורי בית חדשים</h2>
-      <div class="frm"><select id="hwMod" class="inp">${drillOpts(CO.preMod || "push")}</select><select id="hwN" class="inp">${[5, 10, 15, 20, 30].map((n) => `<option value="${n}" ${n === 10 ? "selected" : ""}>${n} החלטות</option>`).join("")}</select><label class="dl2"><span class="mu sm">להגיש עד</span><input type="date" class="inp" id="hwDue" value="${dueV}"></label></div>
-      <div class="frm"><input class="inp" id="hwT" maxlength="60" placeholder="כותרת"><input class="inp" id="hwNote" maxlength="200" placeholder="הערה לתלמידים"></div>
+      <div class="frm"><select id="hwMod" class="inp">${drillOpts(CO.preMod || "push")}${(CO.topics || []).length ? `<optgroup label="נושאי האימונים">${CO.topics.map((t) => `<option value="tq${t.id}" ${"tq" + t.id === CO.preMod ? "selected" : ""} ${t.hidden ? "disabled" : ""}>${t.id}. ${esc(t.title)}${t.hidden ? " (מוסתר)" : ""}</option>`).join("")}</optgroup>` : ""}</select><select id="hwN" class="inp">${[5, 10, 15, 20, 30].map((n) => `<option value="${n}" ${n === 10 ? "selected" : ""}>${n} החלטות</option>`).join("")}</select><label class="dl2"><span class="mu sm">להגיש עד</span><input type="date" class="inp" id="hwDue" value="${dueV}"></label></div>
+      <div class="frm"><input class="inp" id="hwT" maxlength="60" placeholder="כותרת"><input class="inp" id="hwNote" maxlength="200" placeholder="הערה לתלמידים"></div><div class="mu sm" id="hwTq" style="display:none"></div>
       ${sessions.length ? `<div class="sec" style="margin-top:12px">מאימון</div><div class="chips">${sessions.slice(0, 8).map((x) => `<button class="chip ${CO.hwSess === x.id ? "on" : ""}" data-ss="${esc(x.id)}">${esc(x.title)} · ${esc(x.when)}</button>`).join("")}</div>` : ""}
       <div class="sec" style="margin-top:12px">למי</div>
       <div class="chips"><button class="chip" data-all="0">כל התלמידים</button>${[1, 2, 3].filter((l) => st.some((s) => s.lv === l)).map((l) => `<button class="chip" data-all="${l}">קבוצת ${LV_HE[l]}</button>`).join("")}<button class="chip" data-all="-1">ניקוי</button></div>
@@ -1076,15 +1196,23 @@ function tabHw() {
       <button class="btn pri full" id="hwGo">שליחה</button></div>`;
   }
   h += `<div class="sec">שיעורי בית ששלחת</div>`;
-  h += CO.homework.length ? `<div class="mkl">${CO.homework.map((x) => { const fin = x.to.filter((t) => t.fin).length; return `<div class="card"><div class="mkh"><div><b>${esc(x.title || drillHe(x.mod))}</b><div class="mu sm">${drillHe(x.mod)} · ${x.n} החלטות · עד ${dateTxt(x.due)}${x.sessTitle ? " · " + esc(x.sessTitle) : ""}${x.coach ? " · " + esc(x.coach) : ""}</div></div><span class="tag ${fin === x.to.length ? "g" : ""}">${L(fin + "/" + x.to.length)} הגישו</span></div>
+  h += CO.homework.length ? `<div class="mkl">${CO.homework.map((x) => { const fin = x.to.filter((t) => t.fin).length; return `<div class="card"><div class="mkh"><div><b>${esc(x.title || drillHe(x.mod))}</b><div class="mu sm">${TQM(x.mod) ? `נושא ${TQM(x.mod)}${x.lv ? " · רמת " + LV_HE[x.lv] : ""} · ${x.n} שאלות${x.auto ? " · נשלח אחרי האימון" : ""}` : `${drillHe(x.mod)} · ${x.n} החלטות`} · עד ${dateTxt(x.due)}${x.sessTitle ? " · " + esc(x.sessTitle) : ""}${x.coach ? " · " + esc(x.coach) : ""}</div></div><span class="tag ${fin === x.to.length ? "g" : ""}">${L(fin + "/" + x.to.length)} הגישו</span></div>
     <div class="who2">${x.to.map((t) => `<span class="tag ${t.fin ? "g" : t.k ? "y" : ""}">${esc(t.name)}${t.fin ? (t.score != null ? " · " + t.score : "") : t.k ? " · " + L(t.k + "/" + x.n) : ""}</span>`).join("")}</div>
     ${canMake ? `<button class="lnk" data-off="${esc(x.id)}">הסרה</button>` : ""}</div>`; }).join("")}</div>` : `<div class="mu sm">עוד לא שלחת שיעורי בית.</div>`;
   $("cbody").innerHTML = h;
   CO.preTo = null; CO.preMod = null;
+  $("cbody").querySelectorAll("[data-pv]").forEach((b) => (b.onclick = () => openTopic(+b.dataset.pv)));
   if (!canMake) return;
+  const syncHw = () => {
+    const tq = TQM($("hwMod").value), T = tq && (CO.topics || []).find((t) => t.id === tq), e = $("hwTq");
+    $("hwN").style.display = tq ? "none" : ""; $("hwT").style.display = tq ? "none" : ""; e.style.display = tq ? "" : "none";
+    if (T) e.textContent = "כל תלמיד מקבל את השאלות של הנושא ברמה שלו (" + T.levels.map((l) => LV_HE[l] + ": " + (T.n[l] || 0)).join(", ") + "), עם הסבר אחרי כל תשובה.";
+  };
+  syncHw(); $("hwMod").onchange = syncHw;
+  $("cbody").querySelectorAll("[data-tqs]").forEach((b) => (b.onclick = () => { $("hwMod").value = "tq" + b.dataset.tqs; syncHw(); $("hwMod").scrollIntoView({ behavior: "smooth", block: "center" }); }));
   const boxes = () => [...$("cbody").querySelectorAll(".pick input")];
   $("cbody").querySelectorAll("[data-all]").forEach((b) => (b.onclick = () => { const l = +b.dataset.all; boxes().forEach((i) => { const s = st.find((x) => x.uid === i.value); i.checked = l === -1 ? false : !l || (s && s.lv === l); }); }));
-  $("cbody").querySelectorAll("[data-ss]").forEach((b) => (b.onclick = () => { const ss = sessions.find((x) => x.id === b.dataset.ss); CO.hwSess = CO.hwSess === ss.id ? null : ss.id; const u = new Set(ss.players.map((p) => p.uid)); $("cbody").querySelectorAll("[data-ss]").forEach((c) => c.classList.toggle("on", c.dataset.ss === CO.hwSess)); if (CO.hwSess) { boxes().forEach((i) => (i.checked = u.has(i.value))); if (!$("hwT").value) $("hwT").value = "אחרי " + ss.title; } }));
+  $("cbody").querySelectorAll("[data-ss]").forEach((b) => (b.onclick = () => { const ss = sessions.find((x) => x.id === b.dataset.ss); CO.hwSess = CO.hwSess === ss.id ? null : ss.id; const u = new Set(ss.players.map((p) => p.uid)); $("cbody").querySelectorAll("[data-ss]").forEach((c) => c.classList.toggle("on", c.dataset.ss === CO.hwSess)); if (CO.hwSess) { boxes().forEach((i) => (i.checked = u.has(i.value))); if (!$("hwT").value) $("hwT").value = "אחרי " + ss.title; if (ss.topic && tqOn(ss.topic)) { $("hwMod").value = "tq" + ss.topic; syncHw(); } } }));
   $("cbody").querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => { if (!confirm("להסיר את שיעורי הבית?")) return; const d = await api("/api/lab/hw/off", { id: b.dataset.off }); if (d.ok) { CO.homework = CO.homework.filter((x) => x.id !== b.dataset.off); tabHw(); } }));
   $("hwGo").onclick = async () => {
     const to = boxes().filter((i) => i.checked).map((i) => i.value);
@@ -1092,7 +1220,7 @@ function tabHw() {
     const dv = $("hwDue").value.split("-").map(Number), dueMs = new Date(dv[0], dv[1] - 1, dv[2], 23, 59).getTime();
     const d = await api("/api/lab/hw", { mod: $("hwMod").value, n: +$("hwN").value, due: dueMs, title: $("hwT").value, note: $("hwNote").value, to, sess: CO.hwSess || "" });
     if (!d.ok) return toast(d.error || "השליחה נכשלה");
-    CO.homework.unshift(d.hw); CO.hwSess = null;
+    CO.homework.unshift(...(d.hws || [d.hw])); CO.hwSess = null;
     toast(d.mailed ? `נשלח ל-${to.length} שחקנים, ${d.mailed} קיבלו מייל` : `נשלח ל-${to.length} שחקנים`);
     tabHw();
   };
@@ -1106,6 +1234,7 @@ function sumChallenge(c) {
 async function route() {
   const m = location.pathname.match(/^\/lab\/x\/([a-f0-9]{8,16})$/);
   if (!ME) { APP.innerHTML = '<div class="spin"></div>'; const d = await api("/api/lab/me"); CFG = d; ME = d.signedIn ? d : { signedIn: false }; }
+  regTopics();
   if (m) {
     const d = await api("/api/lab/link/" + m[1]);
     if (!d.ok) { history.replaceState({}, "", "/lab"); toast("הקישור לא נמצא"); return route(); }
@@ -1123,9 +1252,11 @@ async function route() {
     if (d.ch.mine.length >= d.ch.spots.length) { sumChallenge(d.ch); return; }
     return startRun({ ch: d.ch, skip: d.ch.mine });
   }
-  if (!ME.signedIn) return loginView(null);
+  const hm = location.pathname.match(/^\/lab\/hw\/(\d{1,2})$/);
+  if (!ME.signedIn) { if (hm) PEND_TP = +hm[1]; return loginView(null); }
   const me = await api("/api/lab/me"); if (me.signedIn) ME = me;
-  if (location.pathname === "/lab/review") { history.replaceState({}, "", "/lab"); const d = await api("/api/lab/review"); if (d.ok && d.list.length) return startRun({ review: d.list }); }
+  if (hm) return openTopic(+hm[1]);
+  if (location.pathname === "/lab/review") { history.replaceState({}, "", "/lab"); const d = await api("/api/lab/review"); if (d.ok && d.list.length) return startRun({ review: revList(d.list) }); }
   homeView();
 }
 window.addEventListener("popstate", () => { if (RUN) { RUN = null; } route(); });

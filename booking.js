@@ -10,6 +10,7 @@
    - One schedule: coaches create sessions here; GET /api/public/sessions lets Daniel's site list them.
    server.js passes its helpers in (D) and calls handle() / seatGate() / signupOk(). */
 const crypto = require("crypto"), fs = require("fs"), path = require("path");
+const TP = require("./topics.js"); // the coaching topics (content/homework.json): a session can have one
 
 module.exports = function makeBooking(D) {
   const TZ = "Asia/Jerusalem", MIN = 60000, HOUR = 3600000, DAY = 86400000;
@@ -154,7 +155,9 @@ module.exports = function makeBooking(D) {
   }
   // the coach's current display name (renamed in admin), falling back to the name saved with the session
   const cName = (s) => { const a = D.accts && D.accts()[s.coach]; return (a && a.name) || s.coachName || ""; };
-  const sessTitle = (s) => `${s.title || "אימון " + LV[s.level]} עם ${cName(s)}`;
+  const topicOf = (s) => (s && s.topic && TP.get(s.topic) ? TP.get(s.topic) : null);
+  const topicIn = (v) => { const t = Math.round(+v) || 0; return TP.get(t) ? t : 0; };
+  const sessTitle = (s) => `${s.title || "אימון " + LV[s.level]} עם ${cName(s)}${topicOf(s) ? " · נושא: " + topicOf(s).title : ""}`;
 
   /* ---------- personal room link ---------- */
   const b64 = (s) => Buffer.from(s).toString("base64url");
@@ -290,7 +293,7 @@ module.exports = function makeBooking(D) {
       const list = Object.values(DB.sessions).filter((s) => s.coach === user && s.start > t && s.start <= dayEnd && s.status !== "done").sort((a, b) => a.start - b.start);
       DB.coachDay[user] = day; await saveFirst(); if (!list.length) continue;
       const lines = list.map((s) => s.status === "cancelled" ? `<b>${esc(hm(s.start))}</b> ${esc(s.title || "אימון " + LV[s.level])}: בוטל (פחות מ-${s.min} שחקנים)` :
-        `<b>${esc(hm(s.start))}</b> ${esc(s.title || "אימון " + LV[s.level])} · ${esc(LV[s.level])} · ${live(s).length}/${s.max}: ${live(s).map((b) => esc(b.name)).join(", ") || "אין רשומים"}${waiting(s).length ? ` (${waiting(s).length} בהמתנה)` : ""}`);
+        `<b>${esc(hm(s.start))}</b> ${esc(s.title || "אימון " + LV[s.level])} · ${esc(LV[s.level])}${topicOf(s) ? " · נושא: " + esc(topicOf(s).title) : ""} · ${live(s).length}/${s.max}: ${live(s).map((b) => esc(b.name)).join(", ") || "אין רשומים"}${waiting(s).length ? ` (${waiting(s).length} בהמתנה)` : ""}`);
       await notify({ email: em, user: null }, "coachday", `האימונים שלך היום (${list.filter((s) => s.status !== "cancelled").length})`, [...lines, "החדר נפתח לבד חצי שעה לפני כל אימון, והשחקנים יכולים להיכנס גם לפניך. כשנכנסים לפלטפורמה בכניסת המאמן, החדר מחכה בלשונית משחק מרחוק."], ["לפלטפורמה", base + "/"]);
     }
   }
@@ -316,7 +319,9 @@ module.exports = function makeBooking(D) {
   /* ---------- public view ---------- */
   function pub(s) {
     const left = seatsLeft(s);
+    const tp = topicOf(s);
     return { id: s.id, level: s.level, levelKey: LVKEY[s.level], levelHe: LV[s.level], title: s.title || "אימון " + LV[s.level], coach: cName(s),
+      topic: tp ? { id: tp.id, title: tp.title, sub: tp.sub || "" } : null,
       start: new Date(s.start).toISOString(), end: new Date(endOf(s)).toISOString(), when: whenTxt(s.start), status: s.status,
       seats: { min: s.min, max: s.max, booked: live(s).length, left }, waitlistOpen: left === 0 && waiting(s).length < s.wait, url: `${D.publicUrl || lastBase}/book/${s.id}` };
   }
@@ -356,7 +361,7 @@ module.exports = function makeBooking(D) {
   }
   function newSession(co, o) {
     const id = crypto.randomBytes(6).toString("base64url").replace(/[-_]/g, "x");
-    const s = { id, coach: co.user, coachName: co.name, level: o.level, title: o.title || "", start: o.start, dur: o.dur, min: minPlayers(), max: 8, wait: 2, status: "open", created: now(), series: o.series || null, bk: [], wl: [], flags: {} };
+    const s = { id, coach: co.user, coachName: co.name, level: o.level, title: o.title || "", topic: topicIn(o.topic), start: o.start, dur: o.dur, min: minPlayers(), max: 8, wait: 2, status: "open", created: now(), series: o.series || null, bk: [], wl: [], flags: {} };
     DB.sessions[id] = s; return s;
   }
 
@@ -387,7 +392,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
   const statusPill = (s) => s.status === "cancelled" ? '<span class="pill r">בוטל</span>' : s.status === "confirmed" ? '<span class="pill g">מאושר</span>' : s.seats.left ? `<span class="pill g">${s.seats.left} מקומות פנויים</span>` : s.waitlistOpen ? '<span class="pill y">מלא, יש רשימת המתנה</span>' : '<span class="pill r">מלא</span>';
   function bookPage(s, who, base, q) {
     const p = pub(s);
-    let h = HEAD(p.title) + `<div class="card"><div class="row"><h1>${esc(p.title)}</h1>${statusPill(p)}</div><p>${esc(p.when)} · ${esc(cName(s))} · רמת ${esc(p.levelHe)}</p>
+    let h = HEAD(p.title) + `<div class="card"><div class="row"><h1>${esc(p.title)}</h1>${statusPill(p)}</div><p>${esc(p.when)} · ${esc(cName(s))} · רמת ${esc(p.levelHe)}</p>${p.topic ? `<p><b style="color:#22D160">הנושא:</b> ${esc(p.topic.title)}${p.topic.sub ? `<br><span class="mut">${esc(p.topic.sub)}</span>` : ""}</p>` : ""}
       <p class="mut seats">${p.seats.booked} מתוך ${p.seats.max} שחקנים. האימון יוצא לפועל מ-${p.seats.min} שחקנים. אפשר לבטל עד ${ISO(hm(deadline(s)))} ביום האימון.</p></div>`;
     if (!who) return h + signIn(s.id, q) + FOOT;
     const v = mineView(who, base), m = v.mine.find((x) => x.id === s.id), c = v.cards[s.level];
@@ -407,7 +412,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
   function myPage(who, base) {
     let h = HEAD("האימונים שלי");
     if (!who) return h + `<div class="card"><h1>האימונים שלי</h1><p class="mut">כניסה עם החשבון שאיתו נרשמת.</p></div>` + signIn("") + FOOT;
-    const v = mineView(who, base), sItem = (x, extra) => `<div class="sess"><div class="row"><b>${esc(x.title)}</b>${extra || statusPill(x)}</div><div class="mut">${esc(x.when)} · ${esc(x.coach)} · ${esc(x.levelHe)}</div>`;
+    const v = mineView(who, base), sItem = (x, extra) => `<div class="sess"><div class="row"><b>${esc(x.title)}</b>${extra || statusPill(x)}</div><div class="mut">${esc(x.when)} · ${esc(x.coach)} · ${esc(x.levelHe)}${x.topic ? " · נושא: " + esc(x.topic.title) : ""}</div>`;
     h += `<div class="card"><div class="row"><h1>שלום ${esc(who.name)}</h1><span class="mut">${esc(who.email)}</span></div><div class="bal">${[1, 2, 3].map((l) => `<div><b>${v.cards[l]}</b><span>${LV[l]}</span></div>`).join("")}</div><p class="mut" style="margin-top:10px">אימונים פנויים בכרטיסייה לפי רמה.${[1, 2, 3].filter((l) => v.exp[l]).map((l) => ` ${v.exp[l].n === v.cards[l] ? "" : v.exp[l].n + " מהם "}ברמת ${LV[l]} בתוקף עד ${v.exp[l].until}.`).join("")}</p></div>`;
     h += `<div class="card"><h2>השריונים שלי</h2>${v.mine.length ? v.mine.map((x) => sItem(x, x.mine === "booked" ? '<span class="pill g">שמור</span>' : x.mine === "offered" ? '<span class="pill y">התפנה מקום</span>' : x.mine === "waiting" ? `<span class="pill y">המתנה ${x.place}</span>` : x.status === "cancelled" ? '<span class="pill r">בוטל</span>' : '<span class="pill">בוטל על ידך</span>')
       + `<div class="btns"><a class="ghost" style="text-decoration:none;text-align:center" href="/book/${x.id}">פרטים</a>${x.linkOpen ? `<a class="go" style="text-decoration:none;text-align:center" href="${esc(x.link)}">כניסה לחדר</a>` : ""}</div></div>`).join("") : '<p class="mut">עוד אין שריונים.</p>'}</div>`;
@@ -432,23 +437,25 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       <div class="row" style="margin-top:11px"><label style="margin:0">תאריך</label><label class="mut" style="margin:0;display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="calMulti" style="width:auto;margin:0"> בחירת כמה ימים</label></div><div class="cal" id="cal" style="margin-top:6px"></div><input id="dt" type="hidden"><div class="cal-day mut" id="calDay"></div>
       <div class="grid2"><div><label>שעה (שעון ישראל)</label><select id="tm" dir="ltr"></select></div>
       <div><label>משך</label><select id="du"><option value="60">שעה</option><option value="90">שעה וחצי</option><option value="120" selected>שעתיים</option><option value="150">שעתיים וחצי</option><option value="180">3 שעות</option></select></div><div><label>רמה</label><select id="lv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div></div>
+      <label>נושא האימון (לסיכום ולשיעורי הבית)</label><select id="tp"><option value="0">בלי נושא</option>${TP.list.map((t) => `<option value="${t.id}">${t.id} - ${esc(t.title)}</option>`).join("")}</select>
       <label>שם האימון (לא חובה)</label><input id="ti" placeholder="למשל: הגנה מה-BB">
       <label>חוזר כל שבוע</label><select id="rp"><option value="1">פעם אחת</option><option value="4">4 שבועות</option><option value="8">8 שבועות</option><option value="12">12 שבועות</option></select>
-      <button class="go" onclick="act('/api/coach/sessions',{coach:($('co')||{}).value,dates:$('dt').value.split(',').filter(Boolean),time:$('tm').value,level:+$('lv').value,dur:+$('du').value,title:$('ti').value,weeks:+$('rp').value},$('m1'))">יצירה</button><div class="msg" id="m1"></div></div>`;
+      <button class="go" onclick="act('/api/coach/sessions',{coach:($('co')||{}).value,dates:$('dt').value.split(',').filter(Boolean),time:$('tm').value,level:+$('lv').value,dur:+$('du').value,title:$('ti').value,topic:+$('tp').value,weeks:+$('rp').value},$('m1'))">יצירה</button><div class="msg" id="m1"></div></div>`;
     const tmOpts = (v) => { let o = ""; for (let m = 7 * 60; m <= 23 * 60 + 30; m += 30) { const x = pad(m / 60 | 0) + ":" + pad(m % 60); o += `<option${x === v ? " selected" : ""}>${x}</option>`; } return o; };
-    const tplRow = (r) => `<div class="tpl-r grid4"><select class="t-wd">${W.map((w, i) => `<option value="${i}"${r && r.wd === i ? " selected" : ""}>${w}</option>`).join("")}</select><select class="t-tm" dir="ltr">${tmOpts(r ? r.time : "12:00")}</select><select class="t-lv">${[1, 2, 3].map((l) => `<option value="${l}"${r && r.level === l ? " selected" : ""}>${LV[l]}</option>`).join("")}</select><button type="button" class="ghost" onclick="this.parentNode.remove()">הסרה</button></div>`;
+    const tplRow = (r) => `<div class="tpl-r grid4"><select class="t-wd">${W.map((w, i) => `<option value="${i}"${r && r.wd === i ? " selected" : ""}>${w}</option>`).join("")}</select><select class="t-tm" dir="ltr">${tmOpts(r ? r.time : "12:00")}</select><select class="t-lv">${[1, 2, 3].map((l) => `<option value="${l}"${r && r.level === l ? " selected" : ""}>${LV[l]}</option>`).join("")}</select><select class="t-tp"><option value="0">בלי נושא</option>${TP.list.map((t) => `<option value="${t.id}"${r && r.topic === t.id ? " selected" : ""}>${esc(t.title)}</option>`).join("")}</select><button type="button" class="ghost" onclick="this.parentNode.remove()">הסרה</button></div>`;
     if (co) h += `<div class="card"><h2>לוח לכמה שבועות בבת אחת</h2>
       <p class="mut">תבנית שבועית: הימים, השעות והרמות שחוזרים כל שבוע. שומרים פעם אחת, ואז ממלאים את הלוח בלחיצה.</p>
       <div id="tpl">${(tpl.length ? tpl : [null]).map(tplRow).join("")}</div><template id="tplNew">${tplRow(null)}</template>
-      <div class="btns"><button class="ghost" onclick="$('tpl').insertAdjacentHTML('beforeend',$('tplNew').innerHTML)">+ עוד אימון בשבוע</button><button class="ghost" onclick="act('/api/coach/template',{coach:${esc(JSON.stringify(co.user))},rows:[...document.querySelectorAll('#tpl .tpl-r')].map(r=>({wd:+r.querySelector('.t-wd').value,time:r.querySelector('.t-tm').value,level:+r.querySelector('.t-lv').value,dur:120}))},$('m2'))">שמירת התבנית</button></div>
+      <div class="btns"><button class="ghost" onclick="$('tpl').insertAdjacentHTML('beforeend',$('tplNew').innerHTML)">+ עוד אימון בשבוע</button><button class="ghost" onclick="act('/api/coach/template',{coach:${esc(JSON.stringify(co.user))},rows:[...document.querySelectorAll('#tpl .tpl-r')].map(r=>({wd:+r.querySelector('.t-wd').value,time:r.querySelector('.t-tm').value,level:+r.querySelector('.t-lv').value,topic:+((r.querySelector('.t-tp')||{}).value||0),dur:120}))},$('m2'))">שמירת התבנית</button></div>
       <div class="btns"><select id="fw" style="width:auto"><option value="2">לשבועיים</option><option value="4" selected>ל-4 שבועות</option><option value="8">ל-8 שבועות</option></select><button class="go" onclick="act('/api/coach/sessions/fill',{coach:${esc(JSON.stringify(co.user))},weeks:+$('fw').value},$('m2'))">מילוי הלוח מהתבנית</button></div>
       <div class="btns"><button class="ghost" onclick="act('/api/coach/sessions/copy',{coach:${esc(JSON.stringify(co.user))}},$('m2'))">העתקת השבועיים האחרונים קדימה</button></div><div class="msg" id="m2"></div></div>
       <div class="card"><h2>סיכום בוקר במייל</h2><p class="mut">בכל בוקר שיש בו אימון, אחרי בדיקת 09:00: האימונים של היום ומי רשום לכל אחד.</p>
       <input id="cm" type="email" dir="ltr" placeholder="name@example.com" value="${esc(cm)}"><div class="btns"><button class="ghost" onclick="act('/api/coach/mail',{coach:${esc(JSON.stringify(co.user))},email:$('cm').value},$('m3'))">שמירה</button></div><div class="msg" id="m3"></div></div>
-      <style>.grid4{display:grid;grid-template-columns:1.2fr 1fr 1.1fr auto;gap:6px;margin-top:6px}.grid4 .ghost{margin:0;width:auto;padding:8px 10px;font-size:13px}.grid4 select{padding:10px 8px}</style>`;
+      <style>.grid4{display:grid;grid-template-columns:1.2fr 1fr 1.1fr 1.6fr auto;gap:6px;margin-top:6px}@media(max-width:560px){.grid4{grid-template-columns:1fr 1fr 1fr}}.grid4 .ghost{margin:0;width:auto;padding:8px 10px;font-size:13px}.grid4 select{padding:10px 8px}</style>`;
     const list = coachView(co || { user: "" }, admin && !co);
     h += calendarScript(list, admin);
     h += `<div class="card"><h2>האימונים${admin ? " (כל המאמנים)" : ""}</h2>${list.length ? list.map((s) => `<div class="sess"><div class="row"><b>${esc(s.title)}${admin ? " · " + esc(s.coach) : ""}</b>${statusPill(s)}</div>
+      ${s.status !== "cancelled" && Date.parse(s.end) > Date.now() - 7 * 86400000 ? `<div class="row" style="justify-content:flex-start;gap:8px;margin:4px 0"><span class="mut">נושא:</span><select style="width:auto;padding:6px 8px;margin:0" onchange="act('/api/coach/sessions/topic',{id:'${s.id}',topic:+this.value},$('m_${s.id}'))"><option value="0">בלי נושא</option>${TP.list.map((t) => `<option value="${t.id}"${s.topic && s.topic.id === t.id ? " selected" : ""}>${t.id} - ${esc(t.title)}</option>`).join("")}</select></div>` : s.topic ? `<div class="mut">נושא: ${esc(s.topic.title)}</div>` : ""}
       <div class="mut">${esc(s.when)} · ${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max}${s.status === "open" && s.seats.booked < s.seats.min ? ` (חסרים ${s.seats.min - s.seats.booked} לפתיחה)` : ""} · ביטול עד ${esc(s.deadline)}${s.series ? " · סדרה שבועית" : ""}</div>
       ${s.players.length ? `<table><tr><th>שחקן</th><th>מייל</th><th>מצב</th></tr>${s.players.map((p) => `<tr><td>${esc(p.name)}${p.fromWait ? ' <span class="pill">מהמתנה</span>' : ""}</td><td dir="ltr">${esc(p.email)}</td><td>${{ booked: "שמור", cancelled: "ביטל", refunded: "הוחזר" }[p.status] || esc(p.status)}</td></tr>`).join("")}</table>` : ""}
       ${s.waitlist.length ? `<p class="mut">המתנה: ${s.waitlist.map((w) => esc(w.name) + " (" + ({ waiting: "ממתין", offered: "קיבל הצעה עד " + (w.until || ""), expired: "לא אישר בזמן", accepted: "אישר", left: "יצא", closed: "נסגר" }[w.status] || w.status) + ")").join(", ")}</p>` : ""}
@@ -466,7 +473,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     const qs = q ? "?q=" + encodeURIComponent(q) : "";
     const mine = (id) => { const s = who && DB.sessions[id]; if (!s) return ""; if (live(s).some((b) => b.email === who.email)) return "booked"; return s.wl.some((w) => w.email === who.email && (w.status === "waiting" || w.status === "offered")) ? "wait" : ""; };
     let h = HEAD("אימונים ברמת " + LV[lv]) + `<div class="card"><h1>אימונים ברמת ${esc(LV[lv])}</h1><p class="mut">${minPlayers()} עד 8 שחקנים ומאמן, בחדר אונליין. בוחרים יום ושעה, משלמים, והמקום נשמר. ביום האימון מקבלים תזכורת עם קישור אישי לחדר.</p></div>`;
-    h += `<div class="card">${list.length ? list.map((x) => `<div class="sess"><div class="row"><b>${esc(x.when)}</b>${statusPill(x)}</div><div class="mut">${esc(x.title)} · ${esc(x.coach)}</div>${x.status === "open" && x.seats.booked < x.seats.min ? `<div class="mut" style="font-size:13px">האימון נפתח מ-${x.seats.min} שחקנים · נרשמו ${x.seats.booked}</div>` : ""}<div class="btns"><a class="${mine(x.id) ? "ghost" : "go"}" style="text-decoration:none;text-align:center" href="/book/${x.id}${qs}">${mine(x.id) === "booked" ? "המקום שלך שמור" : mine(x.id) === "wait" ? "ברשימת ההמתנה" : x.seats.left ? "לשריון מקום" : x.waitlistOpen ? "לרשימת ההמתנה" : "פרטים"}</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים ברמה הזו. נעדכן כשייפתחו.</p>'}</div>`;
+    h += `<div class="card">${list.length ? list.map((x) => `<div class="sess"><div class="row"><b>${esc(x.when)}</b>${statusPill(x)}</div><div class="mut">${esc(x.title)} · ${esc(x.coach)}${x.topic ? " · נושא: " + esc(x.topic.title) : ""}</div>${x.status === "open" && x.seats.booked < x.seats.min ? `<div class="mut" style="font-size:13px">האימון נפתח מ-${x.seats.min} שחקנים · נרשמו ${x.seats.booked}</div>` : ""}<div class="btns"><a class="${mine(x.id) ? "ghost" : "go"}" style="text-decoration:none;text-align:center" href="/book/${x.id}${qs}">${mine(x.id) === "booked" ? "המקום שלך שמור" : mine(x.id) === "wait" ? "ברשימת ההמתנה" : x.seats.left ? "לשריון מקום" : x.waitlistOpen ? "לרשימת ההמתנה" : "פרטים"}</a></div></div>`).join("") : '<p class="mut">כרגע אין אימונים פתוחים ברמה הזו. נעדכן כשייפתחו.</p>'}</div>`;
     return h + FOOT;
   }
   // the coach's day: sessions today and in the coming week, with who is booked (shown on the coach's screen after login)
@@ -474,6 +481,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
     const t = now(), p = tzParts(t), dayEnd = localToMs(p.y, p.m, p.d, 23, 59);
     return Object.values(DB.sessions).filter((s) => s.coach === co.user && isOpen(s) && endOf(s) > t && s.start < t + 7 * DAY).sort((a, b) => a.start - b.start).slice(0, 6).map((s) => ({
       id: s.id, title: s.title || "אימון " + LV[s.level], levelHe: LV[s.level], when: whenTxt(s.start), time: hm(s.start), today: s.start <= dayEnd, status: s.status,
+      topic: topicOf(s) ? { id: s.topic, title: topicOf(s).title } : null,
       openNow: t >= s.start - OPEN_BEFORE, roomCode: co.roomCode || "", seats: { min: s.min, max: s.max, booked: live(s).length },
       players: live(s).map((b) => b.name), waitlist: waiting(s).length,
       room: s.room && s.room.ht && isOpen(s) && D.bookedRoomLive(s.room.code, s.room.ht) ? { code: s.room.code, hostToken: s.room.ht, host: s.room.host } : null }));
@@ -639,13 +647,13 @@ draw();times();info()})();
       if (!dates.length || !tm) return send(400, { ok: false, error: "תאריך ושעה" });
       const level = +b.level, dur = Math.round(+b.dur || 120), weeks = Math.min(12, Math.max(1, Math.round(+b.weeks || 1)));
       if (!(level >= 1 && level <= 3) || !(dur >= 30 && dur <= 300)) return send(400, { ok: false, error: "רמה או משך לא תקינים" });
-      const title = cleanTitle(b.title), one = dates.length === 1 && weeks === 1;
+      const title = cleanTitle(b.title), topic = topicIn(b.topic), one = dates.length === 1 && weeks === 1;
       const made = [], skipped = [];
       for (const ds of dates) {
         const dm = ds.split("-").map(Number), series = weeks > 1 ? crypto.randomBytes(4).toString("hex") : null;
         for (let k = 0; k < weeks; k++) {
           const dd = new Date(Date.UTC(dm[0], dm[1] - 1, dm[2] + 7 * k)), start = localToMs(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate(), +tm[1], +tm[2]);
-          const r = tryCreate(co, { level, start, dur, title, series });
+          const r = tryCreate(co, { level, start, dur, title, topic, series });
           if (r.s) made.push(r.s); else { if (one) return send(r.past ? 400 : 409, { ok: false, error: r.past ? "האימון צריך להתחיל לפחות שעה מעכשיו" : `יש כבר אימון באותה שעה: ${whenTxt(r.clash.start)}` }); skipped.push(whenTxt(start) + (r.past ? " (עבר)" : " (תפוס)")); }
         }
       }
@@ -657,7 +665,7 @@ draw();times();info()})();
     if (p === "/api/coach/template" && req.method === "POST") {
       const b = await D.jsonBody(req, res, 8000); if (!b) return true;
       const co = actor(b); if (!co) return send(403, { ok: false, error: "למאמנים בלבד" }); if (co.err) return send(400, { ok: false, error: co.err });
-      const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 30).map((r) => ({ wd: Math.round(+r.wd), time: String(r.time || ""), level: Math.round(+r.level), dur: Math.round(+r.dur || 120), title: cleanTitle(r.title) }))
+      const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 30).map((r) => ({ wd: Math.round(+r.wd), time: String(r.time || ""), level: Math.round(+r.level), dur: Math.round(+r.dur || 120), title: cleanTitle(r.title), topic: topicIn(r.topic) }))
         .filter((r) => r.wd >= 0 && r.wd <= 6 && /^\d{2}:\d{2}$/.test(r.time) && r.level >= 1 && r.level <= 3 && r.dur >= 30 && r.dur <= 300);
       DB.templates[co.user] = rows; try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
       return send(200, { ok: true, rows, msg: rows.length ? `התבנית נשמרה (${rows.length} אימונים בשבוע)` : "התבנית נמחקה" });
@@ -672,7 +680,7 @@ draw();times();info()})();
         for (const r of rows.filter((x) => x.wd === wd)) {
           const [hh, mm] = r.time.split(":").map(Number), start = localToMs(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate(), hh, mm);
           if (Object.values(DB.sessions).some((x) => x.coach === co.user && x.start === start && x.status !== "cancelled")) continue; // already there from an earlier fill
-          const t = tryCreate(co, { level: r.level, start, dur: r.dur, title: r.title, series: null });
+          const t = tryCreate(co, { level: r.level, start, dur: r.dur, title: r.title, topic: r.topic, series: null });
           if (t.s) made.push(t.s); else if (!t.past) skipped.push(whenTxt(start));
         }
       }
@@ -688,7 +696,7 @@ draw();times();info()})();
       const last = mine[mine.length - 1].start, from = last - 14 * DAY + HOUR, made = [], skipped = [];
       for (const x of mine.filter((y) => y.start >= from)) {
         const q = tzParts(x.start), dd = new Date(Date.UTC(q.y, q.m - 1, q.d + 14)), start = localToMs(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate(), q.h, q.mi);
-        const t = tryCreate(co, { level: x.level, start, dur: x.dur, title: x.title, series: null });
+        const t = tryCreate(co, { level: x.level, start, dur: x.dur, title: x.title, topic: x.topic, series: null });
         if (t.s) made.push(t.s); else skipped.push(whenTxt(start));
       }
       try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
@@ -721,6 +729,13 @@ draw();times();info()})();
       const c = card(email);
       return send(200, { ok: true, card: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, exp: aexp, msg: `${n > 0 ? "נטענו" : "הורדו"} ${Math.abs(n)} אימונים ברמת ${LV[lv]}${n > 0 ? (aexp ? `, בתוקף עד ${dmy(aexp)}` : ", בלי תאריך תפוגה") : ""}. יתרה ברמה הזו: ${c[lv] || 0}${opened ? ". " + opened : ""}` });
     }
+    if (p === "/api/coach/sessions/topic" && req.method === "POST") {
+      const co = coachOf(req), ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false });
+      const b = await D.jsonBody(req, res, 2000); if (!b) return true;
+      const s = DB.sessions[String(b.id || "")]; if (!s || (!ad && s.coach !== co.user)) return send(404, { ok: false, error: "האימון לא נמצא" });
+      s.topic = topicIn(b.topic); try { await saveNow(); } catch { return send(500, { ok: false, error: "שמירה נכשלה" }); }
+      const tp = topicOf(s); return send(200, { ok: true, topic: tp ? { id: tp.id, title: tp.title } : null, msg: tp ? "הנושא נשמר: " + tp.title : "האימון בלי נושא" });
+    }
     if (p === "/api/coach/sessions/cancel" && req.method === "POST") {
       const co = coachOf(req), ad = D.isAdmin(req); if (!co && !ad) return send(403, { ok: false });
       const b = await D.jsonBody(req, res, 2000); if (!b) return true;
@@ -739,6 +754,16 @@ draw();times();info()})();
     return false;
   }
   const cardsOf = (email) => { const c = DB.cards[lowMail(email)]; return c ? { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 } : null; };
+  /* the highest level with a valid punch card: sessions left on a lot that has not expired, or a session at that level booked
+     (from 7 days ago on: the week its homework is open). 0 = none. Topic homework in the lab opens by it. */
+  function cardLevel(email) {
+    const em = lowMail(email); if (!em) return 0;
+    const t = now(), c = DB.cards[em]; let lv = 0;
+    const lots = c ? (Array.isArray(c.lots) ? c.lots : [1, 2, 3].filter((l) => c[l] > 0).map((l) => ({ lv: l, n: c[l], exp: null }))) : [];
+    for (const x of lots) if (x.n > 0 && (x.exp == null || x.exp > t) && x.lv > lv) lv = x.lv;
+    for (const s of Object.values(DB.sessions)) if (s.level > lv && s.status !== "cancelled" && s.start > t - 7 * DAY && s.bk.some((b) => b.status === "booked" && lowMail(b.email) === em)) lv = s.level;
+    return lv;
+  }
   // the next open session at a level (for the mail after a session), with its booking page
   function nextOpen(lv, base) {
     const t = now(), s = Object.values(DB.sessions).filter((x) => isOpen(x) && x.start > t + BOOK_CLOSE && (!lv || x.level === lv) && seatsLeft(x) > 0).sort((a, b) => a.start - b.start)[0];
@@ -762,7 +787,7 @@ draw();times();info()})();
   function coachSessions(user) {
     const t = now();
     return Object.values(DB.sessions).filter((s) => (!user || s.coach === user) && s.status !== "cancelled" && endOf(s) > t - 21 * DAY && s.start < t + 14 * DAY).sort((a, b) => b.start - a.start).slice(0, 30)
-      .map((s) => ({ id: s.id, title: s.title || "אימון " + LV[s.level], level: s.level, when: whenTxt(s.start), start: s.start, past: endOf(s) < t, coach: cName(s), players: live(s).filter((b) => b.user).map((b) => ({ uid: "p:" + b.user, name: b.name })) }));
+      .map((s) => ({ id: s.id, title: s.title || "אימון " + LV[s.level], level: s.level, topic: topicOf(s) ? s.topic : 0, when: whenTxt(s.start), start: s.start, past: endOf(s) < t, coach: cName(s), players: live(s).filter((b) => b.user).map((b) => ({ uid: "p:" + b.user, name: b.name })) }));
   }
   const notifyStudent = (to, subject, lines, btn, waText) => notify(to, "hw", subject, lines, btn, waText, "ההודעה נשלחה כי המאמן שלך ב-OUTPLAY שלח לך תרגול.");
   // the student home on the main screen: the same data as /my (sessions, card, open sessions at the level)
@@ -797,5 +822,5 @@ draw();times();info()})();
   }
   // the minimum changed in the admin center: open sessions that were not checked yet take it
   function applyMin() { const m = minPlayers(); let ch = 0; for (const s of Object.values(DB.sessions)) if (s && s.status === "open" && !(s.flags && s.flags.checked) && s.min !== m) { s.min = m; ch++; } if (ch) saveSoon(); return ch; }
-  return { ready: READY, bought, buys, gift, giftUndo, cardView, applyMin, cardDays, minPlayers, phone: (e) => DB.phones[lowMail(e)] || "", handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
+  return { ready: READY, bought, buys, gift, giftUndo, cardView, applyMin, cardDays, minPlayers, phone: (e) => DB.phones[lowMail(e)] || "", handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, cardLevel, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
 };

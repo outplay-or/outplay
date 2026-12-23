@@ -15,6 +15,7 @@
    `GET https://<כתובת הפלטפורמה>/api/public/sessions?level=basic|advanced|top`
    (אפשר גם `level=1|2|3`, או בלי level לכל הרמות.)
 2. לכל אימון מציגים: יום ושעה (`when`, כבר בעברית לפי שעון ישראל), רמה (`levelHe`), מאמן (`coach`), שם (`title`), ומקומות פנויים (`seats.left`).
+   אם יש לאימון נושא, הוא ב-`topic` (`id` מ-1 עד 8, `title` ו-`sub`, משפט קצר על הנושא). אימון בלי נושא: `topic` הוא null. אפשר להציג "נושא: " ואחריו `topic.title`.
 3. כפתור "להרשמה" מפנה ל-`url` של האימון (דף ההרשמה בפלטפורמה). שם השחקן נכנס עם Google, רואה את היתרה בכרטיסייה ומשריין. האתר לא שומר שום דבר.
 4. אימון נפתח מ-`seats.min` שחקנים (היום 5). ב-09:00 ביום האימון אימון עם פחות רשומים מתבטל, והאימון חוזר לכרטיסייה של כל מי שנרשם. אפשר להציג "נרשמו X, האימון נפתח מ-5" כש-`seats.booked` קטן מ-`seats.min`. כדאי להציג את המספר מה-API ולא לכתוב 5 קבוע.
 5. אם `seats.left` הוא 0: אם `waitlistOpen` הוא true כותבים "מלא, אפשר להיכנס לרשימת המתנה", אחרת "מלא".
@@ -22,7 +23,8 @@
 ## דוגמת תשובה
 ```json
 {"ok":true,"tz":"Asia/Jerusalem","sessions":[
- {"id":"QY6d6Lcx","level":2,"levelKey":"advanced","levelHe":"מתקדמים","title":"הגנה מה-BB","coach":"דני",
+ {"id":"QY6d6Lcx","level":2,"levelKey":"advanced","levelHe":"מתקדמים","title":"אימון מתקדמים","coach":"דני",
+  "topic":{"id":2,"title":"הגנה מה-BB ומשחק מחוץ לעמדה","sub":"ספוט שחוזר בכל סיבוב של הבליינדים"},
   "start":"2027-01-05T10:00:00.000Z","end":"2027-01-05T12:00:00.000Z","when":"יום שלישי 5.1 בשעה 12:00",
   "status":"open","seats":{"min":5,"max":8,"booked":5,"left":3},"waitlistOpen":false,
   "url":"https://<כתובת הפלטפורמה>/book/QY6d6Lcx"}]}
@@ -37,7 +39,7 @@ fetch("https://<כתובת הפלטפורמה>/api/public/sessions?level=advance
   box.innerHTML = d.sessions.length ? "" : "כרגע אין אימונים פתוחים";
   for (const s of d.sessions) {
     const a = document.createElement("a"); a.href = s.url; a.target = "_blank";
-    a.textContent = s.when + " · " + s.title + " · " + s.coach + " · " +
+    a.textContent = s.when + " · " + s.title + (s.topic ? " · נושא: " + s.topic.title : "") + " · " + s.coach + " · " +
       (s.seats.left ? s.seats.left + " מקומות פנויים" : s.waitlistOpen ? "מלא, יש רשימת המתנה" : "מלא");
     box.appendChild(a); box.appendChild(document.createElement("br"));
   }
