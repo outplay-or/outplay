@@ -1,5 +1,6 @@
 // test-only preload (node -r): answers Google sign-in and the mail service locally, so the funnel test needs no network.
-// Google: a credential "tok:<sub>:<email>:<name>" is accepted for GOOGLE_CLIENT_ID. Mail: each mail is appended to MOCK_MAIL_LOG.
+// Google: a credential "tok:<sub>:<email>:<name>" is accepted for GOOGLE_CLIENT_ID. Mail: each mail is appended to MOCK_MAIL_LOG
+// (or refused with 500 while <MOCK_MAIL_LOG>.fail exists).
 const fs = require("fs");
 const real = globalThis.fetch;
 globalThis.fetch = async (u, o = {}) => {
@@ -10,6 +11,8 @@ globalThis.fetch = async (u, o = {}) => {
     return new Response(JSON.stringify(body), { status: t[0] === "tok" ? 200 : 400, headers: { "Content-Type": "application/json" } });
   }
   if (s.startsWith("https://api.resend.com/")) {
+    // while the file "<MOCK_MAIL_LOG>.fail" exists, the mail service refuses (a test turns it on and off)
+    if (fs.existsSync(process.env.MOCK_MAIL_LOG + ".fail")) return new Response("busy", { status: 500 });
     try { const b = JSON.parse(o.body); fs.appendFileSync(process.env.MOCK_MAIL_LOG, JSON.stringify({ to: b.to[0], subject: b.subject, html: b.html }) + "\n"); } catch {}
     return new Response(JSON.stringify({ id: "m" + Date.now() }), { status: 200, headers: { "Content-Type": "application/json" } });
   }

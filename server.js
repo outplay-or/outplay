@@ -827,10 +827,40 @@ async function sendSummaryMails(toks, base, force) {
   }
   return out;
 }
-function scheduleMail(key, toks, base, ms) {
+/* a student's summary mail that waits for its videos is also kept in KV (outplay_mailq: tok -> { base, due, tries }),
+   so a restart or a deploy during the wait does not lose it. A mail that failed on the way is tried again
+   (MAIL_RETRY_MIN minutes apart, 3 tries in all); "no address" or "no summary" is not tried again. */
+const MAILQ_KEY = "outplay_mailq", MAIL_RETRY_MS = Math.max(1000, (+process.env.MAIL_RETRY_MIN || 10) * 60000);
+let MAILQ = {}, mailqOn = false;
+function mailqSave() { if (mailqOn) rSet(MAILQ_KEY, JSON.stringify(MAILQ)).catch((e) => console.error("mail queue save failed:", e.message)); }
+function scheduleMail(key, toks, base, ms, tries = 0) {
   if (!AUTO_MAIL || !MAIL_ON || !toks || !toks.length) return;
   if (mailTimers[key]) clearTimeout(mailTimers[key]);
-  mailTimers[key] = setTimeout(() => { delete mailTimers[key]; sendSummaryMails(toks, base).then((r) => console.log("auto summary mail", key, r.filter((x) => x.ok && !x.skipped).length + "/" + r.length)).catch((e) => console.error("auto mail", e.message)); }, ms);
+  const one = toks.length === 1 && key === "sum:" + toks[0] ? toks[0] : null;
+  if (one) { MAILQ[one] = { base, due: Date.now() + ms, tries }; mailqSave(); }
+  mailTimers[key] = setTimeout(() => {
+    delete mailTimers[key];
+    sendSummaryMails(toks, base).then((r) => {
+      console.log("auto summary mail", key, r.filter((x) => x.ok && !x.skipped).length + "/" + r.length);
+      if (!one) return;
+      const x = r[0];
+      if (x && !x.ok && x.user && tries < 2) return scheduleMail(key, toks, base, MAIL_RETRY_MS, tries + 1);
+      delete MAILQ[one]; mailqSave();
+    }).catch((e) => console.error("auto mail", e.message));
+  }, ms);
+}
+// after the start: the mails that were waiting go out again, a minute late at least
+// (in a deploy the server from before may still send it first; this one then finds it sent and skips it)
+function mailqRestore() {
+  if (!AUTO_MAIL || !MAIL_ON) return;
+  loadUntilOk("mail queue", async () => {
+    const v = await rGetStrict(MAILQ_KEY); let q = {}; try { q = v ? JSON.parse(v) || {} : {}; } catch {}
+    const now = Date.now();
+    for (const [tok, e] of Object.entries(q)) if (/^[a-f0-9]{24}$/.test(tok) && e && e.base && !MAILQ[tok] && now - (+e.due || 0) < 12 * 3600000) MAILQ[tok] = e;
+    mailqOn = true;
+    let n = 0; for (const [tok, e] of Object.entries(MAILQ)) if (!mailTimers["sum:" + tok]) { n++; scheduleMail("sum:" + tok, [tok], e.base, Math.max(60000, (+e.due || 0) - now), +e.tries || 0); }
+    mailqSave(); if (n) console.log("mail queue: " + n + " summary mails waiting again");
+  }).catch(() => {});
 }
 // subscriptions: tier 1 basic, 2 advanced, 3 top (players carry rec.tier, set by the admin)
 const SUBS_ON = String(process.env.SUBS_ON || "0") === "1";
@@ -2195,7 +2225,7 @@ const server = http.createServer(async (req, res) => {
         const tok = String(t || ""); if (!/^[a-f0-9]{24}$/.test(tok)) continue;
         let d = null; try { const x = await rGet("outplay_sum:" + tok); d = x ? JSON.parse(x) : null; } catch {}
         if (!d) { out.push({ tok, state: "missing" }); continue; }
-        out.push({ tok, state: d.mailed ? "sent" : d.mailErr ? "failed" : mailTimers["sum:" + tok] ? "waiting" : "none", at: d.mailed || (d.mailErr && d.mailErr.ts) || null, error: d.mailErr ? d.mailErr.error : null });
+        out.push({ tok, state: d.mailed ? "sent" : d.mailErr ? "failed" : mailTimers["sum:" + tok] ? "waiting" : "none", at: d.mailed || (d.mailErr && d.mailErr.ts) || null, error: d.mailErr ? d.mailErr.error + (mailTimers["sum:" + tok] ? " (ננסה שוב אוטומטית בעוד כמה דקות)" : "") : null });
       }
       return sendJSON(res, 200, { ok: true, mail: MAIL_ON, auto: !!AUTO_MAIL, list: out });
     }
@@ -2602,4 +2632,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-Promise.all([READY, booking.ready, lab.ready().catch(() => {})]).then(() => snapRestore()).finally(() => server.listen(PORT, () => console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)"))));
+Promise.all([READY, booking.ready, lab.ready().catch(() => {})]).then(() => snapRestore()).finally(() => server.listen(PORT, () => { mailqRestore(); console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)")); }));
