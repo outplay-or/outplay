@@ -3447,7 +3447,7 @@ function recTick() {
 setInterval(() => { try { recTick(); } catch (e) {} }, 1000);
 document.addEventListener("keydown", (e) => { if ((e.key === "b" || e.key === "B" || e.key === "נ") && recOn() && !(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) OPRO.star(); });
 // the screen must not sleep during a lesson or a recording (the lock drops whenever the tab is hidden)
-document.addEventListener("visibilitychange", () => { try { if (!document.hidden && G && !G.ended && "wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {} });
+document.addEventListener("visibilitychange", () => { try { if (!document.hidden && ((G && !G.ended) || (typeof myRoom !== "undefined" && myRoom)) && "wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {} });
 function starAfterHand(hadMistake) {
   if (!recOn() || !G) return;
   if (hadMistake) REC.stars.add(G.hand); // teaching moments go into the highlights

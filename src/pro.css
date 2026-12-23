@@ -138,6 +138,7 @@
 
 /* remote table: chat + reactions */
 #opChatW{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:70;direction:rtl;font-family:Heebo,system-ui,sans-serif}
+body[data-kind=port].ingame #opChatW{bottom:calc(var(--dock-h,170px) + 10px)}
 .op-chatbtn{width:46px;height:46px;border-radius:50%;border:1px solid #22D16077;background:#101513;color:#F3F6F4;font-size:20px;cursor:pointer;position:relative;box-shadow:0 8px 20px #000a}
 .op-chatbtn i{position:absolute;top:-4px;left:-4px;background:#E5484D;color:#fff;font:800 11px/18px Heebo,sans-serif;min-width:18px;height:18px;border-radius:9px;font-style:normal;padding:0 4px}
 .op-chat{position:absolute;bottom:56px;right:0;width:min(330px,calc(100vw - 28px));background:#101513;border:1px solid #222C28;border-radius:14px;box-shadow:0 18px 50px #000;padding:10px;color:#F3F6F4}
