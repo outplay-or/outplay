@@ -54,7 +54,8 @@ async function dbSave() {
   } else fs.writeFileSync(DATA_FILE, v);
 }
 const READY = ACCOUNTS_ON ? Promise.resolve().then(() => Promise.all([dbLoad(), playersLoad()])).then(async () => { let ch = false; for (const a of Object.values(ACCTS)) if (ensureRoomCode(a)) ch = true; for (const a of Object.values(ACCTS)) { const n = NAME_FIX[String(a.user || "").toLowerCase()]; if (n && (!a.name || String(a.name).trim().toLowerCase() === String(a.user).toLowerCase())) { a.name = n; ch = true; } } if (ch) { try { await dbSave(); } catch {} } }) : Promise.resolve();
-function hashPw(pw, salt) { return crypto.scryptSync(String(pw), salt, 32).toString("base64url"); }
+// async, so many logins at once do not freeze the server (audit P1-2)
+function hashPw(pw, salt) { return new Promise((ok, no) => crypto.scrypt(String(pw), salt, 32, (e, k) => (e ? no(e) : ok(k.toString("base64url"))))); }
 function normUser(u) { return String(u || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 32); }
 function acctActive(a) { return !!a && !a.disabled && (!a.expires || a.expires > Date.now()); }
 function acctStatus(a) { return a.disabled ? "נעצר" : (a.expires && a.expires <= Date.now() ? "פג תוקף" : "פעיל"); }
@@ -175,6 +176,8 @@ async function archIndex(owner) { try { const v = await rGet("outplay_arch_idx:"
 const store = new Map();
 const createdAt = new Map();
 const rooms = new Map(); // code -> { hostToken, coach, seatTokens:[], reqs:{}, created }
+const VIDC = new Map(); // video route: the last 3 joined videos, 10 minutes
+setInterval(() => { for (const [k, v] of VIDC) if (Date.now() - v.t > 600000) VIDC.delete(k); }, 60000).unref();
 
 setInterval(() => {
   const cutoff = Date.now() - 6 * 60 * 60 * 1000;
@@ -1602,8 +1605,14 @@ const server = http.createServer(async (req, res) => {
       const raw = await rGet("outplay_sum:" + vm[1]); let dd = null; try { dd = raw ? JSON.parse(raw) : null; } catch {}
       const vi = dd && dd.vid && dd.vid[+vm[2]];
       if (!vi) { res.writeHead(404); res.end(); return; }
-      const parts = []; for (let i = 0; i < vi.cnt; i++) { const c = await rGet("outplay_vid:" + vm[1] + ":" + vm[2] + ":" + i); if (!c) { res.writeHead(404); res.end(); return; } parts.push(Buffer.from(c, "base64")); }
-      const buf = Buffer.concat(parts), total = buf.length, type = vi.type === "video/webm" ? "video/webm" : "video/mp4";
+      // the joined video is kept for a few minutes, so each Range request does not rebuild it (audit P1-3)
+      const vk = vm[1] + ":" + vm[2]; let buf = VIDC.get(vk) && VIDC.get(vk).cnt === vi.cnt ? VIDC.get(vk).buf : null;
+      if (!buf) {
+        const parts = []; for (let i = 0; i < vi.cnt; i++) { const c = await rGet("outplay_vid:" + vm[1] + ":" + vm[2] + ":" + i); if (!c) { res.writeHead(404); res.end(); return; } parts.push(Buffer.from(c, "base64")); }
+        buf = Buffer.concat(parts); VIDC.delete(vk); VIDC.set(vk, { buf, cnt: vi.cnt, t: Date.now() });
+        while (VIDC.size > 3) VIDC.delete(VIDC.keys().next().value);
+      }
+      const total = buf.length, type = vi.type === "video/webm" ? "video/webm" : "video/mp4";
       const rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
       if (rg && (rg[1] || rg[2])) {
         let a = rg[1] ? +rg[1] : Math.max(0, total - +rg[2]), z = rg[1] && rg[2] ? Math.min(+rg[2], total - 1) : total - 1;
@@ -1738,7 +1747,7 @@ const server = http.createServer(async (req, res) => {
       if (p.startsWith("/api/admin/player/")) {
         const u = normUser(b.user), a = PLAYERS[u]; if (!a) return sendJSON(res, 404, { ok: false, error: "תלמיד לא נמצא" });
         if (p === "/api/admin/player/toggle") a.disabled = !a.disabled;
-        else if (p === "/api/admin/player/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt); }
+        else if (p === "/api/admin/player/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = await hashPw(pw, a.salt); }
         else if (p === "/api/admin/player/bots/extend") { splitBots(a); a.botsUntil = Math.max(a.botsUntil > 0 ? a.botsUntil : 0, Date.now()) + Math.max(1, Math.min(800, Math.round(+b.days || 30))) * 86400000; a.disabled = false; }
         else if (p === "/api/admin/player/bots/setexpiry") { const v = String(b.date == null ? "" : b.date).trim(); if (v === "0") a.botsUntil = 0; else if (v === "" || v === "-") a.botsUntil = -1; else { const t = new Date(v.slice(0, 10) + "T23:59:59+02:00").getTime(); if (!isFinite(t)) return sendJSON(res, 400, { ok: false, error: "תאריך לא תקין (YYYY-MM-DD)" }); a.botsUntil = t; } }
         else if (p === "/api/admin/player/extend") { splitBots(a); const base = Math.max(a.subUntil > 0 ? a.subUntil : 0, Date.now()); a.subUntil = base + Math.max(1, Math.min(800, Math.round(+b.days || 30))) * 86400000; if (!a.tier) a.tier = 1; a.disabled = false; }
@@ -1765,14 +1774,14 @@ const server = http.createServer(async (req, res) => {
         if (ACCTS[user] || PLAYERS[user]) return sendJSON(res, 409, { ok: false, error: "שם המשתמש תפוס" });
         const days = Math.max(0, Math.round(+b.days || 0)), salt = crypto.randomBytes(12).toString("base64url");
         const mr = b.maxRooms === "" || b.maxRooms === undefined || +b.maxRooms <= 0 ? 0 : Math.min(5000, Math.round(+b.maxRooms));
-        ACCTS[user] = { user, name: cleanName(b.name || user).slice(0, 60) || user, salt, hash: hashPw(pw, salt), expires: days ? Date.now() + days * 86400000 : 0, maxRooms: mr, disabled: false, created: Date.now(), perms: {} };
+        ACCTS[user] = { user, name: cleanName(b.name || user).slice(0, 60) || user, salt, hash: await hashPw(pw, salt), expires: days ? Date.now() + days * 86400000 : 0, maxRooms: mr, disabled: false, created: Date.now(), perms: {} };
         ensureRoomCode(ACCTS[user]);
       } else {
         const a = ACCTS[user]; if (!a) return sendJSON(res, 404, { ok: false, error: "משתמש לא נמצא" });
         if (p === "/api/admin/extend") { const base = Math.max(a.expires || 0, Date.now()); a.expires = base + Math.max(1, Math.round(+b.days || 30)) * 86400000; a.disabled = false; }
         else if (p === "/api/admin/setexpiry") { a.expires = b.date ? new Date(b.date + "T23:59:59").getTime() : 0; }
         else if (p === "/api/admin/toggle") a.disabled = !a.disabled;
-        else if (p === "/api/admin/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt); }
+        else if (p === "/api/admin/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = await hashPw(pw, a.salt); }
         else if (p === "/api/admin/rooms-limit") a.maxRooms = (+b.maxRooms > 0) ? Math.min(5000, Math.round(+b.maxRooms)) : 0;
         else if (p === "/api/admin/rename") a.name = cleanName(b.name || a.name).slice(0, 60) || a.name;
         else if (p === "/api/admin/roomcode") {
@@ -1792,7 +1801,7 @@ const server = http.createServer(async (req, res) => {
       const b = await jsonBody(req, res, 2000); if (!b) return;
       const lu = normUser(b.user); if (loginBlocked(req, "c", lu)) return sendJSON(res, 429, { ok: false, error: LOCK_MSG });
       const a = ACCTS[lu];
-      const good = a && tokEq(hashPw(String(b.password || ""), a.salt), a.hash);
+      const good = a && tokEq(await hashPw(String(b.password || ""), a.salt), a.hash);
       if (!good) { loginFailed(req, "c", lu); return sendJSON(res, 403, { ok: false, error: "שם משתמש או סיסמה שגויים" }); }
       loginOk("c", lu);
       if (a.disabled) return sendJSON(res, 403, { ok: false, error: "החשבון הושהה. פנו ל-OUTPLAY." });
@@ -1804,9 +1813,9 @@ const server = http.createServer(async (req, res) => {
       const c = coachFromReq(req); const a = c && c.startsWith("u:") ? ACCTS[c.slice(2)] : null;
       if (!a) return sendJSON(res, 401, { ok: false, error: "יש להתחבר עם שם משתמש וסיסמה" });
       const b = await jsonBody(req, res, 2000); if (!b) return;
-      if (!tokEq(hashPw(String(b.old || ""), a.salt), a.hash)) return sendJSON(res, 403, { ok: false, error: "הסיסמה הנוכחית שגויה" });
+      if (!tokEq(await hashPw(String(b.old || ""), a.salt), a.hash)) return sendJSON(res, 403, { ok: false, error: "הסיסמה הנוכחית שגויה" });
       const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה חדשה: לפחות 6 תווים" });
-      a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = hashPw(pw, a.salt);
+      a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = await hashPw(pw, a.salt);
       try { await dbSave(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
       return sendJSON(res, 200, { ok: true });
     }
@@ -1869,7 +1878,7 @@ const server = http.createServer(async (req, res) => {
       if (name.length < 2) return sendJSON(res, 400, { ok: false, error: "נא להזין שם להצגה (לפחות 2 תווים)" });
       if (PLAYERS[user] || ACCTS[user]) return sendJSON(res, 409, { ok: false, error: "שם המשתמש תפוס" });
       const salt = crypto.randomBytes(12).toString("base64url");
-      PLAYERS[user] = { user, name, salt, hash: hashPw(pw, salt), avV: 0, created: Date.now(), last: Date.now(), stats: { base: {}, sessions: {} } };
+      PLAYERS[user] = { user, name, salt, hash: await hashPw(pw, salt), avV: 0, created: Date.now(), last: Date.now(), stats: { base: {}, sessions: {} } };
       if (jn) { startPlan(PLAYERS[user], jn.lv); try { await claimQuiz(PLAYERS[user], { q: jn.q, name }); } catch {} }
       try { await playersSaveNow(); } catch (e) { delete PLAYERS[user]; return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
       return sendJSON(res, 200, { ok: true, kind: "player", name }, jn ? withCookies(plCookie(PLAYERS[user]), joinClear) : plCookie(PLAYERS[user]));
@@ -1880,7 +1889,7 @@ const server = http.createServer(async (req, res) => {
       const b = await jsonBody(req, res, 2000); if (!b) return;
       const lu = normUser(b.user); if (loginBlocked(req, "p", lu)) return sendJSON(res, 429, { ok: false, error: LOCK_MSG });
       const a = PLAYERS[lu];
-      if (!a || !a.hash || !tokEq(hashPw(String(b.password || ""), a.salt), a.hash)) { loginFailed(req, "p", lu); return sendJSON(res, 403, { ok: false, error: "שם משתמש או סיסמה שגויים" }); }
+      if (!a || !a.hash || !tokEq(await hashPw(String(b.password || ""), a.salt), a.hash)) { loginFailed(req, "p", lu); return sendJSON(res, 403, { ok: false, error: "שם משתמש או סיסמה שגויים" }); }
       loginOk("p", lu);
       if (a.disabled) return sendJSON(res, 403, { ok: false, error: "החשבון הושהה. פנו אל המאמן." });
       a.last = Date.now(); playersSaveSoon();
@@ -2030,9 +2039,9 @@ const server = http.createServer(async (req, res) => {
       if (p === "/api/me/summaries") return sendJSON(res, 200, { ok: true, list: (rec.summaries || []).slice().reverse() });
       if (p === "/api/me/password") {
         if (id.kind !== "player" || !rec.hash) return sendJSON(res, 400, { ok: false, error: "החשבון מחובר דרך Google" });
-        if (!tokEq(hashPw(String(b.old || ""), rec.salt), rec.hash)) return sendJSON(res, 403, { ok: false, error: "הסיסמה הנוכחית שגויה" });
+        if (!tokEq(await hashPw(String(b.old || ""), rec.salt), rec.hash)) return sendJSON(res, 403, { ok: false, error: "הסיסמה הנוכחית שגויה" });
         const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה חדשה: לפחות 6 תווים" });
-        rec.salt = crypto.randomBytes(12).toString("base64url"); rec.hash = hashPw(pw, rec.salt); await playersSaveNow();
+        rec.salt = crypto.randomBytes(12).toString("base64url"); rec.hash = await hashPw(pw, rec.salt); await playersSaveNow();
         return sendJSON(res, 200, { ok: true });
       }
       return sendJSON(res, 404, { ok: false });
