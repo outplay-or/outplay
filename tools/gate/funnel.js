@@ -67,7 +67,7 @@ async function student(n, email, lv) {
   await wait(300); ok(mailsTo("alon@x.com").some((s) => s === "נרשמת לאימון"), "A: mail 'נרשמת לאימון'");
   const trialOf = async (em) => ((await req("GET", "/api/admin/players", admin)).j.list || []).find((x) => x.google === em) || {};
   ok((await trialOf("alon@x.com")).trialUntil > Date.now(), "A: buying the sessions opened the trial");
-  ok(mails().some((m) => m.to === "alon@x.com" && /ימי ניסיון במעבדת התרגול ובמשחק מול הבוטים/.test(m.html)), "A: the payment mail says the trial opened");
+  ok(mails().some((m) => m.to === "alon@x.com" && /ימי ניסיון במשחק מול הבוטים ובדוח הניתוח/.test(m.html)), "A: the payment mail says the trial opened (bots and the hand report)");
   // student B: pays for a card first (on the site, before signing in), then books from the card
   r = await pay({ txn: "T-B1", email: "bar@x.com", level: 2, sessions: 1 }); ok(r.j && r.j.ok && !r.j.booked, "B: card paid before the account exists");
   const Bc = await student("bar", "bar@x.com", "advanced");

@@ -4,6 +4,8 @@
 // dropped, a stale video is refused, the mail waits for the new one); the mail waits a few minutes after the session so a
 // swap still makes it; a coach's send does not mail twice unless asked; the admin's sample summary mail and page.
 // In the browser: the picker in the summary window, a hidden tab pauses the videos, a closed tab is warned and can resume.
+// The student's home lists the past coached sessions with the summary page and how many videos are ready; after a swap
+// the same video address gives the new video (no stale copy in memory, and the links carry the upload time).
 // Synthetic hands and made-up names only.
 const crypto = require("crypto"), fs = require("fs"), path = require("path"), cp = require("child_process"), os = require("os");
 const { chromium } = require("playwright");
@@ -113,17 +115,30 @@ async function room(code) {
   const sm2 = await req("POST", "/api/admin/mail/sample", admin, {});
   ok(sm2.j && sm2.j.ok && sm2.j.to === "inbox@example.com", "no address: the sample goes to the OUTPLAY inbox");
   ok((await req("GET", spath, "")).s === 404 && (await req("GET", sm2.j.url.replace(B, ""), "")).s === 200, "a new sample replaces the old sample page");
-  // ---------- after a swap the same video address gives the new video (no stale copy in memory, the links carry the upload time) ----------
+  const lg = await req("GET", "/api/admin/log", admin);
+  ok(((lg.j && lg.j.list) || []).some((x) => x.what === "sample"), "the sample mail is in the action log");
+  // ---------- the student's home: past coached sessions, the summary page and the videos ----------
+  const plc = (u) => "op_access=" + encodeURIComponent(sign(`pl|${u}|${exp}`));
+  const hm = async (u) => (await req("GET", "/api/home", plc(u))).j || {};
+  const h1 = await hm("g1"), h2 = await hm("g2"), h3 = await hm("g3");
+  const p1 = (h1.past || [])[0] || {}, p2 = (h2.past || [])[0] || {}, p3 = (h3.past || [])[0] || {};
+  ok(h1.ok && h1.pastN === 1 && p1.url === "/s/" + t1 && p1.coach === "דני" && p1.hands === 40 && p1.net === 10, "home: the last session links to its summary " + JSON.stringify(p1));
+  ok(p1.need === 2 && p1.vids === 1 && p2.vids === 2 && p3.vids === 0 && p3.need === 2, "home: how many videos are ready, a swapped-out hand's video not counted " + [p1.vids, p2.vids, p3.vids].join(","));
+  const ms1 = await req("GET", "/api/me/summaries", plc("g1"));
+  ok(ms1.j && ms1.j.ok && ms1.j.list.length === 1 && ms1.j.list[0].tok === t1, "the full list of the student's summaries");
+  ok((await req("GET", "/api/home", "")).s === 401, "no student, no home");
   const vget = async (u) => { const r = await fetch(B + u); return r.status === 200 ? Buffer.from(await r.arrayBuffer()).toString() : "status " + r.status; };
   const kv = await pageKey(t2), u21 = (kv.vid && kv.vid[1]) || "";
   ok(/^\/v\/[a-f0-9]+\/1\.mp4\?t=\d+$/.test(u21), "the video link carries the upload time " + u21);
   ok((await vget(u21)) === "video-1", "the student watches the video");
   ok(((await req("POST", "/api/session/keyhand", coach, { tok: t2, n: 1, hand: hand(46, 2) })).j || {}).ok, "the coach swaps that hand after it was watched");
+  ok((((await hm("g2")).past || [])[0] || {}).vids === 1, "home: the new hand's video is not ready yet");
   const nv = await req("POST", "/api/session/video", coach, { tok: t2, n: 1, i: 0, cnt: 1, data: Buffer.from("video-new").toString("base64"), type: "video/mp4", size: 9, h: 46 });
   ok(nv.j && nv.j.ok, "the new hand's video is in");
   const kv2 = await pageKey(t2), u21b = (kv2.vid && kv2.vid[1]) || "";
   const g1v = await vget(u21b), g0v = await vget(u21);
   ok(u21b && u21b !== u21 && g1v === "video-new" && g0v === "video-new", "the new video plays, also from the old link: no stale copy " + JSON.stringify([g1v, g0v]));
+  ok((((await hm("g2")).past || [])[0] || {}).vids === 2, "home: both videos ready again");
   const mailsBefore = mails().length;
 
   // ---------- B. in the browser: the picker, a hidden tab, the warning on close, resume ----------
@@ -221,6 +236,29 @@ async function room(code) {
     const R3 = await p.evaluate(() => ({ box: !!$("vidResume"), q: localStorage.getItem("op_vidq") }));
     ok(!R3.box && R3.q === null, "videos left from over 12 hours ago are not offered");
     await ctx.close();
+    // the admin's settings: the sample card works from the page
+    const ac = await br.newContext(); await ac.addCookies([{ name: "op_admin", value: admin.split("=")[1], url: B }]);
+    const ap = await ac.newPage(); ap.on("pageerror", (e) => errs.push("admin: " + e.message));
+    await ap.goto(B + "/admin"); await ap.waitForTimeout(800);
+    await ap.evaluate(() => { const t = document.getElementById("tb7"); if (t) t.click(); });
+    await ap.waitForSelector("#sm_to", { timeout: 15000 });
+    await ap.fill("#sm_to", "sample-page@example.com"); await ap.evaluate(() => CRM.sample());
+    let amsg = ""; for (let i = 0; i < 30 && !/נשלח/.test(amsg); i++) { await sleep(200); amsg = await ap.evaluate(() => (document.getElementById("sm_ok") || {}).textContent || ""); }
+    ok(/נשלח ל-sample-page@example.com/.test(amsg) && await ap.$("#sm_ok a"), "admin settings: the sample card sends and links to the sample page (" + amsg + ")");
+    ok(await waitMail("sample-page@example.com", 1, 5000), "the sample from the admin page arrived");
+    await ac.close();
+    // the student's home in the browser: the card with the session, the videos and the link to the summary
+    const sc = await br.newContext({ viewport: { width: 390, height: 844 } }); await sc.addCookies([{ name: "op_access", value: plc("g2").split("=")[1], url: B }]);
+    const sp2 = await sc.newPage(); sp2.on("pageerror", (e) => errs.push("student: " + e.message));
+    await sp2.goto(B + "/"); await sp2.waitForSelector("#shPast", { timeout: 8000 }).catch(() => {});
+    const SH = await sp2.evaluate(() => { const b = document.getElementById("shPast"); const a = b && b.querySelector("a"); return { txt: b ? b.innerText : "", href: a ? a.getAttribute("href") : "" }; });
+    ok(/האימונים והסרטונים שלי/.test(SH.txt) && /דני/.test(SH.txt) && /40 ידיים/.test(SH.txt) && /\+3BB/.test(SH.txt) && /2 סרטונים/.test(SH.txt) && SH.href === "/s/" + t2, "student home: the card shows the session, the result, the videos and links to the summary " + JSON.stringify(SH));
+    await sp2.evaluate(() => stuPastAll()); await sp2.waitForTimeout(500);
+    const SA = await sp2.evaluate(() => document.querySelectorAll("#shPast .sh-row a").length);
+    ok(SA === 1, "the full list opens in the card (" + SA + ")");
+    await sp2.click("#shPast a"); await sp2.waitForTimeout(600);
+    ok(/\/s\/[a-f0-9]+$/.test(sp2.url()) && /הידיים שהכי כדאי ללמוד מהן/.test(await sp2.content()), "the link opens the summary page");
+    await sc.close();
     ok(errs.length === 0, "no page errors " + JSON.stringify(errs.slice(0, 3)));
   } catch (e) { fails++; console.log("ERR", e.stack || e.message); }
   await br.close();

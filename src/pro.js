@@ -533,6 +533,7 @@ function capture(type, target) {
   try { grade(d, hero, q, c, bb, type, target); pkoNote(d); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
   try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
   if (!C.hand || C.hand.hand !== G.hand) C.hand = { hand: G.hand, decisions: [], exploits: [] };
+  if (C.hand.effBB == null) { try { const ot = G.p.map((x, j) => j).filter((j) => j !== hero && !G.p[j].fold && G.p[j].hole && G.p[j].hole.length === 2); if (ot.length) C.hand.effBB = Math.round((Math.min(startTotal(q), Math.max(...ot.map((j) => startTotal(G.p[j])))) / bb) * 10) / 10; } catch (e) {} }
   try { chainCheck(d, C.hand.decisions, q); } catch (e) {}
   try { trackShove(d); } catch (e) {}
   C.hand.decisions.push(d);
@@ -545,6 +546,13 @@ function seatsAfter(seat, foldedBefore) {
   return out;
 }
 const SRC = { icm: "ICM לפי מבנה הפרסים", chip: "נאש ב-chip EV", range: "טבלת טווחים (קירוב)", approx: "הערכת אקוויטי (קירוב)", board: "כללי בורד לטורנירים (קירוב)", math: "חישוב מדויק", theory: "עקרונות ממחקר סולבר בטורנירים (קירוב)", pro: "ניתוח של יד אמיתית" };
+let _strength = null;
+function handStrength() {
+  if (_strength) return _strength;
+  const N = S.N, W = S.W, E = S.E, X = new Float32Array(N);
+  for (let i = 0; i < N; i++) { let a = 0, b = 0; for (let j = 0; j < N; j++) { a += W[i * N + j] * E[i * N + j]; b += W[i * N + j]; } X[i] = b ? a / b : 0.5; }
+  return (_strength = X);
+}
 function grade(d, hero, q, c, bb, type, target) {
   const acts = (G.hs && G.hs.acts) || [];
   const live = G.p.map((p, i) => i).filter((i) => !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
@@ -556,6 +564,49 @@ function grade(d, hero, q, c, bb, type, target) {
     const calls = pre.filter((a) => a.t === "call");
     const heroActed = pre.some((a) => a.i === hero);
     const effBB = Math.min(startTotal(q), Math.max(...others.map((i) => startTotal(G.p[i])))) / bb;
+    // ---- the hero opened, one player went all-in over the open, nobody else is in, 8-30BB: call or fold.
+    // The hero's equity vs the all-in range of our re-steal solve (chip EV, computed), against the real price of the hand.
+    // Exact when the all-in came from the BB (the spot the solve is built on) with an ante and no ICM. Otherwise an estimate,
+    // and a clear mistake only when the answer holds also vs a range half as wide (for a fold) or twice as wide (for a call).
+    const rjI = others.length === 1 ? others[0] : -1;
+    if (rjI >= 0 && raises.length === 2 && raises[0].i === hero && raises[1].i === rjI && !calls.length && G.p[rjI].allin && effBB > 8 && effBB <= 30 &&
+      !(typeof isCashMode === "function" && isCashMode()) && (type === "fold" || type === "call" || type === "jam")) {
+      const og = { EP: "EP", HJ: "HJ", CO: "CO", BTN: "BTN", SB: "SB" }[d.pos];
+      if (og) {
+        const dealt = G.p.filter((x) => x.hole && x.hole.length === 2).length, n = Math.max(3, Math.min(9, dealt));
+        const T = Array(n).fill(effBB), t = RS.table({ n, op: og, stacks: T });
+        T[t.a] = startTotal(q) / bb; T[t.h] = startTotal(G.p[rjI]) / bb;
+        const osz = Math.max(2, Math.round(((raises[0].to || q.bet) / bb) * 10) / 10), sol = RS.solve({ op: og, o: osz, n, stacks: T }, null);
+        const N = S.N, W = S.W, E = S.E, hi = S.idxOf[d.key], st = handStrength(), nc = S.nCombos;
+        const eqv = (X) => { let a = 0, b = 0; for (let j = 0; j < N; j++) { const w = W[hi * N + j] * X[j]; a += w * E[hi * N + j]; b += w; } return b > 0 ? a / b : 0.5; };
+        const combos = (X) => { let a = 0; for (let j = 0; j < N; j++) a += X[j] * nc[j]; return a; };
+        // the same range with half or twice as many hands, by hand strength
+        const resize = (X, f) => {
+          const tot = combos(X), goal = Math.min(1326, tot * f), ord = [...Array(N).keys()].sort((a, b) => st[b] - st[a]), Y = new Float32Array(N); let a = 0;
+          if (f < 1) { for (const j of ord) { if (a >= goal) break; Y[j] = X[j]; a += X[j] * nc[j]; } }
+          else { for (let j = 0; j < N; j++) Y[j] = X[j]; a = tot; for (const j of ord) { if (a >= goal) break; a += (1 - Y[j]) * nc[j]; Y[j] = 1; } }
+          return Y;
+        };
+        const pay = Math.min(c, q.stack), over = Math.max(0, G.p[rjI].bet - (q.bet + q.stack)), win = G.pot - over + pay, need = pay / win;
+        const ev = (e) => (e * win - pay) / bb, eq = eqv(sol.J), diff = ev(eq), close = Math.abs(diff) < 0.05;
+        const right = diff > 0 ? "call" : "fold", mine = type === "fold" ? "fold" : "call", fromBB = seatCat(rjI) === "BB";
+        const exact = fromBB && ante && !ICM.on();
+        const sure = mine !== right && !close && (mine === "fold" ? ev(eqv(resize(sol.J, 0.5))) > 0.3 : ev(eqv(resize(sol.J, 2))) < -0.3);
+        d.src = "chip"; d.exact = exact; d.margin = diff; d.spotId = "vs3bet"; d.best = close ? "" : right === "call" ? "משלם" : "פולד";
+        d.loss = !close && mine !== right && (exact || sure) ? Math.abs(diff) : 0;
+        d.grade = close || mine === right ? "good" : exact ? (d.loss > 0.3 ? "mistake" : "inaccuracy") : sure ? "mistake" : "inaccuracy";
+        if (!exact) { d.estimate = true; if (sure) d.sure = true; }
+        if (type !== "fold" && pay >= q.stack) d.allIn = true;
+        d.text = `${d.key} מ-${d.posName || d.pos}: פתחת ל-${osz}BB, ו-${seatName(rjI)} עשה אול-אין של ${(G.p[rjI].bet / bb).toFixed(1)}BB. כדי לשלם צריך ${pct(need)} אקוויטי.` +
+          ` לפי פתרון הריסטיל שלנו (chip EV) הוא עושה אול-אין עם כ-${pct(combos(sol.J) / 1326)} מהידיים, ומול הטווח הזה יש לך ${pct(eq)}: תשלום ${bbf(diff)} לעומת פולד.` +
+          (close ? " זה קרוב מאוד, ושתי הפעולות סבירות." : "") +
+          (sure && mine === "fold" ? " גם אם הוא עושה אול-אין רק עם החצי החזק של הטווח הזה, התשלום עדיין מרוויח." : "") +
+          (sure && mine === "call" ? " גם אם הוא עושה אול-אין עם פי שניים ידיים, התשלום עדיין מפסיד." : "") +
+          (!fromBB ? ` הפתרון בנוי על אול-אין מה-BB, אז מול ${seatName(rjI)} זו הערכה.` : "") +
+          (ICM.on() ? " החישוב בלי ICM, אז במבנה הפרסים הזה זו הערכה." : "") + (!ante ? " החישוב מניח אנטה של BB, אז בלי אנטה זו הערכה." : "");
+        return;
+      }
+    }
     // ---- deep stacks (>25bb): grade against the solver-style range tables
     if (effBB > 25 || (effBB > 8 && d.pos === "BB")) {
       const sp = deepSpot(hero);
@@ -712,7 +763,7 @@ function grade(d, hero, q, c, bb, type, target) {
       }
       const p = GTO.p(q.hole), open = GTO.openPct(d.pos, GTO.pos(hero).m);
       if (type === "fold" && p < open - 0.04) { d.grade = "warn"; d.best = "רייז"; d.text = `${d.key} נמצאת בטווח הפתיחה של ${d.posName || d.pos} (בערך ${pct(open)} מהידיים). קיפול כאן מוותר על ערך.`; return; }
-      if ((type === "raise" || type === "jam") && p > open + 0.1) { d.grade = "warn"; d.best = "פולד"; d.text = `${d.key} מחוץ לטווח הפתיחה של ${d.posName || d.pos}, שהוא בערך ${pct(open)} מהידיים. פתיחה רחבה מדי מול בוטים שמגיבים ב-3-bet עולה כסף.`; return; }
+      if ((type === "raise" || type === "jam") && p > open + 0.1) { d.grade = "warn"; d.best = "פולד"; d.text = `${d.key} מחוץ לטווח הפתיחה של ${d.posName || d.pos}, שהוא בערך ${pct(open)} מהידיים. פתיחה רחבה מדי מול יריבים שמגיבים ב-3-bet עולה כסף.`; return; }
       if (type === "call" && c > 0 && d.pos === "SB" && ante && effBB >= 10) {
         const lw = wIn(DR.SBL, d.key), fit = lw >= 0.3 ? "לימפ" : p <= open ? "רייז" : "פולד";
         d.grade = fit === "לימפ" ? "good" : "inaccuracy"; d.estimate = true; d.best = fit === "לימפ" ? "" : fit;
@@ -870,7 +921,7 @@ function grade(d, hero, q, c, bb, type, target) {
   const eq = GTO.equity(hero, opps, 400, 0, 0, true);
   d.eq = eq; d.estimate = true; d.src = "approx";
   if (type === "call") { d.grade = "info"; d.text = `צ'ק עם אקוויטי משוער של ${pct(eq)}.` + (eq > 0.7 && G.street === "RIVER" ? " ביד חזקה כזו בריבר כדאי בדרך כלל להמר לואליו." : ""); }
-  else { d.grade = "info"; d.text = eq >= 0.6 ? `הימור לואליו (${pct(eq)} אקוויטי משוער).` : eq <= 0.33 ? `בלוף או סמי-בלוף (${pct(eq)} אקוויטי משוער). מול בוט שמשלם הרבה, בלופים צריכים להיות נדירים.` : `הימור עם יד בינונית (${pct(eq)}). לשקול צ'ק כדי לשלוט בגודל הקופה.`; }
+  else { d.grade = "info"; d.text = eq >= 0.6 ? `הימור לואליו (${pct(eq)} אקוויטי משוער).` : eq <= 0.33 ? `בלוף או סמי-בלוף (${pct(eq)} אקוויטי משוער). מול יריב שמשלם הרבה, בלופים צריכים להיות נדירים.` : `הימור עם יד בינונית (${pct(eq)}). לשקול צ'ק כדי לשלוט בגודל הקופה.`; }
 }
 
 // ---- bet size against hand strength (any street before the river, any depth): judged by the decision, never by whether he folded.
@@ -1110,7 +1161,7 @@ OPRO.rate = rate;
 /* ---- session bookkeeping & UI ---- */
 function sess() {
   if (!G) return null;
-  if (!C.session || C.session.sid !== G.sessionId) C.session = { sid: G.sessionId, hands: 0, graded: 0, mistakes: 0, loss: 0, prof: newProfile(), log: [], agg: newAgg(), blk: newAgg(), blkNo: 0, d: G.botLevel === "pro" ? 2 : 1 };
+  if (!C.session || C.session.sid !== G.sessionId) C.session = { sid: G.sessionId, hands: 0, graded: 0, mistakes: 0, loss: 0, prof: newProfile(), log: [], agg: newAgg(), style: HH.newStyle(), by: HH.partsNew(), top: [], blk: newAgg(), blkNo: 0, d: G.botLevel === "pro" ? 2 : 1, bots: !(typeof remoteMode !== "undefined" && remoteMode) };
   return C.session;
 }
 OPRO.profile = () => (sess() || {}).prof;
@@ -1127,11 +1178,18 @@ function afterHand() {
   const rec = C.hand && C.hand.hand === G.hand ? C.hand : { hand: G.hand, decisions: [], exploits: [] };
   rec.exploits = (G._opExploit && G._opExploit.hand === G.hand) ? G._opExploit.tags.slice() : [];
   rec.hole = G.p[hero].hole ? G.p[hero].hole.slice() : []; rec.board = G.board.slice();
+  try {
+    const d0 = rec.decisions[0]; rec.posName = (d0 && d0.posName) || seatName(hero) || "?";
+    if (rec.effBB == null) { const st = H.start || [], ot = st.map((s, i) => i).filter((i) => i !== hero && (!H.inHand || H.inHand[i]) && st[i] > 0); if (st[hero] && ot.length) rec.effBB = Math.round((Math.min(st[hero], Math.max(...ot.map((i) => st[i]))) / G.bb) * 10) / 10; }
+    if (rec.hole.length === 2) HH.styleAdd(ss.style, HH.fromEngine(H, hero), rec.posName);
+  } catch (e) { console.warn(e); }
   ss.hands++;
   rec.decisions.forEach((d) => { if (d.grade === "mistake" || d.grade === "inaccuracy" || d.grade === "good") ss.graded++; if (d.grade === "mistake" && !d.carried) ss.mistakes++; if (d.carried) ss.carried = (ss.carried || 0) + 1; if (d.loss) ss.loss += d.loss; });
   rec.decisions.forEach((d) => { aggAdd(ss.agg, d); aggAdd(ss.blk, d); });
   if (ss.blk.n >= 10) playBlock(ss);
   ss.log.push(rec); if (ss.log.length > 60) ss.log.shift();
+  try { HH.partsAdd(ss.by, rec); ss.top = ss.top.concat(HH.costly([rec])).sort(HH.costCmp).slice(0, 5); } catch (e) { console.warn(e); }
+  if (ss.hands % 25 === 0) bgSend(ss);
   C.last = rec; C.hand = null;
   // mistakes become review drills in the gym
   rec.decisions.forEach((d) => { if (d.spot && (d.spot.kind === "push" || d.spot.kind === "call") && d.grade === "mistake") GYM.addReview({ mod: d.spot.kind === "push" ? "push" : "call", p: d.spot, src: "live" }); });
@@ -1189,6 +1247,23 @@ OPRO.handNotes = function (name) {
 };
 
 // league: every 10 scored decisions vs the bots go to the league as one item, weighted by their score (the server caps it)
+// a short summary of the game for the player's history: numbers and leak names, never the hands (games against the bots only, not a live room)
+function bgSummary(ss) {
+  const A = ss.agg, by = HH.partsRows(ss.by || HH.partsNew()), S = ss.style || HH.newStyle(), st = {};
+  HH_STYLE.forEach(([, a, b]) => { st[a] = [S[a], S[b]]; });
+  const wp = by.posRows.filter(([, a]) => a.bb > 0.05).sort((x, y) => y[1].bb - x[1].bb)[0];
+  return { sid: lgHash(String(ss.sid)), hands: ss.hands, n: A.n, sc: aggScore(A), mis: A.lv.mistake + A.lv.blunder, bb: Math.round(A.bb * 10) / 10, lv: ss.d === 2 ? "pro" : "std",
+    cash: typeof isCashMode === "function" && isCashMode() ? 1 : 0, lk: leaksOf(A).map((l) => ({ k: l.id, he: l.he, bad: l.bad, n: l.n })), st, wp: wp ? { pos: wp[0], bb: Math.round(wp[1].bb * 10) / 10 } : null };
+}
+function bgSend(ss, beacon) {
+  try {
+    if (!ss || !ss.bots || !isStudent() || ss.hands < 10 || !ss.agg || ss.agg.n < 5 || ss.bgSent === ss.hands) return;
+    const body = JSON.stringify(bgSummary(ss)); ss.bgSent = ss.hands;
+    if (beacon && navigator.sendBeacon) navigator.sendBeacon("/api/me/botgame", new Blob([body], { type: "application/json" }));
+    else fetch("/api/me/botgame", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true, credentials: "same-origin" }).catch(() => {});
+  } catch (e) {}
+}
+OPRO.bgSend = (beacon) => bgSend(C.session, beacon);
 function playBlock(ss, final) {
   const b = ss.blk; if (!b || b.n < (final ? 5 : 10)) return;
   const sc = aggScore(b); ss.blkNo++; ss.blk = newAgg();
@@ -1310,14 +1385,13 @@ function leaksOf(A) {
 }
 function sessionReview() {
   const ss = C.session; if (!ss) return;
-  const A = ss.agg, sc = aggScore(A), leaks = leaksOf(A), words = coachWords(A, sc, leaks);
+  const A = ss.agg, sc = aggScore(A), leaks = leaksOf(A), by = HH.partsRows(ss.by || HH.partsNew()), words = coachWords(A, sc, leaks).concat(HH.whereWords(A, by));
   const bar = ["best", "good", "inacc", "mistake", "blunder"].map((k) => A.n && A.lv[k] ? `<i class="${LV[k].cls}" style="flex:${A.lv[k]}" title="${LV[k].he}"></i>` : "").join("");
   const legend = ["best", "good", "inacc", "mistake", "blunder"].map((k) => `<span><span class="opb ${LV[k].cls}">${LV[k].he}</span> ${A.lv[k]}</span>`).join("");
-  const srcRow = [["icm", "ICM"], ["chip", "נאש (chip EV)"], ["approx", "קירוב"]].filter(([k]) => A.src[k]).map(([k, he]) => `<div><b>${Math.round(A.src[k].ss / A.src[k].n)}</b><span>${he} · ${A.src[k].n} החלטות</span></div>`).join("");
   const hands = ss.log.filter((r) => r.decisions.some((d) => d.lvl)).slice().reverse().map((r) => {
     const ds = r.decisions.filter((d) => d.lvl), worst = ds.reduce((a, d) => (LV[d.lvl].s < LV[a.lvl].s ? d : a), ds[0]);
     const bb = ds.reduce((a, d) => a + (d.src !== "icm" && d.lvl !== "best" && d.lvl !== "good" && d.loss ? d.loss : 0), 0), pc = ds.reduce((a, d) => a + (d.lossPct || 0), 0);
-    return `<div class="opv-h" onclick="OPRO.reviewHand(${r.hand})"><b>#${r.hand}</b><span class="ltr">${(r.hole || []).map(cardHTML).join("")}</span><span class="opv-ds">${ds.map((d) => esc(d.label)).join(" · ")}</span>${lvlBadge(worst)}<em>${pc ? ISO("-" + pc.toFixed(2) + "%") : bb ? ISO("-" + bb.toFixed(1) + "BB") : ""}</em></div>`;
+    return `<div class="opv-h" onclick="OPRO.reviewHand(${r.hand})"><b>#${r.hand}</b><span class="ltr">${(r.hole || []).map(cardHTML).join("")}</span><span class="opv-ds">${ds.map((d) => esc(d.label)).join(" · ")}</span>${lvlBadge(worst)}<em>${pc >= 0.005 ? ISO("-" + pc.toFixed(2) + "%") : bb >= 0.05 ? ISO("-" + bb.toFixed(1) + "BB") : ""}</em></div>`;
   }).join("");
   const html = `<div class="opm-h"><h3>סיכום הסשן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
   <div class="opv-top"><div class="opv-score ${scoreCls(sc)}"><b>${sc == null ? "-" : sc}</b><span>מתוך 100</span></div>
@@ -1326,13 +1400,31 @@ function sessionReview() {
   ${A.n ? `<div class="opv-bar">${bar}</div><div class="opv-leg">${legend}</div>` : ""}
   <div class="opv-fb"><div class="opc-t">משוב מהמאמן</div>${words.map((w) => `<p>${bidi(w)}</p>`).join("")}</div>
   ${leaks.length ? `<div class="opc-t">הדליפות הגדולות בסשן</div>${leaks.map((l, i) => `<div class="opv-leak"><div class="opv-lh"><b>${i + 1}. ${bidi(l.he)}</b><span>${l.bad} מתוך ${l.n} לא מדויקות · ציון ${l.score}${l.pct ? " · " + ISO("-" + l.pct.toFixed(2) + "%") : l.bb ? " · " + ISO("-" + l.bb.toFixed(1) + "BB") : ""}</span></div>${l.tip ? `<p>${bidi(l.tip)}</p>` : ""}</div>`).join("")}` : ""}
+  <div id="opBgHist"></div>
+  ${HH.deep({ by, cost: ss.top, S: ss.style, open: "OPRO.reviewHand", where: "במשחק הזה", note: "המספרים נספרו מהידיים במשחק הזה." })}
   ${hands ? `<div class="opc-t">יד אחרי יד (לחיצה לניתוח המלא)</div><div class="opv-hands">${hands}</div>` : '<p class="opc-empty">עוד אין החלטות שנבדקו בסשן הזה.</p>'}
   <p class="opr-note">הציון הוא ממוצע של כל ההחלטות שיש להן תשובה: "הכי טוב" 100, "טוב" 90, "אי-דיוק" 65, "טעות" 30, "טעות חמורה" 0. החלטות שנבדקו לפי קירוב (טבלאות טווחים, כללי בורד, הערכת אקוויטי) נשקלות פחות ומקבלות ציון רך יותר: אי-דיוק 75, טעות 50, ובלי "טעות חמורה". פולדים קלים עם ידיים רחוקות מהטווח לא נכנסים לציון. סטייה מהקו הבסיסי שמנצלת דליפה של הבוט (לפי הנתונים שלו בסשן) נחשבת "טוב".${isStudent() ? " כל 10 החלטות שנבדקו נכנסות לליגה לפי הציון שלהן ולפי הקושי של המצבים: מצבים צמודים שווים יותר, ומצבים ברורים פחות. בלי נקודות מתחת לציון 50, ועד חצי מהתקרה היומית." : ""}</p>
-  <div class="opm-f"><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`;
+  <div class="opm-f">${A.n ? '<button type="button" class="btn" onclick="OPRO.sessionCopy()">העתקה למאמן</button>' : ""}<button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`;
   modal(html, "wide");
+  bgHist(ss);
+}
+// progress across the player's games against the bots: this game against the ones before, the leak that comes back
+async function bgHist(ss) {
+  if (!ss || !ss.bots || !isStudent()) return;
+  let L = []; try { const r = await fetch("/api/me/botgames", { credentials: "same-origin" }); const j = await r.json(); L = (j && j.list) || []; } catch (e) { return; }
+  const box = document.getElementById("opBgHist"); if (!box || !C.session || C.session !== ss) return;
+  const me = lgHash(String(ss.sid)), prev = L.filter((g) => g && g.sid !== me && g.sc != null && g.n >= 5); if (!prev.length) return;
+  const A = ss.agg, sc = aggScore(A), last = prev.slice(0, 5), avg = Math.round(last.reduce((a, g) => a + g.sc, 0) / last.length), out = [];
+  if (sc != null) { const df = sc - avg; out.push(`הציון במשחק הזה: ${sc}. ${last.length === 1 ? "במשחק הקודם" : `בממוצע של ${last.length} המשחקים הקודמים`}: ${avg}${Math.abs(df) >= 3 ? ` (${df > 0 ? "עלייה" : "ירידה"} של ${Math.abs(df)} נקודות)` : ""}.`); }
+  const top = leaksOf(A)[0];
+  if (top) { const k = last.filter((g) => (g.lk || []).some((l) => l.k === top.id)).length; if (k >= 2) out.push(`הדליפה "${top.he}" הופיעה גם ב-${k} מתוך ${last.length} המשחקים הקודמים. כדאי להתמקד בה.`); }
+  const dt = (t) => { const d = new Date(t); return d.getDate() + "." + (d.getMonth() + 1); };
+  const rows = prev.slice(0, 6).map((g) => [dt(g.ts), g.hands, `<b class="${scoreCls(g.sc)}">${g.sc}</b>`, g.mis, esc((g.lk && g.lk[0] && g.lk[0].he) || "-")]);
+  box.innerHTML = `<div class="opc-t">ההתקדמות שלך מול הבוטים</div>${out.map((w) => `<p class="opv-bgp">${bidi(w)}</p>`).join("")}${hhTable(["מתי", "ידיים", "ציון", "טעויות", "הדליפה הראשונה"], rows)}<p class="opr-note">בחשבון שלך נשמר רק סיכום של כל משחק (מספרים ושמות הדליפות), בלי הידיים עצמן.</p>`;
 }
 OPRO.sessionReview = sessionReview;
-OPRO.reviewHand = (h) => { const ss = C.session, rec = ss && ss.log.find((r) => r.hand === h); if (rec) openReview(rec, true); };
+OPRO.sessionCopy = () => { const ss = C.session; if (ss) HH.copy({ title: "משחק מול בוטים - OUTPLAY POKER LAB", hands: ss.hands, A: ss.agg, by: HH.partsRows(ss.by || HH.partsNew()), S: ss.style, cost: ss.top }); };
+OPRO.reviewHand = (h) => { const ss = C.session, rec = ss && (ss.log.find((r) => r.hand === h) || ((ss.top || []).find((x) => x.r.hand === h) || {}).r); if (rec) openReview(rec, true); };
 OPRO.sessionScore = () => { const ss = C.session; return ss ? { score: aggScore(ss.agg), agg: ss.agg, leaks: leaksOf(ss.agg) } : null; };
 function modal(html, cls) {
   let m = document.getElementById("opModal");
@@ -1340,6 +1432,409 @@ function modal(html, cls) {
   m.innerHTML = `<div class="opm ${cls || ""}">${html}</div>`; m.classList.add("open");
 }
 OPRO.closeModal = () => { const m = document.getElementById("opModal"); if (m) m.classList.remove("open"); };
+
+/* =====================================================================
+   HAND-HISTORY ANALYZER: the player's own hands (GGPoker / PokerStars text), graded by the same coach as the table.
+   Everything runs in this browser. The text is read here; each hand is replayed on the table engine inside a hidden
+   copy of this page (/?hh=1: it joins no room, plays no sound and cannot write to this browser's storage), the coach
+   grades every decision of the player, and the results come back to this page. Nothing is sent to the server or saved.
+   ===================================================================== */
+const HH = (OPRO.hh = { MAX: 400, frame: null, last: null, busy: false });
+const hhAmt = (s) => { const v = parseFloat(String(s == null ? "" : s).replace(/[^\d.]/g, "")); return isFinite(v) ? v : NaN; };
+const hhCard = (c) => { const m = /^(10|[2-9TJQKA])([cdhs])$/i.exec(String(c || "").trim()); return m ? (m[1] === "10" ? "T" : m[1].toUpperCase()) + m[2].toLowerCase() : null; };
+const HH_HEAD = /^(?:PokerStars (?:Zoom |Home Game )?Hand #|Poker Hand #)/;
+HH.split = (text) => String(text || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
+  .split(/\n(?=[ \t]*(?:PokerStars (?:Zoom |Home Game )?Hand #|Poker Hand #))/).map((b) => b.trim()).filter((b) => HH_HEAD.test(b));
+// one hand -> { h } or { why }. Names stay only inside this object, to match actions to seats; the results show positions
+HH.parseOne = (blk) => {
+  const L = blk.split("\n").map((x) => x.trim()).filter(Boolean), head = L[0] || "";
+  if (!/Hold'?em No Limit/i.test(head) || /Omaha|Short ?Deck|6\+|Six Plus/i.test(head)) return { why: "game" };
+  const tour = /Tournament #|\bLevel ?[\dIVXL]/i.test(head);
+  const hi = L.findIndex((x) => /^\*\*\* HOLE CARDS \*\*\*/i.test(x)); if (hi < 0) return { why: "format" };
+  const bt = /Seat #(\d+) is the button/i.exec(L.slice(0, hi).join("\n"));
+  const seats = [], raw = []; let sbName = null, bbName = null, odd = false;
+  for (let k = 1; k < hi; k++) {
+    const x = L[k]; let m;
+    if ((m = /^Seat (\d+): (.+?) \(\s*[$€£]?([\d,.]+) in chips/i.exec(x))) { seats.push({ seat: +m[1], name: m[2], stack: hhAmt(m[3]) }); continue; }
+    if ((m = /^(.+?): posts (?:the )?ante [$€£]?([\d,.]+)/i.exec(x))) { raw.push([m[1], "ante", hhAmt(m[2])]); continue; }
+    if ((m = /^(.+?): posts small blind [$€£]?([\d,.]+)/i.exec(x))) { raw.push([m[1], "sb", hhAmt(m[2])]); if (sbName) odd = true; sbName = m[1]; continue; }
+    if ((m = /^(.+?): posts big blind [$€£]?([\d,.]+)/i.exec(x))) { raw.push([m[1], "bb", hhAmt(m[2])]); if (bbName) odd = true; bbName = m[1]; continue; }
+    if (/: posts (?:small & big blinds|straddle|dead|missed|the dead)|: straddles?\b/i.test(x)) odd = true;
+  }
+  let hero = null, cards = null, st = "PREFLOP", board = [];
+  const acts = [];
+  for (let k = hi + 1; k < L.length; k++) {
+    const x = L[k]; let m;
+    if ((m = /^Dealt to (.+?) \[([^\]]+)\]/i.exec(x))) { const cs = m[2].trim().split(/\s+/).map(hhCard); if (cs.length === 2 && cs.every(Boolean)) { hero = m[1]; cards = cs; } continue; }
+    if (/^\*\*\* (?:SHOW ?DOWN|SUMMARY|FIRST|SECOND)/i.test(x)) break;
+    if ((m = /^\*\*\* FLOP \*\*\* \[([^\]]+)\]/i.exec(x))) { board = m[1].trim().split(/\s+/).map(hhCard); st = "FLOP"; continue; }
+    if ((m = /^\*\*\* TURN \*\*\* \[[^\]]+\] \[([^\]]+)\]/i.exec(x))) { board.push(hhCard(m[1])); st = "TURN"; continue; }
+    if ((m = /^\*\*\* RIVER \*\*\* \[[^\]]+\] \[([^\]]+)\]/i.exec(x))) { board.push(hhCard(m[1])); st = "RIVER"; continue; }
+    if ((m = /^(.+?): (folds|checks|calls|bets|raises)(?: [$€£]?([\d,.]+))?(?: to [$€£]?([\d,.]+))?/.exec(x))) {
+      const t = { folds: "fold", checks: "check", calls: "call", bets: "bet", raises: "raise" }[m[2]];
+      acts.push({ st, name: m[1], t, v: m[3] != null ? hhAmt(m[3]) : 0, to: m[4] != null ? hhAmt(m[4]) : t === "bet" ? hhAmt(m[3]) : 0, allin: /all-in/i.test(x) });
+    }
+  }
+  if (!hero || !seats.some((s) => s.name === hero)) return { why: "nohero" };
+  const inHand = new Set([hero].concat(raw.map((r) => r[0]), acts.map((a) => a.name)));
+  for (let k = seats.length - 1; k >= 0; k--) if (!inHand.has(seats[k].name)) seats.splice(k, 1);
+  if (odd || !bbName) return { why: "blinds" };
+  if (seats.length < 2 || board.some((c) => !c) || board.length === 1 || board.length === 2) return { why: "format" };
+  if (seats.length > 9) return { why: "seats" };
+  const hm = /\(\s*[$€£]?([\d,.]+)\s*\/\s*[$€£]?([\d,.]+)/.exec(head.replace(/^[^\-]*?(?=Level|\(\s*[$€£]?\d)/i, ""));
+  const all = seats.map((s) => s.stack).concat(raw.map((r) => r[2]), acts.map((a) => a.v), acts.map((a) => a.to), hm ? [hhAmt(hm[1]), hhAmt(hm[2])] : []);
+  if (all.some((v) => !isFinite(v))) return { why: "format" };
+  // cash amounts in cents, so the engine works in whole chips
+  const scale = all.some((v) => Math.abs(v - Math.round(v)) > 1e-9) ? 100 : 1, R = (v) => Math.round(v * scale), posts = {};
+  seats.forEach((s) => (s.stack = R(s.stack)));
+  raw.forEach(([nm, t, v]) => { const p = (posts[nm] = posts[nm] || { blind: 0, ante: 0 }); if (t === "ante") p.ante += R(v); else p.blind += R(v); });
+  acts.forEach((a) => { a.v = R(a.v); a.to = R(a.to); });
+  const bb = hm ? R(hhAmt(hm[2])) : posts[bbName].blind, sb = hm ? R(hhAmt(hm[1])) : sbName ? posts[sbName].blind : Math.round(bb / 2);
+  if (!(bb > 0)) return { why: "format" };
+  const pko = tour && /bounty|knockout|\bPKO\b|\bKO\b/i.test(blk);
+  return { h: { key: head, game: tour ? "mtt" : "cash", pko, sb, bb, ante: Object.values(posts).reduce((a, p) => a + p.ante, 0), seats, btn: bt ? +bt[1] : null, sbName, bbName, hero, cards, posts, acts, board } };
+};
+HH.parse = (text) => {
+  const blocks = HH.split(text), hands = [], skip = {}, seen = new Set();
+  for (const b of blocks) {
+    let r; try { r = HH.parseOne(b); } catch (e) { r = { why: "format" }; }
+    if (r.h && seen.has(r.h.key)) r = { why: "dup" };
+    if (r.h) { seen.add(r.h.key); delete r.h.key; r.h.i = hands.length + 1; hands.push(r.h); } else skip[r.why] = (skip[r.why] || 0) + 1;
+  }
+  return { total: blocks.length, hands, skip };
+};
+// the coach's grade for one decision of the player, as at the table (no bot-persona notes: these are real opponents)
+function hhDecision(seat, type, target, prior) {
+  const q = G.p[seat], c = callAmt(seat), bb = G.bb;
+  if (type === "check") type = "call";
+  if (type === "fold" && c === 0) type = "call";
+  if (type === "raise" && target >= q.bet + q.stack) type = "jam";
+  const d = { hand: G.hand, street: G.street, type, label: actLabel(type, c, q, target, bb), c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(seat), posName: seatName(seat) };
+  if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
+  try { grade(d, seat, q, c, bb, type, target); pkoNote(d); rate(d); } catch (e) { d.lvl = null; d.grade = ""; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
+  try { chainCheck(d, prior, q); } catch (e) {}
+  return d;
+}
+// inside the hidden copy only: rebuild one hand on the engine and grade the player's decisions up to the last one
+HH.runOne = (h, opt) => { try { return HH.build(h, opt || {}); } finally { if (typeof G !== "undefined" && G) { G.ended = true; G.current = null; } } };
+HH.build = (h, opt) => {
+  const n = h.seats.length, fail = (why) => ({ ok: false, why }), $e = (id) => document.getElementById(id);
+  try { document.body.classList.remove("nobots"); } catch (e) {}
+  const num = $e("num"); num.value = String(n); if (+num.value !== n) return fail("seats");
+  if (h.game === "cash") { sel = "c100"; $e("ante").value = "0"; }
+  else { sel = opt.icm === "bubble" ? "b25" : opt.icm === "ft" ? "ft40" : "d20"; $e("ante").value = h.ante > 0 ? "1" : "0"; }
+  if ($e("soloBots")) $e("soloBots").value = "1";
+  if ($e("sound")) $e("sound").value = "0";
+  renderPlayers();
+  window.botThinkMs = botThinkMs = () => 1e9;
+  startSession();
+  const hero = heroSeat();
+  if (!G || G.ended || hero == null) return fail("engine");
+  G.botLevel = "pro"; G.hhMode = true; G.levelPending = false; G.auto = 0;
+  G.payouts = h.game !== "cash" && opt.icm === "custom" && opt.prizes && opt.prizes.length ? opt.prizes.slice() : null;
+  G.sb = h.sb; G.bb = h.bb; G.bba = h.game === "cash" ? 0 : h.ante; G.lastFullRaise = h.bb;
+  const ord = h.seats.slice().sort((a, b) => a.seat - b.seat), hk = ord.findIndex((x) => x.name === h.hero), map = {};
+  ord.forEach((x, k) => { map[x.name] = (hero + k - hk + 2 * n) % n; });
+  const bbE = map[h.bbName], sbE = h.sbName != null ? map[h.sbName] : null, bx = ord.find((x) => x.seat === h.btn), btnE = bx ? map[bx.name] : null;
+  if (bbE == null || (n > 2 && sbE == null)) return fail("blinds");
+  G.p.forEach((q) => { q.stack = 1e12; q.busted = false; q.out = false; q.inGame = true; q.sit = false; q.removed = false; });
+  G.lastBB = (bbE - 1 + n) % n;
+  newHand();
+  const hs = G.hs;
+  if (!hs || G.street !== "PREFLOP" || hs.bbSeat !== bbE || (sbE != null && hs.sbSeat !== sbE) || (n > 2 && btnE != null && G.button !== btnE)) return fail("blinds");
+  // stacks and posts exactly as in the hand history (antes as each player posted them)
+  let pot = 0; hs.posts = [];
+  ord.forEach((x) => {
+    const i = map[x.name], q = G.p[i], P = h.posts[x.name] || { blind: 0, ante: 0 };
+    q.stack = Math.max(0, x.stack - P.blind - P.ante); q.bet = P.blind; q.ante = P.ante; q.total = P.blind + P.ante; q.fold = false; q.allin = q.stack === 0;
+    hs.start[i] = x.stack; pot += q.total;
+    if (P.ante) hs.posts.push({ i, t: "ante", v: P.ante });
+    if (P.blind) hs.posts.push({ i, t: i === bbE ? "bb" : "sb", v: P.blind });
+  });
+  G.pot = pot; G.maxBet = Math.max(G.bb, ...G.p.map((q) => q.bet || 0));
+  if (G.current != null && G.p[G.current].allin) G.current = nextSeat(G.current, true);
+  // the player's cards and the real board; the other hands are random cards that block nothing
+  const used = new Set(h.cards.concat(h.board)), free = [];
+  for (const r of "23456789TJQKA") for (const s of "cdhs") if (!used.has(r + s)) free.push(r + s);
+  for (let k = free.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); const t = free[k]; free[k] = free[j]; free[j] = t; }
+  G.p.forEach((q, i) => { q.hole = i === hero ? h.cards.slice() : [free.pop(), free.pop()]; });
+  const bd = h.board.slice(); while (bd.length < 5) bd.push(free.pop());
+  const pops = [free.pop(), bd[0], bd[1], bd[2], free.pop(), bd[3], free.pop(), bd[4]];
+  G.deck = free.concat(pops.reverse());
+  const pm = {}; G.p.forEach((q, i) => { try { pm[i] = GTO.pos(i).cat; } catch (e) {} }); G._opPos = { hand: G.hand, map: pm };
+  const last = h.acts.map((a) => a.name).lastIndexOf(h.hero), ds = [];
+  let effBB = null;
+  for (let k = 0; k <= last; k++) {
+    const a = h.acts[k];
+    if (G.ended || G.street !== a.st) return fail("sync");
+    const i = map[a.name]; if (i == null || G.current !== i) return fail("sync");
+    const q = G.p[i], c = callAmt(i);
+    let type = a.t, target;
+    if (type === "check") { if (c > 0) return fail("sync"); type = "call"; }
+    else if (type === "fold") { if (c === 0) type = "call"; }
+    else if (type === "bet" || type === "raise") { target = a.to; if (!(target > G.maxBet)) return fail("sync"); if (target >= q.bet + q.stack) { type = "jam"; target = q.bet + q.stack; } else type = "raise"; }
+    if (i === hero) {
+      if (effBB == null) { const ot = G.p.map((x, j) => j).filter((j) => j !== hero && !G.p[j].fold && G.p[j].hole.length === 2); effBB = Math.min(startTotal(q), Math.max(...ot.map((j) => startTotal(G.p[j])))) / G.bb; }
+      ds.push(hhDecision(i, type, target, ds));
+    }
+    if (k === last) break;
+    revealSeat = i; const before = hs.acts.length;
+    act(type, target);
+    if (hs.acts.length === before) return fail("sync");
+  }
+  const st = ICM.on() ? ICM.structure() : null;
+  const rec = { i: h.i, game: h.game, pko: !!h.pko, n, hole: h.cards.slice(), board: h.board.slice(), pos: seatCat(hero), posName: seatName(hero), effBB: effBB == null ? null : Math.round(effBB * 10) / 10, icm: st ? st.kind : null, decisions: ds };
+  return { ok: true, rec };
+};
+// the hidden copy of the page: no room, no saved game, no sound, no storage writes; only the engine and the coach
+function hhBoot() {
+  if (!/[?&]hh=1(?:&|$)/.test(location.search)) return false;
+  try { const P = Storage.prototype; P.setItem = function () {}; P.removeItem = function () {}; P.clear = function () {}; } catch (e) {}
+  try { window.render = render = function () {}; } catch (e) {}
+  try { window._renderImpl = function () {}; } catch (e) {}
+  const num = document.getElementById("num");
+  if (num) { num.innerHTML = ""; for (let k = 2; k <= 9; k++) { const o = document.createElement("option"); o.textContent = String(k); num.appendChild(o); } }
+  window.OP_HH = { ready: true, run: (h, opt) => { try { return JSON.parse(JSON.stringify(HH.runOne(h, opt))); } catch (e) { return { ok: false, why: "engine" }; } } };
+  return true;
+}
+const HH_WHY = { nohero: "בלי הקלפים שלך (יד שצפית בה)", game: "לא הולדם ללא הגבלה", blinds: "סטראדל, בליינד מת או בליינדים לא רגילים", format: "לא הצלחתי לקרוא את היד", seats: "יותר מ-9 שחקנים", dup: "הופיעו פעמיים", sync: "לא הצלחתי לשחזר את היד", engine: "שגיאה בשחזור" };
+HH.getFrame = () => new Promise((res, rej) => {
+  try { const w = HH.frame && HH.frame.contentWindow; if (w && w.OP_HH && w.OP_HH.ready) return res(w.OP_HH); } catch (e) {}
+  const f = document.createElement("iframe"); f.src = "/?hh=1"; f.title = "hh"; f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
+  f.style.cssText = "position:fixed;left:-10000px;top:0;width:900px;height:700px;border:0;opacity:0;pointer-events:none";
+  let t = 0; const tick = () => { try { const w = f.contentWindow; if (w && w.OP_HH && w.OP_HH.ready) return res(w.OP_HH); } catch (e) {} if (++t > 300) return rej(new Error("frame")); setTimeout(tick, 100); };
+  f.addEventListener("load", () => setTimeout(tick, 30)); document.body.appendChild(f); HH.frame = f;
+});
+HH.drop = () => { try { if (HH.frame) HH.frame.remove(); } catch (e) {} HH.frame = null; };
+HH.text = "";
+HH.open = () => {
+  // students: the report opens with the bots (a card, a trial or a subscription)
+  if (isStudent() && PLAN.acc && PLAN.acc.bots && PLAN.acc.bots.open === false) { modal(`<div class="opm-h"><h3>ניתוח ידיים עם המאמן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>${botsLockHTML(PLAN.acc.bots)}`); return; }
+  if (typeof remoteMode !== "undefined" && remoteMode) { modal(`<div class="opm-h"><h3>ניתוח ידיים</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div><p>אתה בתוך חדר חי. את הניתוח אפשר לעשות אחרי השיעור, מחוץ לחדר.</p><div class="opm-f"><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`); return; }
+  const o = LS.get("op_hh_opt", { icm: "chip", prizes: "" }); HH.text = "";
+  modal(`<div class="opm-h"><h3>ניתוח ידיים עם המאמן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
+   <p>מדביקים כאן ידיים מ-GGPoker או מ-PokerStars, או בוחרים קובץ טקסט. המאמן בודק כל החלטה שלך, באותה שיטה כמו בשולחן, ובסוף מקבלים דוח: ציון, הדליפות והטעויות הכי גדולות, הסגנון שלך, וטבלאות לפי עמדה, עומק ורחוב.</p>
+   <p class="opr-note">הידיים נשארות אצלך: הניתוח רץ בדפדפן, והידיים לא נשלחות לשרת ולא נשמרות.</p>
+   <textarea id="hhText" class="hh-ta" dir="ltr" spellcheck="false" placeholder="Poker Hand #..."></textarea>
+   <div class="hh-row"><label class="btn sm">בחירת קובץ<input type="file" id="hhFile" accept=".txt,text/plain" multiple hidden></label><span id="hhFileName" class="hh-mut"></span></div>
+   <div class="hh-row"><label for="hhIcm">טורנירים</label><select id="hhIcm"><option value="chip">רגיל: לפי צ'יפים (chip EV)</option><option value="bubble">ליד הבועה: ICM</option><option value="ft">שולחן גמר: ICM</option><option value="custom">מבנה פרסים שלי: ICM</option></select></div>
+   <div class="hh-row hh-pz${o.icm === "custom" ? "" : " hidden"}"><input id="hhPrizes" dir="ltr" placeholder="5000, 3000, 2000" value="${esc(o.prizes || "")}"><div id="hhPrizesHint" class="hh-mut"></div></div>
+   <p class="opr-note">ICM משנה את הבדיקה של אול-אין ושל תשלום מול אול-אין בסטאקים קצרים, לפי הסטאקים שבשולחן של היד. בקאש אין ICM.</p>
+   <div id="hhMsg" class="hh-msg" role="status"></div>
+   <div class="opm-f"><button type="button" class="btn gold" id="hhGo">נתח את הידיים</button></div>`, "wide");
+  const ta = document.getElementById("hhText"), sel0 = document.getElementById("hhIcm"), pz = document.getElementById("hhPrizes"), ph = document.getElementById("hhPrizesHint");
+  sel0.value = o.icm || "chip";
+  const save = () => LS.set("op_hh_opt", { icm: sel0.value, prizes: pz.value });
+  sel0.addEventListener("change", () => { document.querySelector(".hh-pz").classList.toggle("hidden", sel0.value !== "custom"); save(); });
+  const hint = () => { payoutHint(pz, ph); ph.textContent = ph.textContent.replace("ICM פועל במשחק הזה. ", "").replace(/^ריק:.*$/, "כותבים את הפרסים לפי הסדר, למשל 5000, 3000, 2000 או 50%, 30%, 20%."); };
+  pz.addEventListener("input", () => { hint(); save(); }); hint();
+  document.getElementById("hhFile").addEventListener("change", (e) => {
+    const fs = [...(e.target.files || [])]; if (!fs.length) return;
+    Promise.all(fs.map((f) => new Promise((r) => { const rd = new FileReader(); rd.onload = () => r(String(rd.result || "")); rd.onerror = () => r(""); rd.readAsText(f); }))).then((txts) => {
+      HH.text = txts.join("\n\n"); ta.value = ""; ta.placeholder = "";
+      const n = HH.split(HH.text).length;
+      document.getElementById("hhFileName").textContent = `${fs.length === 1 ? fs[0].name : fs.length + " קבצים"} · ${n} ידיים`;
+    });
+  });
+  ta.addEventListener("input", () => { if (ta.value.trim()) { HH.text = ""; document.getElementById("hhFileName").textContent = ""; } });
+  document.getElementById("hhGo").addEventListener("click", () => {
+    const icm = sel0.value; let prizes = null;
+    if (icm === "custom") { const r = ICM.parse(pz.value); if (r.err || !r.list) { HH.msg(r.err || "כתוב את הפרסים לפי הסדר, למשל 5000, 3000, 2000"); return; } prizes = r.list; }
+    HH.run(ta.value.trim() || HH.text, { icm, prizes });
+  });
+};
+HH.msg = (t) => { const m = document.getElementById("hhMsg"); if (m) m.textContent = t; };
+HH.run = async (text, opt) => {
+  if (HH.busy) return;
+  const P = HH.parse(text);
+  if (!P.hands.length) { HH.msg(P.total ? `לא מצאתי ידיים שאפשר לנתח. ${HH.skipTxt(P.skip)}` : "לא מצאתי ידיים. מדביקים את הטקסט של היד כמו שהוא, מהשורה שמתחילה ב-Poker Hand או ב-PokerStars Hand."); return; }
+  HH.busy = true; const go = document.getElementById("hhGo"); if (go) go.disabled = true;
+  const list = P.hands.slice(0, HH.MAX), recs = [], skip = Object.assign({}, P.skip);
+  try {
+    HH.msg("מכין את המאמן...");
+    const api = await HH.getFrame();
+    for (let k = 0; k < list.length; k++) {
+      let r; try { r = api.run(list[k], opt); } catch (e) { r = { ok: false, why: "engine" }; }
+      if (r && r.ok) recs.push(r.rec); else skip[(r && r.why) || "engine"] = (skip[(r && r.why) || "engine"] || 0) + 1;
+      if (k % 4 === 3) { HH.msg(`מנתח: ${k + 1} מתוך ${list.length} ידיים`); await new Promise((z) => setTimeout(z, 0)); }
+    }
+  } catch (e) { HH.msg("לא הצלחתי להכין את הניתוח. נסה שוב."); HH.busy = false; HH.drop(); if (go) go.disabled = false; return; }
+  HH.drop(); HH.busy = false;
+  const byI = {}; recs.forEach((r) => (byI[r.i] = r));
+  const style = HH.newStyle(); list.forEach((h) => { if (byI[h.i]) { try { HH.styleAdd(style, h, byI[h.i].posName || byI[h.i].pos); } catch (e) {} } });
+  HH.last = { recs, skip, total: P.total, cut: Math.max(0, P.hands.length - HH.MAX), opt, style };
+  HH.review();
+};
+/* ---- the deeper report. The style numbers are counted from the hands as they were played; the tables split the
+   coach's grades by position, stack depth and street. Nothing here is a new poker claim: counts and the same grades. ---- */
+// who sits where, for steals: BTN, SB and BB from the hand, CO the seat before the button
+HH.posMap = (h) => {
+  const ord = h.seats.slice().sort((a, b) => a.seat - b.seat), n = ord.length, m = {};
+  let bi = ord.findIndex((s) => s.seat === h.btn);
+  if (bi < 0) { const si = ord.findIndex((s) => s.name === h.sbName); bi = si >= 0 ? (si - 1 + n) % n : -1; }
+  if (bi >= 0) { m[ord[bi].name] = "BTN"; if (n >= 4) m[ord[(bi - 1 + n) % n].name] = "CO"; }
+  if (h.sbName && !m[h.sbName]) m[h.sbName] = "SB";
+  if (h.bbName) m[h.bbName] = "BB";
+  return m;
+};
+HH.newStyle = () => ({ hands: 0, vpip: 0, pfr: 0, tbOpp: 0, tb: 0, f3Opp: 0, f3: 0, stOpp: 0, st: 0, bbsOpp: 0, bbs: 0, cbOpp: 0, cb: 0, fcbOpp: 0, fcb: 0, lpOpp: 0, lp: 0, pos: {} });
+HH.styleAdd = (S, h, posName) => {
+  const hero = h.hero, pm = HH.posMap(h), me = pm[hero] || "", pre = h.acts.filter((a) => a.st === "PREFLOP");
+  const VOL = (a) => a.t === "call" || a.t === "raise" || a.t === "bet", RZ = (a) => a.t === "raise" || a.t === "bet";
+  const P = posName ? (S.pos[posName] = S.pos[posName] || { hands: 0, vpip: 0, pfr: 0 }) : null;
+  const mine = pre.filter((a) => a.name === hero), v = mine.some(VOL), r = mine.some(RZ);
+  S.hands++; if (v) S.vpip++; if (r) S.pfr++;
+  if (P) { P.hands++; if (v) P.vpip++; if (r) P.pfr++; }
+  const f = pre.findIndex((a) => a.name === hero);
+  if (f >= 0) {
+    const before = pre.slice(0, f), rz = before.filter(RZ), first = pre[f], vol = before.filter(VOL);
+    // 3-bet: one raise before the player, not an all-in (callers in between are fine)
+    if (rz.length === 1 && !rz[0].allin) { S.tbOpp++; if (RZ(first)) S.tb++; }
+    // steal: everyone folded to the player in the CO, BTN or SB
+    if (!vol.length && (me === "CO" || me === "BTN" || me === "SB")) { S.stOpp++; if (RZ(first)) S.st++; }
+    // limp: nobody raised before the player, and the player is not in the blinds
+    if (!rz.length && hero !== h.sbName && hero !== h.bbName) { S.lpOpp++; if (first.t === "call") S.lp++; }
+    // the BB against a steal: the only voluntary action before is a raise (not an all-in) from the CO, BTN or SB
+    if (me === "BB" && vol.length === 1 && RZ(vol[0]) && !vol[0].allin && ["CO", "BTN", "SB"].includes(pm[vol[0].name])) { S.bbsOpp++; if (first.t === "fold") S.bbs++; }
+    // fold to a 3-bet: the player opened, someone raised again, the player's next action
+    if (RZ(first) && !rz.length) { const re = pre.findIndex((a, k) => k > f && a.name !== hero && RZ(a)); if (re >= 0) { const nx = pre.find((a, k) => k > re && a.name === hero); if (nx) { S.f3Opp++; if (nx.t === "fold") S.f3++; } } }
+  }
+  // the flop: a c-bet by the last raiser before the flop, and folding to one
+  let pfa = null; pre.forEach((a) => { if (RZ(a)) pfa = a.name; });
+  const fl = h.acts.filter((a) => a.st === "FLOP"), hf = fl.findIndex((a) => a.name === hero);
+  if (hf >= 0 && pfa) {
+    if (pfa === hero && !fl.slice(0, hf).some(RZ)) { S.cbOpp++; if (RZ(fl[hf])) S.cb++; }
+    if (pfa !== hero) { const b = fl.findIndex(RZ); if (b >= 0 && fl[b].name === pfa) { const nx = fl.find((a, k) => k > b && a.name === hero); if (nx) { S.fcbOpp++; if (nx.t === "fold") S.fcb++; } } }
+  }
+};
+// a hand as the table engine keeps it (G.hs), in the analyzer's shape, for the style numbers of a game against the bots
+HH.fromEngine = (H, hero) => {
+  const n = (H.start || []).length, nm = (i) => "s" + i, seats = [];
+  for (let i = 0; i < n; i++) if (!H.inHand || H.inHand[i]) seats.push({ seat: i + 1, name: nm(i), stack: H.start[i] });
+  return { hero: nm(hero), seats, btn: H.button + 1, sbName: H.sbSeat != null ? nm(H.sbSeat) : null, bbName: H.bbSeat != null ? nm(H.bbSeat) : null,
+    acts: (H.acts || []).map((a) => ({ st: a.st, name: nm(a.i), t: a.t, allin: !!a.ai })) };
+};
+OPRO.hh.style = (hands) => { const S = HH.newStyle(); (hands || []).forEach((h) => HH.styleAdd(S, h, null)); return S; };
+const HH_ORDER = ["UTG", "UTG+1", "UTG+2", "LJ", "HJ", "MP", "CO", "BTN", "SB", "BB"];
+// (a word joiner after each hyphen, so "12-25BB" never breaks across two lines)
+const HH_DEPTH = ["עד\u00a0" + ISO("12BB"), ISO("12-\u206025BB"), ISO("25-\u206050BB"), "מעל\u00a0" + ISO("50BB")], HH_ST = { PREFLOP: "לפני הפלופ", FLOP: "פלופ", TURN: "טרן", RIVER: "ריבר" };
+// the coach's grades split by position, stack depth and street
+HH.partsNew = () => ({ pos: {}, dep: {}, st: {} });
+HH.partsAdd = (by, r) => {
+  const get = (o, k) => (o[k] = o[k] || Object.assign(newAgg(), { hands: 0 }));
+  const pk = r.posName || r.pos || "?", dk = r.effBB == null ? null : r.effBB <= 12 ? 0 : r.effBB <= 25 ? 1 : r.effBB <= 50 ? 2 : 3;
+  get(by.pos, pk).hands++; if (dk != null) get(by.dep, dk).hands++;
+  for (const d of r.decisions) { aggAdd(get(by.pos, pk), d); if (dk != null) aggAdd(get(by.dep, dk), d); if (d.lvl) aggAdd(get(by.st, d.street || "PREFLOP"), d); }
+  return by;
+};
+HH.parts = (recs) => { const by = HH.partsNew(); for (const r of recs) HH.partsAdd(by, r); return HH.partsRows(by); };
+HH.partsRows = (by) => {
+  by.posRows = Object.entries(by.pos).sort((a, b) => (HH_ORDER.indexOf(a[0]) + 99) % 99 - (HH_ORDER.indexOf(b[0]) + 99) % 99);
+  by.depRows = Object.entries(by.dep).sort((a, b) => a[0] - b[0]);
+  by.stRows = ["PREFLOP", "FLOP", "TURN", "RIVER"].filter((k) => by.st[k] && by.st[k].n).map((k) => [k, by.st[k]]);
+  return by;
+};
+// the decisions that cost the most, by the same measure as the leaks
+const hhId = (r) => (r.i != null ? r.i : r.hand);
+HH.costCmp = (a, b) => b.lost - a.lost || (b.d.loss || 0) - (a.d.loss || 0) || (b.d.lossPct || 0) - (a.d.lossPct || 0);
+HH.costly = (recs, k) => recs.flatMap((r) => r.decisions.filter((d) => !d.trivial && !d.carried && (d.lvl === "inacc" || d.lvl === "mistake" || d.lvl === "blunder"))
+  .map((d) => ({ r, d, lost: (d.w || 1) * (100 - d.score) }))).sort(HH.costCmp).slice(0, k || 5);
+// the loss of the decisions with a price in BB (or in prize-pool % with ICM); empty when the mistakes there have no price
+const hhLoss = (a) => (a.bb <= 0.05 && a.pctPool <= 0.005 ? (a.lv.inacc + a.lv.mistake + a.lv.blunder ? "-" : "0")
+  : (a.bb > 0.05 ? ISO("-" + a.bb.toFixed(1) + "BB") : "") + (a.bb > 0.05 && a.pctPool > 0.005 ? " · " : "") + (a.pctPool > 0.005 ? ISO("-" + a.pctPool.toFixed(2) + "%") : ""));
+const hhPct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "-");
+const hhTable = (head, rows) => `<div class="opv-tbw"><table class="opv-tb"><thead><tr>${head.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const hhSc = (a) => { const s = aggScore(a); return s == null ? "-" : `<b class="${scoreCls(s)}">${s}</b>`; };
+const HH_STYLE = [["VPIP", "vpip", "hands", "ידיים ששיחקת מרצון לפני הפלופ"], ["PFR", "pfr", "hands", "ידיים שפתחת או העלית לפני הפלופ"],
+  ["3-bet", "tb", "tbOpp", "רייז מול פתיחה אחת"], ["פולד מול 3-bet", "f3", "f3Opp", "אחרי שפתחת וקיבלת 3-bet"],
+  ["סטיל", "st", "stOpp", "רייז כשכולם קיפלו אליך ב-CO, BTN או SB"], ["פולד ב-BB מול סטיל", "bbs", "bbsOpp", "מול פתיחה מ-CO, BTN או SB, בלי אול-אין"],
+  ["c-bet בפלופ", "cb", "cbOpp", "כשאתה העלית אחרון לפני הפלופ"], ["פולד מול c-bet", "fcb", "fcbOpp", "מול הימור בפלופ של מי שהעלה לפני הפלופ"],
+  ["לימפ", "lp", "lpOpp", "נכנסת בלי רייז כשאף אחד לא העלה, לא מהבליינדים"]];
+// lines for the coach's words: where most of the loss was
+HH.whereWords = (A, by) => {
+  const out = []; if (!A || A.n < 5 || !(A.bb >= 2)) return out;
+  const tp = by.posRows.filter(([, a]) => a.n >= 2).sort((x, y) => y[1].bb - x[1].bb)[0];
+  const sh = tp ? tp[1].bb / A.bb : 0;
+  if (sh >= 0.95) out.push(`כל ההפסד בטעויות היה ב-${tp[0]} (${ISO(tp[1].bb.toFixed(1) + "BB")}).`);
+  else if (sh >= 0.3) out.push(`${sh > 0.5 ? "רוב ההפסד" : "החלק הכי גדול של ההפסד"} בטעויות היה ב-${tp[0]}: ${ISO(tp[1].bb.toFixed(1) + "BB")} מתוך ${ISO(A.bb.toFixed(1) + "BB")}.`);
+  const td = by.depRows.length > 1 ? by.depRows.filter(([, a]) => a.n >= 2).sort((x, y) => y[1].bb - x[1].bb)[0] : null;
+  if (td && td[1].bb / A.bb > 0.5) out.push(`לפי עומק הסטאק, ${td[1].bb / A.bb >= 0.95 ? "כל" : "רוב"} ההפסד היה בעומק של ${HH_DEPTH[+td[0]]}.`);
+  return out;
+};
+// the deeper parts of a report (the analyzer's and a game against the bots): the costliest decisions, the style, the tables
+HH.deep = (o) => {
+  const by = o.by, S = o.S || HH.newStyle();
+  const costly = (o.cost || []).map(({ r, d }) => `<div class="opv-h" onclick="${o.open}(${hhId(r)})"><b>#${hhId(r)}</b><span class="ltr">${(r.hole || []).map(cardHTML).join("")}</span><span class="opv-ds">${esc(d.label)} · ${esc(r.posName || r.pos || "")}${r.effBB ? " · " + ISO(r.effBB + "BB") : ""}</span>${lvlBadge(d)}<em>${d.src === "icm" && d.lossPct >= 0.005 ? ISO("-" + d.lossPct.toFixed(2) + "%") : d.loss >= 0.05 ? ISO("-" + d.loss.toFixed(1) + "BB") : ""}</em></div>`).join("");
+  const tiles = HH_STYLE.map(([lb, a, b, ds]) => `<div><b>${hhPct(S[a], S[b])}</b><span>${bidi(lb)}</span><i>${S[b] ? `${bidi(ds)} · ${S[a]} מתוך ${S[b]}` : "אין מקרים בידיים האלו"}</i></div>`).join("");
+  const posT = by.posRows.length ? hhTable(["עמדה", "ידיים", "ציון", "טעויות", "הפסד בטעויות", "VPIP / PFR", "החלטות"], by.posRows.map(([k, a]) => { const P = S.pos[k]; return [esc(k), a.hands, hhSc(a), a.lv.mistake + a.lv.blunder, hhLoss(a), P && P.hands ? ISO(hhPct(P.vpip, P.hands) + " / " + hhPct(P.pfr, P.hands)) : "-", a.n]; })) : "";
+  const depT = by.depRows.length > 1 ? hhTable(["עומק", "ידיים", "ציון", "טעויות", "הפסד בטעויות", "החלטות"], by.depRows.map(([k, a]) => [HH_DEPTH[+k], a.hands, hhSc(a), a.lv.mistake + a.lv.blunder, hhLoss(a), a.n])) : "";
+  const stT = by.stRows.length > 1 ? hhTable(["רחוב", "ציון", "טעויות", "הפסד בטעויות", "החלטות"], by.stRows.map(([k, a]) => [HH_ST[k], hhSc(a), a.lv.mistake + a.lv.blunder, hhLoss(a), a.n])) : "";
+  return (costly ? `<div class="opc-t">הטעויות הכי גדולות</div><div class="opv-hands opv-costly">${costly}</div>` : "")
+    + (S.hands ? `<div class="opc-t">הסגנון שלך ${o.where}</div><div class="opv-kpi opv-st">${tiles}</div><p class="opr-note">${o.note} ככל שיש יותר ידיים, הם יציבים יותר.</p>` : "")
+    + (posT ? `<div class="opc-t">לפי עמדה</div>${posT}<p class="opr-note">הפסד בטעויות נספר רק בהחלטות שאפשר לחשב להן מחיר ב-BB, כמו אול-אין, תשלום מול אול-אין ותשלום מול הימור.</p>` : "")
+    + (depT ? `<div class="opc-t">לפי עומק הסטאק</div>${depT}` : "") + (stT ? `<div class="opc-t">לפי רחוב</div>${stT}` : "");
+};
+// the analyzer's last report, for the copy text
+HH.src = () => {
+  const L = HH.last; if (!L) return null;
+  const A = newAgg(); L.recs.forEach((r) => r.decisions.forEach((d) => aggAdd(A, d)));
+  return { title: "ניתוח ידיים - OUTPLAY POKER LAB", hands: L.recs.length, A, by: HH.parts(L.recs), S: L.style, cost: HH.costly(L.recs) };
+};
+// a short text for the coach (WhatsApp): the score, the leaks, the style numbers, by position, the costliest decisions
+HH.copyText = (src) => {
+  const L = src || HH.src(); if (!L) return "";
+  const A = L.A, sc = aggScore(A), leaks = leaksOf(A), by = L.by, S = L.S || HH.newStyle(), cost = (L.cost || []).slice(0, 3);
+  const lines = [L.title, `${L.hands} ידיים · ${A.n} החלטות שנבדקו · ציון ${sc == null ? "-" : sc} מתוך 100`,
+    `טעויות: ${A.lv.mistake + A.lv.blunder} · הפסד בטעויות: ${A.bb.toFixed(1)}BB` + (A.pctPool ? ` · ${A.pctPool.toFixed(2)}% מקופת הפרסים` : "")];
+  if (leaks.length) lines.push("הדליפות הגדולות: " + leaks.map((l, i) => `${i + 1}. ${l.he} (${l.bad} מתוך ${l.n})`).join(" · "));
+  lines.push(`VPIP ${hhPct(S.vpip, S.hands)} · PFR ${hhPct(S.pfr, S.hands)} · 3-bet ${hhPct(S.tb, S.tbOpp)} · סטיל ${hhPct(S.st, S.stOpp)} · c-bet ${hhPct(S.cb, S.cbOpp)}`);
+  lines.push("לפי עמדה (ציון): " + by.posRows.map(([k, a]) => `${k} ${aggScore(a) == null ? "-" : aggScore(a)}`).join(" · "));
+  if (cost.length) lines.push("הטעויות הכי גדולות: " + cost.map(({ r, d }) => `יד #${hhId(r)} ${(r.hole || []).join("")} ${d.label}`).join(" · "));
+  return lines.join("\n");
+};
+HH.copy = (src) => {
+  const t = HH.copyText(src); if (!t) return;
+  const done = () => say("הסיכום הועתק. אפשר להדביק אותו בוואטסאפ למאמן.");
+  const old = () => { try { const ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:-1000px;opacity:0"; document.body.appendChild(ta); ta.select(); const okc = document.execCommand("copy"); ta.remove(); if (okc) done(); else say("לא הצלחתי להעתיק. אפשר לצלם את המסך."); } catch (e) { say("לא הצלחתי להעתיק. אפשר לצלם את המסך."); } };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, old); else old(); } catch (e) { old(); }
+};
+HH.skipTxt = (skip) => { const e = Object.entries(skip || {}).filter(([, v]) => v > 0); return e.length ? "דילגתי על " + e.map(([k, v]) => `${v} (${HH_WHY[k] || k})`).join(", ") + "." : ""; };
+const hhWords = (w) => w.replace(/^סשן /, "משחק ").replace(/לפני הסשן הבא/g, "לפני המשחק הבא").replace(/בסשן הבא/g, "במשחק הבא").replace(/בסשן הזה/g, "בידיים האלו").replace(/היום:/g, "בידיים האלו:");
+HH.review = () => {
+  const L = HH.last; if (!L) return;
+  const A = newAgg(); L.recs.forEach((r) => r.decisions.forEach((d) => aggAdd(A, d)));
+  const sc = aggScore(A), leaks = leaksOf(A), by = HH.parts(L.recs), words = coachWords(A, sc, leaks).map(hhWords).concat(HH.whereWords(A, by));
+  const bar = ["best", "good", "inacc", "mistake", "blunder"].map((k) => A.n && A.lv[k] ? `<i class="${LV[k].cls}" style="flex:${A.lv[k]}" title="${LV[k].he}"></i>` : "").join("");
+  const legend = ["best", "good", "inacc", "mistake", "blunder"].map((k) => `<span><span class="opb ${LV[k].cls}">${LV[k].he}</span> ${A.lv[k]}</span>`).join("");
+  const deep = HH.deep({ by, cost: HH.costly(L.recs), S: L.style, open: "OPRO.hh.hand", where: "בידיים האלו", note: "המספרים נספרו מהידיים שהדבקת." });
+  const rows = L.recs.filter((r) => r.decisions.some((d) => d.lvl)).map((r) => {
+    const ds = r.decisions.filter((d) => d.lvl), worst = ds.reduce((a, d) => (LV[d.lvl].s < LV[a.lvl].s ? d : a), ds[0]);
+    return `<div class="opv-h" onclick="OPRO.hh.hand(${r.i})"><b>#${r.i}</b><span class="ltr">${r.hole.map(cardHTML).join("")}</span><span class="opv-ds">${esc(r.posName || r.pos)}${r.effBB ? " · " + ISO(r.effBB + "BB") : ""} · ${ds.map((d) => esc(d.label)).join(" · ")}</span>${lvlBadge(worst)}</div>`;
+  }).join("");
+  const nPko = L.recs.filter((r) => r.pko).length, nIcm = L.recs.filter((r) => r.icm).length, nCash = L.recs.filter((r) => r.game === "cash").length;
+  const notes = [HH.skipTxt(L.skip), L.cut ? `נותחו ${HH.MAX} הידיים הראשונות. את השאר אפשר לנתח בפעם נוספת.` : "",
+    nPko ? `${nPko} ידיים מטורניר באונטי: הניתוח לא מחשב את הבאונטי, אז מול סטאק שאתה מכסה התשלום הנכון רחב יותר ממה שכתוב.` : "",
+    nIcm ? `${nIcm} ידיים נבדקו עם ICM (${L.opt.icm === "ft" ? "שולחן גמר" : L.opt.icm === "bubble" ? "ליד הבועה" : "מבנה הפרסים שכתבת"}).` : ""].filter(Boolean);
+  modal(`<div class="opm-h"><h3>הניתוח של הידיים שלך</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
+  <div class="opv-top"><div class="opv-score ${scoreCls(sc)}"><b>${sc == null ? "-" : sc}</b><span>מתוך 100</span></div>
+   <div class="opv-kpi"><div><b>${L.recs.length}</b><span>ידיים${nCash ? ` (${nCash} קאש)` : ""}</span></div><div><b>${A.n}</b><span>החלטות שנבדקו</span></div><div><b>${A.lv.mistake + A.lv.blunder}</b><span>טעויות</span></div>
+   <div><b>${ISO(A.bb.toFixed(1) + "BB")}</b><span>הפסד בטעויות</span></div>${A.pctPool ? `<div><b>${ISO(A.pctPool.toFixed(2) + "%")}</b><span>מקופת הפרסים (ICM)</span></div>` : ""}</div></div>
+  ${A.n ? `<div class="opv-bar">${bar}</div><div class="opv-leg">${legend}</div>` : ""}
+  <div class="opv-fb"><div class="opc-t">משוב מהמאמן</div>${words.map((w) => `<p>${bidi(w)}</p>`).join("")}</div>
+  ${leaks.length ? `<div class="opc-t">הדליפות הגדולות בידיים האלו</div>${leaks.map((l, i) => `<div class="opv-leak"><div class="opv-lh"><b>${i + 1}. ${bidi(l.he)}</b><span>${l.bad} מתוך ${l.n} לא מדויקות · ציון ${l.score}</span></div><p>${bidi(l.tip || "")}</p></div>`).join("")}` : ""}
+  ${deep}
+  ${rows ? `<div class="opc-t">יד אחרי יד (לחיצה לניתוח המלא)</div><div class="opv-hands">${rows}</div>` : '<p class="opc-empty">לא מצאתי בידיים האלו החלטות שיש להן תשובה.</p>'}
+  ${notes.map((t) => `<p class="opr-note">${bidi(t)}</p>`).join("")}
+  <p class="opr-note">הידיים לא נשמרו בשום מקום. כשסוגרים או מרעננים את הדף, הניתוח נמחק.</p>
+  <div class="opm-f"><button type="button" class="btn" onclick="OPRO.hh.copy()">העתקה למאמן</button><button type="button" class="btn" onclick="OPRO.hh.open()">ניתוח חדש</button><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`, "wide");
+};
+HH.hand = (i) => {
+  const L = HH.last, r = L && L.recs.find((x) => x.i === i); if (!r) return;
+  modal(`<div class="opm-h"><h3>יד #${r.i}</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
+   <div class="opr-top"><div><span>היד שלך</span><div class="ltr">${r.hole.map(cardHTML).join("")}</div></div><div><span>מקום</span><div>${esc(r.posName || r.pos)}${r.effBB ? " · " + ISO(r.effBB + "BB") : ""}</div></div>${r.board.length ? `<div><span>בורד</span><div class="ltr">${r.board.map(cardHTML).join("")}</div></div>` : ""}</div>
+   ${r.decisions.length ? r.decisions.map(decisionBlock).join("") : '<p class="opc-empty">לא היו לך החלטות ביד הזו.</p>'}
+   <div class="opm-f"><button type="button" class="btn" onclick="OPRO.hh.review()">חזרה לרשימה</button><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`, "wide");
+};
 
 /* =====================================================================
    4. PRO BOTS  (Nash push/fold + exploitation of the hero's leaks)
@@ -2559,22 +3054,22 @@ function hookStart() {
     const _f = finishTournament;
     window.finishTournament = finishTournament = function () {
       const r = _f.apply(this, arguments);
-      try { if (C.session && C.session.sid === (G && G.sessionId)) { playBlock(C.session, true); endReviewBtn(); } } catch (e) { console.warn(e); }
+      try { if (C.session && C.session.sid === (G && G.sessionId)) { playBlock(C.session, true); bgSend(C.session); endReviewBtn(); } } catch (e) { console.warn(e); }
       return r;
     };
     finishTournament._op = 1;
   }
   if (typeof backToLobby === "function" && !backToLobby._op) {
     const _b = backToLobby;
-    window.backToLobby = backToLobby = function () { try { if (C.session) playBlock(C.session, true); } catch (e) {} return _b.apply(this, arguments); };
+    window.backToLobby = backToLobby = function () { try { if (C.session) { playBlock(C.session, true); bgSend(C.session); } } catch (e) {} return _b.apply(this, arguments); };
     backToLobby._op = 1;
   }
-  window.addEventListener("pagehide", () => { try { if (C.session) { playBlock(C.session, true); if (LGQ.length && navigator.sendBeacon) navigator.sendBeacon("/api/me/league", new Blob([JSON.stringify({ items: LGQ.splice(0, 30) })], { type: "application/json" })); } } catch (e) {} });
+  window.addEventListener("pagehide", () => { try { if (C.session) { playBlock(C.session, true); bgSend(C.session, true); if (LGQ.length && navigator.sendBeacon) navigator.sendBeacon("/api/me/league", new Blob([JSON.stringify({ items: LGQ.splice(0, 30) })], { type: "application/json" })); } } catch (e) {} });
   const _st = startSession;
   window.startSession = startSession = function () {
     const r = _st.apply(this, arguments);
     try { if (G) G.payouts = payoutsFrom("payouts"); } catch (e) {}
-    try { if (C.session) playBlock(C.session, true); } catch (e) {}
+    try { if (C.session) { playBlock(C.session, true); bgSend(C.session); } } catch (e) {}
     try { if (G) { G.botLevel = (document.getElementById("botLevel") || {}).value || LS.get("op_bot_level", "pro"); C.session = null; C.last = null; renderCoach(); } } catch (e) {}
     return r;
   };
@@ -3108,18 +3603,19 @@ OPRO.canLevel = canLevel;
 const PLAN = { acc: null, plan: null, site: "https://outplaylab.co.il", key: "" };
 const dayHe = (t) => new Date(t).toLocaleDateString("he-IL");
 function lockHTML(a) {
-  const lv = ["", "בסיס", "מתקדמים", "טופ"][a.level || 1], was = a.until ? "ב-" + dayHe(a.until) : "";
+  const was = a.until ? "ב-" + dayHe(a.until) : "", bo = !!(a.bots && a.bots.open);
   return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>חדר הכושר והספרייה סגורים כרגע</b>
-  <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הגישה שלך הסתיימה."} כדי להמשיך להתאמן ברמת ${lv}, מצטרפים למנוי באתר והגישה נפתחת מחדש.</p>
-  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">להצטרפות למנוי</a>
-  <span>${a.bots && a.bots.open ? "המשחק מול הבוטים והאימונים עם המאמן נשארים פתוחים." : "האימונים עם המאמן נשארים פתוחים."}</span></div>`;
+  <p>${was ? `הגישה שלך לחדר הכושר הסתיימה ${was}.` : "חדר הכושר והספרייה לא כלולים בגישה שלך כרגע."}${bo ? " המשחק מול הבוטים ודוח הניתוח פתוחים לך." : ""}</p>
+  ${bo ? `<button type="button" class="btn gold" onclick="OPRO.hh.open()">ניתוח ידיים עם המאמן</button>` : `<a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לפרטים באתר</a>`}
+  <span>האימונים עם המאמן נשארים פתוחים.</span></div>`;
 }
-// the bots are their own monthly subscription: without it the "vs bots" mode is closed (playing all seats by hand stays open)
+// the bots and the hand report open together (with a punch card, a trial from a purchase, or a subscription):
+// without them the "vs bots" mode and the report are closed (playing all seats by hand stays open)
 function botsLockHTML(b) {
   const was = b && b.until ? "ב-" + dayHe(b.until) : "";
-  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>המשחק מול הבוטים סגור כרגע</b>
-  <p>${was ? `המנוי לבוטים הסתיים ${was}.` : "המשחק מול הבוטים הוא מנוי חודשי נפרד."} מצטרפים באתר והמשחק נפתח מחדש.</p>
-  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">למנוי הבוטים</a></div>`;
+  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>המשחק מול הבוטים ודוח הניתוח סגורים כרגע</b>
+  <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הם נפתחים עם קנייה של כרטיסייה לאימונים עם המאמן."} אחרי הקנייה הגישה נפתחת לבד.</p>
+  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לכרטיסיות באתר</a></div>`;
 }
 function applyBots(acc) {
   const closed = !!(isStudent() && acc && acc.bots && acc.bots.open === false);
@@ -3129,6 +3625,12 @@ function applyBots(acc) {
   let lk = document.getElementById("opBotsLock");
   if (closed && tf) { if (!lk) { lk = document.createElement("div"); lk.id = "opBotsLock"; tf.prepend(lk); } lk.innerHTML = botsLockHTML(acc.bots); }
   else if (lk) lk.remove();
+  // the hand report opens with the bots: a short card on the bots table, for students
+  let hc = document.getElementById("opHhCard");
+  if (isStudent() && acc && acc.bots && acc.bots.open && tf) {
+    if (!hc) { hc = document.createElement("div"); hc.id = "opHhCard"; hc.className = "op-hh-card"; tf.prepend(hc); }
+    hc.innerHTML = `<div><b>דוח ניתוח לידיים שלך</b><span>מדביקים ידיים מ-GGPoker או מ-PokerStars. המאמן בודק כל החלטה ומראה דליפות, סגנון וטעויות לפי עמדה ועומק.</span></div><button type="button" class="btn gold sm" onclick="OPRO.hh.open()">לניתוח</button>`;
+  } else if (hc) hc.remove();
   // a student with only the bots: open on the bots table, not on the closed lab
   if (!applyBots.moved && isStudent() && acc && acc.locked && acc.bots && acc.bots.open && document.body.classList.contains("student")) { applyBots.moved = 1; try { switchTab("free"); } catch (e) {} }
 }
@@ -3611,6 +4113,7 @@ function starAfterHand(hadMistake) {
 
 /* ---- boot ---- */
 function boot() {
+  if (hhBoot()) return;
   if (handoffBoot()) return;
   try { lobby(); } catch (e) { console.warn(e); }
   try { mountGym(); } catch (e) { console.warn(e); }
