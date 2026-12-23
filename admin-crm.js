@@ -25,6 +25,7 @@
   const keyHe = (k) => {
     if (KEY[k]) return KEY[k];
     let m = /^prices\.pct\.(\d)$/.exec(k); if (m) return "הנחת השקה ל" + (m[1] === "1" ? "אימון בודד" : "כרטיסייה של " + m[1]);
+    m = /^topics\.hide\.(\d+)$/.exec(k); if (m) return "שיעורי הבית של נושא " + m[1];
     m = /^prices\.(reg|fix)\.(\d)-(\d)$/.exec(k); if (m) return (m[1] === "reg" ? "מחיר רגיל" : "מחיר השקה") + " " + LV[+m[2]] + ", " + (m[3] === "1" ? "אימון בודד" : "כרטיסייה של " + m[3]);
     return k;
   };
@@ -34,6 +35,7 @@
     tier: "שינוי רמה", rename: "שינוי שם", delete: "מחיקת תלמיד", password: "סיסמה חדשה", promote: "הפיכה למאמן" };
   function logText(x) {
     const f = x.from || {}, t = x.to || {};
+    if (x.what === "cfg" && /^topics\.hide\./.test(x.key)) { const v = (y) => (y === true ? "מוסתר" : "מוצג לתלמידים"); return "שינוי הגדרה: " + H(keyHe(x.key)) + " מ-" + v(x.from) + " ל-" + v(x.to); }
     if (x.what === "cfg") return "שינוי הגדרה: " + H(keyHe(x.key)) + " מ-" + val(x.from) + " ל-" + val(x.to);
     if (x.what === "credit") return (t.add > 0 ? "טעינה ידנית: " + t.add + " אימונים" : "הורדה ידנית: " + Math.abs(t.add || 0) + " אימונים") + " ברמת " + H(LV[t.lv] || "") + (t.exp ? ", בתוקף עד " + fd(t.exp) : "") + " (יתרה " + (f.n || 0) + " ל-" + (t.n || 0) + ")";
     if (x.what === "gift") return t.st === "wait" ? "מתנה שמורה: האימון ייטען בכניסה הראשונה עם Google" : "מתנה: אימון אחד ברמת " + H(LV[t.lv] || "");
@@ -99,6 +101,9 @@ ${ck("g_on", g.on, "פעיל")}<div class="row">${fld("g_max", "כמה מתנו�
 <table style="margin-top:10px;min-width:560px"><thead><tr><th>רמה</th><th>אימון בודד: רגיל · השקה</th><th>כרטיסייה של 4: רגיל · השקה</th><th>כרטיסייה של 8: רגיל · השקה</th></tr></thead><tbody>${[1, 2, 3].map(prRow).join("")}</tbody></table>
 <div class="note">${d.prices.launch.on ? "מחירי ההשקה פעילים עכשיו." : "מחירי ההשקה לא פעילים עכשיו."} ${pub ? "האתר מקבל: " + pub : "עוד לא מולאו מחירים."}</div>
 <div class="row" style="margin-top:8px">${why("p_why")}${save("savePrices", "p_ok")}</div>
+<div class="card"><h2>שיעורי בית לפי נושא</h2><div class="sm">אחרי כל אימון עם נושא, התלמידים שישבו בו מקבלים את השאלות של הנושא ברמה שלהם במעבדה, עם 7 ימים להגשה. נושא שמוסתר כאן לא נפתח לתלמידים ולא נשלח אחרי אימון. המאמנים עדיין רואים אותו.</div>
+<table style="margin-top:8px"><thead><tr><th>מוצג לתלמידים</th><th>נושא</th><th>רמות</th><th>שאלות לפי רמה</th></tr></thead><tbody>${(d.topics || []).map((t) => `<tr><td><input type="checkbox" id="tq_${t.id}"${c.topics && c.topics.hide && c.topics.hide[t.id] ? "" : " checked"}></td><td><b>${H(t.id + ". " + t.title)}</b></td><td class="crm-small">${t.levels.map((l) => H(LV[l])).join(", ")}</td><td class="crm-small">${t.levels.map((l) => H(LV[l]) + ": " + (t.n[l] || 0)).join(" · ")}</td></tr>`).join("")}</tbody></table>
+<div class="row" style="margin-top:8px">${why("tq_why")}${save("saveTopics", "tq_ok")}</div>
 <div class="card"><h2>מייל סיכום לדוגמה</h2><div class="sm">שולח את מייל הסיכום שתלמיד מקבל אחרי אימון, עם תלמיד וידיים לדוגמה, כדי לראות איך הוא נראה. הקישור במייל פותח עמוד סיכום לדוגמה.</div>
 <div class="row" style="margin-top:8px"><div class="f" style="flex:2">לכתובת (ריק = תיבת OUTPLAY)<input id="sm_to" dir="ltr" placeholder="name@gmail.com"></div><button class="b g" onclick="CRM.sample()">שליחת סיכום לדוגמה</button><span id="sm_ok" class="sm"></span></div></div>`;
   }
@@ -113,6 +118,7 @@ ${ck("g_on", g.on, "פעיל")}<div class="row">${fld("g_max", "כמה מתנו�
   CRM.saveCard = () => put({ card: { on: $("c_on").checked, from: $("c_from").value, d1: num("c_d1") || 0, d4: num("c_d4") || 0, d8: num("c_d8") || 0 } }, "c_why", "c_ok");
   CRM.saveValid = () => put({ valid: { d1: num("v_d1") || 0, d4: num("v_d4") || 0, d8: num("v_d8") || 0 } }, "v_why", "v_ok");
   CRM.saveMin = () => put({ minPlayers: num("m_n") }, "m_why", "m_ok");
+  CRM.saveTopics = () => { const hide = {}; for (const t of CF.topics || []) if (!$("tq_" + t.id).checked) hide[t.id] = true; put({ topics: { hide } }, "tq_why", "tq_ok"); };
   CRM.saveGift = () => put({ gift: { on: $("g_on").checked, max: num("g_max") || 0 } }, "g_why", "g_ok");
   CRM.savePrices = () => {
     const reg = {}, fix = {};

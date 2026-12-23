@@ -810,7 +810,7 @@ h2{font-weight:800;letter-spacing:-.01em}
             <div class="field full"><label>מבנה פרסים ל-ICM (לא חובה)</label><input id="rPayouts" dir="ltr" placeholder="5000, 3000, 2000  או  50%, 30%, 20%" autocomplete="off"><div class="muted" id="rPayoutsHint" style="font-size:12px;margin-top:4px"></div></div>
             <div class="field"><label>מושבים פנויים</label><select id="rBots"><option value="0" selected>ללא בוטים</option><option value="1">השלם בבוטים</option></select></div>
             <div class="field" id="rPermField" style="display:none"><label>קוד החדר</label><select id="rPerm"><option value="1" selected>הקוד הקבוע שלי</option><option value="0">קוד חד-פעמי</option></select></div>
-            <div class="field"><label>שיעור (לסיכום התלמידים)</label><select id="rLesson"><option value="0">ללא / תרגול חופשי</option><option value="1">1 - תכנון יד וסיבות להמר</option><option value="2">2 - הגנה מה-BB ומשחק מחוץ לעמדה</option><option value="3">3 - אגרסיביות פוסט-פלופ</option><option value="4">4 - הריבר: ערך דק ופולד</option><option value="5">5 - לחץ בבועה ו-ICM</option><option value="6">6 - ניהול סטאק גדול</option></select></div>
+            <div class="field"><label>נושא האימון (לסיכום ולשיעורי הבית)</label><select id="rLesson"><option value="0">ללא / תרגול חופשי</option><option value="1">1 - תכנון יד וסיבות להמר</option><option value="2">2 - הגנה מה-BB ומשחק מחוץ לעמדה</option><option value="3">3 - אגרסיביות פוסט-פלופ</option><option value="4">4 - קופות 3-בט</option><option value="5">5 - החלטות ריבר</option><option value="6">6 - סי-בט: מתי, כמה ולמה</option><option value="7">7 - לידים בטרן ובריבר</option><option value="8">8 - מעבדת אקספלויט</option></select></div>
             <div class="field" id="rAccField" style="display:none"><label>כניסה לתלמידים</label><select id="rReqAcc"><option value="1" selected>רק עם חשבון (נשמר להם מידע)</option><option value="0">גם אורחים עם קוד</option></select></div>
           </div>
           <div class="dl-title" style="margin-top:16px">מה מותר לשחקנים שמתחברים?</div>
@@ -4098,7 +4098,7 @@ function loadStuHome(){fetch('/api/home',{cache:'no-store'}).then(r=>r.ok?r.json
 function pastRow(x){const n=x.net!=null?x.net:x.netBB,u=x.url||('/s/'+String(x.tok||'').replace(/[^a-f0-9]/g,'')),v=+x.vids||0,need=+x.need||0;
  const d=new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',day:'numeric',month:'numeric'}).format(new Date(x.ts));
  const vt=v?(v===1?'סרטון אחד':v+' סרטונים'):(need&&Date.now()-x.ts<864e5?'הסרטונים בהכנה':'');
- return `<div class="sh-row"><span>${d}${x.coach?' · '+esc(x.coach):''} <span class="sh-mut">· ${+x.hands||0} ידיים${n!=null&&isFinite(n)?` · <bdi dir="ltr">${n>0?'+':''}${+n}BB</bdi>`:''}${vt?' · '+vt:''}</span></span><a href="${esc(u)}">לסיכום</a></div>`}
+ return `<div class="sh-row"><span>${d}${x.topicT?' · '+esc(x.topicT):''}${x.coach?' · '+esc(x.coach):''} <span class="sh-mut">· ${+x.hands||0} ידיים${n!=null&&isFinite(n)?` · <bdi dir="ltr">${n>0?'+':''}${+n}BB</bdi>`:''}${vt?' · '+vt:''}</span></span><a href="${esc(u)}">לסיכום</a></div>`}
 function stuPastAll(){fetch('/api/me/summaries',{cache:'no-store'}).then(r=>r.json()).then(d=>{const box=$('shPast');if(!box||!d||!d.ok)return;box.innerHTML='<h3>האימונים והסרטונים שלי</h3>'+d.list.map(pastRow).join('')}).catch(()=>{})}
 function stuCode(){document.body.classList.remove('stu-nojoin');try{switchTab('remote');showRemotePane('join');$('tabRemote').scrollIntoView({behavior:'smooth'});setTimeout(()=>{try{$('jCode').focus()}catch(e){}},300)}catch(e){}}
 function renderStuHome(h){const el=$('stuHome');if(!el)return;
@@ -4128,7 +4128,7 @@ function renderBkToday(){const box=$('bkToday');if(!box)return;const L=BK_TODAY;
  if(!L.length){box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #222C28;border-radius:14px;padding:10px 14px"><span class="muted" style="font-size:13px">אין אימונים מתוכננים השבוע</span><span style="display:flex;gap:12px"><a href="/lab" target="_blank" style="color:var(--green);font-size:13px;font-weight:700">התלמידים שלי</a><a href="/coach/sessions" target="_blank" style="color:var(--green);font-size:13px;font-weight:700">ניהול האימונים</a></span></div>';box.classList.remove('hidden');return}
  const it=s=>`<div style="border:1px solid ${s.today?'#22D16077':'#222C28'};background:#101513;border-radius:14px;padding:12px 14px;margin-bottom:8px">
   <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>${s.today?'היום':esc(s.when)}${s.today?' ב-'+esc(s.time):''} · ${esc(s.title)}</b><span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;border:1px solid ${s.status==='confirmed'?'#22D16066;color:#22D160':'#F5A62366;color:#F5B84A'}">${s.status==='confirmed'?'מאושר':'ממתין לבדיקת 09:00'}</span></div>
-  <div class="muted" style="font-size:13px;margin-top:4px">${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} רשומים${s.status!=='confirmed'&&s.seats.booked<s.seats.min?' · חסרים '+(s.seats.min-s.seats.booked)+' לפתיחה (מינימום '+s.seats.min+')':''}${s.waitlist?' · '+s.waitlist+' בהמתנה':''} · חדר ${esc(s.roomCode)}</div>
+  ${s.topic?`<div style="font-size:13px;margin-top:4px;color:var(--green)">נושא: ${esc(s.topic.title)}</div>`:''}<div class="muted" style="font-size:13px;margin-top:4px">${esc(s.levelHe)} · ${s.seats.booked}/${s.seats.max} רשומים${s.status!=='confirmed'&&s.seats.booked<s.seats.min?' · חסרים '+(s.seats.min-s.seats.booked)+' לפתיחה (מינימום '+s.seats.min+')':''}${s.waitlist?' · '+s.waitlist+' בהמתנה':''} · חדר ${esc(s.roomCode)}</div>
   ${s.players.length?`<div style="font-size:14px;margin-top:6px">${s.players.map(esc).join(' · ')}</div>`:''}
   ${s.room?`<button type="button" class="btn" style="margin-top:10px" onclick="adoptBkRoom('${esc(s.id)}')">כניסה לחדר המוכן</button><div class="muted" style="font-size:12px;margin-top:6px">החדר פתוח לשחקנים</div>`
    :s.today?`<button type="button" class="btn${s.openNow?'':' ghost'}" style="margin-top:10px" onclick="openBkRoom('${esc(s.id)}')">${s.openNow?'פתיחת החדר לאימון':'פתיחת החדר עכשיו (או שהוא ייפתח לבד חצי שעה לפני)'}</button>`:''}</div>`;
@@ -4138,9 +4138,11 @@ setInterval(()=>{if(window.CFG&&CFG.isCoach&&CFG.roomCode&&!remoteMode)loadBkTod
 // the room the platform opened for a booked session: this device becomes its host (the waiting room, as after a reload)
 async function adoptBkRoom(id){const s=BK_TODAY.find(x=>x.id===id);if(!s||!s.room)return;
  if(remoteMode&&myRoom){toast('כבר יש לך חדר פתוח במכשיר הזה');return}
+ try{if(s.topic&&$('rLesson'))$('rLesson').value=String(s.topic.id)}catch(e){}
  try{localStorage.setItem(SESSION_KEY,JSON.stringify({myRoom:s.room.code,mySeat:0,myName:s.room.host,isHost:true,hostToken:s.room.hostToken,seatToken:null}))}catch(e){}
  const ok=await tryResumeSession();if(!ok){toast('החדר כבר לא זמין. אפשר לפתוח אותו מחדש');loadBkToday()}}
 function openBkRoom(id){const s=BK_TODAY.find(x=>x.id===id);if(!s)return;
+ try{if(s.topic&&$('rLesson'))$('rLesson').value=String(s.topic.id)}catch(e){}
  try{if($('rPerm'))$('rPerm').value='1';const n=$('rNum');if(n){const want=String(Math.min(9,Math.max(s.seats.booked+1,2)));if(![...n.options].some(o=>o.value===want||o.text===want)){const o=document.createElement('option');o.textContent=want;n.appendChild(o)}n.value=want}
   if(window.CFG&&CFG.coach&&$('rHostName')&&$('rHostName').value==='COACH')$('rHostName').value=CFG.coach}catch(e){}
  createRoom()}
@@ -4273,7 +4275,7 @@ async function hostStartRoom(){
  // it, and the hand plays out cleanly among just the people who actually joined.
  G.p=Array.from({length:n},(_,i)=>({name:names[i],stack:joined[i]?Math.round(base*(multipliers[i]||1)):0,bet:0,total:0,hole:[],fold:false,allin:false,busted:!joined[i]}));
  if(meta.fillBots){const BN=['Amit','Noam','Yoni','Tal','Dor','Maya','Roi','Lior'];let bi=0;G.botSeats=[];G.p.forEach((q,i)=>{if(!joined[i]){q.name=BN[bi++%BN.length];q.stack=Math.round(base*(multipliers[i]||1));q.busted=false;G.botSeats.push(i)}})}
- G.startStack=Math.round(base);G.t0=Date.now();try{G.lesson=+($('rLesson')&&$('rLesson').value)||0}catch(e){}
+ G.startStack=Math.round(base);G.t0=Date.now();try{G.topic=+($('rLesson')&&$('rLesson').value)||0}catch(e){}
  try{const ss=window._seatStacks||{};G.p.forEach((q,i)=>{const v=Math.round(+ss[i]||0);if(v>0&&!q.busted)q.stack=v})}catch(e){}
  G.p.forEach((q,i)=>{q.av=(meta.avs&&meta.seats[i]&&meta.avs[i])||null});
  if(meta.levelMinutes>0){G.levels=buildLevels(G.sb,G.bb,G.bba);G.levelIdx=0;G.levelSeconds=meta.levelMinutes*60;G.levelMinutes=meta.levelMinutes}else{G.levels=null;G.levelMinutes=0}
@@ -4635,7 +4637,7 @@ async function sendSessionSummary(partial){
   if(!Object.keys(uids).length)return;
   const keyHands={},keyIdx={};if(!partial){for(const n of Object.keys(uids)){try{const fr=[],ks=[];keyHandRank(history,n).slice(0,2).sort((x,y)=>x.k-y.k).forEach(x=>{try{const f=handFrames(history[x.k],n);if(f){f.why=x.why;fr.push(f);ks.push(x.k)}}catch(e){}});if(fr.length){keyHands[n]=fr;keyIdx[n]=ks}}catch(e){}}}
   let ext={};if(!partial){try{ext=summaryExt(Object.keys(uids))}catch(e){console.warn('summary ext',e)}}
-  const body=JSON.stringify({room:myRoom,sid:G.sessionId,hands:G.hand,durationMin:G.t0?(Date.now()-G.t0)/60000:0,uids,stats,net,game:isCashMode()?'cash':'mtt',bbDepth:G.startStack&&G.bb?Math.round(G.startStack/G.bb):null,partial:!!partial,lesson:G.lesson||0,keyHands,ext});
+  const body=JSON.stringify({room:myRoom,sid:G.sessionId,hands:G.hand,durationMin:G.t0?(Date.now()-G.t0)/60000:0,uids,stats,net,game:isCashMode()?'cash':'mtt',bbDepth:G.startStack&&G.bb?Math.round(G.startStack/G.bb):null,partial:!!partial,...(G.topic!=null?{topic:G.topic||0}:{lesson:G.lesson||0}),keyHands,ext});
   // the final summary is retried (3 tries) and the coach is told if it still fails; a checkpoint fails quietly and is sent again later
   let d=null,err='';
   for(let a=0;a<(partial?1:3);a++){
@@ -4647,8 +4649,8 @@ async function sendSessionSummary(partial){
   if(partial)return;
   if(!d){G.summarySent=false;console.warn('summary failed',err);window._sumErr=err;toast('שליחת סיכום האימון נכשלה ('+err+'). התלמידים לא יקבלו סיכום ומייל עד שהשליחה תצליח - נסו שוב ביציאה מהחדר.',9000);return false}
   if(d.failed&&d.failed.length)toast('הסיכום לא נשמר עבור: '+d.failed.join(', '),7000);
-  if(d.list&&d.list.length){window._sumHist=history.slice();window._lastSum={sid:String(G.sessionId),lesson:G.lesson||0,list:d.list,mail:!!d.mail,ts:Date.now(),keys:keyIdx};try{localStorage.setItem('op_lastsum',JSON.stringify(window._lastSum))}catch(e){}
-   toast('סיכום האימון נשמר ל-'+d.list.length+' תלמידים'+(d.mail?'. המיילים יישלחו אוטומטית':''),3500)}
+  if(d.list&&d.list.length){window._sumHist=history.slice();window._lastSum={sid:String(G.sessionId),topic:G.topic!=null?(G.topic||0):topicOfSum({lesson:G.lesson}),list:d.list,mail:!!d.mail,ts:Date.now(),keys:keyIdx};try{localStorage.setItem('op_lastsum',JSON.stringify(window._lastSum))}catch(e){}
+   toast('סיכום האימון נשמר ל-'+d.list.length+' תלמידים'+(d.mail?'. המיילים יישלחו אוטומטית':'')+(d.hw&&d.hw.n?'. שיעורי הבית בנושא "'+d.hw.title+'" נשלחו ל-'+d.hw.n+' תלמידים, ואפשר לבטל אותם במעבדה':''),d.hw&&d.hw.n?6000:3500)}
   return true;
  }catch(e){console.warn('summary',e);if(!partial&&G){G.summarySent=false;window._sumErr=e&&e.message||'error';toast('שליחת סיכום האימון נכשלה. נסו שוב ביציאה מהחדר.',9000);return false}}
 }
@@ -5306,7 +5308,12 @@ function showEVChart(){
  <div style="display:flex;gap:18px;margin:10px 0;flex-wrap:wrap"><span><b style="color:#22D160">●</b> תוצאה בפועל <b class="num">${fb(S.a)}</b></span><span><b style="color:#f0b43c">●</b> תוצאה צפויה (EV) <b class="num">${fb(S.e)}</b></span><span>מזל: <b class="num">${fb(S.a-S.e)}</b></span></div>
  <p class="muted" style="font-size:12px">EV מחושב רק בידיים שנכנסו בהן כל הכסף לפני הריבר בלי קופות צד; בשאר הידיים התוצאה בפועל נחשבת כצפויה.</p>`}`;
 }
-const LESSON_NAMES=['ללא','תכנון יד וסיבות להמר','הגנה מה-BB ומשחק מחוץ לעמדה','אגרסיביות פוסט-פלופ','הריבר: ערך דק ופולד','לחץ בבועה ו-ICM','ניהול סטאק גדול'];
+// the session topics (content/homework.json): the server sends them in /api/config; this list is only until it answers
+const TOPIC_FALLBACK=["ללא", "תכנון יד וסיבות להמר", "הגנה מה-BB ומשחק מחוץ לעמדה", "אגרסיביות פוסט-פלופ", "קופות 3-בט", "החלטות ריבר", "סי-בט: מתי, כמה ולמה", "לידים בטרן ובריבר", "מעבדת אקספלויט"];
+function topicNames(){const t=window.CFG&&Array.isArray(CFG.topics)&&CFG.topics.length?CFG.topics:null;if(!t)return TOPIC_FALLBACK;const a=['ללא'];t.forEach(x=>{a[x.id]=x.title});return a}
+// a session from before the topics kept the old list of 6: 1-3 are the same, the old 4 (the river) is topic 5
+const topicOfSum=L=>L&&L.topic!=null?(+L.topic||0):([0,1,2,3,5,0,0][+(L&&L.lesson)||0]||0);
+function fillTopicSel(){const el=$('rLesson');if(!el)return;const v=el.value,N=topicNames();el.innerHTML=N.map((n,i)=>n==null?'':`<option value="${i}">${i?i+' - ':''}${esc(i?n:'ללא / תרגול חופשי')}</option>`).join('');el.value=[...el.options].some(o=>o.value===v)?v:'0'}
 
 /* v58: real video files of each student's 2 key hands, added to the summary page */
 let vidGenCancel=false,vidGenBusy=false;
@@ -5468,7 +5475,7 @@ function showEmailSummary(){
   <button type="button" class="btn ghost sm" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(p.url)}');toast('הקישור הועתק')">קישור</button><span class="sumres" data-r="${esc(p.user)}"></span>${keyPickHTML(p)}</div>`).join('');
  $('dlgBox').innerHTML=`<div class="mhead"><h2>סיכום האימון נשמר</h2><button type="button" class="iconbtn" onclick="closeModal('dlgModal')">✕</button></div>
   
-  <div class="field"><label>שיעור שנלמד</label><select id="sumLesson">${LESSON_NAMES.map((n,i)=>`<option value="${i}" ${(+L.lesson||0)===i?'selected':''}>${i?i+' - ':''}${esc(n)}</option>`).join('')}</select></div>
+  <div class="field"><label>נושא האימון (לסיכום ולשיעורי הבית)</label><select id="sumLesson">${topicNames().map((n,i)=>n==null?'':`<option value="${i}" ${topicOfSum(L)===i?'selected':''}>${i?i+' - ':''}${esc(n)}</option>`).join('')}</select></div>
   ${rows}
   <div class="toolbar" style="margin-top:12px"><button type="button" class="btn ghost" onclick="saveSummaryMeta(false)">שמירה</button><button type="button" class="btn gold" onclick="saveSummaryMeta(true)" ${L.mail?'':'disabled title="שליחה במייל לא זמינה כרגע"'}>שמירה ושליחה למייל</button></div>
   ${vidGenJobs().length?`<div style="border:1px solid #222C28;border-radius:12px;padding:10px;margin-top:12px"><div style="font-weight:700">סרטוני הידיים של התלמידים</div><div class="muted" style="font-size:13px;margin:4px 0 6px">יש להשאיר את הלשונית פתוחה ופעילה עד הסוף. במעבר ללשונית אחרת ההפקה עוצרת, וממשיכה כשחוזרים.</div><div id="vidGenSt" class="muted" style="font-size:13px">${vidGenBusy?'מפיק סרטונים...':(window._vidDone?'הסרטונים מוכנים ('+window._vidDone.ok+')':'ממתין להתחלה...')}</div><div class="toolbar" style="margin-top:6px"><button type="button" class="btn ghost sm" id="vidGenBtn" onclick="genStudentVideos()" ${vidGenBusy?'disabled':''}>הפקה מחדש</button><button type="button" class="btn ghost sm" id="vidGenCancel" style="display:${vidGenBusy?'':'none'}" onclick="vidGenCancel=true">ביטול</button></div></div>`:''}
@@ -5490,12 +5497,14 @@ async function refreshMailStatus(L){
 function collectSumForm(){
  const players={};document.querySelectorAll('#dlgBox [data-lv]').forEach(e=>{const u=e.getAttribute('data-lv'),q=document.querySelector('#dlgBox [data-qz="'+u+'"]');players[u]={level:e.value||null,quiz:q&&q.value!==''?+q.value:null}});
  const users=[...document.querySelectorAll('#dlgBox [data-u]:checked')].map(e=>e.getAttribute('data-u'));
- return {sid:window._lastSum&&window._lastSum.sid,lesson:+($('sumLesson')||{}).value||0,players,users};
+ return {sid:window._lastSum&&window._lastSum.sid,topic:+($('sumLesson')||{}).value||0,players,users};
 }
 async function postSummary(F,send){
  try{
-  const r=await fetch('/api/session/meta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:F.sid,lesson:F.lesson,players:F.players})});const d=await r.json();
+  const r=await fetch('/api/session/meta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:F.sid,topic:F.topic,players:F.players})});const d=await r.json();
   if(!d.ok){toast(d.error||'השמירה נכשלה');return}
+  try{if(window._lastSum){window._lastSum.topic=F.topic;delete window._lastSum.lesson;localStorage.setItem('op_lastsum',JSON.stringify(window._lastSum))}}catch(e){}
+  if(d.hw&&d.hw.n)toast('שיעורי הבית בנושא "'+d.hw.title+'" נשלחו ל-'+d.hw.n+' תלמידים. אפשר לבטל אותם במעבדה',5000);
   if(send){
    const r2=await fetch('/api/session/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:F.sid,users:F.users})});const d2=await r2.json();
    if(!d2.ok){toast(d2.error||'השליחה נכשלה');return}
@@ -6412,7 +6421,7 @@ renderHeroArt();
  if(m||was)lock();
  if(m&&!localStorage.getItem(SESSION_KEY)){switchTab('remote');showRemotePane('join');$('jCode').value=m[1].toUpperCase();setTimeout(()=>{try{$('jName').focus()}catch(e){}},300)}
  // licensed server: anyone without a coach code is a player and can only join
- fetch('/api/config').then(r=>r.json()).then(d=>{window.CFG=d||{};paintRecBtn();
+ fetch('/api/config').then(r=>r.json()).then(d=>{window.CFG=d||{};paintRecBtn();try{fillTopicSel()}catch(e){}
   if(d&&d.isCoach){const sb=$('libSeg_spot');if(sb)sb.classList.remove('hidden');}
   if(d&&d.isCoach&&d.roomCode){const f=$('rPermField');if(f)f.style.display='';loadBkToday();}
   if(d&&d.licensed&&d.isCoach&&!m&&!was)renderCoachHome(d);

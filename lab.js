@@ -8,6 +8,7 @@
      equity), built into lab.html by tools/build-index.js.
    server.js passes its helpers in (D) and calls handle(). */
 const crypto = require("crypto"), fs = require("fs"), path = require("path"), sendPage = require("./static-send");
+const TP = require("./topics"); // the coaching topics and their homework spots (content/homework.json)
 
 module.exports = function makeLab(D) {
   const DAY = 86400000, TZ = "Asia/Jerusalem";
@@ -26,6 +27,9 @@ module.exports = function makeLab(D) {
   };
   // drill -> product (the page knows how to build each drill)
   const DRILLS = { push: "icm", call: "icm", resteal: "icm", ftcall: "icm", bbdef: "ranges", open: "ranges", odds: "odds", eqrange: "odds", combos: "odds", paint: "ranges", vs3bet: "ranges", cashopen: "ranges", cashvs: "ranges", prohand: "pro", hq: "hand" };
+  // topic homework: one drill per topic, "tq" and its number. It is not a lab product: who opens it is in topicFor (below)
+  for (const t of TP.list) DRILLS["tq" + t.id] = "topics";
+  const TQ = (m) => { const x = /^tq(\d{1,2})$/.exec(String(m || "")); return x && TP.get(+x[1]) ? +x[1] : 0; };
   /* hand content for "play like a pro" (content/pro-hands.json, levels 2-3) and "hand by hand"
      (level 1 from the HQ_HANDS list in index.html, levels 2-3 from content/hq-hands.json): sent by the account's tier */
   const HANDS = { pro: [], hq: [] };
@@ -139,6 +143,97 @@ module.exports = function makeLab(D) {
       .sort((a, b) => (!!(a.done[uid] || {}).fin - !!(b.done[uid] || {}).fin) || a.due - b.due).slice(0, 12)
       .map((h) => { const d = h.done[uid] || null; return { id: h.id, title: h.title, mod: h.mod, n: h.n, seed: h.seed, due: h.due, by: h.byName || "", note: h.note || "", k: d ? d.k : 0, fin: !!(d && d.fin), score: d && d.k ? Math.round(d.pts / d.k) : null }; });
   }
+  /* ---------- topic homework: who opens which topic, at which depth ----------
+     - a valid punch card at level X (sessions left on it, or a session at that level booked from 7 days ago on):
+       every topic taught at X, at depth X. Cards at more than one level: the highest.
+     - homework from a coach or from a live session: that topic, at the depth it was sent at, card or not
+     - signed up with the quiz only: one topic to try (the teaser), at the quiz level; the rest locked, with the way to buy
+     - with the locks off (no subscriptions on the server): the student's level, like the rest of the lab
+     - a coach or the admin: every topic at every depth
+     Topic answers never count in the 5 free hands, and the trial days have nothing to do with them.
+     A topic hidden in the admin center is closed to students; the coach still sees it, marked. */
+  const tqHidden = (tid) => { const c = D.cfg ? D.cfg() : null; return !!(c && c.topics && c.topics.hide && c.topics.hide[tid]); };
+  const tqHwOf = (uid, tid) => { const t = Date.now(); return Object.values(DB.hw).filter((H) => !H.off && H.mod === "tq" + tid && H.to.includes(uid) && H.due > t - DAY).sort((a, b) => b.ts - a.ts)[0] || null; };
+  function topicAcc(id) {
+    const rec = id.rec || {}, acc = D.accessOf(id), lvP = Math.max(1, Math.min(3, (D.levelOf ? D.levelOf(rec) : 1) || 1));
+    if (!acc.subs) return { mode: "open", lv: lvP, open: TP.forLevel(lvP) };
+    const cl = D.cardLevel ? D.cardLevel(rec) : 0;
+    if (cl) return { mode: "card", lv: cl, open: TP.forLevel(cl) };
+    return { mode: "teaser", lv: lvP, open: [TP.teaserOf(lvP)].filter(Boolean) };
+  }
+  // one topic for one student: the depth it opens at (lv 0 = closed, and why)
+  function topicFor(id, tid, A) {
+    const T = TP.get(tid); if (!T || tqHidden(tid)) return { lv: 0, why: "hidden" };
+    const H = tqHwOf(id.uid, tid); if (H) return { lv: H.lv || TP.depth(tid, (A || topicAcc(id)).lv), hw: H };
+    const a = A || topicAcc(id);
+    if (a.open.includes(tid)) return { lv: TP.depth(tid, a.lv) };
+    return { lv: 0, why: a.mode !== "teaser" && !T.levels.includes(a.lv) ? "level" : "buy" };
+  }
+  const lvOfUid = (u) => { const rec = D.players()[String(u).slice(2)]; return rec ? topicAcc({ uid: u, kind: "player", user: rec.user, rec }).lv : 1; };
+  function tqProg(uid, tid, lv) {
+    const pr = DB.prog[uid], m = (pr && pr.tq) || {}, S = TP.spotsOf(tid, lv); let done = 0, right = 0;
+    for (const s of S) { const x = m[s.id]; if (x) { done++; if (x[0]) right++; } }
+    return { n: S.length, done, right };
+  }
+  const tqHwOut = (H, uid) => { const d = H.done[uid] || null; return { id: H.id, due: H.due, n: H.n, k: d ? d.k : 0, fin: !!(d && d.fin), ids: d && d.ids ? d.ids.slice() : [], by: H.byName || "" }; };
+  function topicsOut(id) {
+    const A = topicAcc(id);
+    return { mode: A.mode, lv: A.lv, buy: D.siteUrl || "", topics: TP.list.filter((t) => !tqHidden(t.id)).map((t) => {
+      const f = topicFor(id, t.id, A), lv = f.lv || TP.depth(t.id, A.lv);
+      return Object.assign(TP.topicOut(t), { open: !!f.lv, why: f.lv ? null : f.why, lv, prog: f.lv ? tqProg(id.uid, t.id, lv) : { n: TP.count(t.id, lv), done: 0, right: 0 }, hw: f.hw ? tqHwOut(f.hw, id.uid) : null });
+    }) };
+  }
+  const topicsCoach = () => TP.list.map((t) => Object.assign(TP.topicOut(t), { hidden: tqHidden(t.id), n: { 1: TP.count(t.id, 1), 2: TP.count(t.id, 2), 3: TP.count(t.id, 3) } }));
+  // topic homework for a group: one homework per depth, so each student gets the spots of their own level.
+  // From a session (o.src): the same session's homework is updated, new players are added, and one the coach removed stays removed.
+  function tqMake(o) {
+    const T = TP.get(o.tid), groups = new Map(), out = []; if (!T) return out;
+    for (const x of o.to) { const dl = TP.depth(o.tid, x.lv || 1); if (!groups.has(dl)) groups.set(dl, []); groups.get(dl).push(x.uid); }
+    for (const [dl, us] of groups) {
+      const n = TP.count(o.tid, dl); if (!n) continue;
+      let H = o.src ? Object.values(DB.hw).find((h) => h.src === o.src && h.mod === "tq" + o.tid && h.lv === dl) : null;
+      if (H) {
+        if (H.off) { if (H.offWhy !== "topic") continue; H.off = false; delete H.offWhy; }
+        for (const u of us) if (!H.to.includes(u) && H.to.length < 60) H.to.push(u);
+        out.push(H); continue;
+      }
+      H = { id: crypto.randomBytes(5).toString("hex"), by: o.by || "", byName: o.byName || "", title: T.title, note: o.note || "", mod: "tq" + o.tid, lv: dl, n, seed: 0,
+        due: o.due, to: us.slice(0, 60), ts: Date.now(), done: {}, sess: o.sess ? o.sess.id : null, sessTitle: o.sess ? o.sess.title + " · " + o.sess.when : o.sessTitle || "", src: o.src || null };
+      DB.hw[H.id] = H; out.push(H);
+    }
+    return out;
+  }
+  /* after a live session: the topic's homework to everyone who sat in it, 7 days to submit, no mail of its own (the summary
+     mail carries it). Called again for the same session (the final summary, or the coach changing the topic in the summary
+     editor): homework of another topic that no one started yet goes away, and the new topic's homework is made or updated. */
+  function sessionHw(o) {
+    const src = "s:" + String(o.sid || "").slice(0, 60), tid = TP.get(o.topic) ? +o.topic : 0;
+    for (const H of Object.values(DB.hw)) if (H.src === src && H.mod !== "tq" + tid && !H.off && !Object.keys(H.done).length) { H.off = true; H.offWhy = "topic"; }
+    const out = tid && !tqHidden(tid) && o.players && o.players.length ? tqMake({ by: o.by, byName: o.byName, tid, to: o.players.map((u) => ({ uid: u, lv: lvOfUid(u) })), due: Date.now() + 7 * DAY, src, sessTitle: o.title || "" }) : [];
+    save(); return out.map((H) => ({ id: H.id, mod: H.mod, lv: H.lv, n: H.n, to: H.to.length }));
+  }
+  // one answer to a topic spot: graded here (the server has the answer), no free hands, no league points
+  function answerTopic(res, id, b, tid) {
+    const S = TP.spot(b.spot && b.spot.id); if (!S || S.topic !== tid) return D.sendJSON(res, 400, { ok: false });
+    const hwx = /^[a-f0-9]{8,16}$/.test(String(b.hw || "")) ? DB.hw[b.hw] : null, viaHw = !!(hwx && !hwx.off && hwx.mod === "tq" + tid && hwx.to.includes(id.uid) && (hwx.lv || S.lv) === S.lv);
+    if (!viaHw && topicFor(id, tid).lv !== S.lv) return D.sendJSON(res, 403, { ok: false, error: "הנושא הזה לא פתוח בחשבון שלך" });
+    const right = Math.round(+b.choice) === S.ans, g = right ? "best" : "mistake", m = "tq" + tid;
+    const pr = progOf(id.uid), now = Date.now(), dk = dayKey(now);
+    pr.days[dk] = (pr.days[dk] || 0) + 1;
+    const keys = Object.keys(pr.days).sort(); while (keys.length > 120) delete pr.days[keys.shift()];
+    const x = (pr.prod.topics = pr.prod.topics || { n: 0, last: [] }); x.n++; x.last.push(PTS[g]); if (x.last.length > 50) x.last.shift();
+    const tp = (pr.topics[m] = pr.topics[m] || { n: 0, bad: 0, loss: 0 }); tp.n++; if (!right) tp.bad++;
+    pr.recent.push({ t: now, m, g, l: 0, k: S.id }); if (pr.recent.length > 300) pr.recent.shift();
+    (pr.tq = pr.tq || {})[S.id] = [right ? 1 : 0, now];
+    if (viaHw && id.kind === "player") { const y = (hwx.done[id.uid] = hwx.done[id.uid] || { k: 0, pts: 0, ids: [] }); if (!y.ids) y.ids = []; if (!y.fin && !y.ids.includes(S.id)) { y.ids.push(S.id); y.k++; y.pts += right ? 100 : 0; y.t = now; if (y.k >= hwx.n) y.fin = true; } }
+    // the review queue, as for every drill: a wrong answer comes back in 10 minutes, then after 1, 3 and 7 days of right answers
+    const STEPS = [10 * 60000, DAY, 3 * DAY, 7 * DAY], rid = String(b.rid || "");
+    const r = pr.review.find((q) => (rid && q.id === rid) || (q.m === m && q.p && q.p.id === S.id));
+    if (r) { if (right) { r.step++; if (r.step >= STEPS.length) pr.review = pr.review.filter((q) => q !== r); else r.due = now + STEPS[r.step]; } else { r.step = 0; r.due = now + STEPS[0]; } }
+    else if (!right) { pr.review.push({ id: crypto.randomBytes(4).toString("hex"), m, p: { t: tid, id: S.id }, due: now + STEPS[0], step: 0, t: now }); if (pr.review.length > 60) pr.review.shift(); }
+    save();
+    return D.sendJSON(res, 200, { ok: true, right, ans: S.ans, hw: viaHw ? tqHwOut(hwx, id.uid) : null, progress: summary(id), daily: id.kind === "player" ? dailyOut(id) : null });
+  }
   const meOut = (id, req) => (id ? { daily: id.kind === "player" ? dailyOut(id) : null, signedIn: true, coach: id.kind === "coach" || (req && D.isAdmin(req)), admin: !!(req && D.isAdmin(req)), name: id.name, kind: id.kind, av: id.rec && id.rec.avV ? id.uid + "." + id.rec.avV : null, access: access(id), progress: summary(id) } : { signedIn: false });
   const linkOut = (L) => (L ? { id: L.id, mod: L.mod, n: L.n, seed: L.seed, title: L.title, by: L.byName || "", lv: L.lv || 0 } : null);
   function grantLink(id, L) {
@@ -236,7 +331,7 @@ module.exports = function makeLab(D) {
   }
   function hwOut(H) {
     const P = D.players();
-    return { id: H.id, title: H.title, mod: H.mod, n: H.n, due: H.due, ts: H.ts, note: H.note || "", sess: H.sess || null, sessTitle: H.sessTitle || "", by: H.byName || "",
+    return { id: H.id, title: H.title, mod: H.mod, n: H.n, lv: H.lv || 0, auto: !!H.src, due: H.due, ts: H.ts, note: H.note || "", sess: H.sess || null, sessTitle: H.sessTitle || "", by: H.byName || "",
       to: H.to.map((u) => { const d = H.done[u] || null, r = P[u.slice(2)]; return { uid: u, name: r ? r.name : "", k: d ? d.k : 0, fin: !!(d && d.fin), score: d && d.k ? Math.round(d.pts / d.k) : null }; }) };
   }
   function linkRes(L) { return Object.values(L.res || {}).map((x) => ({ name: x.name, k: x.k, score: x.k ? Math.round(x.pts / x.k) : 0, t: x.t || 0 })).sort((a, b) => b.t - a.t).slice(0, 30); }
@@ -251,7 +346,7 @@ module.exports = function makeLab(D) {
       const links = Object.values(DB.links).filter((L) => !ck || L.by === ck).sort((a, b) => b.ts - a.ts).slice(0, 30).map((L) => Object.assign(linkOut(L), { ts: L.ts, uses: L.uses || 0, url: base + "/lab/x/" + L.id, res: linkRes(L), coach: ck ? undefined : ckName(L.by) }));
       const chs = Object.values(DB.ch).filter((C) => !ck || C.by === ck).sort((a, b) => b.ts - a.ts).slice(0, 30).map((C) => Object.assign(chOut(C, null), { url: base + "/lab/c/" + C.id, coach: ck ? undefined : ckName(C.by) }));
       const hws = Object.values(DB.hw).filter((H) => !H.off && (!ck || H.by === ck)).sort((a, b) => b.ts - a.ts).slice(0, 40).map((H) => Object.assign(hwOut(H), { coach: ck ? undefined : ckName(H.by) }));
-      return D.sendJSON(res, 200, { ok: true, admin, coach: ck, coachName: ck ? ckName(ck) : "", coaches: admin ? D.coachList() : null, students: rows, group: groupView(rows.map((r) => r.uid)), links, challenges: chs, homework: hws, sessions: D.coachSessions(ck) }), true;
+      return D.sendJSON(res, 200, { ok: true, admin, coach: ck, coachName: ck ? ckName(ck) : "", coaches: admin ? D.coachList() : null, students: rows, group: groupView(rows.map((r) => r.uid)), links, challenges: chs, homework: hws, sessions: D.coachSessions(ck), topics: topicsCoach() }), true;
     }
     if (p === "/api/lab/coach/student" && req.method === "GET") {
       const uid = String(url.searchParams.get("uid") || ""), M = studentsOf(ck), e = M.get(uid);
@@ -269,7 +364,7 @@ module.exports = function makeLab(D) {
     if (p === "/api/lab/challenge" && req.method === "POST") {
       if (!own) return D.sendJSON(res, 403, { ok: false, error: "אתגר נשלח בשם מאמן" }), true;
       const b = await D.jsonBody(req, res, 6000); if (!b) return true;
-      const mod = String(b.mod || ""); if (!DRILLS[mod]) return D.sendJSON(res, 400, { ok: false, error: "תרגיל לא מוכר" }), true;
+      const mod = String(b.mod || ""); if (!DRILLS[mod] || TQ(mod)) return D.sendJSON(res, 400, { ok: false, error: "תרגיל לא מוכר" }), true;
       const spots = (Array.isArray(b.spots) ? b.spots : []).slice(0, 5).map(cleanSpot).filter(Boolean);
       if (!spots.length) return D.sendJSON(res, 400, { ok: false, error: "צריך לבחור לפחות ספוט אחד" }), true;
       const C = { id: crypto.randomBytes(5).toString("hex"), by: own, byName: id ? id.name : ckName(own), title: clean(b.title, 60), mod, spots, ts: Date.now(), res: {} };
@@ -285,6 +380,14 @@ module.exports = function makeLab(D) {
       if (!to.length) return D.sendJSON(res, 400, { ok: false, error: "צריך לבחור לפחות שחקן אחד" }), true;
       const due = +b.due; if (!(due > Date.now() - DAY && due < Date.now() + 60 * DAY)) return D.sendJSON(res, 400, { ok: false, error: "תאריך הגשה לא תקין" }), true;
       const ss = b.sess ? D.coachSessions(own).find((x) => x.id === String(b.sess)) : null;
+      if (TQ(mod)) {
+        const tid = TQ(mod); if (tqHidden(tid)) return D.sendJSON(res, 400, { ok: false, error: "הנושא הזה מוסתר מהתלמידים במרכז הניהול" }), true;
+        const made = tqMake({ by: own, byName: id ? id.name : ckName(own), tid, to: to.map((u) => ({ uid: u, lv: lvOfUid(u) })), due, note: clean(b.note, 200), sess: ss });
+        if (!made.length) return D.sendJSON(res, 400, { ok: false, error: "אין שאלות בנושא הזה לרמה של התלמידים שנבחרו" }), true;
+        await saveNow();
+        let mailed = 0; for (const H of made) mailed += await D.hwNotify(H, H.to.map((u) => u.slice(2)), D.baseUrl(req)).catch(() => 0);
+        return D.sendJSON(res, 200, { ok: true, hw: hwOut(made[0]), hws: made.map(hwOut), mailed }), true;
+      }
       const H = { id: crypto.randomBytes(5).toString("hex"), by: own, byName: id ? id.name : ckName(own), title: clean(b.title, 60) || "", note: clean(b.note, 200), mod, n: Math.max(3, Math.min(30, Math.round(+b.n || 10))), seed: crypto.randomBytes(4).readUInt32BE(0),
         due, to, ts: Date.now(), done: {}, sess: ss ? ss.id : null, sessTitle: ss ? ss.title + " · " + ss.when : "" };
       DB.hw[H.id] = H; await saveNow();
@@ -304,12 +407,12 @@ module.exports = function makeLab(D) {
     const p = url.pathname;
     if (!(p === "/lab" || p.startsWith("/lab/") || p.startsWith("/api/lab/"))) return false;
     await ready();
-    if (req.method === "GET" && (p === "/lab" || p === "/lab/" || /^\/lab\/[xc]\/[a-f0-9]{8,16}$/.test(p) || p === "/lab/review")) {
+    if (req.method === "GET" && (p === "/lab" || p === "/lab/" || /^\/lab\/[xc]\/[a-f0-9]{8,16}$/.test(p) || /^\/lab\/hw\/\d{1,2}$/.test(p) || p === "/lab/review")) {
       sendPage(req, res, page(), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin" }); return true;
     }
     const id = D.identOf(req);
     if (p === "/api/lab/me" && req.method === "GET") {
-      const base = { ok: true, google: D.googleClientId || null, test: TEST, products: PRODUCTS, site: D.siteUrl, whatsapp: D.whatsappUrl || null };
+      const base = { ok: true, google: D.googleClientId || null, test: TEST, products: PRODUCTS, site: D.siteUrl, whatsapp: D.whatsappUrl || null, topics: TP.list.map((t) => ({ id: t.id, title: t.title, levels: t.levels.slice() })) };
       // a coach who came in with a coach code, or the admin: the coach home only (no account to save practice to)
       if (!id || id.kind !== "player") { const ck = D.coachFromReq(req), ad = D.isAdmin(req); if (!id && (ck || ad)) return D.sendJSON(res, 200, Object.assign(base, { signedIn: true, coach: true, admin: ad, noPlay: true, kind: ck ? "coach" : "admin", name: ck ? D.coachName(ck) || "" : "OUTPLAY", access: { products: {}, links: [], hw: [], ch: [] }, progress: {} })), true; }
       return D.sendJSON(res, 200, Object.assign(base, meOut(id, req))), true;
@@ -341,7 +444,7 @@ module.exports = function makeLab(D) {
       const coach = D.coachFromReq(req), admin = D.isAdmin(req);
       if (!coach && !admin) return D.sendJSON(res, 403, { ok: false, error: "רק מאמן יכול ליצור קישור לתרגיל" }), true;
       const b = await D.jsonBody(req, res, 4000); if (!b) return true;
-      const mod = String(b.mod || ""); if (!DRILLS[mod]) return D.sendJSON(res, 400, { ok: false, error: "תרגיל לא מוכר" }), true;
+      const mod = String(b.mod || ""); if (!DRILLS[mod] || TQ(mod)) return D.sendJSON(res, 400, { ok: false, error: "תרגיל לא מוכר" }), true;
       const n = Math.max(3, Math.min(30, Math.round(+b.n || 10)));
       const L = { id: crypto.randomBytes(5).toString("hex"), mod, n, seed: crypto.randomBytes(4).readUInt32BE(0), title: clean(b.title, 60) || "", lv: Math.max(0, Math.min(3, Math.round(+b.lv || 0))), by: coach || "admin", byName: id ? id.name : coach ? "" : "OUTPLAY", ts: Date.now(), uses: 0 };
       DB.links[L.id] = L; await saveNow();
@@ -359,11 +462,30 @@ module.exports = function makeLab(D) {
       const C = DB.ch[cm[1]]; if (!C) return D.sendJSON(res, 404, { ok: false, error: "האתגר לא נמצא" }), true;
       return D.sendJSON(res, 200, { ok: true, ch: chOut(C, id ? id.uid : null) }), true;
     }
+    // topic homework: the list, and one topic's spots. A coach (or the admin) sees every topic at every depth.
+    const isCo = !!(D.coachFromReq(req) || D.isAdmin(req) || (id && id.kind === "coach")), asCo = isCo && (!id || id.kind !== "player" || url.searchParams.get("all") === "1");
+    if (p === "/api/lab/topics" && req.method === "GET") {
+      if (asCo) return D.sendJSON(res, 200, { ok: true, coach: true, topics: topicsCoach() }), true;
+      if (!id) return D.sendJSON(res, 401, { ok: false, error: "צריך להיכנס עם Google" }), true;
+      return D.sendJSON(res, 200, Object.assign({ ok: true }, topicsOut(id))), true;
+    }
+    let tm;
+    if ((tm = p.match(/^\/api\/lab\/topic\/(\d{1,2})$/)) && req.method === "GET") {
+      const tid = +tm[1], T = TP.get(tid); if (!T) return D.sendJSON(res, 404, { ok: false, error: "הנושא לא נמצא" }), true;
+      if (asCo) { const lv = TP.depth(tid, +url.searchParams.get("lv") || T.levels[0]); return D.sendJSON(res, 200, { ok: true, coach: true, topic: TP.topicOut(T), hidden: tqHidden(tid), lv, spots: TP.spotsOf(tid, lv).map(TP.spotOut) }), true; }
+      if (!id) return D.sendJSON(res, 401, { ok: false, error: "צריך להיכנס עם Google" }), true;
+      const f = topicFor(id, tid);
+      if (!f.lv) return D.sendJSON(res, 403, { ok: false, locked: f.why, topic: f.why === "hidden" ? null : TP.topicOut(T), buy: D.siteUrl || "",
+        error: f.why === "hidden" ? "הנושא הזה לא זמין כרגע" : f.why === "level" ? "הנושא הזה נלמד ברמה אחרת" : "הנושא הזה נפתח עם כרטיסיית אימונים" }), true;
+      const pr = DB.prog[id.uid], S = TP.spotsOf(tid, f.lv), mine = {}; for (const s of S) { const x = pr && pr.tq && pr.tq[s.id]; if (x) mine[s.id] = x[0]; }
+      return D.sendJSON(res, 200, { ok: true, topic: TP.topicOut(T), lv: f.lv, spots: S.map(TP.spotOut), mine, hw: f.hw ? tqHwOut(f.hw, id.uid) : null }), true;
+    }
     if (!id) return D.sendJSON(res, 401, { ok: false, error: "צריך להיכנס עם Google" }), true;
     // one answered question: progress, streak, the review queue
     if (p === "/api/lab/answer" && req.method === "POST") {
       if (D.limited(req, "labans:" + id.uid, 240, 60000)) return D.sendJSON(res, 429, { ok: false }), true;
       const b = await D.jsonBody(req, res, 4000); if (!b) return true;
+      if (TQ(b.mod)) return answerTopic(res, id, b, TQ(b.mod)), true;
       const m = String(b.mod || ""), g = String(b.grade || ""), prod = DRILLS[m];
       if (!prod || !(g in PTS)) return D.sendJSON(res, 400, { ok: false }), true;
       const acc = access(id), link = /^[a-f0-9]{8,16}$/.test(String(b.link || "")) ? DB.links[b.link] : null;
@@ -436,12 +558,14 @@ module.exports = function makeLab(D) {
     }
     if (p === "/api/lab/review" && req.method === "GET") {
       const pr = progOf(id.uid), now = Date.now(), acc = access(id);
-      const list = pr.review.filter((r) => r.due <= now && (acc.products[DRILLS[r.m]])).sort((a, b) => a.due - b.due).slice(0, 15).map((r) => ({ id: r.id, mod: r.m, p: r.p }));
+      const tqOk = (r) => { const tid = TQ(r.m), S = tid && r.p ? TP.spot(r.p.id) : null; return !!S && topicFor(id, tid).lv === S.lv; };
+      const list = pr.review.filter((r) => r.due <= now && (TQ(r.m) ? tqOk(r) : acc.products[DRILLS[r.m]])).sort((a, b) => a.due - b.due).slice(0, 15)
+        .map((r) => Object.assign({ id: r.id, mod: r.m, p: r.p }, TQ(r.m) ? { x: TP.spotOut(TP.spot(r.p.id)) } : {}));
       return D.sendJSON(res, 200, { ok: true, list }), true;
     }
     return D.sendJSON(res, 404, { ok: false }), true;
   }
   // open homework from a coach, for the session summary page (/s/)
-  function hwOpen(user, ck) { const uid = "p:" + user, t = Date.now(); return Object.values(DB.hw).filter((h) => !h.off && h.to.includes(uid) && (!ck || h.by === ck) && !(h.done[uid] || {}).fin && h.due > t - DAY).map((h) => ({ title: h.title, mod: h.mod, n: h.n, due: h.due })); }
-  return { ready, handle, hwOpen, hwFor, _db: () => DB, PRODUCTS, DRILLS };
+  function hwOpen(user, ck) { const uid = "p:" + user, t = Date.now(); return Object.values(DB.hw).filter((h) => !h.off && h.to.includes(uid) && (!ck || h.by === ck) && !(h.done[uid] || {}).fin && h.due > t - DAY).map((h) => ({ id: h.id, title: h.title, mod: h.mod, n: h.n, due: h.due, lv: h.lv || 0 })); }
+  return { ready, handle, hwOpen, hwFor, sessionHw, topicsOut, _db: () => DB, PRODUCTS, DRILLS };
 };

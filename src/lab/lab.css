@@ -304,3 +304,31 @@ b.ok{color:var(--gr)}b.mid{color:var(--yl)}b.low{color:var(--or)}
 .lgc .lgt span{font-size:12px;color:var(--mu)}
 .lgc .board{margin-top:10px}
 .freebar{margin:6px 0 14px;border-color:#22D160}.freebar b{font-size:17px}.freebar .mu{margin-top:4px}.freebar.done{border-color:#222C28}
+
+/* topic homework */
+.acts.list{grid-template-columns:1fr}
+.acts.list .btn{min-height:50px;padding:10px 16px;align-items:flex-start;justify-content:center;text-align:start;font-size:15.5px;line-height:1.45}
+.tqq{font-size:17px;line-height:1.7;padding:16px 18px;margin:4px 0}
+.tqf{padding:12px;margin:0 0 10px}
+.tqp h1{margin:10px 0 4px}
+.tqtags{display:flex;flex-wrap:wrap;gap:6px}
+.tqk{background:var(--sf2);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:1.6}
+.tqk b{display:block;color:var(--gr);font-size:13px;margin-bottom:2px}
+.tqst{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
+.tqst>div{background:var(--sf2);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;display:grid;gap:2px}
+.tqst b{font-size:18px}
+.tqst span{font-size:13px;color:var(--mu)}
+.tql{display:grid;gap:10px}
+.tqc{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px}
+.tqc.in{background:var(--sf2);border:1px solid var(--bd);border-radius:14px}
+.tqc .t{font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tqc .s{font-size:13px;color:var(--mu);margin-top:2px}
+.tqc.locked{opacity:.62}
+.tqn{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:50%;background:#0b1f14;border:1px solid #1d4a2e;color:var(--gr);font-size:13px;font-weight:800;flex:none}
+.tqb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tqbuy{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-color:#1d4a2e}
+.tqr{text-align:right;margin-top:14px}
+.tqr h2{font-size:16px;margin:0 0 8px}
+.tqri{border-top:1px solid var(--bd);padding:10px 0;display:grid;gap:4px;font-size:15px;line-height:1.6}
+.tqri:first-of-type{border-top:0;padding-top:0}
+@media (max-width:420px){.tqc{flex-wrap:wrap}.tqc>.btn,.tqb{width:100%}.tqb .btn{flex:1}}

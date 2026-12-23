@@ -250,7 +250,8 @@ function armPending(code, room) {
   if (room.pendT) clearTimeout(room.pendT);
   if (!room.pending || !room.pendMail) { room.pendT = null; return; }
   const due = Math.max(1000, (room.pendMail.at || Date.now()) + 20 * 60 * 1000 - Date.now());
-  room.pendT = setTimeout(() => { const pl = room.pending, pm = room.pendMail || {}; room.pending = null; room.pendT = null; room.pendMail = null; if (pl) { postWebhook(pl).then((ok) => { if (!ok) console.log("webhook failed for", code); }); scheduleMail("pend:" + code, pm.toks || [], pm.base || "", 1000); } }, due);
+  room.pendT = setTimeout(() => { const pl = room.pending, pm = room.pendMail || {}; room.pending = null; room.pendT = null; room.pendMail = null; if (pl) { postWebhook(pl).then((ok) => { if (!ok) console.log("webhook failed for", code); }); scheduleMail("pend:" + code, pm.toks || [], pm.base || "", 1000); }
+    if (room.pendHw) { const hs = room.pendHw; room.pendHw = null; try { lab.sessionHw(hs); } catch (e) { console.error("session homework", e.message); } } }, due);
   if (room.pendT.unref) room.pendT.unref();
 }
 const roomJSON = (r) => JSON.parse(JSON.stringify(r, (k, v) => (k === "pendT" ? undefined : v)));
@@ -369,6 +370,7 @@ for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { if (snapExiting
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, "index.html"));
 const ADMIN_CRM_JS = (() => { try { return fs.readFileSync(path.join(__dirname, "admin-crm.js"), "utf8"); } catch (e) { console.error("admin-crm.js not loaded:", e.message); return ""; } })();
 const sendPage = require("./static-send");
+const TP = require("./topics.js"); // the coaching topics and their homework spots (content/homework.json)
 /* ---------- table video (LiveKit): on only when the three settings exist ---------- */
 const LIVEKIT_URL = process.env.LIVEKIT_URL || "", LIVEKIT_KEY = process.env.LIVEKIT_API_KEY || "", LIVEKIT_SECRET = process.env.LIVEKIT_API_SECRET || "";
 const VIDEO_ON = !!(LIVEKIT_URL && LIVEKIT_KEY && LIVEKIT_SECRET);
@@ -996,6 +998,7 @@ const CFG_DEF = () => ({
   gift: { on: true, max: 25 },
   card: { on: true, from: "2027-02-01", d1: 0, d4: 30, d8: 60 },
   valid: null, minPlayers: null,
+  topics: { hide: {} }, // topic homework hidden from students: { "3": true }
   prices: { from: "", to: "2027-01-31", pct: { 1: 20, 4: 25, 8: 30 }, reg: {}, fix: { "2-4": 650, "3-4": 790 } },
 });
 let CFG = CFG_DEF(), ALOG = [], GIFT = { code: "", at: 0, list: [] }, NOTES = {};
@@ -1353,14 +1356,19 @@ async function lgMe(a) {
 const cleanName = (x) => String(x == null ? "" : x).replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
 const safeName = (x) => String(x || "").replace(/[^\w.\-\u0590-\u05FF ]+/g, "_").slice(0, 120) || "file";
 const MAIL_ON = !!(MAIL_FROM && (process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)));
-const LESSONS = [null,
-  { t: "תכנון יד וסיבות להמר", sub: "קורה בכל יד שמשחקים פוסט-פלופ, וכל השאר נבנה עליו", hw: "10 ידיים מהסשן האחרון, סיבה לכל בט. לסמן כל \"להגן\" או \"לבדוק\".", kpi: "80% מההימורים בתרגול עם סיבה ותוכנית לטרן", drill: "לפני כל הימור כותבים שורה: ערך או בלוף, מי משלם, מה בטרן.", ask: "מה הסיבה להימור כאן: ערך או בלוף? מי משלם, ומה התוכנית לטרן?", st: ["cb", "pfr"] },
-  { t: "הגנה מה-BB ומשחק מחוץ לעמדה", sub: "הספוט השכיח ביותר בטורניר, ושם הפילד מדמם הכי הרבה", hw: "לרשום את כל ההגנות מה-BB בסשן הבא ולסמן ידיים שהפסידו צ'יפים מול פתיחה מוקדמת.", kpi: "פחות מ-10% טעויות הגנה, וצ'ק-רייז או probe בכל 10 ידיים", drill: "50 ידיים מה-BB מול פתיחות מעמדות וגדלים שונים, עם ציון על כל החלטה.", ask: "מה קבע כאן את רוחב ההגנה: עמדת הפותח, גודל הפתיחה או העומק?", st: ["vpip", "f3"] },
-  { t: "אגרסיביות פוסט-פלופ", sub: "הפילד מוותר על סירים שאפשר לקחת רק עם יוזמה", hw: "לסמן כל סיר שהגיע לריבר בלי הימור בטרן, ולשאול אם היה שם סטאב.", kpi: "ירידה בסירים שנגמרים בצ'ק-צ'ק, מהסשן הראשון לשלישי", drill: "המאמן משחק כשחקן פסיבי טיפוסי. סופרים סירים שנלקחו בהימור מול סירים שהגיעו לשואודאון בצ'ק-צ'ק.", ask: "האם היריב הראה חולשה כאן, ומה הנשק שבחרת: סטאב, דילייד c-bet או פלוט?", st: ["cb", "wtsd"] },
-  { t: "הריבר: ערך דק ופולד", sub: "הסירים הכי גדולים, והפילד טועה בהם לשני הכיוונים", hw: "לכתוב כל תשלום שהפסדת בריבר ומה היו הבלופים שהיריב יכול היה להחזיק.", kpi: "70% החלטות נכונות מול הסיפור וסוג היריב", drill: "כל הידיים מתחילות בריבר עם סיפור יד וסוג יריב: בט, צ'ק, משלם או פולד.", ask: "איזו יד חלשה יותר משלמת לך כאן? ואם היריב מהמר, אילו בלופים יש בטווח שלו?", st: ["wtsd", "wsd"] },
-  { t: "לחץ בבועה ו-ICM", sub: "השלב שבו פסיביות עולה הכי הרבה כסף אמיתי", hw: "5 ידיים מהבועה בטורניר האחרון: מי היה בלחץ ומה היית עושה אחרת.", kpi: "הביג סטאק פותח 40%+ מ-CO ו-BTN בבועה, והבינוניים עומדים בטבלאות התשלום", drill: "טורניר קצר שמתחיל 10 שחקנים לפני הכסף. אחרי כל יד: מי היה בלחץ?", ask: "מי כאן היה בלחץ ומי לחץ? איך ה-ICM שינה את ההחלטה?", st: ["ats", "f3"] },
-  { t: "ניהול סטאק גדול", sub: "הופך הצלחה ביום 1 לתוצאה, במקום לאבד הכל בשעה", hw: "בטורניר הבא לרשום כל קופה מעל 30bb שנכנסת אליה עם סטאק גדול, ולמה.", kpi: "סטאק מעל הממוצע ב-70% מהסימולציות", drill: "כל יד מתחילה עם המתאמן כצ'יפ לידר בשולחן של 6, ואחרי 40 ידיים מנתחים את 3 הקופות הגדולות.", ask: "האם היריב כאן יכול להוציא אותך? ואם לא, למה לא לתקוף?", st: ["vpip", "b3"] }
-];
+/* the coaching topics (content/homework.json, through topics.js): the topic of a live session, the task after it, the goal
+   for the next session and the question for each key hand. The stats shown with each topic: TOPIC_ST. */
+const TOPIC_ST = { 1: ["cb", "pfr"], 2: ["vpip", "f3"], 3: ["cb", "wtsd"], 4: ["b3", "f3"], 5: ["wtsd", "wsd"], 6: ["cb", "pfr"], 7: ["wtsd", "wsd"], 8: ["vpip", "pfr"] };
+const LESSONS = [null];
+for (const t of TP.list) LESSONS[t.id] = { t: t.title, sub: t.sub || "", hw: t.task || "", kpi: t.kpi || "", ask: t.ask || "", st: TOPIC_ST[t.id] || ["vpip", "pfr"], levels: t.levels.slice() };
+const TOPIC_N = TP.list.length ? TP.list[TP.list.length - 1].id : 0;
+// summaries from before the topics kept the old list of 6 lessons: 1-3 are the same topics, the old 4 (the river) is topic 5,
+// and the old 5-6 (bubble, big stack) have no topic now
+const OLD_TOPIC = [0, 1, 2, 3, 5, 0, 0];
+const topicOf = (d) => { if (!d) return 0; const t = d.topic != null ? Math.round(+d.topic) || 0 : OLD_TOPIC[Math.round(+d.lesson) || 0] || 0; return LESSONS[t] ? t : 0; };
+// the topic from the coach room: "topic" (the topics), or "lesson" from a page that still has the old list of 6
+const topicIn = (b) => (b.topic != null ? Math.max(0, Math.min(TOPIC_N, Math.round(+b.topic) || 0)) : OLD_TOPIC[Math.max(0, Math.min(6, Math.round(+b.lesson) || 0))] || 0);
+const topicHidden = (tid) => !!(CFG && CFG.topics && CFG.topics.hide && CFG.topics.hide[tid]);
 const STAT_LABELS = { vpip: "VPIP", pfr: "PFR", b3: "3-bet", ats: "סטיל", f3: "פולד מול 3-bet", cb: "c-bet", wtsd: "הגעה לשואודאון", wsd: "ניצחון בשואודאון" };
 const pct1 = (a, b) => (b > 0 ? Math.round(1000 * (a || 0) / b) / 10 : null);
 function styleOf(st) {
@@ -1385,18 +1393,32 @@ function styleOf(st) {
 }
 const escH = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function lessonBlock(d) {
-  const L = LESSONS[d.lesson]; if (!L) return "";
+  const tid = topicOf(d), L = LESSONS[tid]; if (!L) return "";
   const S = (d.style && d.style.S) || {}, f = (v) => (v == null ? "-" : v + "%");
   const chips = L.st.map((k) => `<span>${STAT_LABELS[k]}: <b>${f(S[k])}</b></span>`).join("");
-  return `<div class="card lsn"><span class="tg">שיעור ${d.lesson} מתוך 6</span><h2 style="margin-bottom:2px">${escH(L.t)}</h2><p style="margin:0;color:#A3AFA9">${escH(L.sub)}</p>
-<div class="kp"><b>מדד ההצלחה של השיעור</b>${escH(L.kpi)}</div><div class="chips">${chips}</div>
-<div class="kp"><b>התרגול בפלטפורמה</b>${escH(L.drill)}</div></div>`;
+  const dt = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(ms));
+  const H = (Array.isArray(d.labHw) ? d.labHw : []).find((x) => x.mod === "tq" + tid) || null;
+  const hw = topicHidden(tid) ? "" : `<div class="kp"><b>שיעורי הבית של הנושא</b>${H ? `${H.n} שאלות במעבדה, עם הסבר אחרי כל תשובה. להגיש עד \u2066${dt(H.due)}\u2069.` : "שאלות במעבדה על הנושא, עם הסבר אחרי כל תשובה."}</div>
+<p style="margin:12px 0 0"><a href="/lab/hw/${tid}" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;border-radius:12px;padding:10px 20px">לשיעורי הבית של הנושא</a></p>`;
+  return `<div class="card lsn"><span class="tg">הנושא של האימון</span><h2 style="margin-bottom:2px">${escH(L.t)}</h2><p style="margin:0;color:#A3AFA9">${escH(L.sub)}</p>
+<div class="kp"><b>המשימה אחרי האימון</b>${escH(L.hw)}</div>
+<div class="kp"><b>היעד לאימון הבא</b>${escH(L.kpi)}</div><div class="chips">${chips}</div>${hw}</div>`;
+}
+// the same card in the mail after the session
+function topicMail(d, url) {
+  const tid = topicOf(d), L = LESSONS[tid]; if (!L) return "";
+  const base = String(url).replace(/\/s\/[a-f0-9]+\/?$/, ""), open = !topicHidden(tid);
+  const row = (k, v) => `<div style="font-size:14px;line-height:1.55;color:${BR.tx};margin:0 0 6px"><b style="color:${BR.gr}">${k}:</b> ${escH(v)}</div>`;
+  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-right:4px solid ${BR.gr};border-radius:16px;padding:16px;margin:0 0 14px">
+<div style="font-size:12px;font-weight:800;color:${BR.gr};margin:0 0 4px">הנושא של האימון</div>
+<div style="font-size:18px;font-weight:800;color:${BR.tx};margin:0 0 4px">${escH(L.t)}</div>
+<div style="font-size:14px;color:${BR.mu};margin:0 0 10px">${escH(L.sub)}</div>${row("המשימה אחרי האימון", L.hw)}${row("היעד לאימון הבא", L.kpi)}
+${open ? `<div style="font-size:14px;color:${BR.mu};margin:8px 0 12px">שיעורי הבית של הנושא מחכים לך במעבדה: שאלות קצרות עם הסבר אחרי כל תשובה, להגיש תוך 7 ימים.</div><a href="${escH(base + "/lab/hw/" + tid)}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:15px;padding:11px 24px;border-radius:12px;display:inline-block">לשיעורי הבית של הנושא</a>` : ""}</div>`;
 }
 function hwList(d) {
   const I = (t) => "\u2066" + t + "\u2069";
-  const L = LESSONS[d.lesson], st = d.st || {}, S = (d.style && d.style.S) || {}, h = d.hands || 0;
+  const st = d.st || {}, S = (d.style && d.style.S) || {}, h = d.hands || 0;
   const T = [];
-  if (L) T.push(["משימת השיעור", L.hw]);
   (d.key || []).slice(0, 2).forEach((k) => {
     const w = k.net > 0;
     T.push([`יד #${k.h}`, w ? "פתחו את היד ובכל רחוב כתבו מה היה הטווח של היריב ולמה בחרתם בגודל ההימור. בסוף: האם אפשר היה להרוויח יותר?" : "פתחו את היד ובכל רחוב כתבו מה היה הטווח של היריב ולמה בחרתם בפעולה. בסוף: מה הייתם עושים אחרת, ובאיזה רחוב הטעות הראשונה?"]);
@@ -1415,12 +1437,11 @@ function hwList(d) {
   }
   P.sort((x, y) => y[0] - x[0]).slice(0, 2).forEach((x) => T.push(["לפי הנתונים שלך", x[1]]));
   if (h < 15 || !P.length) T.push(["לסשן הבא", h < 15 ? "שחקו לפחות 30 ידיים כדי שנוכל להתאים לכם משימות לפי הנתונים." : "סמנו ★ שלוש ידיים שהרגשתם בהן לא בטוחים, ותביאו אותן לשיעור."]);
-  if (L) T.push(["יעד לסשן הבא", L.kpi]);
   return T;
 }
 // homework the coach sent in the practice lab (/lab), under the coach's feedback on this session
 function labHwBlock(d) {
-  const L = Array.isArray(d.labHw) ? d.labHw : []; if (!L.length) return "";
+  const L = Array.isArray(d.labHw) ? d.labHw.filter((x) => !/^tq\d/.test(x.mod || "")) : []; if (!L.length) return "";
   const dt = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(ms));
   return `<div class="card" style="border-right:4px solid #22D160"><h2>תרגול מהמאמן במעבדה</h2><ol class="hw">${L.map((x) => `<li><b>${escH(x.title || "שיעורי בית")}</b> · ${x.n} החלטות · להגיש עד \u2066${dt(x.due)}\u2069</li>`).join("")}</ol><p style="margin:10px 0 0"><a href="/lab" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:12px">לתרגול</a></p></div>`;
 }
@@ -1582,7 +1603,7 @@ function summaryPage(d) {
 ${B.score}${B.insights}${B.curve}${B.mistakes}
 ${lessonBlock(d)}<div class="card"><h2>סגנון המשחק שלך</h2><p class="style">${escH(d.style.label)}</p><p style="margin:0">${escH(d.style.desc)}</p>${d.style.tips.length ? "<ul class=tips>" + d.style.tips.map((t) => "<li>" + escH(t) + "</li>").join("") + "</ul>" : ""}</div>
 ${B.stats}${B.positions}${B.progress}
-<div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">הידיים שהכי כדאי ללמוד מהן מהאימון. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[d.lesson] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[d.lesson].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}${labHwBlock(d)}
+<div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">הידיים שהכי כדאי ללמוד מהן מהאימון. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[topicOf(d)] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[topicOf(d)].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}${labHwBlock(d)}
 <div class="ft">OUTPLAY POKER LAB</div></div>
 <script>const KEY=${json};const WHY=${JSON.stringify(KEY_WHY)};const VID=${JSON.stringify((d.vid || []).map((v, i) => (v && d.tok ? "/v/" + d.tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") + (v.ts ? "?t=" + v.ts : "") : null)))};const SU={s:"♠",h:"♥",d:"♦",c:"♣"};
 function cd(c,back){if(back||!c)return'<div class="cd bk">.</div>';const r=c[0]==='T'?'10':c[0];return'<div class="cd '+((c[1]==='h'||c[1]==='d')?'r':'')+'"><span>'+r+'</span><span>'+SU[c[1]]+'</span></div>'}
@@ -1661,19 +1682,19 @@ function keyVidBlock(d, url) {
     const net = h && h.net != null ? (h.net > 0 ? "+" : "") + h.net : "";
     return `<a href="${escH(href)}" style="display:block;text-decoration:none;border-radius:10px;padding:11px 14px;margin:8px 0;background:${i ? BR.sf2 : BR.gr};color:${i ? BR.tx : BR.on};border:1px solid ${i ? BR.bd : BR.gr}"><b>▶ יד ${i + 1}${h && h.h ? " (#" + escH(h.h) + ")" : ""}</b>${h && h.head ? " - " + ltrRuns(h.head) : ""}${keyWhy(h) ? `<span style="display:block;font-size:13px;font-weight:700">${escH(keyWhy(h))}</span>` : ""}<span style="display:block;font-size:12px;opacity:.85">${v ? "סרטון של היד" : "צפייה ביד צעד אחר צעד"}${net ? ` · תוצאה: <span dir="ltr" style="unicode-bidi:embed">${escH(net)} BB</span>` : ""}</span></a>`;
   }).join("");
-  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים שהכי כדאי ללמוד מהן מהאימון.${LESSONS[d.lesson] ? " שאלה לכל יד: " + escH(LESSONS[d.lesson].ask) : ""}</div>${rows}</div>`;
+  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים שהכי כדאי ללמוד מהן מהאימון.${LESSONS[topicOf(d)] ? " שאלה לכל יד: " + escH(LESSONS[topicOf(d)].ask) : ""}</div>${rows}</div>`;
 }
 function summaryEmail(d, url, nx) {
-  const B = deepBlocks(d, { mistakes: 3 }), L = LESSONS[d.lesson];
+  const B = deepBlocks(d, { mistakes: 3 }), L = LESSONS[topicOf(d)];
   const date = new Date(d.ts || Date.now()).toLocaleDateString("he-IL");
   const hw = hwList(d).map((x, i) => `<tr><td style="width:26px;vertical-align:top;padding:6px 0"><span style="display:inline-block;width:22px;height:22px;border-radius:50%;background:${BR.am};color:${BR.on};font-weight:800;font-size:12px;line-height:22px;text-align:center">${i + 1}</span></td><td style="padding:6px 0;font-size:14px;line-height:1.55;color:${BR.tx}"><b style="color:${BR.am}">${escH(x[0])}:</b> ${escH(x[1])}</td></tr>`).join("");
   return `<div dir="rtl" style="margin:0;padding:18px 10px;background:${BR.bg};font-family:${FONT};color:${BR.tx}"><div style="max-width:600px;margin:0 auto">
 <div style="background:${BR.sf};border:1px solid ${BR.bd};border-top:4px solid ${BR.gr};border-radius:16px;padding:20px;margin:0 0 14px">
 <div style="direction:ltr;text-align:right"><span style="font-family:Montserrat,${FONT};font-style:italic;font-weight:900;font-size:22px;color:${BR.gr}">OUTPLAY</span> <span style="font-weight:800;font-size:13px;letter-spacing:2px;color:${BR.tx}">POKER LAB</span></div>
 <div style="font-size:24px;font-weight:800;margin:10px 0 2px;color:${BR.tx}">היי ${escH(d.name)}, זה הסיכום שלך</div>
-<div style="font-size:13px;color:${BR.mu}">${date}${d.coach ? " · מאמן: " + escH(d.coach) : ""}${L ? ` · שיעור ${d.lesson}: ${escH(L.t)}` : ""}</div>
+<div style="font-size:13px;color:${BR.mu}">${date}${d.coach ? " · מאמן: " + escH(d.coach) : ""}${L ? ` · הנושא: ${escH(L.t)}` : ""}</div>
 <div style="font-size:14px;color:${BR.tx};margin-top:10px">סגנון המשחק שלך: <b style="color:${BR.gr}">${escH(d.style.label)}</b></div></div>
-${B.score}${B.insights}${B.mistakes}${keyVidBlock(d, url)}${B.stats}${B.positions}${B.progress}
+${topicMail(d, url)}${B.score}${B.insights}${B.mistakes}${keyVidBlock(d, url)}${B.stats}${B.positions}${B.progress}
 <div style="background:${BR.sf};border:1px solid ${BR.bd};border-right:4px solid ${BR.am};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;margin:0 0 2px;color:${BR.tx}">שיעורי הבית שלך</div><div style="font-size:13px;color:${BR.mu};margin:0 0 6px">נבנו מהנתונים והידיים שלך באימון הזה.</div><table role="presentation" style="width:100%;border-collapse:collapse">${hw}</table></div>
 ${nx || ""}
 <div style="text-align:center;margin:20px 0 8px"><a href="${url}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:16px;padding:13px 30px;border-radius:12px;display:inline-block">לסיכום המלא וגרף הסשן</a></div>
@@ -1711,7 +1732,7 @@ function sampleSummary(tok) {
     top: [{ h: 23, st: "PREFLOP", k: "A2o", hole: ["Ah", "2c"], pos: "SB", lab: "פולד", best: "אול-אין", txt: "ב-10BB מה-SB, כשכולם קיפלו לפניך, A2o היא אול-אין לפי טבלת הפוש-פולד. פולד כאן מוותר על הבליינדים שאפשר לקחת.", loss: 0.6, g: "m" }] },
     pos: { BTN: { h: 8, vp: 4, pr: 4, net: 9.1 }, CO: { h: 8, vp: 2, pr: 2, net: 1.5 }, SB: { h: 8, vp: 1, pr: 1, net: -1.5 }, BB: { h: 7, vp: 3, pr: 1, net: -3.4 }, UTG: { h: 8, vp: 1, pr: 1, net: -1 }, HJ: { h: 7, vp: 1, pr: 0, net: -0.5 } },
     curve: [0, -1, -1.5, 0.5, 2, 1.5, 4, 3, 6.5, 6, 8.2, 7.6, 4.2], ev: { a: 4.2, e: 3.1 }, best: { h: 17, net: 8.3 }, worst: { h: 31, net: -6.2 } });
-  return { v: 1, sample: true, tok, ck: "", name: me, coach: "OUTPLAY", ts: Date.now(), room: "SAMPLE", hands: 46, net: 4.2, st, style: styleOf(Object.assign({ hands: 46 }, st)), key: [h1, h2], x, prev: null, lesson: 1, level: "basic", quiz: null, sessions: 1, mailed: Date.now() };
+  return { v: 1, sample: true, tok, ck: "", name: me, coach: "OUTPLAY", ts: Date.now(), room: "SAMPLE", hands: 46, net: 4.2, st, style: styleOf(Object.assign({ hands: 46 }, st)), key: [h1, h2], x, prev: null, topic: 1, level: "basic", quiz: null, sessions: 1, mailed: Date.now() };
 }
 // the block at the end of the mail after a session: the next session at the student's level and a sign-up button
 async function nextBlock(pl) {
@@ -1847,6 +1868,8 @@ const lab = require("./lab.js")({ upGet,
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, googleClientId: GOOGLE_CLIENT_ID, siteUrl: SITE_URL, quizUrl: QUIZ_URL, whatsappUrl: WHATSAPP_URL,
   players: () => PLAYERS, playersSaveNow, cleanName, plCookie: (a) => setAccess("pl", a.user, 90), identOf, accessOf, coachFromReq, isAdmin,
   sendJSON, jsonBody, limited, baseUrl, coachName,
+  // topic homework: hidden topics (settings), a student's level, and the level of a valid punch card
+  cfg: () => CFG, levelOf: levelOfPlayer, cardLevel: (rec) => booking.cardLevel(rec && rec.google),
   // the monthly league: lab answers count in it like the gym's
   lgAdd, lgMe, lgRows: async () => { await lgRoll(); return (await lgGet(lgMonthOf(Date.now()))).rows; },
   // the coach home: who booked a coach's sessions, who played in his rooms, his sessions, and the coaches (for the admin)
@@ -1856,10 +1879,11 @@ const lab = require("./lab.js")({ upGet,
   coachList: () => Object.values(ACCTS).filter((a) => !a.disabled).map((a) => ({ ck: "u:" + a.user, name: a.name })).concat([...COACHES].map(([code, name]) => ({ ck: code, name }))),
   hwNotify: async (H, users, base) => {
     let n = 0; const due = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(H.due));
+    const tq = /^tq(\d{1,2})$/.exec(String(H.mod || "")), link = base + (tq ? "/lab/hw/" + tq[1] : "/lab");
     for (const u of users) { const pl = PLAYERS[u]; if (!pl || !pl.google) continue;
       const r = await booking.notifyStudent({ email: String(pl.google).toLowerCase(), user: pl.user }, "שיעורי בית מהמאמן - OUTPLAY",
-        [`${escH(H.byName || "המאמן")} שלח לך תרגול: <b>${escH(H.title || "שיעורי בית")}</b>.`, `${H.n} החלטות, להגיש עד ${escH(due)}.${H.note ? " " + escH(H.note) : ""}`], ["לתרגול", base + "/lab"],
-        `${H.byName || "המאמן"} שלח לך שיעורי בית ב-OUTPLAY: ${H.title || ""} (${H.n} החלטות, עד ${due}). ${base}/lab`);
+        [`${escH(H.byName || "המאמן")} שלח לך תרגול: <b>${escH(H.title || "שיעורי בית")}</b>.`, `${H.n} ${tq ? "שאלות על הנושא" : "החלטות"}, להגיש עד ${escH(due)}.${H.note ? " " + escH(H.note) : ""}`], ["לתרגול", link],
+        `${H.byName || "המאמן"} שלח לך שיעורי בית ב-OUTPLAY: ${H.title || ""} (${H.n} ${tq ? "שאלות" : "החלטות"}, עד ${due}). ${link}`);
       if (r && r.mail) n++; }
     return n;
   },
@@ -2009,7 +2033,8 @@ const server = http.createServer(async (req, res) => {
       }
       /* ---- the admin center's CRM: settings, the action log, the group link and one card per student ---- */
       if (p === "/api/admin/cfg" && req.method === "GET") {
-        return sendJSON(res, 200, { ok: true, cfg: CFG, eff: { valid: booking.cardDays(), minPlayers: booking.minPlayers() }, trialUsed: trialsUsed(), prices: pricesOut() });
+        return sendJSON(res, 200, { ok: true, cfg: CFG, eff: { valid: booking.cardDays(), minPlayers: booking.minPlayers() }, trialUsed: trialsUsed(), prices: pricesOut(),
+          topics: TP.list.map((t) => ({ id: t.id, title: t.title, levels: t.levels.slice(), n: { 1: TP.count(t.id, 1), 2: TP.count(t.id, 2), 3: TP.count(t.id, 3) } })) });
       }
       if (p === "/api/admin/log" && req.method === "GET") {
         const u = normUser(url.searchParams.get("user") || ""), em = String(url.searchParams.get("email") || "").trim().toLowerCase(), w = String(url.searchParams.get("what") || "");
@@ -2080,6 +2105,8 @@ const server = http.createServer(async (req, res) => {
           if (P.pct && typeof P.pct === "object") for (const k of ["1", "4", "8"]) if (k in P.pct) { const n = int(P.pct[k], 0, 90, "אחוז הנחה"); if (n !== null) next.prices.pct[k] = n; }
           for (const f of ["reg", "fix"]) if (P[f] && typeof P[f] === "object") for (const k of Object.keys(P[f])) { if (!/^[123]-(1|4|8)$/.test(k)) continue; const v = P[f][k];
             if (v === null || v === "" || v === 0) delete next.prices[f][k]; else { const n = int(v, 1, 100000, "מחיר"); if (n !== null) next.prices[f][k] = n; } } }
+        if (x.topics && typeof x.topics === "object" && x.topics.hide && typeof x.topics.hide === "object") {
+          const h = {}; for (const [k, v] of Object.entries(x.topics.hide)) if (v === true && TP.get(+k)) h[+k] = true; next.topics = { hide: h }; }
         if (bad.length) return sendJSON(res, 400, { ok: false, error: "ערך לא תקין: " + [...new Set(bad)].join(", ") });
         const flat = (o, pre, out) => { for (const [k, v] of Object.entries(o || {})) { if (v && typeof v === "object") flat(v, pre + k + ".", out); else out[pre + k] = v; } return out; };
         const A = flat(CFG, "", {}), B = flat(next, "", {}), changed = [...new Set([...Object.keys(A), ...Object.keys(B)])].filter((k) => A[k] !== B[k]);
@@ -2243,7 +2270,7 @@ const server = http.createServer(async (req, res) => {
         open: bk ? bk.open.filter((s) => s.level === lv).slice(0, 4).map(sess) : [],
         hw, lab: hasPlan(a) && !acc.locked, labTrial: !!acc.trial, bots: hasPlan(a) && !!(acc.bots && acc.bots.open), report: hasPlan(a) && !!(acc.bots && acc.bots.open),
         botsUntil: acc.bots && acc.bots.open && !acc.bots.noEnd ? acc.bots.until || 0 : 0, botsTrial: !!(acc.bots && acc.bots.trial), gift: a.gift ? { lv: a.gift.lv } : null,
-        past: (a.summaries || []).slice(-4).reverse().map((r) => ({ ts: r.ts, coach: r.coach || "", hands: r.hands || 0, net: r.netBB == null ? null : r.netBB, url: "/s/" + r.tok, need: r.need == null ? null : r.need, vids: r.vids || 0 })),
+        past: (a.summaries || []).slice(-4).reverse().map((r) => ({ ts: r.ts, topicT: r.topic && LESSONS[r.topic] ? LESSONS[r.topic].t : "", coach: r.coach || "", hands: r.hands || 0, net: r.netBB == null ? null : r.netBB, url: "/s/" + r.tok, need: r.need == null ? null : r.need, vids: r.vids || 0 })),
         pastN: (a.summaries || []).length });
     }
     // the quiz score ranges for the site (the same ones the platform uses to set the level)
@@ -2263,7 +2290,8 @@ const server = http.createServer(async (req, res) => {
       const a = coach && coach.startsWith("u:") ? ACCTS[coach.slice(2)] : null;
       return sendJSON(res, 200, { ok: true, licensed: LICENSED, coach: coach ? coachName(coach) : null, isCoach: !LICENSED || !!coach,
         accounts: ACCOUNTS_ON, roomCode: a ? a.roomCode || null : null, perms: a ? (a.perms || {}) : null, google: GOOGLE_CLIENT_ID || null, googleOnly: GOOGLE_ONLY, mail: MAIL_ON, video: VIDEO_ON, drive: (await driveCfgGet(), driveConnected()),
-        me: id ? { uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), lab: id.kind === "player" && hasPlan(id.rec) } : null });
+        me: id ? { uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), lab: id.kind === "player" && hasPlan(id.rec) } : null,
+        topics: TP.list.map((t) => ({ id: t.id, title: t.title, levels: t.levels.slice(), off: topicHidden(t.id) })) });
     }
     if (p === "/api/access" && req.method === "POST") {
       if (limited(req, "access", 20, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד דקה" });
@@ -2405,7 +2433,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/me")) {
       const id = identOf(req); if (!id) return sendJSON(res, 401, { ok: false, error: "לא מחובר" });
       const rec = id.rec;
-      if (p === "/api/me/summaries" && req.method === "GET") return sendJSON(res, 200, { ok: true, list: (rec.summaries || []).slice().reverse() });
+      if (p === "/api/me/summaries" && req.method === "GET") return sendJSON(res, 200, { ok: true, list: (rec.summaries || []).slice().reverse().map((r) => Object.assign({}, r, { topicT: r.topic && LESSONS[r.topic] ? LESSONS[r.topic].t : "" })) });
       /* training gym progress (OUTPLAY Pro): stored per account, outside the accounts blob */
       if (p === "/api/me/gym" && req.method === "GET") {
         const raw = await rGet("outplay_gym:" + id.uid);
@@ -2465,7 +2493,7 @@ const server = http.createServer(async (req, res) => {
         try { if (id.kind === "player") await playersSaveNow(); else await dbSave(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
         return sendJSON(res, 200, { ok: true, name: rec.name, av: avatarId(identOf(req)) });
       }
-      if (p === "/api/me/summaries") return sendJSON(res, 200, { ok: true, list: (rec.summaries || []).slice().reverse() });
+      if (p === "/api/me/summaries") return sendJSON(res, 200, { ok: true, list: (rec.summaries || []).slice().reverse().map((r) => Object.assign({}, r, { topicT: r.topic && LESSONS[r.topic] ? LESSONS[r.topic].t : "" })) });
       if (p === "/api/me/password") {
         if (id.kind !== "player" || !rec.hash) return sendJSON(res, 400, { ok: false, error: "החשבון מחובר דרך Google" });
         if (!tokEq(await hashPw(String(b.old || ""), rec.salt), rec.hash)) return sendJSON(res, 403, { ok: false, error: "הסיסמה הנוכחית שגויה" });
@@ -2548,7 +2576,7 @@ const server = http.createServer(async (req, res) => {
       if (!b.partial && room.summarized && room.summarized === String(b.sid) && room.sumRes) return sendJSON(res, 200, Object.assign({}, room.sumRes, { dup: true }));
       if (!b.partial) { room.summarized = String(b.sid || ""); room.pending = null; if (room.pendT) { clearTimeout(room.pendT); room.pendT = null; } }
       let meta = {}; try { meta = JSON.parse(store.get(`room_${code}_meta`) || "{}"); } catch {}
-      const ts = Date.now(), players = [], failed = [], hands = Math.max(0, Math.min(100000, +b.hands || 0));
+      const ts = Date.now(), players = [], failed = [], hands = Math.max(0, Math.min(100000, +b.hands || 0)), topic = topicIn(b);
       for (const [nm, uid] of Object.entries(b.uids && typeof b.uids === "object" ? b.uids : {})) {
         const m2 = /^p:(.+)$/.exec(String(uid)), pl = m2 && PLAYERS[m2[1]], st = b.stats && b.stats[nm];
         if (!pl || !st) continue;
@@ -2558,17 +2586,24 @@ const server = http.createServer(async (req, res) => {
         const xx = !b.partial || b.ext ? cleanExt(b.ext && b.ext[nm]) : null;
         const ps = (pl.summaries || []).filter((x) => x.id !== rid).slice(-1)[0];
         const prevInfo = ps ? (() => { const S0 = styleOf(Object.assign({ hands: ps.hands || 0 }, ps.stats || {})).S; return { ts: ps.ts, hands: ps.hands || 0, net: ps.netBB == null ? null : ps.netBB, vpip: S0.vpip, pfr: S0.pfr, score: ps.score == null ? null : ps.score }; })() : null;
-        const rec = { id: rid, tok, ck: room.coach || "", ts, room: code, coach: room.coach ? coachName(room.coach) : "", hands, netBB: net, stats: clean, score: xx && xx.g ? xx.g.score : (prev && prev.score != null ? prev.score : null) };
+        const rec = { id: rid, tok, ck: room.coach || "", ts, room: code, coach: room.coach ? coachName(room.coach) : "", hands, netBB: net, stats: clean, topic: topic || undefined, score: xx && xx.g ? xx.g.score : (prev && prev.score != null ? prev.score : null) };
         pl.summaries = (pl.summaries || []).filter((x) => x.id !== rec.id); pl.summaries.push(rec); if (pl.summaries.length > 60) pl.summaries.shift();
         const kh = b.keyHands && Array.isArray(b.keyHands[nm]) ? b.keyHands[nm].slice(0, 2).map(keyClean).filter(Boolean) : [];
-        const lesson = Math.max(0, Math.min(6, +b.lesson || 0));
         let prevD = null; try { const pr = await rGet("outplay_sum:" + tok); prevD = pr ? JSON.parse(pr) : null; } catch {}
         rec.need = kh.length; rec.vids = prevD && Array.isArray(prevD.vid) ? prevD.vid.filter(Boolean).length : 0;
-        const pageData = { v: 1, ck: room.coach || "", vid: (prevD && prevD.vid) || undefined, name: pl.name, coach: rec.coach, ts, room: code, hands, net, st: clean, style: styleOf(Object.assign({ hands }, clean)), key: kh, x: xx || (prevD && prevD.x) || null, prev: prevInfo, lesson, level: pl.level || null, quiz: pl.quiz == null ? null : pl.quiz, sessions: (pl.summaries || []).length, game: b.game === "cash" ? "cash" : "mtt", depth: Math.max(0, Math.min(1000, Math.round(+b.bbDepth || 0))) || null };
+        const pageData = { v: 1, ck: room.coach || "", vid: (prevD && prevD.vid) || undefined, name: pl.name, coach: rec.coach, ts, room: code, hands, net, st: clean, style: styleOf(Object.assign({ hands }, clean)), key: kh, x: xx || (prevD && prevD.x) || null, prev: prevInfo, topic, level: pl.level || null, quiz: pl.quiz == null ? null : pl.quiz, sessions: (pl.summaries || []).length, game: b.game === "cash" ? "cash" : "mtt", depth: Math.max(0, Math.min(1000, Math.round(+b.bbDepth || 0))) || null };
         try { await rSet("outplay_sum:" + tok, JSON.stringify(pageData)); } catch (e) { console.error("summary page save failed", e.message); failed.push(pl.name); continue; }
         players.push({ user: pl.user, name: pl.name, google: pl.google || "", email: !!pl.google, netBB: net, hands, stats: clean, url: baseUrl(req) + "/s/" + tok });
       }
       if (players.length) playersSaveSoon();
+      // the topic's homework in the lab for everyone who sat (7 days): now with the final summary. With a checkpoint it waits,
+      // and goes with the summary that is sent on its own if the coach leaves (armPending).
+      let sessHw = null;
+      if (players.length) {
+        const hs = { sid: String(b.sid), topic, by: room.coach || "", byName: room.coach ? coachName(room.coach) : "", title: "האימון מ-" + new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(ts)), players: players.map((x) => "p:" + x.user) };
+        if (b.partial) room.pendHw = hs;
+        else { room.pendHw = null; try { sessHw = lab.sessionHw(hs); } catch (e) { console.error("session homework", e.message); } }
+      }
       const toks = players.map((x) => x.url.split("/s/")[1]).filter(Boolean);
       if (toks.length) {
         if (!b.partial) {
@@ -2584,7 +2619,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (players.length) postWebhook(payload).then((ok) => { if (!ok) console.log("webhook failed for", code); });
       if (players.length && OUTPLAY_INBOX && MAIL_ON) { const rows = players.map((x) => `<li><b>${escH(x.name)}</b> - ${x.hands} ידיים, ${x.netBB == null ? "-" : (x.netBB > 0 ? "+" : "") + x.netBB + " BB"} - <a href="${escH(x.url)}">${escH(x.url)}</a></li>`).join(""); sendMail({ to: OUTPLAY_INBOX, subject: `סשן חדש - ${payload.coach || code} - ${new Date(ts).toLocaleDateString("he-IL")}`, html: `<div dir="rtl" style="font-family:Arial,sans-serif"><h2>סשן הסתיים</h2><p>מאמן: ${escH(payload.coach || "-")} · חדר ${escH(code)} · ${hands} ידיים · ${payload.durationMin} דקות</p><ul>${rows}</ul><p style="color:#666">סרטוני הידיים מתווספים לעמודי הסיכום אחרי שהמאמן מפיק אותם.</p></div>` }).catch(() => {}); }
-      room.sumRes = { ok: true, players: players.length, failed, list: players.map((x) => ({ user: x.user, name: x.name, email: x.email, url: x.url })), webhook: !!SUMMARY_WEBHOOK_URL, mail: MAIL_ON };
+      room.sumRes = { ok: true, players: players.length, failed, hw: sessHw && sessHw.length ? { topic, title: LESSONS[topic] ? LESSONS[topic].t : "", n: sessHw.reduce((a, x) => a + x.to, 0) } : null, list: players.map((x) => ({ user: x.user, name: x.name, email: x.email, url: x.url })), webhook: !!SUMMARY_WEBHOOK_URL, mail: MAIL_ON };
       return sendJSON(res, 200, room.sumRes);
     }
     /* ---- summary mail status: the coach sees per student whether the mail left, is waiting, or failed (auth: the summary tokens the coach got) ---- */
@@ -2713,8 +2748,8 @@ const server = http.createServer(async (req, res) => {
       const owner = LICENSED ? coachFromReq(req) : "_open";
       if (!owner) return sendJSON(res, 403, { ok: false, error: "coach only" });
       const b = await jsonBody(req, res, 20000); if (!b) return;
-      const sid = String(b.sid || "").slice(0, 40), lesson = Math.max(0, Math.min(6, +b.lesson || 0)), pm = b.players && typeof b.players === "object" ? b.players : {};
-      let n = 0;
+      const sid = String(b.sid || "").slice(0, 40), topic = topicIn(b), pm = b.players && typeof b.players === "object" ? b.players : {};
+      let n = 0, ck0 = null, ts0 = 0; const sat = [];
       for (const pl of Object.values(PLAYERS)) {
         const rec = (pl.summaries || []).find((x) => x.id === sid + ":" + pl.user); if (!rec) continue;
         if (LICENSED && rec.ck && rec.ck !== owner) continue;
@@ -2723,11 +2758,14 @@ const server = http.createServer(async (req, res) => {
         if (typeof m.quiz === "number" && m.quiz >= 0 && m.quiz <= 34) pl.quiz = Math.round(m.quiz);
         const raw = await rGet("outplay_sum:" + rec.tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
         if (!d) continue;
-        d.lesson = lesson; d.level = pl.level || null; d.quiz = pl.quiz == null ? null : pl.quiz; d.sessions = (pl.summaries || []).length;
+        d.topic = topic; delete d.lesson; d.level = pl.level || null; d.quiz = pl.quiz == null ? null : pl.quiz; d.sessions = (pl.summaries || []).length;
+        rec.topic = topic || undefined; sat.push("p:" + pl.user); if (ck0 === null) { ck0 = rec.ck || ""; ts0 = rec.ts || Date.now(); }
         await rSet("outplay_sum:" + rec.tok, JSON.stringify(d)); n++;
       }
       playersSaveSoon();
-      return sendJSON(res, 200, { ok: true, updated: n });
+      let hw = null;
+      if (n) { try { hw = lab.sessionHw({ sid, topic, by: ck0 || "", byName: ck0 ? coachName(ck0) : "", title: "האימון מ-" + new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(ts0)), players: sat }); } catch (e) { console.error("session homework", e.message); } }
+      return sendJSON(res, 200, { ok: true, updated: n, hw: hw && hw.length ? { topic, title: LESSONS[topic] ? LESSONS[topic].t : "", n: hw.reduce((a, x) => a + x.to, 0) } : null });
     }
     if (p === "/api/session/email" && req.method === "POST") {
       const owner = LICENSED ? coachFromReq(req) : "_open";
