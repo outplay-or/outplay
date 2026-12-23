@@ -1395,14 +1395,14 @@ const escH = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&"
 function lessonBlock(d) {
   const tid = topicOf(d), L = LESSONS[tid]; if (!L) return "";
   const S = (d.style && d.style.S) || {}, f = (v) => (v == null ? "-" : v + "%");
-  const chips = L.st.map((k) => `<span>${STAT_LABELS[k]}: <b>${f(S[k])}</b></span>`).join("");
+  const chips = L.st.filter((k) => S[k] != null).map((k) => `<span>${STAT_LABELS[k]}: <b>${f(S[k])}</b></span>`).join("");
   const dt = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(ms));
   const H = (Array.isArray(d.labHw) ? d.labHw : []).find((x) => x.mod === "tq" + tid) || null;
   const hw = topicHidden(tid) ? "" : `<div class="kp"><b>שיעורי הבית של הנושא</b>${H ? `${H.n} שאלות במעבדה, עם הסבר אחרי כל תשובה. להגיש עד \u2066${dt(H.due)}\u2069.` : "שאלות במעבדה על הנושא, עם הסבר אחרי כל תשובה."}</div>
 <p style="margin:12px 0 0"><a href="/lab/hw/${tid}" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;border-radius:12px;padding:10px 20px">לשיעורי הבית של הנושא</a></p>`;
   return `<div class="card lsn"><span class="tg">הנושא של האימון</span><h2 style="margin-bottom:2px">${escH(L.t)}</h2><p style="margin:0;color:#A3AFA9">${escH(L.sub)}</p>
 <div class="kp"><b>המשימה אחרי האימון</b>${escH(L.hw)}</div>
-<div class="kp"><b>היעד לאימון הבא</b>${escH(L.kpi)}</div><div class="chips">${chips}</div>${hw}</div>`;
+<div class="kp"><b>היעד לאימון הבא</b>${escH(L.kpi)}</div>${chips ? `<div class="chips">${chips}</div>` : ""}${hw}</div>`;
 }
 // the same card in the mail after the session
 function topicMail(d, url) {
