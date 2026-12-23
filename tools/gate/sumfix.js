@@ -30,6 +30,7 @@ async function waitUp(ms) { const t = Date.now(); while (Date.now() - t < ms) { 
 async function req(m, u, c, body, h) { const r = await fetch(B + u, { method: m, headers: Object.assign({ "Content-Type": "application/json", Cookie: c || "" }, h || {}), body: body == null ? undefined : JSON.stringify(body) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {} return { s: r.status, t, j }; }
 const mails = () => fs.readFileSync(MAILS, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
 const mailsTo = (a) => mails().filter((m) => m.to === a);
+const mailProblems = require("./mailsafe.js");
 async function waitMail(a, n, ms) { const t = Date.now(); while (Date.now() - t < ms) { if (mailsTo(a).length >= n) return true; await sleep(300); } return false; }
 const F = { b: [], pot: 1.5, s: [[29.5, 0.5, 0, 0, 0], [29, 1, 0, 0, 0]], c: "פתיחת היד", d: 0 };
 const hand = (h, net, why) => ({ h, net, head: "הגעה לשואודאון", names: ["שחקן", "בוט"], pos: ["SB", "BB"], btn: 0, hero: 0, ho: [["Ah", "Kd"], null], sh: [0, 0], fr: [F], why });
@@ -109,6 +110,9 @@ async function room(code) {
   const ms = mailsTo("sample-test@example.com")[0] || { html: "", subject: "" };
   ok(/דוגמה/.test(ms.subject) && ms.html.includes("תלמיד לדוגמה") && ms.html.includes("(#17)") && ms.html.includes("(#23)") && ms.html.includes("המאמן סימן את היד הזו לדיון") && ms.html.includes("יד עם החלטה שכדאי לתקן"), "the sample mail looks like a student's mail, with the two hands and their reasons");
   ok(ms.html.includes("A2o") && ms.html.includes("אול-אין") && !ms.html.includes("נוצר אוטומטית"), "the sample mistake is the computed push/fold one");
+  const smp = mailProblems(ms.html).concat(mailProblems(m1b.html));
+  ok(!smp.length, "the summary mails keep their look in every mail app: a dark document, colors only on table cells " + smp.slice(0, 3).join(" | "));
+  ok(ms.html.includes("ציון ההחלטות שלך") && ms.html.includes("שיעורי הבית שלך") && ms.html.includes("לסיכום המלא וגרף הסשן"), "the sample mail keeps all its parts");
   const spath = sm.j ? sm.j.url.replace(B, "") : "/s/x";
   const sp = await req("GET", spath, "");
   ok(sp.s === 200 && sp.t.includes("תלמיד לדוגמה") && sp.t.includes("פתיחת היד") && sp.t.includes("A2o"), "the sample page opens with the hands step by step");

@@ -1409,11 +1409,10 @@ function topicMail(d, url) {
   const tid = topicOf(d), L = LESSONS[tid]; if (!L) return "";
   const base = String(url).replace(/\/s\/[a-f0-9]+\/?$/, ""), open = !topicHidden(tid);
   const row = (k, v) => `<div style="font-size:14px;line-height:1.55;color:${BR.tx};margin:0 0 6px"><b style="color:${BR.gr}">${k}:</b> ${escH(v)}</div>`;
-  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-right:4px solid ${BR.gr};border-radius:16px;padding:16px;margin:0 0 14px">
-<div style="font-size:12px;font-weight:800;color:${BR.gr};margin:0 0 4px">הנושא של האימון</div>
+  return mCard(`<div style="font-size:12px;font-weight:800;color:${BR.gr};margin:0 0 4px">הנושא של האימון</div>
 <div style="font-size:18px;font-weight:800;color:${BR.tx};margin:0 0 4px">${escH(L.t)}</div>
 <div style="font-size:14px;color:${BR.mu};margin:0 0 10px">${escH(L.sub)}</div>${row("המשימה אחרי האימון", L.hw)}${row("היעד לאימון הבא", L.kpi)}
-${open ? `<div style="font-size:14px;color:${BR.mu};margin:8px 0 12px">שיעורי הבית של הנושא מחכים לך במעבדה: שאלות קצרות עם הסבר אחרי כל תשובה, להגיש תוך 7 ימים.</div><a href="${escH(base + "/lab/hw/" + tid)}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:15px;padding:11px 24px;border-radius:12px;display:inline-block">לשיעורי הבית של הנושא</a>` : ""}</div>`;
+${open ? `<div style="font-size:14px;color:${BR.mu};margin:8px 0 12px">שיעורי הבית של הנושא מחכים לך במעבדה: שאלות קצרות עם הסבר אחרי כל תשובה, להגיש תוך 7 ימים.</div>${mBtn(base + "/lab/hw/" + tid, "לשיעורי הבית של הנושא", { m: "0" })}` : ""}`, { edge: `border-right:4px solid ${BR.gr};` });
 }
 function hwList(d) {
   const I = (t) => "\u2066" + t + "\u2069";
@@ -1453,6 +1452,40 @@ function hwBlock(d) {
    Shared by the e-mail and the /s/ page. Brand: bg #060807, surface #101513, border #222C28, text #F3F6F4, muted #A3AFA9, green #22D160. */
 const BR = { bg: "#060807", sf: "#101513", sf2: "#161D1A", bd: "#222C28", tx: "#F3F6F4", mu: "#A3AFA9", gr: "#22D160", on: "#03140A", rd: "#FF5A5F", am: "#F0B43C" };
 const FONT = "Heebo,Arial,Helvetica,sans-serif";
+/* Mail building blocks. Mail apps differ: some drop a background that is set on a div, a span or a link, and keep its
+   light text, which then sits on white (Or saw it on his iPhone, 23.12). So every background here is also a bgcolor on a
+   table cell, the mail is a whole document marked dark, and each button is a cell with its own color. */
+function mDoc(inner, o) {
+  const x = o || {};
+  return `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${escH(x.title || "OUTPLAY POKER LAB")}</title></head>
+<body bgcolor="${BR.bg}" style="margin:0;padding:0;background-color:${BR.bg};color:${BR.tx};font-family:${FONT}">${x.pre ? `<div style="display:none;max-height:0;max-width:0;overflow:hidden;font-size:1px;line-height:1px;color:${BR.bg};opacity:0">${escH(x.pre)}</div>` : ""}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BR.bg}" style="width:100%;background-color:${BR.bg}"><tr><td align="center" style="padding:18px 10px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${x.w || 600}px"><tr><td dir="rtl" align="right" style="text-align:right;color:${BR.tx};font-family:${FONT}">
+${inner}
+</td></tr></table></td></tr></table></body></html>`;
+}
+function mCard(inner, o) {
+  const x = o || {}, bg = x.bg || BR.sf, al = x.align || "right";
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${bg}" style="width:100%;background-color:${bg};${x.bd === "none" ? "" : `border:1px solid ${x.bd || BR.bd};`}${x.edge || ""}border-radius:${x.r || 16}px;border-collapse:separate;margin:${x.m || `0 0 ${x.mb == null ? 14 : x.mb}px`}"><tr><td dir="rtl" align="${al}" style="padding:${x.pad || "16px"};text-align:${al};color:${BR.tx};font-family:${FONT}">${inner}</td></tr></table>`;
+}
+function mBtn(href, text, o) {
+  const x = o || {}, bg = x.bg || BR.gr, fg = x.fg || BR.on;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"${x.center ? ' align="center"' : ""} style="border-collapse:separate;margin:${x.m || "12px 0 0"}"><tr><td bgcolor="${bg}" style="background-color:${bg};border-radius:12px;${x.bd ? `border:1px solid ${x.bd};` : ""}"><a href="${escH(href)}" style="display:inline-block;padding:${x.pad || "11px 24px"};color:${fg};font-family:${FONT};font-weight:${x.fw || 800};font-size:${x.fs || 15}px;line-height:1.3;text-decoration:none">${text}</a></td></tr></table>`;
+}
+// a flat bar as table cells, left to right: [[width %, color], ...]; the rest is the track
+function mBar(segs, m) {
+  const cells = []; let used = 0;
+  for (const [w, c] of segs) { const ww = Math.round(Math.max(0, Math.min(100 - used, +w || 0)) * 10) / 10; if (ww > 0) { cells.push([ww, c]); used += ww; } }
+  if (used < 99.95) cells.push([Math.round((100 - used) * 10) / 10, BR.bd]);
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="ltr" style="width:100%;border-collapse:collapse;direction:ltr;margin:${m || "0"}"><tr>${cells.map(([w, c]) => `<td width="${w}%" height="8" bgcolor="${c}" style="width:${w}%;height:8px;background-color:${c};font-size:8px;line-height:8px">&nbsp;</td>`).join("")}</tr></table>`;
+}
+// the stats bar in a mail: the student's number from the left, then the recommended range (the light band), then the track
+function mStatBar(lo, hi, v, col) {
+  const BAND = "#225A38"; // the page's band, rgba(34,209,96,.28) over the track, as one color
+  const segs = [[v, col]];
+  if (v < lo) segs.push([lo - v, BR.bd], [hi - lo, BAND]); else if (v < hi) segs.push([hi - v, BAND]);
+  return mBar(segs, "4px 0 0");
+}
 const TARGETS = [
   ["vpip", "VPIP", "כניסה לקופה מרצון", 20, 28, "hands", 15],
   ["pfr", "PFR", "רייז לפני הפלופ", 15, 22, "hands", 15],
@@ -1480,7 +1513,8 @@ function cleanExt(x) {
   return o;
 }
 const sg = (v, d = 1) => (v == null ? "-" : (v > 0 ? "+" : "") + (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)));
-const LTR = (t) => `<span dir="ltr" style="unicode-bidi:embed">${t}</span>`;
+const LTR = (t) => `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${t}</span>`;
+const LTRmix = (t) => (/[\u0590-\u05FF]/.test(t) ? String(t).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/$]*)/).map((x, i) => (i % 2 ? LTR(escH(x)) : escH(x))).join("") : LTR(t));
 const POS_ORDER = ["UTG", "EP", "MP", "LJ", "HJ", "CO", "BTN", "SB", "BB"];
 function statRows(d) {
   const S = (d.style && d.style.S) || {}, st = d.st || {};
@@ -1502,13 +1536,13 @@ function insights(d) {
     if (g.loss >= 3) fix.push(`הטעויות עלו לך בערך ${LTR(g.loss + " BB")} בסשן הזה.`);
   }
   const rows = statRows(d).filter((r) => !r.few);
-  rows.filter((r) => r.stat === "ok").slice(0, 2).forEach((r) => good.push(`${LTR(r.lab)} של ${r.v}% - בטווח המומלץ (${r.lo}-${r.hi}%).`));
-  rows.filter((r) => r.stat !== "ok").slice(0, 2).forEach((r) => fix.push(`${LTR(r.lab)} של ${r.v}% ${r.stat === "high" ? "גבוה" : "נמוך"} מהטווח המומלץ (${r.lo}-${r.hi}%).`));
+  rows.filter((r) => r.stat === "ok").slice(0, 2).forEach((r) => good.push(`${LTRmix(r.lab)} של ${r.v}% - בטווח המומלץ (${r.lo}-${r.hi}%).`));
+  rows.filter((r) => r.stat !== "ok").slice(0, 2).forEach((r) => fix.push(`${LTRmix(r.lab)} של ${r.v}% ${r.stat === "high" ? "גבוה" : "נמוך"} מהטווח המומלץ (${r.lo}-${r.hi}%).`));
   const P = Object.entries(x.pos || {}).filter(([, v]) => v.h >= 3);
   if (P.length >= 2) {
     const best = P.slice().sort((a, b) => b[1].net - a[1].net)[0], worst = P.slice().sort((a, b) => a[1].net - b[1].net)[0];
-    if (best[1].net > 3) good.push(`העמדה הרווחית ביותר: ${LTR(best[0])} (${LTR(sg(best[1].net) + " BB")}).`);
-    if (worst[1].net < -5) fix.push(`רוב ההפסד הגיע מ-${LTR(worst[0])} (${LTR(sg(worst[1].net) + " BB")} ב-${worst[1].h} ידיים).`);
+    if (best[1].net > 3) good.push(`העמדה הרווחית ביותר: ${LTR(best[0] + " (" + sg(best[1].net) + " BB)")}.`);
+    if (worst[1].net < -5) fix.push(`רוב ההפסד הגיע מ-${LTR(worst[0])}: הפסדת שם ${LTR(String(sg(Math.abs(worst[1].net))).replace("+", "") + " BB")} ב-${worst[1].h} ידיים.`);
   }
   if (x.ev && Math.abs(x.ev.a - x.ev.e) >= 5) {
     const l = x.ev.a - x.ev.e;
@@ -1519,35 +1553,37 @@ function insights(d) {
   if (!good.length) good.push("השלמת סשן מלא - כל סשן מוסיף נתונים שמחדדים את התמונה.");
   return { good: good.slice(0, 3), fix: fix.slice(0, 3), note };
 }
-function cardHtml(c, w) {
+function cardHtml(c, w, mail) {
   const r = c[0] === "T" ? "10" : c[0], su = { s: "♠", h: "♥", d: "♦", c: "♣" }[c[1]], red = c[1] === "h" || c[1] === "d";
+  // in a mail: light text in a frame, on the card behind it (no background of its own for a mail app to drop)
+  if (mail) return `<span style="display:inline-block;width:${w}px;padding:1px 0;margin:0 1px;border:1px solid #3A4A43;border-radius:4px;color:${red ? "#FF6B6B" : BR.tx};font-weight:800;font-size:${Math.round(w * 0.55)}px;line-height:1.1;text-align:center;direction:ltr">${r}${su}</span>`;
   return `<span style="display:inline-block;width:${w}px;padding:2px 0;margin:0 1px;background:#fff;border-radius:4px;color:${red ? "#D0222C" : "#14181B"};font-weight:800;font-size:${Math.round(w * 0.55)}px;line-height:1.1;text-align:center;direction:ltr">${r}${su}</span>`;
 }
 /* the deep blocks, inline-styled so they work in mail clients and on the page */
 function deepBlocks(d, opt) {
   const o = opt || {}, x = d.x || {}, g = x.g, S = (d.style && d.style.S) || {};
-  const box = (inner, extra) => `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px;${extra || ""}">${inner}</div>`;
+  const box = (inner, extra) => (o.mail ? mCard(inner, { edge: extra || "" }) : `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px;${extra || ""}">${inner}</div>`);
   const h2 = (t, sub) => `<div style="font-size:17px;font-weight:800;color:${BR.tx};margin:0 0 ${sub ? 2 : 10}px">${t}</div>${sub ? `<div style="font-size:13px;color:${BR.mu};margin:0 0 10px">${sub}</div>` : ""}`;
   const out = {};
   // score + tiles
-  const net = d.net, tile = (v, l, col) => `<td style="width:25%;padding:4px"><div style="background:${BR.sf2};border:1px solid ${BR.bd};border-radius:12px;padding:10px 4px;text-align:center"><div style="font-size:20px;font-weight:800;color:${col || BR.tx};direction:ltr">${v}</div><div style="font-size:11px;color:${BR.mu};margin-top:2px">${l}</div></div></td>`;
+  const net = d.net, tile = (v, l, col) => { const tin = `<div style="font-size:20px;font-weight:800;color:${col || BR.tx};direction:ltr">${v}</div><div style="font-size:11px;color:${BR.mu};margin-top:2px">${l}</div>`; return o.mail ? `<td width="25%" style="width:25%;padding:4px">${mCard(tin, { bg: BR.sf2, r: 12, pad: "10px 4px", mb: 0, align: "center" })}</td>` : `<td style="width:25%;padding:4px"><div style="background:${BR.sf2};border:1px solid ${BR.bd};border-radius:12px;padding:10px 4px;text-align:center">${tin}</div></td>`; };
   let sc = "";
   if (g && g.n) {
     const col = g.score >= 75 ? BR.gr : g.score >= 60 ? BR.am : BR.rd;
     const pv = d.prev && d.prev.score != null ? g.score - d.prev.score : null;
     sc = `<table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="width:96px;vertical-align:middle"><div style="width:84px;height:84px;border-radius:50%;border:6px solid ${col};text-align:center;line-height:84px;font-size:30px;font-weight:900;color:${BR.tx};box-sizing:border-box;line-height:72px">${g.score}</div></td>
 <td style="vertical-align:middle;padding-right:10px"><div style="font-size:17px;font-weight:800;color:${BR.tx}">ציון ההחלטות שלך</div><div style="font-size:13px;color:${BR.mu};line-height:1.5">${g.n} החלטות נבדקו מול טבלאות נאש, טבלאות הטווחים ומחיר הקופה: <b style="color:${BR.gr}">${g.good} נכונות</b> · <b style="color:${BR.am}">${g.inacc} לא מדויקות</b>${g.est ? ` (${g.est} מהן לפי הערכה)` : ""} · <b style="color:${BR.rd}">${g.mist} טעויות</b>${g.carr ? ` (ועוד ${g.carr === 1 ? "החלטה אחת שנגררה" : g.carr + " החלטות שנגררו"} מהן)` : ""}${pv != null ? `<br>לעומת הסשן הקודם: <b style="color:${pv >= 0 ? BR.gr : BR.rd}">${LTR((pv >= 0 ? "▲ +" : "▼ ") + pv)}</b>` : ""}</div></td></tr></table>
-<div style="height:8px;border-radius:6px;background:${BR.bd};overflow:hidden;margin:12px 0 4px;direction:ltr"><div style="height:8px;width:${Math.max(2, g.score)}%;background:${col}"></div></div>`;
+${o.mail ? mBar([[Math.max(2, g.score), col]], "12px 0 4px") : `<div style="height:8px;border-radius:6px;background:${BR.bd};overflow:hidden;margin:12px 0 4px;direction:ltr"><div style="height:8px;width:${Math.max(2, g.score)}%;background:${col}"></div></div>`}`;
   }
   const luck = x.ev ? x.ev.a - x.ev.e : null;
   out.score = box(sc + `<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:${sc ? 8 : 0}px"><tr>${tile(d.hands || 0, "ידיים")}${tile(net == null ? "-" : sg(net), d.game === "cash" && d.hands >= 20 ? `תוצאה (BB) · ${sg(Math.round((net / d.hands) * 1000) / 10)} BB/100` : "תוצאה (BB)", net > 0 ? BR.gr : net < 0 ? BR.rd : BR.tx)}${tile(g ? sg(-g.loss) : "-", "BB בטעויות", g && g.loss > 0 ? BR.rd : BR.tx)}${tile(luck == null ? "-" : sg(luck), "מזל באול-אינים", luck > 0 ? BR.gr : luck < 0 ? BR.rd : BR.tx)}</tr></table>`);
   // insights
   const I = insights(d), li = (t, c, m) => `<tr><td style="width:22px;vertical-align:top;color:${c};font-weight:900;padding:4px 0">${m}</td><td style="color:${BR.tx};font-size:14px;line-height:1.55;padding:4px 0">${t}</td></tr>`;
-  out.insights = box(h2("השורה התחתונה") + `<div style="font-size:13px;font-weight:800;color:${BR.gr};margin:0 0 2px">מה עבד טוב</div><table role="presentation" style="width:100%;border-collapse:collapse">${I.good.map((t) => li(t, BR.gr, "✓")).join("")}</table>` + (I.fix.length ? `<div style="font-size:13px;font-weight:800;color:${BR.am};margin:10px 0 2px">מה לשפר</div><table role="presentation" style="width:100%;border-collapse:collapse">${I.fix.map((t) => li(t, BR.am, "!")).join("")}</table>` : "") + (I.note.length ? `<div style="margin-top:10px;background:${BR.sf2};border-radius:10px;padding:8px 12px;font-size:13px;color:${BR.mu};line-height:1.5">${I.note.join("<br>")}</div>` : ""));
+  out.insights = box(h2("השורה התחתונה") + `<div style="font-size:13px;font-weight:800;color:${BR.gr};margin:0 0 2px">מה עבד טוב</div><table role="presentation" style="width:100%;border-collapse:collapse">${I.good.map((t) => li(t, BR.gr, "✓")).join("")}</table>` + (I.fix.length ? `<div style="font-size:13px;font-weight:800;color:${BR.am};margin:10px 0 2px">מה לשפר</div><table role="presentation" style="width:100%;border-collapse:collapse">${I.fix.map((t) => li(t, BR.am, "!")).join("")}</table>` : "") + (I.note.length ? (o.mail ? mCard(`<div style="font-size:13px;color:${BR.mu};line-height:1.5">${I.note.join("<br>")}</div>`, { bg: BR.sf2, r: 10, pad: "8px 12px", m: "10px 0 0", bd: "none" }) : `<div style="margin-top:10px;background:${BR.sf2};border-radius:10px;padding:8px 12px;font-size:13px;color:${BR.mu};line-height:1.5">${I.note.join("<br>")}</div>`) : ""));
   // mistakes
   const top = g ? g.top.slice(0, o.mistakes || 3) : [];
   out.mistakes = top.length ? box(h2("ההחלטות לתיקון", "מסודר מהטעות היקרה ביותר. כל הסבר מחושב מהמצב המדויק ביד.") + top.map((t) => `<div style="border-top:1px solid ${BR.bd};padding:10px 0 4px">
-<div style="font-size:14px;color:${BR.tx};margin-bottom:4px"><b>יד #${t.h}</b> · ${LTR(escH(t.pos))} · ${escH(t.st === "PREFLOP" ? "לפני הפלופ" : t.st === "FLOP" ? "פלופ" : t.st === "TURN" ? "טרן" : t.st === "RIVER" ? "ריבר" : t.st)} ${t.hole.length ? t.hole.map((c) => cardHtml(c, 24)).join("") : LTR(escH(t.k))} <span style="display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:800;background:${t.g === "m" ? BR.rd : BR.am};color:${BR.on}">${t.g === "m" ? "טעות" : "לא מדויק"}</span></div>
+<div style="font-size:14px;color:${BR.tx};margin-bottom:4px"><b>יד #${t.h}</b> · ${LTR(escH(t.pos))} · ${escH(t.st === "PREFLOP" ? "לפני הפלופ" : t.st === "FLOP" ? "פלופ" : t.st === "TURN" ? "טרן" : t.st === "RIVER" ? "ריבר" : t.st)} ${t.hole.length ? `<span dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${t.hole.map((c) => cardHtml(c, 24, o.mail)).join("")}</span>` : LTR(escH(t.k))} ${o.mail ? `<span style="display:inline-block;border-radius:99px;padding:0 8px;font-size:12px;font-weight:800;border:1px solid ${t.g === "m" ? BR.rd : BR.am};color:${t.g === "m" ? BR.rd : BR.am}">` : `<span style="display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:800;background:${t.g === "m" ? BR.rd : BR.am};color:${BR.on}">`}${t.g === "m" ? "טעות" : "לא מדויק"}</span></div>
 <div style="font-size:14px;color:${BR.tx}">עשית: <b>${escH(t.lab)}</b>${t.best ? ` · עדיף: <b style="color:${BR.gr}">${escH(t.best)}</b>` : ""}${t.loss > 0.05 ? ` · עלות: <b style="color:${BR.rd}">${LTR("-" + t.loss + " BB")}</b>` : ""}</div>
 <div style="font-size:13px;color:${BR.mu};line-height:1.55;margin-top:3px">${escH(t.txt)}</div></div>`).join("")) : "";
   // stats vs targets
@@ -1555,8 +1591,8 @@ function deepBlocks(d, opt) {
   out.stats = box(h2("הנתונים שלך מול הטווח המומלץ", "הפס הירוק הבהיר הוא הטווח המומלץ לשולחן של 6-9 שחקנים. ערך באפור - מעט מדי מקרים כדי לשפוט.") + rows.map((r) => {
     const col = r.few ? BR.mu : r.stat === "ok" ? BR.gr : BR.am, v = r.v == null ? 0 : Math.min(100, r.v);
     const pill = r.few ? "מעט נתונים" : r.stat === "ok" ? "בטווח" : r.stat === "high" ? "גבוה" : "נמוך";
-    return `<div style="margin:0 0 10px"><table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="color:${BR.tx};font-size:14px"><b>${LTR(r.lab)}</b> <span style="color:${BR.mu};font-size:12px">${r.sub}</span></td><td style="text-align:left;white-space:nowrap"><b style="color:${col};font-size:15px">${r.v == null ? "-" : r.v + "%"}</b> <span style="font-size:11px;color:${BR.on};background:${col};border-radius:99px;padding:1px 7px;font-weight:800">${pill}</span></td></tr></table>
-<div style="position:relative;height:8px;border-radius:6px;background:${BR.bd};margin-top:4px;direction:ltr;overflow:hidden"><div style="position:absolute;left:${r.lo}%;width:${r.hi - r.lo}%;top:0;bottom:0;background:rgba(34,209,96,.28)"></div><div style="position:absolute;left:0;top:0;bottom:0;width:${v}%;background:${col};opacity:.9"></div></div><div style="font-size:11px;color:${BR.mu};margin-top:2px">מומלץ: ${r.lo}-${r.hi}%${r.n ? ` · מתוך ${r.n} מקרים` : ""}</div></div>`;
+    return `<div style="margin:0 0 10px"><table role="presentation" style="width:100%;border-collapse:collapse"><tr><td style="color:${BR.tx};font-size:14px"><b>${LTRmix(r.lab)}</b> <span style="color:${BR.mu};font-size:12px">${String(r.sub).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/]*)/).map((x, i) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${escH(x)}</span>` : escH(x))).join("")}</span></td><td align="left" style="text-align:left;white-space:nowrap">${o.mail ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="left" style="border-collapse:separate"><tr><td style="padding:0 0 0 6px;white-space:nowrap"><b style="color:${col};font-size:15px">${r.v == null ? "-" : r.v + "%"}</b></td><td bgcolor="${col}" style="background-color:${col};border-radius:99px;padding:1px 7px;font-size:11px;font-weight:800;color:${BR.on};white-space:nowrap">${pill}</td></tr></table>` : `<b style="color:${col};font-size:15px">${r.v == null ? "-" : r.v + "%"}</b> <span style="font-size:11px;color:${BR.on};background:${col};border-radius:99px;padding:1px 7px;font-weight:800">${pill}</span>`}</td></tr></table>
+${o.mail ? mStatBar(r.lo, r.hi, v, col) : `<div style="position:relative;height:8px;border-radius:6px;background:${BR.bd};margin-top:4px;direction:ltr;overflow:hidden"><div style="position:absolute;left:${r.lo}%;width:${r.hi - r.lo}%;top:0;bottom:0;background:rgba(34,209,96,.28)"></div><div style="position:absolute;left:0;top:0;bottom:0;width:${v}%;background:${col};opacity:.9"></div></div>`}<div style="font-size:11px;color:${BR.mu};margin-top:2px">מומלץ: ${r.lo}-${r.hi}%${r.n ? ` · מתוך ${r.n} מקרים` : ""}</div></div>`;
   }).join(""));
   // positions
   const P = Object.entries(x.pos || {}).sort((a, b) => (POS_ORDER.indexOf(a[0]) + 99 * (POS_ORDER.indexOf(a[0]) < 0)) - (POS_ORDER.indexOf(b[0]) + 99 * (POS_ORDER.indexOf(b[0]) < 0)));
@@ -1680,26 +1716,25 @@ function keyVidBlock(d, url) {
   const rows = key.map((h, i) => {
     const v = d.vid && d.vid[i], href = v && tok ? base + "/v/" + tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") + (v.ts ? "?t=" + v.ts : "") : url;
     const net = h && h.net != null ? (h.net > 0 ? "+" : "") + h.net : "";
-    return `<a href="${escH(href)}" style="display:block;text-decoration:none;border-radius:10px;padding:11px 14px;margin:8px 0;background:${i ? BR.sf2 : BR.gr};color:${i ? BR.tx : BR.on};border:1px solid ${i ? BR.bd : BR.gr}"><b>▶ יד ${i + 1}${h && h.h ? " (#" + escH(h.h) + ")" : ""}</b>${h && h.head ? " - " + ltrRuns(h.head) : ""}${keyWhy(h) ? `<span style="display:block;font-size:13px;font-weight:700">${escH(keyWhy(h))}</span>` : ""}<span style="display:block;font-size:12px;opacity:.85">${v ? "סרטון של היד" : "צפייה ביד צעד אחר צעד"}${net ? ` · תוצאה: <span dir="ltr" style="unicode-bidi:embed">${escH(net)} BB</span>` : ""}</span></a>`;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${i ? BR.sf2 : BR.gr}" style="width:100%;background-color:${i ? BR.sf2 : BR.gr};border:1px solid ${i ? BR.bd : BR.gr};border-radius:10px;border-collapse:separate;margin:8px 0"><tr><td style="padding:0"><a href="${escH(href)}" style="display:block;text-decoration:none;padding:11px 14px;color:${i ? BR.tx : BR.on};font-family:${FONT}"><b>▶ יד ${i + 1}${h && h.h ? " (#" + escH(h.h) + ")" : ""}</b>${h && h.head ? " - " + ltrRuns(h.head) : ""}${keyWhy(h) ? `<span style="display:block;font-size:13px;font-weight:700">${escH(keyWhy(h))}</span>` : ""}<span style="display:block;font-size:12px;opacity:.85">${v ? "סרטון של היד" : "צפייה ביד צעד אחר צעד"}${net ? ` · תוצאה: <span dir="ltr" style="unicode-bidi:embed">${escH(net)} BB</span>` : ""}</span></a></td></tr></table>`;
   }).join("");
-  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים שהכי כדאי ללמוד מהן מהאימון.${LESSONS[topicOf(d)] ? " שאלה לכל יד: " + escH(LESSONS[topicOf(d)].ask) : ""}</div>${rows}</div>`;
+  return mCard(`<div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים שהכי כדאי ללמוד מהן מהאימון.${LESSONS[topicOf(d)] ? " שאלה לכל יד: " + escH(LESSONS[topicOf(d)].ask) : ""}</div>${rows}`);
 }
 function summaryEmail(d, url, nx) {
-  const B = deepBlocks(d, { mistakes: 3 }), L = LESSONS[topicOf(d)];
+  const B = deepBlocks(d, { mistakes: 3, mail: true }), L = LESSONS[topicOf(d)];
   const date = new Date(d.ts || Date.now()).toLocaleDateString("he-IL");
-  const hw = hwList(d).map((x, i) => `<tr><td style="width:26px;vertical-align:top;padding:6px 0"><span style="display:inline-block;width:22px;height:22px;border-radius:50%;background:${BR.am};color:${BR.on};font-weight:800;font-size:12px;line-height:22px;text-align:center">${i + 1}</span></td><td style="padding:6px 0;font-size:14px;line-height:1.55;color:${BR.tx}"><b style="color:${BR.am}">${escH(x[0])}:</b> ${escH(x[1])}</td></tr>`).join("");
-  return `<div dir="rtl" style="margin:0;padding:18px 10px;background:${BR.bg};font-family:${FONT};color:${BR.tx}"><div style="max-width:600px;margin:0 auto">
-<div style="background:${BR.sf};border:1px solid ${BR.bd};border-top:4px solid ${BR.gr};border-radius:16px;padding:20px;margin:0 0 14px">
-<div style="direction:ltr;text-align:right"><span style="font-family:Montserrat,${FONT};font-style:italic;font-weight:900;font-size:22px;color:${BR.gr}">OUTPLAY</span> <span style="font-weight:800;font-size:13px;letter-spacing:2px;color:${BR.tx}">POKER LAB</span></div>
+  const hw = hwList(d).map((x, i) => `<tr><td width="30" style="width:30px;vertical-align:top;padding:6px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="${BR.am}" align="center" style="width:22px;height:22px;background-color:${BR.am};border-radius:11px;color:${BR.on};font-weight:800;font-size:12px;line-height:22px;text-align:center">${i + 1}</td></tr></table></td><td style="padding:6px 0;font-size:14px;line-height:1.55;color:${BR.tx}"><b style="color:${BR.am}">${escH(x[0])}:</b> ${escH(x[1])}</td></tr>`).join("");
+  const head = `<div style="direction:ltr;text-align:right"><span style="font-family:Montserrat,${FONT};font-style:italic;font-weight:900;font-size:22px;color:${BR.gr}">OUTPLAY</span> <span style="font-weight:800;font-size:13px;letter-spacing:2px;color:${BR.tx}">POKER LAB</span></div>
 <div style="font-size:24px;font-weight:800;margin:10px 0 2px;color:${BR.tx}">היי ${escH(d.name)}, זה הסיכום שלך</div>
 <div style="font-size:13px;color:${BR.mu}">${date}${d.coach ? " · מאמן: " + escH(d.coach) : ""}${L ? ` · הנושא: ${escH(L.t)}` : ""}</div>
-<div style="font-size:14px;color:${BR.tx};margin-top:10px">סגנון המשחק שלך: <b style="color:${BR.gr}">${escH(d.style.label)}</b></div></div>
+<div style="font-size:14px;color:${BR.tx};margin-top:10px">סגנון המשחק שלך: <b style="color:${BR.gr}">${escH(d.style.label)}</b></div>`;
+  const hwCard = `<div style="font-size:17px;font-weight:800;margin:0 0 2px;color:${BR.tx}">שיעורי הבית שלך</div><div style="font-size:13px;color:${BR.mu};margin:0 0 6px">נבנו מהנתונים והידיים שלך באימון הזה.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${hw}</table>`;
+  return mDoc(`${mCard(head, { edge: `border-top:4px solid ${BR.gr};`, pad: "20px" })}
 ${topicMail(d, url)}${B.score}${B.insights}${B.mistakes}${keyVidBlock(d, url)}${B.stats}${B.positions}${B.progress}
-<div style="background:${BR.sf};border:1px solid ${BR.bd};border-right:4px solid ${BR.am};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;margin:0 0 2px;color:${BR.tx}">שיעורי הבית שלך</div><div style="font-size:13px;color:${BR.mu};margin:0 0 6px">נבנו מהנתונים והידיים שלך באימון הזה.</div><table role="presentation" style="width:100%;border-collapse:collapse">${hw}</table></div>
+${mCard(hwCard, { edge: `border-right:4px solid ${BR.am};` })}
 ${nx || ""}
-<div style="text-align:center;margin:20px 0 8px"><a href="${url}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:16px;padding:13px 30px;border-radius:12px;display:inline-block">לסיכום המלא וגרף הסשן</a></div>
-<div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB<br>אפשר להשיב למייל הזה עם שאלות למאמן.</div>
-</div></div>`;
+${mBtn(url, "לסיכום המלא וגרף הסשן", { center: true, m: "20px auto 8px", pad: "13px 30px", fs: 16 })}
+<div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB<br>אפשר להשיב למייל הזה עם שאלות למאמן.</div>`, { title: "הסיכום שלך מהאימון", pre: (d.name ? d.name + ", " : "") + "הסיכום מהאימון" + (L ? " בנושא " + L.t : "") + ": הידיים המרכזיות, הציון ושיעורי הבית." });
 }
 
 /* the sample summary (admin: settings): a made-up student and made-up hands, through the same mail and page a student gets.
@@ -1737,28 +1772,24 @@ function sampleSummary(tok) {
 // the block at the end of the mail after a session: the next session at the student's level and a sign-up button
 async function nextBlock(pl) {
   const lv = levelOfPlayer(pl), s = booking.nextOpen(lv) || await nextSession(lv), url = (s && s.url) || SITE_URL;
-  const btn = `<a href="${escH(url)}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:15px;padding:11px 24px;border-radius:12px;display:inline-block">${s ? "להרשמה לסשן" : "לסשנים הקרובים"}</a>`;
-  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-right:4px solid ${BR.gr};border-radius:16px;padding:16px;margin:0 0 14px">
-<div style="font-size:17px;font-weight:800;margin:0 0 4px;color:${BR.tx}">הסשן הבא ברמת ${LEVEL_HE[lv]}</div>
-<div style="font-size:14px;color:${BR.mu};margin:0 0 12px">${s ? `<b style="color:${BR.tx}">${escH(s.title || "סשן אימון")}</b> · ${escH(whenHe(s.ts))}` : "המועדים הבאים מתפרסמים באתר. כדאי לשריין מקום, הקבוצות קטנות."}</div>${btn}</div>`;
+  const btn = mBtn(url, s ? "להרשמה לסשן" : "לסשנים הקרובים", { m: "0" });
+  return mCard(`<div style="font-size:17px;font-weight:800;margin:0 0 4px;color:${BR.tx}">הסשן הבא ברמת ${LEVEL_HE[lv]}</div>
+<div style="font-size:14px;color:${BR.mu};margin:0 0 12px">${s ? `<b style="color:${BR.tx}">${escH(s.title || "סשן אימון")}</b> · ${escH(whenHe(s.ts))}` : "המועדים הבאים מתפרסמים באתר. כדאי לשריין מקום, הקבוצות קטנות."}</div>${btn}`, { edge: `border-right:4px solid ${BR.gr};` });
 }
 function welcomeEmail(a, base) {
   const acc = accessOf({ kind: "player", rec: a }), lv = Math.max(1, Math.min(3, +a.tier || (a.intake && a.intake.level) || 1)), plan = planOut(a);
   const li = (t) => `<tr><td style="width:22px;vertical-align:top;padding:5px 0;color:${BR.gr};font-weight:900">✓</td><td style="padding:5px 0;font-size:14.5px;color:${BR.tx};line-height:1.5">${t}</td></tr>`;
-  const card = (inner, edge) => `<div style="background:${BR.sf};border:1px solid ${BR.bd};${edge ? `border-right:4px solid ${edge};` : ""}border-radius:16px;padding:16px 18px;margin:0 0 14px">${inner}</div>`;
+  const card = (inner, edge) => mCard(inner, { edge: edge ? `border-right:4px solid ${edge};` : "", pad: "16px 18px" });
   const trial = a.trialUntil && a.trialUntil > Date.now() && !(a.subUntil === 0 || a.subUntil > Date.now());
-  return `<div dir="rtl" style="margin:0;padding:18px 10px;background:${BR.bg};font-family:${FONT};color:${BR.tx}"><div style="max-width:600px;margin:0 auto">
-<div style="background:${BR.sf};border:1px solid ${BR.bd};border-top:4px solid ${BR.gr};border-radius:16px;padding:20px;margin:0 0 14px">
-<div style="direction:ltr;text-align:right"><span style="font-family:Montserrat,${FONT};font-style:italic;font-weight:900;font-size:22px;color:${BR.gr}">OUTPLAY</span> <span style="font-weight:800;font-size:13px;letter-spacing:2px;color:${BR.tx}">POKER LAB</span></div>
-<div style="font-size:24px;font-weight:800;margin:10px 0 4px;color:${BR.tx}">היי ${escH(a.name)}, ברוך הבא ל-OUTPLAY</div>
-<div style="font-size:14.5px;color:${BR.mu};line-height:1.6">נרשמת לקבוצת <b style="color:${BR.gr}">${LEVEL_HE[lv]}</b>.${trial ? ` יש לך ${Math.max(1, Math.round((a.trialUntil - (a.trialStart || a.trialUntil)) / 86400000)) || CFG.trial.days} ימי ניסיון ${a.trialWhat === "bots" ? "במשחק מול הבוטים ובדוח הניתוח" : "במעבדה ובמשחק מול הבוטים"}, עד ${escH(new Date(a.trialUntil).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" }))}.` : ""}</div></div>
-${plan && plan.topics.length ? card(`<div style="font-size:17px;font-weight:800;margin:0 0 4px">3 הנושאים שלך מהשאלון</div><div style="font-size:13px;color:${BR.mu};margin:0 0 8px">מכאן מתחילים. בפלטפורמה מחכה לך אתגר בחדר הכושר שמתאים בדיוק להם.</div><table style="width:100%;border-collapse:collapse">${plan.topics.map((t) => li(ltrRuns(t.he))).join("")}</table>`, BR.am) : ""}
-${card(`<div style="font-size:17px;font-weight:800;margin:0 0 8px">מה מחכה לך בפלטפורמה</div><table style="width:100%;border-collapse:collapse">
+  return mDoc(`${mCard(`<div style="direction:ltr;text-align:right"><span style="font-family:Montserrat,${FONT};font-style:italic;font-weight:900;font-size:22px;color:${BR.gr}">OUTPLAY</span> <span style="font-weight:800;font-size:13px;letter-spacing:2px;color:${BR.tx}">POKER LAB</span></div>
+<div style="font-size:24px;font-weight:800;margin:10px 0 4px;color:${BR.tx}">היי ${escH(a.name)}, ברוך הבא <span style="white-space:nowrap">ל-OUTPLAY</span></div>
+<div style="font-size:14.5px;color:${BR.mu};line-height:1.6">נרשמת לקבוצת <b style="color:${BR.gr}">${LEVEL_HE[lv]}</b>.${trial ? ` יש לך ${Math.max(1, Math.round((a.trialUntil - (a.trialStart || a.trialUntil)) / 86400000)) || CFG.trial.days} ימי ניסיון ${a.trialWhat === "bots" ? "במשחק מול הבוטים ובדוח הניתוח" : "במעבדה ובמשחק מול הבוטים"}, עד ${escH(new Date(a.trialUntil).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" }))}.` : ""}</div>`, { edge: `border-top:4px solid ${BR.gr};`, pad: "20px" })}
+${plan && plan.topics.length ? card(`<div style="font-size:17px;font-weight:800;margin:0 0 4px">3 הנושאים שלך מהשאלון</div><div style="font-size:13px;color:${BR.mu};margin:0 0 8px">מכאן מתחילים. בפלטפורמה מחכה לך אתגר בחדר הכושר שמתאים בדיוק להם.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${plan.topics.map((t) => li(ltrRuns(t.he))).join("")}</table>`, BR.am) : ""}
+${card(`<div style="font-size:17px;font-weight:800;margin:0 0 8px">מה מחכה לך בפלטפורמה</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">
 ${li(`חדר כושר ברמת ${LEVEL_HE[lv]}: אימון יומי של ${ltrRuns("15")} תרגילים, עם הסבר על כל החלטה`)}${li("ספריית ידיים וספוטים")}${li("משחק מול בוטים שמתאימים את עצמם אליך, ודוח דליפות אחרי כל משחק")}${li(ltrRuns("דוח ניתוח לידיים שלך: מדביקים ידיים מ-GGPoker או מ-ClubGG, והמאמן בודק כל החלטה"))}${li("סיכום אישי אחרי כל סשן עם המאמן: הידיים המרכזיות שלך ושיעורי בית")}</table>`)}
-<div style="text-align:center;margin:20px 0 10px"><a href="${escH(base)}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:16px;padding:13px 30px;border-radius:12px;display:inline-block">כניסה לפלטפורמה</a></div>
-${WHATSAPP_URL ? `<div style="text-align:center;margin:0 0 10px"><a href="${escH(WHATSAPP_URL)}" style="background:${BR.sf2};color:${BR.tx};text-decoration:none;font-weight:700;font-size:15px;padding:11px 24px;border-radius:12px;display:inline-block;border:1px solid ${BR.bd}">להצטרפות לקהילת הוואטסאפ</a></div>` : ""}
-<div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB · אפשר להשיב למייל הזה עם כל שאלה.</div>
-</div></div>`;
+${mBtn(base, "כניסה לפלטפורמה", { center: true, m: "20px auto 10px", pad: "13px 30px", fs: 16 })}
+${WHATSAPP_URL ? mBtn(WHATSAPP_URL, "להצטרפות לקהילת הוואטסאפ", { center: true, m: "0 auto 10px", bg: BR.sf2, fg: BR.tx, bd: BR.bd, fw: 700 }) : ""}
+<div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB · אפשר להשיב למייל הזה עם כל שאלה.</div>`, { title: "ברוך הבא ל-OUTPLAY POKER LAB" });
 }
 async function sendWelcome(a, base) {
   if (!MAIL_ON || !a.google || a.welcomed) return;
@@ -1844,7 +1875,7 @@ setInterval(() => { if (ACCOUNTS_ON) backupNow(false).catch(() => {}); }, 360000
 const booking = require("./booking.js")({ upGet, loadUntilOk,
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, publicUrl: PUBLIC_URL, googleClientId: GOOGLE_CLIENT_ID,
   accts: () => ACCTS, players: () => PLAYERS, identOf, coachFromReq, isAdmin, sign, verify, tokEq, sendJSON, jsonBody, limited, baseUrl,
-  sendMail, mailOn: () => MAIL_ON, baseCss: BASE_CSS, logo: LOGO_SVG, openBookedRoom, bookedRoomLive, whatsappUrl: WHATSAPP_URL,
+  sendMail, mailOn: () => MAIL_ON, mailKit: { doc: mDoc, card: mCard, btn: mBtn }, baseCss: BASE_CSS, logo: LOGO_SVG, openBookedRoom, bookedRoomLive, whatsappUrl: WHATSAPP_URL,
   // a monthly product paid through the clearing hook: the account by e-mail, or kept until that e-mail signs in
   // a punch card was bought (paid, or loaded by hand in the admin center): the trial once, and from the card date the bots
   // and the report, if the account exists (else at its first sign-in)

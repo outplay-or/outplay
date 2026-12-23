@@ -160,6 +160,7 @@ const LONG_DASH = /[\u2013\u2014]/, norm = (t) => String(t).replace(/\u2060/g, "
   ok(r.j && r.j.ok && lvs === `2:${spotsOf(4, 2).length}:2 3:${spotsOf(4, 3).length}:1`, "topic 4 to a group: one homework per depth (" + lvs + ")");
   const m4 = await waitFor(() => mails().find((m) => m.to === "p1@x.com" && /שיעורי בית מהמאמן/.test(m.subject)), 10000);
   ok(m4 && m4.html.includes(B + "/lab/hw/4") && m4.html.includes("שאלות על הנושא"), "the homework mail opens the topic");
+  ok(m4 && !require("./mailsafe.js")(m4.html).length, "the homework mail keeps its look in every mail app " + (m4 ? require("./mailsafe.js")(m4.html).slice(0, 2).join(" | ") : ""));
   x = await topicsOf(pl(1)); ok(x.o[4].open && x.o[4].lv === 2 && x.o[4].hw, "the basic student opens topic 4 with the homework the coach sent");
   r = await req("POST", "/api/lab/hw", coach, { mod: "tq9", due: Date.now() + DAY, to: ["p:g1"] }); ok(r.s === 400, "an unknown topic is refused");
   r = await req("POST", "/api/lab/link", coach, { mod: "tq1", n: 5 }); ok(r.s === 400 || (r.j && !r.j.ok), "a topic cannot be sent as a drill link");

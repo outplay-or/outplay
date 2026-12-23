@@ -21,6 +21,7 @@ const quiz = (o) => { const raw = JSON.stringify(Object.assign({ ts: Date.now() 
 const pay = (o) => { const raw = JSON.stringify(o); return req("POST", "/api/pay/notify", "", raw, signed(PAY)(raw)); };
 const mails = () => fs.readFileSync(MAILS, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
 const mailsTo = (e) => mails().filter((m) => m.to === e).map((m) => m.subject);
+const mailProblems = require("./mailsafe.js");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const IL = (y, m, d, h, mi = 0) => Date.UTC(y, m - 1, d, h - 2, mi); // Israel winter time
 const clock = (o) => req("POST", "/api/booktest/clock", admin, o);
@@ -88,6 +89,8 @@ async function student(n, email, lv) {
   const hour = mails().filter((m) => m.to === "alon@x.com" && /בעוד שעה/.test(m.subject)).pop();
   ok(hour && /https:\/\/lab\.example\/t\//.test(hour.html), "1-hour mail has the personal room link");
   ok(mails().every((m) => !/undefined|null|NaN/.test(m.subject + m.html.replace(/<[^>]+>/g, ""))), "no 'undefined' / 'null' in any mail (" + mails().length + " mails)");
+  const mp = mails().flatMap((m) => mailProblems(m.html).map((x) => m.subject + ": " + x));
+  ok(!mp.length, "every mail keeps its look in every mail app (" + mails().length + " mails) " + mp.slice(0, 3).join(" | "));
   ok(!/Error|TypeError/.test(log), "server log clean");
   srv.kill(); console.log(fails ? `FUNNEL FAIL ${fails}` : "ALL OK"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("CRASH", e); console.log(log.slice(-2000)); srv.kill(); process.exit(1); });

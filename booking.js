@@ -138,13 +138,15 @@ module.exports = function makeBooking(D) {
     } catch { return false; }
   }
   const OUTBOX = []; // last notifications, for the admin view and tests
+  // the same mail blocks as the summary mail: backgrounds on table cells, so the dark look stays in every mail app
   function mailHTML(title, lines, btn, foot) {
-    return `<div dir="rtl" style="background:#060807;padding:24px;font-family:Heebo,Arial,sans-serif;color:#F3F6F4"><div style="max-width:520px;margin:0 auto;background:#101513;border:1px solid #222C28;border-radius:14px;padding:22px">
-      <div style="font-weight:900;font-size:13px;letter-spacing:.08em;color:#22D160">OUTPLAY POKER LAB</div><h2 style="margin:10px 0 12px;font-size:20px">${esc(title)}</h2>
+    const K = D.mailKit, home = D.publicUrl || lastBase;
+    const body = `<div style="font-weight:900;font-size:13px;letter-spacing:.08em;color:#22D160">OUTPLAY POKER LAB</div><h2 style="margin:10px 0 12px;font-size:20px;color:#F3F6F4">${esc(title)}</h2>
       ${lines.map((l) => `<p style="margin:0 0 10px;font-size:15px;line-height:1.6;color:#F3F6F4">${l}</p>`).join("")}
-      ${btn ? `<p style="margin:18px 0 4px"><a href="${esc(btn[1])}" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;padding:12px 20px;border-radius:12px">${esc(btn[0])}</a></p>` : ""}
-      ${D.publicUrl || lastBase ? `<p style="margin:14px 0 0;font-size:13px"><a href="${esc((D.publicUrl || lastBase) + "/")}" style="color:#22D160;font-weight:700;text-decoration:none">הבית שלך ב-OUTPLAY</a> <span style="color:#A3AFA9">· האימון הבא, הכרטיסייה ושיעורי הבית</span></p>` : ""}
-      <p style="margin:16px 0 0;font-size:12px;color:#A3AFA9">${esc(foot || "ההודעה נשלחה כי נרשמת לאימון ב-OUTPLAY.")}</p></div></div>`;
+      ${btn ? K.btn(btn[1], esc(btn[0]), { m: "18px 0 4px", pad: "12px 20px" }) : ""}
+      ${home ? `<p style="margin:14px 0 0;font-size:13px"><a href="${esc(home + "/")}" style="color:#22D160;font-weight:700;text-decoration:none">הבית שלך ב-OUTPLAY</a> <span style="color:#A3AFA9">· האימון הבא, הכרטיסייה ושיעורי הבית</span></p>` : ""}
+      <p style="margin:16px 0 0;font-size:12px;color:#A3AFA9">${esc(foot || "ההודעה נשלחה כי נרשמת לאימון ב-OUTPLAY.")}</p>`;
+    return K.doc(K.card(body, { r: 14, pad: "22px", mb: 0 }), { title, w: 520 });
   }
   async function notify(to, kind, subject, lines, btn, waText, foot) {
     OUTBOX.push(Object.assign({ t: now(), to: to.email, kind, subject }, TEST ? { wa: waText || "" } : {})); if (OUTBOX.length > 300) OUTBOX.shift();
