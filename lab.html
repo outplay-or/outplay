@@ -627,9 +627,12 @@ const LIVE = (() => {
     const b = Math.max(2, Math.min(8, behind)), d = Math.round(Math.max(D[0], Math.min(D[D.length - 1], bb))), key = b + "|" + d;
     if (cache[key]) return cache[key];
     const pct = +pctAt(b, d).toFixed(1), target = (pct / 100) * 1326, m = {};
-    let got = 0;
-    for (const i of order) { const n = S.nCombos[i]; if (got >= target) break; const w = Math.min(1, (target - got) / n); m[S.classes[i]] = w; got += n * w; }
-    return (cache[key] = { m, pct, lbl: d + "BB" });
+    // the share comes from the solver tables; which hands sit at the edge is our own ordering, so the edge is mixed:
+    // hands within about a fifth of the range around the line are played part of the time (no sure mistake either way)
+    const band = (Math.max(2.5, 0.2 * Math.min(pct, 100 - pct)) / 100) * 1326, lo = target - band, hi = target + band;
+    let got = 0; const near = {};
+    for (const i of order) { const n = S.nCombos[i], mid = got + n / 2, w = mid <= lo ? 1 : mid >= hi ? 0 : (hi - mid) / (hi - lo); if (w > 0.001) m[S.classes[i]] = +w.toFixed(3); if (Math.abs(mid - target) < 1.5 * band) near[S.classes[i]] = 1; got += n; }
+    return (cache[key] = { m, pct, lbl: d + "BB", band: +(band / 13.26).toFixed(1), near });
   };
   return { T, D, open, order, pctAt };
 })();
@@ -736,21 +739,27 @@ const BBD = (() => {
     EP: [[20, 26], [25, 27.4], [50, 32.2], [100, 36]],
     HJ: [[20, 21.5], [25, 22.5], [40, 25.6], [60, 28], [100, 32]],
     CO: [[20, 14], [25, 15], [40, 25], [60, 27], [100, 31]],
-    BTN: [[20, 9.5], [25, 10.5], [40, 13], [60, 16], [100, 20]],
+    BTN: [[20, 12.5], [25, 12.6], [40, 13], [60, 16], [100, 20]],
+    SB: [[30, 26.3], [60, 26.3]], // BB vs a 3-3.5BB open from the SB, 30-60BB only (40BB: 25 and 27.6)
+    "SB:BTN": [[26, 70.5], [60, 70.5]], // the SB vs a BTN open, 26-60BB only (40BB: 71.4 and 67.9-73.2)
   };
   // 3-bet % (all sizes) when deeper than 25BB
-  const R3 = { EP: [[25, 5], [50, 6], [100, 6]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 10], [40, 12.8], [100, 11]], BTN: [[25, 13], [40, 12.5], [100, 12]] };
+  const R3 = { EP: [[25, 5], [50, 6], [100, 6]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 10], [40, 12.8], [100, 11]], BTN: [[25, 13], [40, 12.5], [100, 12]], SB: [[30, 12], [60, 12]], "SB:BTN": [[26, 16.5], [60, 16.5]] };
+  // open size the fold % above was measured at: a bigger open buys fewer defends
+  const REF = { SB: 3.5, "SB:BTN": 2.3 };
   const SRC = {
     EP: "GTO Wizard / PokerNews (Robinson, 05/2026): BB מול פתיחה קטנה מ-UTG מקפל 27.4% ב-25BB ו-32.2% ב-50BB",
     HJ: "בלוג GTO Wizard (Brokos, 12/2026): BB מול 2.3BB מ-HJ ב-40BB - פולד 29.6%, תשלום 60.6%, 3-bet 8.8%",
     CO: "בלוג GTO Wizard (Carter, 04/2025) ו-Simple GTO: BB מול 2.3BB מ-CO ב-40BB - פולד 28-30%, תשלום 57-60%, 3-bet 12.8%",
-    BTN: "בלוג GTO Wizard (Carter, 03/2026): BB מול 2BB מ-BTN ב-20BB - פולד 9.5%, תשלום 70.5%, רייז 4.2%, אול-אין 15.9%",
+    BTN: "GTO Wizard (Carter) ו-gtopreflop: BB מול 2BB מ-BTN ב-20BB מקפל 9.5-12.8%; PokerCoaching (Little) ו-GTO Wizard (Brokos): 14.5-15.6%. אנחנו באמצע, והידיים שבין המקורות נחשבות מעורבות",
+    SB: "GTO Wizard (Brokos) ו-Simple GTO: BB מול רייז של 3-3.5BB מה-SB ב-40BB מקפל 25-27.6%. החלוקה בין תשלום ל-3-bet היא הערכה שלנו",
+    "SB:BTN": "Poker Academy (Pedzich) ו-GTO Wizard (Brokos): ה-SB מול 2.3BB מ-BTN ב-40BB מקפל 68-73%, עושה 3-bet או אול-אין 16-21% ומשלם בערך 12%",
   };
   const lerp = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, fa] = tab[i - 1], [b, fb] = tab[i]; return fa + ((fb - fa) * (x - a)) / (b - a); } return tab[tab.length - 1][1]; };
-  const grpOf = (g) => (g === "EP" || g === "HJ" || g === "CO" || g === "BTN" ? g : null);
+  const grpOf = (g, hero) => (hero === "SB" ? (g === "BTN" ? "SB:BTN" : null) : g === "EP" || g === "HJ" || g === "CO" || g === "BTN" || g === "SB" ? g : null);
   // a bigger open buys fewer defends: about 2 points more folds for each 0.1BB above 2.1BB
   const target = (grp, osz, eff) => {
-    const fold = Math.min(70, lerp(FOLD[grp], eff) + 20 * Math.max(0, Math.min(1.5, osz - 2.1)));
+    const fold = Math.min(grp === "SB:BTN" ? 85 : 70, lerp(FOLD[grp], eff) + 20 * Math.max(0, Math.min(1.5, osz - (REF[grp] || 2.1))));
     return { fold, r3: eff > 25 ? lerp(R3[grp], eff) : null };
   };
   const play = (k) => {
@@ -766,11 +775,11 @@ const BBD = (() => {
   const JAMSHARE = 15.9 / 30.5; // solver all-in % / our jam-or-fold % (BB vs BTN 2BB, 20BB, ante; opener range from LIVE)
   const cache = new Map();
   // weights per class: { k: { fold, call, raise, jam } }, plus the frequencies reached and the source
-  function weights(grpIn, osz, effIn) {
-    const grp = grpOf(grpIn); if (!grp) return null;
+  function weights(grpIn, osz, effIn, hero) {
+    const grp = grpOf(grpIn, hero); if (!grp) return null;
     const eff = Math.max(10, Math.min(100, Math.round(effIn))), o = Math.round(osz * 10) / 10;
     const key = grp + "|" + o + "|" + eff; if (cache.has(key)) return cache.get(key);
-    const N = S.N, O = RS.openRange(grp, eff), tg = target(grp, o, eff);
+    const N = S.N, O = RS.openRange(grpIn, eff), tg = target(grp, o, eff);
     const eq = new Float64Array(N), sc = new Float64Array(N);
     for (let i = 0; i < N; i++) { eq[i] = S.eqVs(i, O).eq; sc[i] = eq[i] * play(S.classes[i]); }
     const w = S.classes.map(() => ({ fold: 0, call: 0, raise: 0, jam: 0 })), left = S.classes.map(() => 1);
@@ -799,9 +808,19 @@ const BBD = (() => {
       for (const i of ix(TRAP)) if (w[i].jam) { const c = 0.5; w[i].jam -= c; w[i].raise += c; r3 += (c * S.nCombos[i] / 1326) * 100; jam -= (c * S.nCombos[i] / 1326) * 100; if (r3 >= small / 2) break; }
       r3 += fill(ix(BLUFF.slice(4)), "raise", small - r3, 0.5);
     }
-    const call = fill(bySc, "call", Math.max(0, 100 - tg.fold - r3 - jam));
+    fill(bySc, "call", Math.max(0, 100 - tg.fold - r3 - jam));
     w.forEach((x) => (x.fold = Math.max(0, 1 - x.call - x.raise - x.jam)));
-    const res = { w, fold: 100 - call - r3 - jam, call, raise: r3, jam, grp, osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || (grp === "CO" && Math.abs(eff - 40) > 5) };
+    // the edge between defending and folding: the sources differ by a few points and the hand order is ours, so hands
+    // near the line are mixed (both answers fine); hands further away keep a clear answer
+    const near = {};
+    { const F = tg.fold, band = Math.max(3, 0.2 * Math.min(F, 100 - F)); let cum = 0;
+      for (const i of bySc.slice().reverse()) { const p = (S.nCombos[i] / 1326) * 100, mid = cum + p / 2; cum += p;
+        if (Math.abs(mid - F) < 1.5 * band) near[S.classes[i]] = 1;
+        if (mid <= F - band || mid >= F + band) continue;
+        const t = (mid - (F - band)) / (2 * band), agg = w[i].raise + w[i].jam, cont = Math.max(agg, t);
+        w[i].call = Math.max(0, cont - agg); w[i].fold = Math.max(0, 1 - cont); } }
+    let call = 0, fold = 0; w.forEach((x, i) => { call += (x.call * S.nCombos[i]) / 13.26; fold += (x.fold * S.nCombos[i]) / 13.26; });
+    const res = { w, near, fold, call, raise: r3, jam, grp, hero: hero === "SB" ? "SB" : "BB", osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || (grp === "CO" && Math.abs(eff - 40) > 5) || ((grp === "SB" || grp === "SB:BTN") && Math.abs(eff - 40) > 12) };
     if (cache.size > 120) cache.clear();
     cache.set(key, res); return res;
   }
@@ -809,6 +828,29 @@ const BBD = (() => {
   return { weights, of, target, SRC, FOLD, R3 };
 })();
 OPRO.bbd = BBD;
+
+/* ---- the BB vs an SB limp with a BB ante (MTT, chip EV) ----
+   How often the BB raises comes from published solver results: GTO Wizard (Brokos) 44% at 40BB, BBZ about 45% at 40BB,
+   GTO Preflop 41.6% and Brokos 41.7% at 100BB. Which hands is our own construction: the strongest quarter by equity against
+   the SB's limping range (from the SB table) raise most of the time, because checking them gives up value; every other hand
+   raises a little more than a quarter of the time, as bluffs, so for them a check and a raise are both fine. ---- */
+const BVL = (() => {
+  const cache = new Map(), VAL = 26, VW = 0.85;
+  const SRC = "GTO Wizard (Brokos) ו-BBZ: ה-BB מעלה 44-45% מול לימפ של ה-SB ב-40BB; GTO Preflop ו-Brokos: 41.6-41.7% ב-100BB";
+  function weights(effIn) {
+    const eff = Math.max(15, Math.min(100, Math.round(effIn))); if (cache.has(eff)) return cache.get(eff);
+    const X = SBM.mix(eff).m, O = new Float32Array(S.N); for (let i = 0; i < S.N; i++) O[i] = X[S.classes[i]].call;
+    const eq = S.classes.map((k, i) => S.eqVs(i, O).eq), order = S.classes.map((k, i) => i).sort((a, b) => eq[b] - eq[a]);
+    const tgt = eff <= 40 ? 44 : 44 + ((41.7 - 44) * (eff - 40)) / 60, rest = (tgt - VAL * VW) / (100 - VAL);
+    const w = new Float64Array(S.N); let got = 0, r = 0;
+    for (const i of order) { const p = (S.nCombos[i] / 1326) * 100; w[i] = got + p / 2 <= VAL ? VW : rest; got += p; r += p * w[i]; }
+    const res = { w, raise: r, eff, src: SRC };
+    if (cache.size > 40) cache.clear();
+    cache.set(eff, res); return res;
+  }
+  return { weights };
+})();
+OPRO.bvl = BVL;
 
 /* =====================================================================
    OUTPLAY - the new practice lab (/lab): home, sign-in, drill links, the table screen, grading and progress.

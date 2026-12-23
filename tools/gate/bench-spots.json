@@ -2200,5 +2200,277 @@
 "info",
 "good"
 ]
+},
+{
+"id": "V SB 40BB AA open all-in",
+"tier": "verified",
+"n": 8,
+"seat": "SB",
+"eff": 40,
+"hole": [
+"Ah",
+"Ad"
+],
+"act": "jam",
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Preflop: ה-SB ב-40BB מקפל 15.3%, לימפ 59.2%, רייז 25.5%, בלי אול-אין; GTO Wizard (Brokos): לימפ 59% ורייז 27% ב-chip EV",
+"why": "אול-אין ראשון מה-SB ב-40BB לא מופיע בפתרונות. AA נכנס ברייז או בלימפ"
+},
+{
+"id": "V UTG 72o min-raise 20BB",
+"tier": "verified",
+"n": 8,
+"seat": "UTG",
+"eff": 20,
+"hole": [
+"7h",
+"2d"
+],
+"act": "raise",
+"to": 2,
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "Simple GTO ו-ThinkGTO: UTG פותח 17.4-17.6% ב-20BB עם אנטה; GTO Wizard (Carter): 17.2%",
+"why": "72o היד החלשה ביותר, מחוץ לכל טווח פתיחה"
+},
+{
+"id": "V UTG AQo fold 20BB",
+"tier": "verified",
+"n": 8,
+"seat": "UTG",
+"eff": 20,
+"hole": [
+"Ah",
+"Qd"
+],
+"act": "fold",
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "Simple GTO ו-ThinkGTO: UTG פותח 17.4-17.6% ב-20BB עם אנטה; GTO Wizard (Carter): 17.2%",
+"why": "AQo בחלק העליון של כל טווח פתיחה מ-UTG ב-20BB"
+},
+{
+"id": "V SB 72o fold first in 20BB",
+"tier": "verified",
+"n": 8,
+"seat": "SB",
+"eff": 20,
+"hole": [
+"7h",
+"2d"
+],
+"act": "fold",
+"wantLvl": [
+"best",
+"good"
+],
+"src": "Simple GTO: ה-SB ראשון בקופה ב-20BB מקפל 15.8%; BBZ: 14%; GTO Preflop: 13.2%",
+"why": "72o בתחתית, בחלק שמקפלים"
+},
+{
+"id": "V SB K7o fold first in 20BB",
+"tier": "verified",
+"n": 8,
+"seat": "SB",
+"eff": 20,
+"hole": [
+"Kh",
+"7d"
+],
+"act": "fold",
+"wantLvl": [
+"inacc",
+"mistake"
+],
+"src": "Simple GTO: ה-SB ראשון בקופה ב-20BB מקפל 15.8%; BBZ: 14%; GTO Preflop: 13.2%",
+"why": "ה-SB משחק בערך 84-87% מהידיים ב-20BB, ו-K7o רחוקה מקו הפולד"
+},
+{
+"id": "V BB 72o call vs SB 3.5BB 40BB",
+"tier": "verified",
+"n": 8,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"7h",
+"2d"
+],
+"act": "call",
+"before": {
+"SB": 3.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מול 3BB מה-SB ב-40BB מקפל 25%; Simple GTO: 27.6%",
+"why": "72o בתחתית, בתוך החלק שמקפלים"
+},
+{
+"id": "V BB K8o fold vs SB 3.5BB 40BB",
+"tier": "verified",
+"n": 8,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"Kh",
+"8d"
+],
+"act": "fold",
+"before": {
+"SB": 3.5
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "GTO Wizard (Brokos): BB מול 3BB מה-SB ב-40BB מקפל 25%; Simple GTO: 27.6%",
+"why": "ה-BB מגן 72-75% מול ה-SB, ו-K8o בחצי העליון של הידיים"
+},
+{
+"id": "V SB 99 fold vs BTN 2.3BB 40BB",
+"tier": "verified",
+"n": 8,
+"seat": "SB",
+"eff": 40,
+"hole": [
+"9h",
+"9d"
+],
+"act": "fold",
+"before": {
+"BTN": 2.3
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "Poker Academy (Pedzich): ה-SB מול 2.3BB מ-BTN ב-40BB מקפל 71.4%; GTO Wizard (Brokos): 67.9-73.2%",
+"why": "ה-SB ממשיך בערך 27-32%, ו-99 בחלק העליון"
+},
+{
+"id": "V SB 72o call vs BTN 2.3BB 40BB",
+"tier": "verified",
+"n": 8,
+"seat": "SB",
+"eff": 40,
+"hole": [
+"7h",
+"2d"
+],
+"act": "call",
+"before": {
+"BTN": 2.3
+},
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "Poker Academy (Pedzich): ה-SB מול 2.3BB מ-BTN ב-40BB מקפל 71.4%; GTO Wizard (Brokos): 67.9-73.2%",
+"why": "72o בתחתית, בחלק שמקפלים"
+},
+{
+"id": "M BB AA check vs SB limp 40BB",
+"tier": "model",
+"n": 8,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"Ah",
+"Ad"
+],
+"act": "call",
+"before": {
+"SB": "call"
+},
+"wantLvl": [
+"inacc"
+],
+"src": "GTO Wizard (Brokos) ו-BBZ: ה-BB מעלה 44-45% מול לימפ של ה-SB ב-40BB; איזו יד מעלה - החישוב שלנו",
+"why": "ידיים חזקות מעלות לערך מול לימפ; צ'ק מוותר על ערך"
+},
+{
+"id": "M BB 72o raise vs SB limp 40BB",
+"tier": "model",
+"n": 8,
+"seat": "BB",
+"eff": 40,
+"hole": [
+"7h",
+"2d"
+],
+"act": "raise",
+"to": 3.25,
+"before": {
+"SB": "call"
+},
+"wantLvl": [
+"best",
+"good"
+],
+"src": "GTO Wizard (Brokos) ו-BBZ: ה-BB מעלה 44-45% מול לימפ של ה-SB ב-40BB; איזו יד מעלה - החישוב שלנו",
+"why": "ידיים חלשות מעלות חלק מהזמן כבלוף; גם צ'ק וגם רייז מתאימים"
+},
+{
+"id": "M UTG AA open all-in 40BB",
+"tier": "model",
+"n": 8,
+"seat": "UTG",
+"eff": 40,
+"hole": [
+"Ah",
+"Ad"
+],
+"act": "jam",
+"wantLvl": [
+"mistake"
+],
+"sure": true,
+"src": "Simple GTO, ThinkGTO ו-BBZ: UTG פותח 17-18.1% ב-40BB, ברייז קטן",
+"why": "אול-אין ראשון ב-40BB לא מופיע בפתרונות; רייז קטן"
+},
+{
+"id": "M UTG KTo fold 40BB (edge)",
+"tier": "model",
+"n": 8,
+"seat": "UTG",
+"eff": 40,
+"hole": [
+"Kh",
+"Td"
+],
+"act": "fold",
+"wantLvl": [
+"best",
+"good"
+],
+"src": "Simple GTO, ThinkGTO ו-BBZ: UTG פותח 17-18.1% ב-40BB, ברייז קטן",
+"why": "יד בקצה הטווח: פולד מתאים"
+},
+{
+"id": "M UTG A9o min-raise 40BB (near the line)",
+"tier": "model",
+"n": 8,
+"seat": "UTG",
+"eff": 40,
+"hole": [
+"Ah",
+"9d"
+],
+"act": "raise",
+"to": 2,
+"wantLvl": [
+"mistake"
+],
+"sure": false,
+"src": "Simple GTO, ThinkGTO ו-BBZ: UTG פותח 17-18.1% ב-40BB, ברייז קטן",
+"why": "מחוץ לטווח אבל קרוב לקו: טעות, לא טעות ודאית"
 }
 ]

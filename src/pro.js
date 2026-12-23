@@ -561,16 +561,23 @@ function grade(d, hero, q, c, bb, type, target) {
       const sp = deepSpot(hero);
       if (sp) {
         const fw = Math.max(0, 1 - sp.agg - sp.call);
-        const cls = type === "fold" ? "fold" : (type === "call" ? "call" : "agg");
-        const wOf = { agg: sp.agg, call: sp.call, fold: fw };
-        const names = { agg: sp.aggName + (sp.sizeTxt ? " ל-" + sp.sizeTxt : ""), call: sp.spot === "open" ? "לימפ" : c ? "משלם" : "צ'ק", fold: "פולד" };
+        // a first-in all-in deeper than 25BB is its own play, not a small raise: solvers almost never open all-in here
+        // (the SB table keeps its own small all-in share)
+        const openJam = sp.spot === "open" && (type === "jam" || (type === "raise" && target >= (q.bet + q.stack) * 0.5));
+        const jw = openJam && sp.sbm ? (sp.sbm.m[d.key] || {}).jam || 0 : 0;
+        const cls = type === "fold" ? "fold" : (type === "call" ? "call" : openJam ? "jam" : "agg");
+        const wOf = { agg: openJam ? Math.max(0, sp.agg - jw) : sp.agg, call: sp.call, fold: sp.spot === "vsLimp" ? 0 : fw };
+        if (openJam) wOf.jam = jw;
+        const names = { agg: sp.aggName + (sp.sizeTxt ? " ל-" + sp.sizeTxt : ""), call: sp.spot === "open" ? "לימפ" : c ? "משלם" : "צ'ק", fold: "פולד", jam: "אול-אין" };
         const best = Object.keys(wOf).sort((x, y) => wOf[y] - wOf[x])[0];
         const mine = wOf[cls];
-        const spotTxt = { open: "פתיחה ראשונה", vsOpen: "מול רייז פתיחה", vs3bet: "מול 3-bet", vs4bet: "מול 4-bet", vs5bet: "מול 5-bet", cold: "קופה עם כמה רייזים" }[sp.spot];
-        const mix = sp.mixTxt || ["agg", "call", "fold"].filter((x) => wOf[x] > 0.005).map((x) => `${names[x]} ${Math.round(wOf[x] * 100)}%`).join(" · ");
-        d.best = names[best]; d.estimate = true; d.src = "range"; d.range = { spot: sp.spot, w: wOf };
+        const spotTxt = { open: "פתיחה ראשונה", vsOpen: "מול רייז פתיחה", vsLimp: "מול לימפ של ה-SB", vs3bet: "מול 3-bet", vs4bet: "מול 4-bet", vs5bet: "מול 5-bet", cold: "קופה עם כמה רייזים" }[sp.spot];
+        const mix = sp.mixTxt || ["agg", "call", "fold", "jam"].filter((x) => wOf[x] > 0.005).map((x) => `${names[x]} ${Math.round(wOf[x] * 100)}%`).join(" · ");
+        d.best = names[best]; d.estimate = true; d.src = "range"; d.range = { spot: sp.spot, w: wOf, k: cls, near: !!sp.near };
         d.grade = mine >= 0.25 ? "good" : mine > 0.05 ? "inaccuracy" : wOf[best] >= 0.85 ? "mistake" : "inaccuracy";
-        d.text = `${spotTxt}, ${d.key} מ-${d.posName || d.pos}, עומק ${effBB.toFixed(0)}BB. ${sp.bbd ? "לפי מודל ההגנה מה-BB" : "לפי טבלת הטווחים"}: ${mix || "פולד 100%"}.` +
+        d.text = `${spotTxt}, ${d.key} מ-${d.posName || d.pos}, עומק ${effBB.toFixed(0)}BB. ${sp.bbd ? `לפי מודל ההגנה מה-${sp.bbd.hero || "BB"}` : sp.bvl ? "לפי מודל ה-BB מול לימפ" : "לפי טבלת הטווחים"}: ${mix || "פולד 100%"}.` +
+          (openJam && jw < 0.05 ? " אול-אין כפתיחה ראשונה בעומק הזה: הסולברים כמעט לא עושים את זה מעל 25BB. רייז קטן מרוויח יותר עם הידיים החזקות ומסכן פחות עם החלשות." : "") +
+          (sp.bvl ? ` ${sp.bvl.src} (chip EV). אילו ידיים - החישוב שלנו (אקוויטי מול טווח הלימפ): ידיים חזקות מעלות לערך, ובשאר גם צ'ק וגם רייז מתאימים.` : "") +
           (d.grade === "good" ? (mine < 0.95 ? " את היד הזו משחקים בכמה דרכים, וההחלטה שלך אחת מהן." : " ההחלטה תואמת את הטווח.") : ` הפעולה המועדפת כאן: ${names[best]}.`) +
           (sp.spot === "vs4bet" && effBB >= 120 && cls === "fold" && sp.call > 0.3 ? " בעומק כזה ומול 4-bet קטן, המחיר טוב והעמדה שווה הרבה - מגינים רחב." : "") +
           (sp.spot === "open" && effBB >= 150 && cls === "agg" && /o$/.test(d.key) && mine < 0.25 ? " בעומק גדול ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." : "") +
@@ -658,8 +665,18 @@ function grade(d, hero, q, c, bb, type, target) {
             (tiny ? " עם סטאק כזה קצר ההפרש קטן, והוא תלוי במי משלם ובבליינדים ביד הבאה, אז גם פוש וגם פולד נחשבים סבירים." : "");
         if (type === "raise") d.text += " ההימור שלך גדול מחצי מהסטאק, אז נחשב אותו כמו אול-אין.";
         // 15BB and up the common line is a small raise, not only all-in or fold: folding a hand from the open range gives up value
-        if (type === "fold" && effBB >= 15 && (LIVE.open(behind, effBB).m[d.key] || 0) >= 0.5) {
+        if (type === "fold" && effBB >= 15 && d.pos === "SB" && ante && !ICM.on()) {
+          // the SB with an ante plays most hands (limp, raise or all-in): a fold is graded against the SB solver table
+          const Z = SBM.mix(effBB), x = Z.m[d.key], f = Z.f;
+          const NM = { fold: "פולד", call: "לימפ", raise: "רייז", jam: "אול-אין" }, top = Object.keys(NM).reduce((a, b) => (x[b] > x[a] ? b : a), "fold");
+          const mx = Object.keys(NM).filter((a) => x[a] > 0.005).map((a) => NM[a] + " " + Math.round(x[a] * 100) + "%").join(" · ");
+          d.exact = false; d.estimate = true; d.src = "range"; d.range = { spot: "open", w: { agg: x.raise + x.jam, call: x.call, fold: x.fold }, k: "fold" };
+          if (x.fold >= 0.25) { d.grade = "good"; d.loss = 0; d.best = ""; } else { d.grade = x.fold > 0.05 || Math.max(x.raise + x.jam, x.call) < 0.85 ? "inaccuracy" : "mistake"; d.loss = 0; d.best = NM[top]; }
+          d.text += ` אבל ה-SB עם אנטה משחק את רוב הידיים, לא רק אול-אין: לפי פתרונות הסולבר ב-${Math.round(Math.max(20, effBB))}BB הוא מקפל בערך ${Math.round(f.fold)}% (Simple GTO, BBZ ו-GTO Preflop). ${d.key} כאן: ${mx}.` + (effBB < 20 ? " מתחת ל-20BB לפי הטבלה של 20BB, כקירוב." : "");
+        } else if (type === "fold" && effBB >= 15 && (LIVE.open(behind, effBB).m[d.key] || 0) >= 0.5) {
           d.loss = 0; d.exact = false; d.estimate = true; d.grade = "inaccuracy"; d.best = "רייז קטן";
+          // far inside the opening range (every chart opens it): folding it is a clear mistake
+          { const L = LIVE.open(behind, effBB), w = L.m[d.key]; if (ante && w >= 0.995) { d.grade = "mistake"; d.src = "range"; d.range = { spot: "open", w: { agg: w, call: 0, fold: 1 - w }, k: "fold", near: !!L.near[d.key] }; } }
           d.text += right === "jam" ? " לפי נאש אול-אין עדיף על פולד, אבל בעומק הזה הקו הנפוץ הוא רייז קטן." : " בין אול-אין לפולד, פולד עדיף. אבל בעומק הזה היד הזו בטווח הפתיחה ברייז קטן, אז פולד מוותר על ערך.";
         }
         soften(); return;
@@ -681,6 +698,15 @@ function grade(d, hero, q, c, bb, type, target) {
         d.estimate = true; d.best = mine >= 0.25 ? "" : NM[top];
         d.text = `מה-SB עם אנטה ב-${Math.round(effBB)}BB, לפי פתרונות הסולבר (8-max, אנטה 12.5%): לימפ ${Math.round(f.limp)}%, רייז ל-${Z.size}BB ${Math.round(f.raise)}%` + (f.jam >= 0.5 ? `, אול-אין ${Math.round(f.jam)}%` : "") + `, פולד ${Math.round(f.fold)}% מהידיים. ` +
           `${d.key} כאן: ${mixTxt}.` + (mine >= 0.25 ? " ההחלטה שלך בתוך הטווח." : ` עדיף ${NM[top]}.`) + " התדירויות מהסולבר; איזו יד עושה מה - לפי חוזק היד, קירוב שלנו.";
+        return;
+      }
+      if (ante && effBB >= 15 && d.pos !== "SB" && type === "raise") {
+        const L = LIVE.open(behind, effBB), w = L.m[d.key] || 0;
+        d.range = { spot: "open", w: { agg: w, call: 0, fold: 1 - w }, k: "agg", near: !!L.near[d.key] }; d.estimate = true;
+        d.grade = w >= 0.25 ? "good" : w > 0.05 ? "inaccuracy" : "mistake"; d.best = w >= 0.25 ? "" : "פולד";
+        d.text = `פתיחה ראשונה, ${d.key} מ-${d.posName || d.pos}, עומק ${effBB.toFixed(0)}BB. בטורניר עם אנטה פותחים מהמקום הזה בערך ${L.pct}% מהידיים (טבלאות סולבר לטורנירים: Simple GTO, נבדק מול ThinkGTO ו-GTO Wizard).` +
+          (w >= 0.75 ? " היד הזו בתוך הטווח, הפתיחה נכונה." : w >= 0.25 ? " היד הזו בקצה הטווח: משחקים אותה בכמה דרכים, והפתיחה אחת מהן." : w > 0.05 ? " היד הזו בקצה הטווח, ורוב הזמן מקפלים אותה." : " היד הזו מחוץ לטווח הפתיחה. עדיף פולד.") +
+          (effBB < 20 ? " מתחת ל-20BB לפי הטבלה של 20BB, כקירוב." : "") + (ICM.on() ? " הטווח לפי chip EV, בלי ICM." : "");
         return;
       }
       const p = GTO.p(q.hole), open = GTO.openPct(d.pos, GTO.pos(hero).m);
@@ -941,6 +967,7 @@ const SPOTS = {
   callshove: { he: "תשלום מול אול-אין", tight: "אתה מקפל מול פוש ידיים שיש להן מספיק אקוויטי מול הטווח שלו. תחשב מחיר קופה מול הטווח שלו, לא מול הידיים החזקות שבו.", loose: "אתה משלם אול-אין רחב מדי. מול פוש מעמדה מוקדמת הטווח חזק, ובבועה צריך עוד יותר אקוויטי כדי לשלם." },
   open: { he: "פתיחה ראשונה", tight: "אתה מוותר על פתיחות רווחיות, בעיקר מ-CO, BTN ו-SB.", loose: "אתה פותח ידיים חלשות מדי, בעיקר מעמדות מוקדמות. ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." },
   vsopen: { he: "מול רייז פתיחה", tight: "אתה מקפל יותר מדי מול רייז, בעיקר מה-BB שמקבל מחיר טוב.", loose: "אתה משלם או עושה 3-bet עם ידיים שלא מחזיקות מול הטווח של הפותח." },
+  vslimp: { he: "ה-BB מול לימפ של ה-SB", tight: "אתה עושה צ'ק עם ידיים חזקות מול לימפ של ה-SB. את הידיים האלה מעלים לערך: ה-BB מעלה בערך 40-45% מול לימפ.", loose: "אתה מעלה מול לימפ של ה-SB ידיים שעדיף לשחק בצ'ק." },
   vs3bet: { he: "מול 3-bet", tight: "אתה מקפל יותר מדי מול 3-bet, וככה כל 3-bet של היריב מרוויח.", loose: "אתה ממשיך מול 3-bet עם ידיים נשלטות. ממשיכים עם ידיים שמשחקות טוב אחרי הפלופ או עם בלוקרים." },
   vs4bet: { he: "קופות 4-bet ומעלה", tight: "אתה מקפל מול 4-bet ידיים שבעומק הזה צריך להמשיך איתן.", loose: "אתה ממשיך מול 4-bet רחב מדי. הטווח שם חזק מאוד." },
   cbet: { he: "c-bet בפלופ", tight: "אתה מוותר על c-bet בבורדים שטובים לטווח שלך. בבורד יבש מהמרים קטן ותדיר.", loose: "אתה מהמר עם ידיים חלשות בבורדים מחוברים או בגודל גדול מדי. שם עושים יותר צ'קים, וכשמהמרים, מהמרים קטן." },
@@ -953,7 +980,7 @@ function spotIdOf(d) {
   if (d.spotId) return d.spotId;
   if (d.spot && (d.spot.kind === "push" || d.spot.kind === "icmpush")) return "push";
   if (d.spot && (d.spot.kind === "call" || d.spot.kind === "icmcall")) return "callshove";
-  if (d.range) return { open: "open", vsOpen: "vsopen", vs3bet: "vs3bet" }[d.range.spot] || "vs4bet";
+  if (d.range) return { open: "open", vsOpen: "vsopen", vsLimp: "vslimp", vs3bet: "vs3bet" }[d.range.spot] || "vs4bet";
   if (d.street === "PREFLOP") return "open";
   return d.c > 0 ? "facebet" : "other";
 }
@@ -967,10 +994,11 @@ function rate(d) {
     else if (d.src === "icm") d.lvl = (d.lossPct || 0) < 0.5 ? "inacc" : d.lossPct < 1.5 ? "mistake" : "blunder";
     else d.lvl = (d.loss || 0) <= 0.3 ? "inacc" : d.loss <= 1.5 ? "mistake" : "blunder";
   } else if (d.src === "range" && d.range) {
-    const w = d.range.w, mine = w[d.type === "fold" ? "fold" : d.type === "call" ? "call" : "agg"], top = Math.max(w.agg, w.call, w.fold);
+    const w = d.range.w, mine = w[d.range.k || (d.type === "fold" ? "fold" : d.type === "call" ? "call" : "agg")] || 0;
+    const top = d.range.k === "jam" ? Math.max(w.fold, w.agg + w.call, w.jam || 0) : Math.max(w.agg, w.call, w.fold, w.jam || 0);
     d.lvl = mine >= top - 1e-9 ? "best" : mine >= 0.25 ? "good" : mine > 0.05 ? "inacc" : top >= 0.85 ? "mistake" : "inacc";
     // far outside the range (0% for this action, 97%+ for another): every table and solver agrees, so this is a sure mistake
-    if (d.lvl === "mistake" && mine <= 0.005 && top >= 0.97) d.sure = true;
+    if (d.lvl === "mistake" && mine <= 0.005 && top >= 0.97 && !d.range.near) d.sure = true;
   } else d.lvl = g === "good" ? "good" : g === "mistake" ? "mistake" : "inacc";
   d.score = d.soft && d.lvl === "inacc" ? 75 : d.soft && d.lvl === "mistake" && !d.sure ? 50 : LV[d.lvl].s;
   d.w = exact ? 1 : 0.6;
@@ -1690,9 +1718,12 @@ const LIVE = (() => {
     const b = Math.max(2, Math.min(8, behind)), d = Math.round(Math.max(D[0], Math.min(D[D.length - 1], bb))), key = b + "|" + d;
     if (cache[key]) return cache[key];
     const pct = +pctAt(b, d).toFixed(1), target = (pct / 100) * 1326, m = {};
-    let got = 0;
-    for (const i of order) { const n = S.nCombos[i]; if (got >= target) break; const w = Math.min(1, (target - got) / n); m[S.classes[i]] = w; got += n * w; }
-    return (cache[key] = { m, pct, lbl: d + "BB" });
+    // the share comes from the solver tables; which hands sit at the edge is our own ordering, so the edge is mixed:
+    // hands within about a fifth of the range around the line are played part of the time (no sure mistake either way)
+    const band = (Math.max(2.5, 0.2 * Math.min(pct, 100 - pct)) / 100) * 1326, lo = target - band, hi = target + band;
+    let got = 0; const near = {};
+    for (const i of order) { const n = S.nCombos[i], mid = got + n / 2, w = mid <= lo ? 1 : mid >= hi ? 0 : (hi - mid) / (hi - lo); if (w > 0.001) m[S.classes[i]] = +w.toFixed(3); if (Math.abs(mid - target) < 1.5 * band) near[S.classes[i]] = 1; got += n; }
+    return (cache[key] = { m, pct, lbl: d + "BB", band: +(band / 13.26).toFixed(1), near });
   };
   return { T, D, open, order, pctAt };
 })();
@@ -1799,21 +1830,27 @@ const BBD = (() => {
     EP: [[20, 26], [25, 27.4], [50, 32.2], [100, 36]],
     HJ: [[20, 21.5], [25, 22.5], [40, 25.6], [60, 28], [100, 32]],
     CO: [[20, 14], [25, 15], [40, 25], [60, 27], [100, 31]],
-    BTN: [[20, 9.5], [25, 10.5], [40, 13], [60, 16], [100, 20]],
+    BTN: [[20, 12.5], [25, 12.6], [40, 13], [60, 16], [100, 20]],
+    SB: [[30, 26.3], [60, 26.3]], // BB vs a 3-3.5BB open from the SB, 30-60BB only (40BB: 25 and 27.6)
+    "SB:BTN": [[26, 70.5], [60, 70.5]], // the SB vs a BTN open, 26-60BB only (40BB: 71.4 and 67.9-73.2)
   };
   // 3-bet % (all sizes) when deeper than 25BB
-  const R3 = { EP: [[25, 5], [50, 6], [100, 6]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 10], [40, 12.8], [100, 11]], BTN: [[25, 13], [40, 12.5], [100, 12]] };
+  const R3 = { EP: [[25, 5], [50, 6], [100, 6]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 10], [40, 12.8], [100, 11]], BTN: [[25, 13], [40, 12.5], [100, 12]], SB: [[30, 12], [60, 12]], "SB:BTN": [[26, 16.5], [60, 16.5]] };
+  // open size the fold % above was measured at: a bigger open buys fewer defends
+  const REF = { SB: 3.5, "SB:BTN": 2.3 };
   const SRC = {
     EP: "GTO Wizard / PokerNews (Robinson, 05/2026): BB מול פתיחה קטנה מ-UTG מקפל 27.4% ב-25BB ו-32.2% ב-50BB",
     HJ: "בלוג GTO Wizard (Brokos, 12/2026): BB מול 2.3BB מ-HJ ב-40BB - פולד 29.6%, תשלום 60.6%, 3-bet 8.8%",
     CO: "בלוג GTO Wizard (Carter, 04/2025) ו-Simple GTO: BB מול 2.3BB מ-CO ב-40BB - פולד 28-30%, תשלום 57-60%, 3-bet 12.8%",
-    BTN: "בלוג GTO Wizard (Carter, 03/2026): BB מול 2BB מ-BTN ב-20BB - פולד 9.5%, תשלום 70.5%, רייז 4.2%, אול-אין 15.9%",
+    BTN: "GTO Wizard (Carter) ו-gtopreflop: BB מול 2BB מ-BTN ב-20BB מקפל 9.5-12.8%; PokerCoaching (Little) ו-GTO Wizard (Brokos): 14.5-15.6%. אנחנו באמצע, והידיים שבין המקורות נחשבות מעורבות",
+    SB: "GTO Wizard (Brokos) ו-Simple GTO: BB מול רייז של 3-3.5BB מה-SB ב-40BB מקפל 25-27.6%. החלוקה בין תשלום ל-3-bet היא הערכה שלנו",
+    "SB:BTN": "Poker Academy (Pedzich) ו-GTO Wizard (Brokos): ה-SB מול 2.3BB מ-BTN ב-40BB מקפל 68-73%, עושה 3-bet או אול-אין 16-21% ומשלם בערך 12%",
   };
   const lerp = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, fa] = tab[i - 1], [b, fb] = tab[i]; return fa + ((fb - fa) * (x - a)) / (b - a); } return tab[tab.length - 1][1]; };
-  const grpOf = (g) => (g === "EP" || g === "HJ" || g === "CO" || g === "BTN" ? g : null);
+  const grpOf = (g, hero) => (hero === "SB" ? (g === "BTN" ? "SB:BTN" : null) : g === "EP" || g === "HJ" || g === "CO" || g === "BTN" || g === "SB" ? g : null);
   // a bigger open buys fewer defends: about 2 points more folds for each 0.1BB above 2.1BB
   const target = (grp, osz, eff) => {
-    const fold = Math.min(70, lerp(FOLD[grp], eff) + 20 * Math.max(0, Math.min(1.5, osz - 2.1)));
+    const fold = Math.min(grp === "SB:BTN" ? 85 : 70, lerp(FOLD[grp], eff) + 20 * Math.max(0, Math.min(1.5, osz - (REF[grp] || 2.1))));
     return { fold, r3: eff > 25 ? lerp(R3[grp], eff) : null };
   };
   const play = (k) => {
@@ -1829,11 +1866,11 @@ const BBD = (() => {
   const JAMSHARE = 15.9 / 30.5; // solver all-in % / our jam-or-fold % (BB vs BTN 2BB, 20BB, ante; opener range from LIVE)
   const cache = new Map();
   // weights per class: { k: { fold, call, raise, jam } }, plus the frequencies reached and the source
-  function weights(grpIn, osz, effIn) {
-    const grp = grpOf(grpIn); if (!grp) return null;
+  function weights(grpIn, osz, effIn, hero) {
+    const grp = grpOf(grpIn, hero); if (!grp) return null;
     const eff = Math.max(10, Math.min(100, Math.round(effIn))), o = Math.round(osz * 10) / 10;
     const key = grp + "|" + o + "|" + eff; if (cache.has(key)) return cache.get(key);
-    const N = S.N, O = RS.openRange(grp, eff), tg = target(grp, o, eff);
+    const N = S.N, O = RS.openRange(grpIn, eff), tg = target(grp, o, eff);
     const eq = new Float64Array(N), sc = new Float64Array(N);
     for (let i = 0; i < N; i++) { eq[i] = S.eqVs(i, O).eq; sc[i] = eq[i] * play(S.classes[i]); }
     const w = S.classes.map(() => ({ fold: 0, call: 0, raise: 0, jam: 0 })), left = S.classes.map(() => 1);
@@ -1862,9 +1899,19 @@ const BBD = (() => {
       for (const i of ix(TRAP)) if (w[i].jam) { const c = 0.5; w[i].jam -= c; w[i].raise += c; r3 += (c * S.nCombos[i] / 1326) * 100; jam -= (c * S.nCombos[i] / 1326) * 100; if (r3 >= small / 2) break; }
       r3 += fill(ix(BLUFF.slice(4)), "raise", small - r3, 0.5);
     }
-    const call = fill(bySc, "call", Math.max(0, 100 - tg.fold - r3 - jam));
+    fill(bySc, "call", Math.max(0, 100 - tg.fold - r3 - jam));
     w.forEach((x) => (x.fold = Math.max(0, 1 - x.call - x.raise - x.jam)));
-    const res = { w, fold: 100 - call - r3 - jam, call, raise: r3, jam, grp, osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || (grp === "CO" && Math.abs(eff - 40) > 5) };
+    // the edge between defending and folding: the sources differ by a few points and the hand order is ours, so hands
+    // near the line are mixed (both answers fine); hands further away keep a clear answer
+    const near = {};
+    { const F = tg.fold, band = Math.max(3, 0.2 * Math.min(F, 100 - F)); let cum = 0;
+      for (const i of bySc.slice().reverse()) { const p = (S.nCombos[i] / 1326) * 100, mid = cum + p / 2; cum += p;
+        if (Math.abs(mid - F) < 1.5 * band) near[S.classes[i]] = 1;
+        if (mid <= F - band || mid >= F + band) continue;
+        const t = (mid - (F - band)) / (2 * band), agg = w[i].raise + w[i].jam, cont = Math.max(agg, t);
+        w[i].call = Math.max(0, cont - agg); w[i].fold = Math.max(0, 1 - cont); } }
+    let call = 0, fold = 0; w.forEach((x, i) => { call += (x.call * S.nCombos[i]) / 13.26; fold += (x.fold * S.nCombos[i]) / 13.26; });
+    const res = { w, near, fold, call, raise: r3, jam, grp, hero: hero === "SB" ? "SB" : "BB", osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || (grp === "CO" && Math.abs(eff - 40) > 5) || ((grp === "SB" || grp === "SB:BTN") && Math.abs(eff - 40) > 12) };
     if (cache.size > 120) cache.clear();
     cache.set(key, res); return res;
   }
@@ -1872,6 +1919,29 @@ const BBD = (() => {
   return { weights, of, target, SRC, FOLD, R3 };
 })();
 OPRO.bbd = BBD;
+
+/* ---- the BB vs an SB limp with a BB ante (MTT, chip EV) ----
+   How often the BB raises comes from published solver results: GTO Wizard (Brokos) 44% at 40BB, BBZ about 45% at 40BB,
+   GTO Preflop 41.6% and Brokos 41.7% at 100BB. Which hands is our own construction: the strongest quarter by equity against
+   the SB's limping range (from the SB table) raise most of the time, because checking them gives up value; every other hand
+   raises a little more than a quarter of the time, as bluffs, so for them a check and a raise are both fine. ---- */
+const BVL = (() => {
+  const cache = new Map(), VAL = 26, VW = 0.85;
+  const SRC = "GTO Wizard (Brokos) ו-BBZ: ה-BB מעלה 44-45% מול לימפ של ה-SB ב-40BB; GTO Preflop ו-Brokos: 41.6-41.7% ב-100BB";
+  function weights(effIn) {
+    const eff = Math.max(15, Math.min(100, Math.round(effIn))); if (cache.has(eff)) return cache.get(eff);
+    const X = SBM.mix(eff).m, O = new Float32Array(S.N); for (let i = 0; i < S.N; i++) O[i] = X[S.classes[i]].call;
+    const eq = S.classes.map((k, i) => S.eqVs(i, O).eq), order = S.classes.map((k, i) => i).sort((a, b) => eq[b] - eq[a]);
+    const tgt = eff <= 40 ? 44 : 44 + ((41.7 - 44) * (eff - 40)) / 60, rest = (tgt - VAL * VW) / (100 - VAL);
+    const w = new Float64Array(S.N); let got = 0, r = 0;
+    for (const i of order) { const p = (S.nCombos[i] / 1326) * 100; w[i] = got + p / 2 <= VAL ? VW : rest; got += p; r += p * w[i]; }
+    const res = { w, raise: r, eff, src: SRC };
+    if (cache.size > 40) cache.clear();
+    cache.set(eff, res); return res;
+  }
+  return { weights };
+})();
+OPRO.bvl = BVL;
 /* @engine:end */
 function roll(w) { return w >= 1 || Math.random() < w; }
 // deepSpot: the solver-style recommendation for a deep preflop spot, as weights.
@@ -1902,6 +1972,11 @@ function deepSpot(seat) {
   const xb = (t) => (t / bb).toFixed(1).replace(/\.0$/, "") + "BB";
   const base = { k, cat, effBB };
   if (!raises.length) {
+    // the BB after an SB limp (nobody else in): raise or check, by the BB-vs-limp model
+    if (cat === "BB" && anteOn() && !CS && calls.length === 1 && catOf(calls[0].i) === "SB" && effBB >= 15) {
+      const L = BVL.weights(effBB), x = L.w[S.idxOf[k]], sz = effBB <= 25 ? 3 : effBB <= 50 ? 3.25 : 3.5;
+      return Object.assign(base, { spot: "vsLimp", agg: x, call: 1 - x, bvl: L, aggAct: () => R(bb * sz), aggName: "רייז", sizeTxt: xb(bb * sz) });
+    }
     if (calls.length || cat === "BB") return null;
     if (anteOn() && !CS && cat === "SB" && effBB > 18 && effBB <= 100) {
       const Z = SBM.mix(effBB), x = Z.m[k], agg = Math.min(1, x.raise + x.jam);
@@ -1910,7 +1985,7 @@ function deepSpot(seat) {
     if (anteOn() && !CS && effBB <= 100 && cat !== "SB") {
       let nb = 0; for (let g = 1; g < G.n; g++) { const x = G.p[(seat + g) % G.n]; if (x && !x.fold && x.hole && x.hole.length === 2) nb++; }
       const L = LIVE.open(nb, effBB), sz = effBB < 60 ? 2 : cat === "BTN" ? 2.2 : 2.3;
-      return Object.assign(base, { spot: "open", agg: wIn(L.m, k), call: 0, live: L, aggAct: () => R(bb * sz), aggName: "רייז", sizeTxt: xb(bb * sz) });
+      return Object.assign(base, { spot: "open", agg: wIn(L.m, k), call: 0, live: L, near: !!L.near[k], aggAct: () => R(bb * sz), aggName: "רייז", sizeTxt: xb(bb * sz) });
     }
     let tab = TB.RFI[cat] || DR.RFI.EP;
     if (cat === "EP" && m >= 8) {
@@ -1939,18 +2014,20 @@ function deepSpot(seat) {
     const T = TB.VS[tk] || DR.VS["IP:CO"];
     const openX = G.maxBet / bb;
     // BB with an ante vs one open: frequencies anchored to solver results, by opener, open size and depth
-    if (cat === "BB" && anteOn() && !calls.length && grp !== "SB") {
-      const B = BBD.weights(grp, openX, effBB), x = B && B.w[S.idxOf[k]];
+    // and the SB vs a BTN open, and the BB vs an SB open, where the published results reach (26-60BB / 30-60BB)
+    const bvb = grp === "SB" ? effBB >= 30 && effBB <= 60 : true;
+    if (((cat === "BB" && bvb) || (cat === "SB" && grp === "BTN" && effBB > 25 && effBB <= 60)) && anteOn() && !CS && !calls.length) {
+      const B = BBD.weights(grp, openX, effBB, cat), x = B && B.w[S.idxOf[k]];
       if (x) {
-        const t = G.maxBet * (effBB <= 25 ? 2.75 : 4), premium = /^(QQ|KK|AA|AKs|AKo|JJ)$/.test(k);
+        const t = G.maxBet * (effBB <= 25 ? 2.75 : grp === "SB" ? 3 : cat === "SB" ? 3.5 : 4), premium = /^(QQ|KK|AA|AKs|AKo|JJ)$/.test(k);
         const P = (v) => Math.round(v * 100) + "%";
         const mixTxt = [[x.jam, "אול-אין"], [x.raise, "רייז ל-" + xb(t)], [x.call, "משלם"], [x.fold, "פולד"]].filter((a) => a[0] > 0.005).map((a) => a[1] + " " + P(a[0])).join(" · ");
-        const freq = `ה-BB כאן מקפל בערך ${Math.round(B.fold)}%, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, רייז ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}.`;
+        const freq = `ה-${cat} כאן מקפל בערך ${Math.round(B.fold)}%, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, רייז ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}.`;
         if (effBB <= 25) {
           const agg = Math.min(1, x.raise + x.jam);
-          return Object.assign(base, { spot: "vsOpen", agg, call: x.call, bbd: B, mixTxt, freq, aggAct: () => (Math.random() < (agg ? x.jam / agg : 0) ? { type: "jam" } : R(t)), aggName: x.jam >= x.raise ? "אול-אין" : "רייז", sizeTxt: x.jam >= x.raise ? "" : xb(t) });
+          return Object.assign(base, { spot: "vsOpen", agg, call: x.call, bbd: B, near: !!B.near[k], mixTxt, freq, aggAct: () => (Math.random() < (agg ? x.jam / agg : 0) ? { type: "jam" } : R(t)), aggName: x.jam >= x.raise ? "אול-אין" : "רייז", sizeTxt: x.jam >= x.raise ? "" : xb(t) });
         }
-        return Object.assign(base, { spot: "vsOpen", agg: x.raise, call: x.call, bbd: B, mixTxt, freq, aggAct: () => (mid ? (premium ? { type: "jam" } : jamOr(t, 0.33)) : jamOr(t, 0.4)), aggName: "3-bet", sizeTxt: xb(t) });
+        return Object.assign(base, { spot: "vsOpen", agg: x.raise, call: x.call, bbd: B, near: !!B.near[k], mixTxt, freq, aggAct: () => (mid ? (premium ? { type: "jam" } : jamOr(t, 0.33)) : jamOr(t, 0.4)), aggName: "3-bet", sizeTxt: xb(t) });
       }
     }
     if (effBB <= 25) return null;

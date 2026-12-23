@@ -865,7 +865,7 @@
 "want": "good"
 },
 {
-"id": "18BB: folding a hand from the open range is a soft inaccuracy (small raise)",
+"id": "18BB: folding a hand far inside the open range is a mistake (a small raise and an all-in both beat it)",
 "n": 6,
 "seat": "CO",
 "eff": 18,
@@ -875,7 +875,7 @@
 ],
 "act": "fold",
 "want": [
-"inaccuracy"
+"mistake"
 ],
 "text": "רייז קטן"
 },
@@ -919,5 +919,50 @@
 "good"
 ],
 "text": "ושחקן נוסף בקופה"
+},
+{
+"id": "18BB: a small raise with a hand at the edge of the range is fine",
+"n": 6,
+"seat": "CO",
+"eff": 18,
+"hole": [
+"6s",
+"4s"
+],
+"act": "raise",
+"to": 2,
+"want": [
+"good"
+]
+},
+{
+"id": "18BB: a small raise with a hand just past the edge is a soft inaccuracy",
+"n": 6,
+"seat": "CO",
+"eff": 18,
+"hole": [
+"Th",
+"9d"
+],
+"act": "raise",
+"to": 2,
+"want": [
+"inaccuracy"
+]
+},
+{
+"id": "20BB: a small raise with trash from UTG is a mistake",
+"n": 8,
+"seat": "UTG",
+"eff": 20,
+"hole": [
+"7h",
+"2d"
+],
+"act": "raise",
+"to": 2,
+"want": [
+"mistake"
+]
 }
 ]
