@@ -4,9 +4,12 @@ const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const FILES = ["index.html", "lab.html", "src/pro.js", "src/lab/app.js", "src/gym-2.js", "src/gym-3.js", "server.js", "lab.js", "booking.js", "content/pro-hands.json", "content/hq-hands.json"];
-const BANNED = ["קורא", "קרא ל", "מתקפל", "דוחף", "דחף", "פוזיציה", "שתי זוגות", "גניבה", "גונב", "חוסם", "ערימה", "שלישיי", "נזר", "\u2014", "\u2013", "חשוב לציין", "באופן כללי"];
+const BANNED = ["קולים", "קולינג", "קורא", "קרא ל", "מתקפל", "דוחף", "דחף", "פוזיציה", "שתי זוגות", "גניבה", "גונב", "חוסם", "ערימה", "שלישיי", "נזר", "\u2014", "\u2013", "חשוב לציין", "באופן כללי"];
 // whole words only: "קול" (call) is "משלם" / "תשלום"; the word for sound in the recording screen is allowed
-const BANNED_RE = [[/(^|[^\u05d0-\u05ea])[והלמבכ]{0,2}קול(?![\u05d0-\u05ea])/g, "קול"], [/(^|[^\u05d0-\u05ea])ש?ה?קול(?![\u05d0-\u05ea])/g, "קול"]];
+const BANNED_RE = [[/(^|[^\u05d0-\u05ea])[והלמבכ]{0,2}קול(?![\u05d0-\u05ea])/g, "קול"], [/(^|[^\u05d0-\u05ea])ש?ה?קול(?![\u05d0-\u05ea])/g, "קול"],
+  // positions are written in English: "מה-BTN", "ב-BB" (Or, 23.12). "ביג סטאק" is a stack, not a seat.
+  [/(^|[^\u05d0-\u05ea])[והמבלשכ]{0,3}(באטן|באטון)(?![\u05d0-\u05ea])/g, "BTN בעברית"], [/(^|[^\u05d0-\u05ea])[והמבלשכ]{1,3}ביג(?![\u05d0-\u05ea])(?! ?סטאק)/g, "BB בעברית"],
+  [/(^|[^\u05d0-\u05ea])[והמבלשכ]{0,3}(קאטאוף|קטאוף|סמול בליינד|ביג בליינד)(?![\u05d0-\u05ea])/g, "עמדה בעברית"]];
 const SOUND = /מיקרופון|הקלט|ACT_EN/;
 const SOFT = ["אסטרטגיה מעורבת", "מאפשר", "ממקסם", "אופטימלי", "פוטנציאל", "בנוסף", "כלומר", "רצף"];
 let bad = 0;

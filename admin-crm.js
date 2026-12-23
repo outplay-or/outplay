@@ -98,7 +98,9 @@ ${ck("g_on", g.on, "פעיל")}<div class="row">${fld("g_max", "כמה מתנו�
 <div class="row">${fld("p_from", "השקה מתאריך (ריק = מעכשיו)", P.from, "date")}${fld("p_to", "השקה עד תאריך", P.to, "date")}${fld("p_1", "הנחה לאימון בודד (%)", P.pct[1], "number", ' min="0" max="90"')}${fld("p_4", "הנחה לכרטיסייה של 4 (%)", P.pct[4], "number", ' min="0" max="90"')}${fld("p_8", "הנחה לכרטיסייה של 8 (%)", P.pct[8], "number", ' min="0" max="90"')}</div>
 <table style="margin-top:10px;min-width:560px"><thead><tr><th>רמה</th><th>אימון בודד: רגיל · השקה</th><th>כרטיסייה של 4: רגיל · השקה</th><th>כרטיסייה של 8: רגיל · השקה</th></tr></thead><tbody>${[1, 2, 3].map(prRow).join("")}</tbody></table>
 <div class="note">${d.prices.launch.on ? "מחירי ההשקה פעילים עכשיו." : "מחירי ההשקה לא פעילים עכשיו."} ${pub ? "האתר מקבל: " + pub : "עוד לא מולאו מחירים."}</div>
-<div class="row" style="margin-top:8px">${why("p_why")}${save("savePrices", "p_ok")}</div>`;
+<div class="row" style="margin-top:8px">${why("p_why")}${save("savePrices", "p_ok")}</div>
+<div class="card"><h2>מייל סיכום לדוגמה</h2><div class="sm">שולח את מייל הסיכום שתלמיד מקבל אחרי אימון, עם תלמיד וידיים לדוגמה, כדי לראות איך הוא נראה. הקישור במייל פותח עמוד סיכום לדוגמה.</div>
+<div class="row" style="margin-top:8px"><div class="f" style="flex:2">לכתובת (ריק = תיבת OUTPLAY)<input id="sm_to" dir="ltr" placeholder="name@gmail.com"></div><button class="b g" onclick="CRM.sample()">שליחת סיכום לדוגמה</button><span id="sm_ok" class="sm"></span></div></div>`;
   }
   async function put(cfg, whyId, okId) {
     const r = await api("/api/admin/cfg", { cfg, why: $(whyId).value });
@@ -116,6 +118,12 @@ ${ck("g_on", g.on, "פעיל")}<div class="row">${fld("g_max", "כמה מתנו�
     const reg = {}, fix = {};
     for (const lv of [1, 2, 3]) for (const n of [1, 4, 8]) { const k = lv + "-" + n; reg[k] = num("pr_reg_" + k) || null; fix[k] = num("pr_fix_" + k) || null; }
     put({ prices: { from: $("p_from").value, to: $("p_to").value, pct: { 1: num("p_1") || 0, 4: num("p_4") || 0, 8: num("p_8") || 0 }, reg, fix } }, "p_why", "p_ok");
+  };
+  CRM.sample = async () => {
+    const o = $("sm_ok"); o.style.color = ""; o.textContent = "שולח...";
+    const r = await api("/api/admin/mail/sample", { to: $("sm_to").value.trim() });
+    o.style.color = r.ok ? "#4be584" : "#ff9a88";
+    o.innerHTML = r.ok ? "נשלח ל-" + L(r.to) + ' · <a href="' + A(r.url) + '" target="_blank" rel="noopener" style="color:#22D160;font-weight:700">לעמוד הסיכום לדוגמה</a>' : H(r.error || "שגיאה");
   };
   CRM.giftLink = async () => {
     if (GF && GF.link && !confirm("ליצור קישור חדש? הקישור הקודם יפסיק לשמור מקומות. מי שכבר ברשימה נשאר.")) return;

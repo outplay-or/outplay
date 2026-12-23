@@ -627,13 +627,13 @@ function grade(d, hero, q, c, bb, type, target) {
         d.grade = mine >= 0.25 ? "good" : mine > 0.05 ? "inaccuracy" : wOf[best] >= 0.85 ? "mistake" : "inaccuracy";
         d.text = `${spotTxt}, ${d.key} מ-${d.posName || d.pos}, עומק ${effBB.toFixed(0)}BB. ${sp.bbd ? `לפי מודל ההגנה מה-${sp.bbd.hero || "BB"}` : sp.bvl ? "לפי מודל ה-BB מול לימפ" : sp.sbi ? "לפי חישוב מחיר הקופה" : "לפי טבלת הטווחים"}: ${mix || "פולד 100%"}.` +
           (openJam && jw < 0.05 ? " אול-אין כפתיחה ראשונה בעומק הזה: הסולברים כמעט לא עושים את זה מעל 25BB. רייז קטן מרוויח יותר עם הידיים החזקות ומסכן פחות עם החלשות." : "") +
-          (sp.bvl ? ` ${sp.bvl.src} (chip EV). אילו ידיים - החישוב שלנו (אקוויטי מול טווח הלימפ): ידיים חזקות מעלות לערך, ובשאר גם צ'ק וגם רייז מתאימים.` : "") +
-          (sp.sbi ? ` ${sp.freq} ${sp.sbi.src}. אילו ידיים - החישוב שלנו (אקוויטי מול טווח הרייז של ה-BB), אז זו הערכה.` : "") +
+          (sp.bvl ? " ידיים חזקות מעלות לערך, ובשאר גם צ'ק וגם רייז מתאימים." : "") +
+          (sp.sbi ? ` ${sp.freq} החלוקה לידיים היא הערכה.` : "") +
           (d.grade === "good" ? (mine < 0.95 ? " את היד הזו משחקים בכמה דרכים, וההחלטה שלך אחת מהן." : " ההחלטה תואמת את הטווח.") : ` הפעולה המועדפת כאן: ${names[best]}.`) +
           (sp.spot === "vs4bet" && effBB >= 120 && cls === "fold" && sp.call > 0.3 ? " בעומק כזה ומול 4-bet קטן, המחיר טוב והעמדה שווה הרבה - מגינים רחב." : "") +
           (sp.spot === "open" && effBB >= 150 && cls === "agg" && /o$/.test(d.key) && mine < 0.25 ? " בעומק גדול ידיים אופסוט חלשות נשלטות ומפסידות קופות גדולות." : "") +
-          (sp.bbd ? ` ${sp.freq} התדירויות לפי ${sp.bbd.src}. אילו ידיים בכל חלק - החישוב שלנו (אקוויטי מול טווח הפתיחה ומימוש), כקירוב.` : "") +
-          (sp.live ? ` (טווח פתיחה בטורניר עם אנטה, ${sp.live.lbl}: בערך ${sp.live.pct}% מהידיים מהמקום הזה. האחוז לפי טבלאות סולבר לטורנירים (Simple GTO, נבדק מול GTO Wizard). אילו ידיים בפנים - החישוב שלנו.)` : "");
+          (sp.bbd ? ` ${sp.freq} החלוקה לידיים היא קירוב.` : "") +
+          (sp.live ? ` (טווח פתיחה בטורניר עם אנטה, ${sp.live.lbl}: בערך ${sp.live.pct}% מהידיים מהמקום הזה.)` : "");
         return;
       }
     }
@@ -723,7 +723,7 @@ function grade(d, hero, q, c, bb, type, target) {
           const mx = Object.keys(NM).filter((a) => x[a] > 0.005).map((a) => NM[a] + " " + Math.round(x[a] * 100) + "%").join(" · ");
           d.exact = false; d.estimate = true; d.src = "range"; d.range = { spot: "open", w: { agg: x.raise + x.jam, call: x.call, fold: x.fold }, k: "fold" };
           if (x.fold >= 0.25) { d.grade = "good"; d.loss = 0; d.best = ""; } else { d.grade = x.fold > 0.05 || Math.max(x.raise + x.jam, x.call) < 0.85 ? "inaccuracy" : "mistake"; d.loss = 0; d.best = NM[top]; }
-          d.text += ` אבל ה-SB עם אנטה משחק את רוב הידיים, לא רק אול-אין: לפי פתרונות הסולבר ב-${Math.round(Math.max(20, effBB))}BB הוא מקפל בערך ${Math.round(f.fold)}% (Simple GTO, BBZ ו-GTO Preflop). ${d.key} כאן: ${mx}.` + (effBB < 20 ? " מתחת ל-20BB לפי הטבלה של 20BB, כקירוב." : "");
+          d.text += ` אבל ה-SB עם אנטה משחק את רוב הידיים, לא רק אול-אין: ב-${Math.round(Math.max(20, effBB))}BB הוא מקפל בערך ${Math.round(f.fold)}%. ${d.key} כאן: ${mx}.` + (effBB < 20 ? " מתחת ל-20BB לפי הטבלה של 20BB, כקירוב." : "");
         } else if (type === "fold" && effBB >= 15 && (LIVE.open(behind, effBB).m[d.key] || 0) >= 0.5) {
           d.loss = 0; d.exact = false; d.estimate = true; d.grade = "inaccuracy"; d.best = "רייז קטן";
           // far inside the opening range (every chart opens it): folding it is a clear mistake
@@ -755,7 +755,7 @@ function grade(d, hero, q, c, bb, type, target) {
         const L = LIVE.open(behind, effBB), w = L.m[d.key] || 0;
         d.range = { spot: "open", w: { agg: w, call: 0, fold: 1 - w }, k: "agg", near: !!L.near[d.key] }; d.estimate = true;
         d.grade = w >= 0.25 ? "good" : w > 0.05 ? "inaccuracy" : "mistake"; d.best = w >= 0.25 ? "" : "פולד";
-        d.text = `פתיחה ראשונה, ${d.key} מ-${d.posName || d.pos}, עומק ${effBB.toFixed(0)}BB. בטורניר עם אנטה פותחים מהמקום הזה בערך ${L.pct}% מהידיים (טבלאות סולבר לטורנירים: Simple GTO, נבדק מול ThinkGTO ו-GTO Wizard).` +
+        d.text = `פתיחה ראשונה, ${d.key} מ-${d.posName || d.pos}, עומק ${effBB.toFixed(0)}BB. בטורניר עם אנטה פותחים מהמקום הזה בערך ${L.pct}% מהידיים.` +
           (w >= 0.75 ? " היד הזו בתוך הטווח, הפתיחה נכונה." : w >= 0.25 ? " היד הזו בקצה הטווח: משחקים אותה בכמה דרכים, והפתיחה אחת מהן." : w > 0.05 ? " היד הזו בקצה הטווח, ורוב הזמן מקפלים אותה." : " היד הזו מחוץ לטווח הפתיחה. עדיף פולד.") +
           (effBB < 20 ? " מתחת ל-20BB לפי הטבלה של 20BB, כקירוב." : "") + (ICM.on() ? " הטווח לפי chip EV, בלי ICM." : "");
         return;
@@ -1136,9 +1136,9 @@ function personaCheck(d, hero) {
     const t = raisers[raisers.length - 1].i; if (has(t, "flatter")) { v = t; why = `${nm(t)} כמעט לא עושה 3-bet, אז כשהוא עושה זו בדרך כלל יד חזקה, ופולד מולו נכון.`; }
   }
   if (!why) return;
-  const P = PERSONAS[personaOf(v)], who = [...new Set(P.src.map((x) => x[1]))].join(", ");
-  d.exploit = P.kind === "data" ? `${why} (נמדד על כ-24,000 ידיים של OUTPLAY ב-GG אונליין, לא פתרון. בלייב זו נקודת התחלה, בודקים על הידיים שלך.)`
-    : `${why} (הבוט הזה בנוי עם הדליפה הזו. המקור: ${who}, השערה על שחקני לייב ולא פתרון.)`;
+  const P = PERSONAS[personaOf(v)];
+  d.exploit = P.kind === "data" ? `${why} (נטייה שנמדדה אצל שחקנים אונליין, לא פתרון. בלייב זו נקודת התחלה.)`
+    : `${why} (הבוט הזה בנוי עם הדליפה הזו. זו השערה על שחקני לייב, לא פתרון.)`;
   d.gtoBest = d.best; d.lvl = "good"; d.score = 85; d.grade = "good"; d.diff = 1.2;
 }
 function newAgg() { return { n: 0, sw: 0, ss: 0, triv: 0, dsum: 0, expl: 0, lv: { best: 0, good: 0, inacc: 0, mistake: 0, blunder: 0 }, src: {}, spot: {}, bb: 0, pctPool: 0 }; }
@@ -1231,6 +1231,13 @@ OPRO.studentReport = function (name) {
   return { score, n: r.n, good: r.good, inacc: r.inacc, mist: r.mist, carr: r.carr || 0, est: r.est || 0, loss: Math.round(r.loss * 10) / 10, pre: r.pre, post: r.post, top };
 };
 
+// per hand of this session, a student's decisions that were not good: { hand number: { m: clear mistakes, i: inaccuracies (a carried mistake counts here), loss } }
+OPRO.handNotes = function (name) {
+  const r = STU.sid === (G && G.sessionId) ? STU.d[name] : null, out = {};
+  for (const x of (r && r.log) || []) { const o = out[x.h] || (out[x.h] = { m: 0, i: 0, loss: 0 }); if (x.g === "m" && !x.cr) o.m++; else o.i++; o.loss += x.loss || 0; }
+  return out;
+};
+
 // league: every 10 scored decisions vs the bots go to the league as one item, weighted by their score (the server caps it)
 function playBlock(ss, final) {
   const b = ss.blk; if (!b || b.n < (final ? 5 : 10)) return;
@@ -1299,7 +1306,6 @@ function decisionBlock(d) {
   if (d.trivial) h += '<p class="opr-note">פולד קל: ההחלטה מוצגת, אבל לא נכנסת לציון.</p>';
   if (d.chain) h += `<p class="opr-note"><b>הטעות העיקרית ביד: </b>היא נגררה ל-${d.chain === 1 ? "החלטה אחת" : d.chain + " החלטות"} אחריה.</p>`;
   if (d.estimate && d.src === "approx") h += '<p class="opr-note">האקוויטי מחושב מול טווח משוער של היריב, לא מול הקלפים שלו בפועל.</p>';
-  if (d.src && SRC[d.src]) h += `<p class="opr-src">מקור התשובה: <b>${SRC[d.src]}</b></p>`;
   if (d.spot && (d.spot.kind === "icmpush" || d.spot.kind === "icmcall")) {
     const sp = d.spot;
     h += `<div class="opr-grid"><div class="opc-t">${sp.kind === "icmpush" ? "טווח הפוש לפי ICM" : "טווח התשלום לפי ICM"} ב-${sp.st.toFixed(1)}BB</div>${gridHTML((i) => ({ cls: (sp.range[i] >= 0.5 ? "in" : "") + (i === sp.i ? " me" : "") }))}</div>`;
@@ -1370,7 +1376,6 @@ function sessionReview() {
   ${A.n ? `<div class="opv-bar">${bar}</div><div class="opv-leg">${legend}</div>` : ""}
   <div class="opv-fb"><div class="opc-t">משוב מהמאמן</div>${words.map((w) => `<p>${bidi(w)}</p>`).join("")}</div>
   ${leaks.length ? `<div class="opc-t">הדליפות הגדולות בסשן</div>${leaks.map((l, i) => `<div class="opv-leak"><div class="opv-lh"><b>${i + 1}. ${bidi(l.he)}</b><span>${l.bad} מתוך ${l.n} לא מדויקות · ציון ${l.score}${l.pct ? " · " + ISO("-" + l.pct.toFixed(2) + "%") : l.bb ? " · " + ISO("-" + l.bb.toFixed(1) + "BB") : ""}</span></div>${l.tip ? `<p>${bidi(l.tip)}</p>` : ""}</div>`).join("")}` : ""}
-  ${srcRow ? `<div class="opc-t">ציון לפי מקור התשובה</div><div class="opv-src">${srcRow}</div>` : ""}
   ${hands ? `<div class="opc-t">יד אחרי יד (לחיצה לניתוח המלא)</div><div class="opv-hands">${hands}</div>` : '<p class="opc-empty">עוד אין החלטות שנבדקו בסשן הזה.</p>'}
   <p class="opr-note">הציון הוא ממוצע של כל ההחלטות שיש להן תשובה: "הכי טוב" 100, "טוב" 90, "אי-דיוק" 65, "טעות" 30, "טעות חמורה" 0. החלטות שנבדקו לפי קירוב (טבלאות טווחים, כללי בורד, הערכת אקוויטי) נשקלות פחות ומקבלות ציון רך יותר: אי-דיוק 75, טעות 50, ובלי "טעות חמורה". פולדים קלים עם ידיים רחוקות מהטווח לא נכנסים לציון. סטייה מהקו הבסיסי שמנצלת דליפה של הבוט (לפי הנתונים שלו בסשן) נחשבת "טוב".${isStudent() ? " כל 10 החלטות שנבדקו נכנסות לליגה לפי הציון שלהן ולפי הקושי של המצבים: מצבים צמודים שווים יותר, ומצבים ברורים פחות. בלי נקודות מתחת לציון 50, ועד חצי מהתקרה היומית." : ""}</p>
   <div class="opm-f"><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`;
@@ -1756,7 +1761,7 @@ const PERSONAS = {
 // it is a starting point to check on the player's own hands. bounty plays only in a bounty (PKO) tournament.
 const GG = "ידיים של OUTPLAY מ-GG";
 Object.assign(PERSONAS, {
-  blindfold: { kind: "data", he: "מקפל בביג מול מין-רייז", tip: "פותחים מולו רחב יותר מה-CO וה-BTN, במיוחד ב-15-25 בליינדים: הוא מקפל בערך 32% מול מין-רייז, והסולבר רק 10%.", src: [["GG-BB", GG]] },
+  blindfold: { kind: "data", he: "מקפל ב-BB מול מין-רייז", tip: "פותחים מולו רחב יותר מה-CO וה-BTN, במיוחד ב-15-25 בליינדים: הוא מקפל בערך 32% מול מין-רייז, והסולבר רק 10%.", src: [["GG-BB", GG]] },
   shortnit:  { kind: "data", he: "סטאק קצר שמשחק צר", tip: "כשהוא קצר הוא עושה פוש צר ומשלם פוש צר (ב-6 בליינדים משלם מה-BB רק 46%). עושים מולו פוש רחב יותר.", src: [["GG-SHORT", GG]] },
   flatter:   { kind: "data", he: "משלם הרבה, מעט 3-bet", tip: "כשהוא רק משלם הטווח שלו רחב ומוגבל. מול 3-bet קטן הוא ממשיך הרבה, אז עושים 3-bet גדול יותר.", src: [["GG-FLAT", GG]] },
   cbetfold:  { kind: "data", he: "מקפל מול c-bet קטן", tip: "c-bet קטן (שליש קופה) עובד מולו עם הרבה ידיים, במיוחד בבורד עם A או K: הוא מקפל בערך 43%.", src: [["GG-CBET", GG]] },
@@ -3287,14 +3292,14 @@ function build(sp) {
         if (x.model === "nash") { const e = x.extra; why = `<p>ב-${x.eff}BB משחקים פוש/פולד לפי נאש. EV של אול-אין <b>${bbf(e.ev.ev)}</b> מול <b>${bbf(e.ev.fold)}</b> בפולד (משלמים לך ב-${pct(e.ev.pCall)} מהפעמים).</p>`; }
         else if (x.model === "mid") why = `<p>בטווח 15-25BB פותחים במינימום עם הידיים החזקות ובידיים שמשחקות טוב, ועושים פוש עם ידיים שלא אוהבות לקבל 3-bet (זוגות בינוניים, אסים חלשים).</p>`;
         else if (x.model === "deep") why = `<p>לפי טבלת הפתיחה מ-${x.pos}${x.an ? " עם אנטה (קופה גדולה יותר, פותחים רחב יותר)" : ""}. בטורנירים פותחים לרוב ל-2BB עד עומק 60BB.</p>`;
-        else if (x.model === "sbm") { const Z = SBM.mix(x.eff), f = Z.f; why = `<p>מה-SB עם אנטה ב-${Math.round(x.eff)}BB הסולבר משחק: לימפ ${Math.round(f.limp)}%, רייז ל-${Z.size}BB ${Math.round(f.raise)}%${f.jam >= 0.5 ? `, אול-אין ${Math.round(f.jam)}%` : ""}, פולד ${Math.round(f.fold)}% מהידיים (8-max, אנטה 12.5%). אילו ידיים בכל חלק - לפי חוזק היד, קירוב שלנו.</p>`; }
+        else if (x.model === "sbm") { const Z = SBM.mix(x.eff), f = Z.f; why = `<p>מה-SB עם אנטה ב-${Math.round(x.eff)}BB הסולבר משחק: לימפ ${Math.round(f.limp)}%, רייז ל-${Z.size}BB ${Math.round(f.raise)}%${f.jam >= 0.5 ? `, אול-אין ${Math.round(f.jam)}%` : ""}, פולד ${Math.round(f.fold)}% מהידיים (8-max, אנטה 12.5%). החלוקה לידיים היא קירוב.</p>`; }
         else why = `<p>מול פתיחה מ-${x.op}: ${x.cat === "BB" ? (x.an && x.osz <= 2.6 ? `ב-BB עם אנטה מול פתיחה ל-${x.osz}BB אתה משלם ${(x.osz - 1).toFixed(1)}BB כדי לזכות בקופה של כ-${(x.osz * 2 + 1.5).toFixed(1)}BB, צריך רק כ-${Math.round(100 * (x.osz - 1) / (x.osz * 2 + 1.5))}% אקוויטי. לכן מגינים רחב מאוד.` : "ב-BB כבר שמת 1BB, אז המחיר זול ומגינים רחב.") : x.cat === "SB" ? "מה-SB תשחק בלי עמדה מול הפותח וגם ה-BB עוד אחריך, אז מעדיפים 3-bet או פולד ומעט משלם." : "יש לך עמדה על הפותח: תשלום עם ידיים שמשחקות טוב אחרי הפלופ, 3-bet עם החזקות ועם חלק מהאסים החלשים בצבע."}${["EP", "HJ"].includes(x.ocat) ? " פותח מעמדה מוקדמת = טווח חזק, אז נזהרים עם ידיים שנשלטות (כמו AJo, KQo)." : ""}</p>`;
-        if (x.model === "bbd") { const B = x.extra; why += `<p>ה-BB כאן מקפל בערך ${Math.round(B.fold)}%, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, רייז ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}. התדירויות לפי ${B.src}. אילו ידיים בכל חלק - החישוב שלנו (אקוויטי מול טווח הפתיחה ומימוש), כקירוב.</p>`; }
+        if (x.model === "bbd") { const B = x.extra; why += `<p>ה-BB כאן מקפל בערך ${Math.round(B.fold)}%, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, רייז ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}. החלוקה לידיים היא קירוב.</p>`; }
         const pl = { f: "fold", c: "call", r: "raise", j: "jam" }[x.hero];
         return {
           ok, loss: 0, freq: mine, top: Math.max(...Object.values(x.w)), src: x.model === "nash" ? "chip" : "range",
           html: `<p>${x.k} מ-${x.pos}. לפי המודל: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " את היד הזו משחקים בכמה דרכים, והבחירה שלך אחת מהן." : ""}</p>${why}
-                 <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>. מקור: ידיים אמיתיות מטורנירים, בלי שמות. המודל: נאש עד 25BB, טבלאות טווחים מעל 25BB, ה-SB עם אנטה לפי תדירויות הסולבר, וב-BB עם אנטה מודל ההגנה מה-BB (קירוב).</p>`,
+                 <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>.</p>`,
         };
       },
     };
@@ -3335,7 +3340,7 @@ function build(sp) {
         return {
           ok, loss: 0, freq: mine, top: Math.max(...Object.values(w)), src: "range",
           html: `<p>${key} ${p.t === "open" ? "מ-" + PN[p.pos] : "מ-" + PN[p.me] + " מול פתיחה מ-" + PN[p.op]}: <b>${mix}</b>.${!ok ? ` הפעולה המועדפת: <b>${HE[right]}</b>.` : mine < 0.95 && mine > 0 ? " כאן משחקים בכמה דרכים, והבחירה שלך חלק ממנה." : ""}</p>${why}
-                 <p class="opr-src">מקור: טבלאות טווחים לקאש 6 שחקנים ב-100BB, לפי פתרונות סולבר שפורסמו ומחקרי אוכלוסייה (מחקר הקאש של OUTPLAY) (פתיחה ל-2.5BB, \u20663-bet\u2069 ל-3x בעמדה ו-3.5x בלי עמדה, ה-SB פותח ל-3BB).</p>
+                 <p class="opr-src">קאש 6 שחקנים ב-100BB: פתיחה ל-2.5BB, \u20663-bet\u2069 ל-3x בעמדה ו-3.5x בלי עמדה, ה-SB פותח ל-3BB.</p>
                  <div class="opr-grid">${grid}</div>`,
         };
       },
@@ -3623,7 +3628,7 @@ GYM.answer = function (k) {
   const Q = RUN.cur, ex = Q.explain(k), rt = labRate(Q.sp, ex), L = LV[rt.lvl];
   document.querySelectorAll(".gym-opt").forEach((b) => { b.disabled = true; if (b.dataset.k === Q.right || (rt.ok && b.dataset.k === k)) b.classList.add("right"); else if (b.dataset.k === k) b.classList.add(rt.lvl === "inacc" ? "near" : "wrong"); });
   record(Q.sp, rt.ok, rt.loss, rt);
-  const src = /opr-src/.test(ex.html) ? "" : `<p class="opr-src">מקור התשובה: <b>${SRC[rt.src]}</b></p>`;
+  const src = "";
   const cost = costTxt(rt);
   document.getElementById("gymFb").innerHTML = `<div class="gym-fb ${rt.ok ? "ok" : rt.lvl === "inacc" ? "mid" : "bad"}"><div class="gym-fbh"><span class="opb ${L.cls}">${L.he}</span>${cost ? `<b>${cost}</b>` : ""}</div>${ex.html}${src}</div><div class="gym-next"><button type="button" class="btn gold" onclick="OPRO.gym.next()">${RUN.k + 1 < RUN.list.length ? "הבא" : "לסיכום"}</button></div>`;
   const fb = document.getElementById("gymFb"); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: "nearest", behavior: "smooth" });

@@ -14,7 +14,7 @@ fs.writeFileSync(MAILS, "");
 fs.writeFileSync(DATA, JSON.stringify({ coach1: { user: "coach1", name: "דני", roomCode: "SUMRM", expires: 0, created: 1 } }));
 const P = {}; for (let i = 1; i <= 3; i++) P["g" + i] = { user: "g" + i, name: "שחקן" + i, google: `p${i}@x.com`, avV: 0, created: 1, stats: { base: {}, sessions: {} } };
 fs.writeFileSync(path.join(RUN, "players.json"), JSON.stringify(P));
-const env = Object.assign({}, process.env, { PORT, SECRET, DATA_FILE: DATA, ADMIN_PASSWORD: "adminpw", GOOGLE_CLIENT_ID: "test-client", RESEND_API_KEY: "test", MAIL_FROM: "OUTPLAY <lab@example.com>", MOCK_MAIL_LOG: MAILS, PUBLIC_URL: B, MAIL_RETRY_MIN: "0.1", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "" });
+const env = Object.assign({}, process.env, { PORT, SECRET, DATA_FILE: DATA, ADMIN_PASSWORD: "adminpw", GOOGLE_CLIENT_ID: "test-client", RESEND_API_KEY: "test", MAIL_FROM: "OUTPLAY <lab@example.com>", MOCK_MAIL_LOG: MAILS, PUBLIC_URL: B, MAIL_RETRY_MIN: "0.1", SUM_PICK_SEC: "0", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "" });
 let log = "";
 const procs = []; process.on("exit", () => { for (const x of procs) try { x.kill("SIGKILL"); } catch {} }); // never leave a server behind
 function start() { const s = cp.spawn("node", ["-r", path.join(__dirname, "mock-net.js"), "server.js"], { cwd: DIR, env }); s.stdout.on("data", (d) => (log += d)); s.stderr.on("data", (d) => (log += d)); procs.push(s); return s; }

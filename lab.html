@@ -1112,7 +1112,7 @@ const DRILLS = {
             det: `<p>מול פתיחה כזו ה-BB מקפל בערך <b>${Math.round(B.fold)}%</b> מהידיים, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, ${names.raise} ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}.</p>
               <p>כדי לשלם משקיעים ${bbTxt(p.o - 1)} בקופה של ${bbTxt(p.o * 2 + 1.5)}: צריך רק כ-${L(Math.round(need * 100) + "%")} אקוויטי. לכן עם אנטה ופתיחה קטנה מגנים רחב.${short ? " בעומק כזה רוב ה-3-bet הוא אול-אין." : ""}</p>
               <div class="legend">ירוק: ממשיכים תמיד · ירוק כהה: לפעמים</div>${grid13((i) => { const x = B.w[i], c = 1 - x.fold; return c >= 0.9 ? "in" : c > 0.1 ? "mx" : ""; }, p.i)}`,
-            src: `מקור התדירויות: ${B.src}. אילו ידיים בכל חלק - החישוב שלנו (אקוויטי מול טווח הפתיחה ומימוש בלי עמדה), כקירוב`,
+            src: "החלוקה לידיים היא קירוב",
           });
         },
       };
@@ -1636,7 +1636,7 @@ function answer(a) {
   $("sheetIn").innerHTML = `<div class="gr"><span class="gchip g-${R.grade}">${GRADE_HE[R.grade]}</span><span class="cost">${cost}</span></div>
     <div class="why">${R.why}</div>
     ${R.grade !== "best" && R.rightTxt ? `<div class="ansl">התשובה הכי טובה: <b>${R.rightTxt}</b></div>` : ""}
-    <details class="more"><summary>עוד פרטים</summary><div class="det">${R.det}<div class="src">מקור התשובה: ${R.src}</div></div></details>
+    <details class="more"><summary>עוד פרטים</summary><div class="det">${R.det}${R.src && /קירוב|הערכה|הנחה/.test(R.src) ? `<div class="src">${R.src}</div>` : ""}</div></details>
     <button class="btn pri full" id="qn">${last ? "לסיכום" : "הבא"}</button>`;
   requestAnimationFrame(() => $("sheet").classList.add("on"));
   $("qn").onclick = next;

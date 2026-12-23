@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.." || exit 1
 FAIL=0
 step(){ local name="$1"; shift; local out; out=$("$@" 2>&1); local rc=$?; local last; last=$(echo "$out" | tail -1)
   if [ $rc -eq 0 ]; then echo "PASS  $name  ($last)"; else echo "FAIL  $name"; echo "$out" | grep -E "FAIL|ERR|Error" | head -8 | sed 's/^/      /'; FAIL=1; fi; }
-step "syntax" bash -c 'node -c server.js && node -c booking.js && node --check src/pro.js'
+step "syntax" bash -c 'node -c server.js && node -c booking.js && node -c admin-crm.js && node --check src/pro.js'
 step "build is up to date" bash -c 'node tools/build-index.js >/dev/null && git diff --quiet -- index.html lab.html content/'
 step "Hebrew poker wording" node tools/lang-check.js
 step "every table has a source" node tools/sources.js
@@ -24,6 +24,7 @@ step "punch-card validity: expiry by pack, first-to-expire used, notice, expiry"
 step "access: trial and card days open the bots and the report, group gift, admin settings, log, student card, prices" timeout 180 node tools/gate/access.js .
 step "data safety: failed Upstash reads never start empty or save over the data" timeout 200 node tools/gate/upstash.js . 8193
 step "end of session: summaries, page, mail with the key hands, mail status, retry, mail kept through a restart" timeout 240 node tools/gate/summary.js . 8201
+step "summary hands: most useful first, the coach swaps a hand, the mail waits for it, videos pause on a hidden tab and resume, sample mail" timeout 300 node tools/gate/sumfix.js . 8211
 step "table video: off without keys, a token only for someone in the room" timeout 90 node tools/gate/video.js .
 step "error log, daily backup and status page; admin stays signed in" timeout 90 node tools/gate/errlog.js . 8248 "$(mktemp -d)/errlog.png"
 step "sign-in page drawn in its final look, branded 404 for unknown addresses" timeout 90 node tools/gate/signin.js . "$(mktemp -d)/signin.png"
