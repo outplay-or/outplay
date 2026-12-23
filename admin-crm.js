@@ -185,6 +185,16 @@ ${ck("g_on", g.on, "פעיל")}<div class="row">${fld("g_max", "כמה מתנו�
   const MINE = { booked: "שריין מקום", cancelled: "ביטל", refunded: "האימון בוטל והוחזר לכרטיסייה", "wl-waiting": "ברשימת המתנה", "wl-offered": "קיבל הצעה מרשימת המתנה", "wl-accepted": "אישר מרשימת המתנה", "wl-expired": "לא אישר בזמן", "wl-left": "יצא מרשימת המתנה", "wl-closed": "האימון בוטל" };
   const WHY = { pay: "תשלום", admin: "טעינה ידנית", book: "שריון", cancel: "ביטול", min: "האימון בוטל, לא היה מינימום", coach: "המאמן ביטל את האימון", expired: "פג תוקף", gift: "מתנה", "gift-undo": "מתנה שהוסרה" };
   let CUR = null;
+  // games against the bots: the last games, the average score of the last 5 against the 5 before, the leak that comes back
+  const pc = (x) => (x && x[1] ? Math.round((100 * x[0]) / x[1]) + "%" : "-");
+  function bgCard(list) {
+    if (!list.length) return '<h3>משחקים מול בוטים</h3><div class="sm">עוד לא שיחק מול הבוטים (נשמרים משחקים של 10 ידיים ומעלה)</div>';
+    const sc = list.filter((g) => g.sc != null), av = (a) => (a.length ? Math.round(a.reduce((s, g) => s + g.sc, 0) / a.length) : null), a5 = av(sc.slice(0, 5)), b5 = av(sc.slice(5, 10));
+    const cnt = {}; list.slice(0, 10).forEach((g) => (g.lk || []).forEach((l) => { cnt[l.k] = cnt[l.k] || { n: 0, he: l.he }; cnt[l.k].n++; }));
+    const rep = Object.values(cnt).sort((x, y) => y.n - x.n)[0];
+    return `<h3>משחקים מול בוטים</h3><div class="sm">${list.length} משחקים${a5 != null ? " · ציון ממוצע " + (sc.length === 1 ? "במשחק האחרון" : "ב-" + Math.min(5, sc.length) + " האחרונים") + ": " + a5 : ""}${b5 != null ? " (" + (sc.length === 6 ? "במשחק שלפניהם" : "ב-" + Math.min(5, sc.length - 5) + " שלפניהם") + ": " + b5 + ")" : ""}${rep && rep.n >= 2 ? " · דליפה שחוזרת: " + H(rep.he) + " (" + rep.n + " מתוך " + Math.min(10, list.length) + ")" : ""}</div>
+<table><thead><tr><th>מתי</th><th>ידיים</th><th>ציון</th><th>טעויות</th><th>הפסד בטעויות</th><th>VPIP / PFR</th><th>הדליפה הראשונה</th></tr></thead><tbody>${list.slice(0, 10).map((g) => `<tr><td>${fdt(g.ts)}</td><td>${L(g.hands)}</td><td>${g.sc == null ? "-" : L(g.sc)}</td><td>${L(g.mis)}</td><td>${g.bb ? L(g.bb + "BB") : "0"}</td><td>${L(pc(g.st && g.st.vpip) + " / " + pc(g.st && g.st.pfr))}</td><td>${H((g.lk && g.lk[0] && g.lk[0].he) || "-")}${g.cash ? ' <span class="crm-small">קאש</span>' : ""}</td></tr>`).join("")}</tbody></table>`;
+  }
   CRM.card = async (user, email) => {
     const d = await aget("/api/admin/player/card?" + (user ? "user=" + encodeURIComponent(user) : "email=" + encodeURIComponent(email)));
     if (!d.ok) return alert(d.error || "שגיאה"); CUR = d;
@@ -206,6 +216,7 @@ ${d.user ? `<div class="row" style="margin-top:8px"><button class="b g" onclick=
 <h3>אימונים</h3>${bk.sessions.length ? `<table><thead><tr><th>מתי</th><th>אימון</th><th>מאמן</th><th>מצב</th></tr></thead><tbody>${bk.sessions.map((s) => `<tr><td>${H(s.when)}</td><td>${H(s.title)}</td><td>${H(s.coach)}</td><td>${H(MINE[s.mine] || s.mine)}${s.status === "cancelled" ? ' <span class="sm">(האימון בוטל)</span>' : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="sm">עוד לא שריין אימון</div>'}
 ${bk.lots.length ? `<h3>תוקף האימונים בכרטיסייה</h3><div class="sm">${bk.lots.map((x) => x.n + " ברמת " + H(LV[x.lv]) + (x.exp ? " עד " + fd(x.exp) : " בלי תפוגה")).join(" · ")}</div>` : ""}
 <h3>היסטוריית הכרטיסייה</h3>${bk.ledger.length ? `<table><thead><tr><th>מתי</th><th>שינוי</th><th>רמה</th><th>למה</th></tr></thead><tbody>${bk.ledger.map((x) => `<tr><td>${fdt(x.t)}</td><td>${L((x.n > 0 ? "+" : "") + x.n)}</td><td>${H(LV[x.lv] || "")}</td><td>${H(WHY[x.why] || x.why)}${x.exp ? ' <span class="sm">בתוקף עד ' + fd(x.exp) + "</span>" : ""}${x.why === "admin" && x.ref ? ' <span class="sm">' + H(x.ref) + "</span>" : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="sm">אין תנועות</div>'}
+${d.user ? bgCard(d.bg || []) : ""}
 <h3>הערות</h3><div class="row"><div class="f" style="flex:3"><input id="cnote" maxlength="1000" placeholder="הערה פנימית, רק במרכז הניהול"></div><button class="b g" onclick="CRM.cNote()">הוספה</button></div>
 ${(d.notes || []).map((n) => `<div class="ln"><span>${H(n.text)}</span><span class="sm">${fdt(n.t)}</span></div>`).join("")}
 <h3>יומן</h3>${d.log.length ? `<table><tbody>${d.log.map((x) => `<tr><td>${fdt(x.t)}</td><td>${logText(x)}</td><td class="crm-small">${H(x.why || "")}</td></tr>`).join("")}</tbody></table>` : '<div class="sm">אין פעולות</div>'}</div>`;

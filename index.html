@@ -6844,6 +6844,7 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .opv-tb th{color:#A3AFA9;font-weight:600;text-align:right;padding:7px 9px;border-bottom:1px solid #222C28}
 .opv-tb td{padding:6px 9px;border-top:1px solid #16201c;color:#F3F6F4}.opv-tb tr:first-child td{border-top:0}.opv-tb td:first-child{font-weight:700}
 .opv-costly .opv-h{border-color:#3a2326}
+.opv-bgp{margin:4px 0;font-size:14px;line-height:1.55}
 @media (max-width:560px){.opv-costly .opv-h{flex-wrap:wrap;row-gap:4px}.opv-costly .opv-ds{order:9;flex:1 0 100%;white-space:normal;line-height:1.35}}
 .opv-kpi{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
 .opv-kpi>div,.opv-src>div{background:#0b100e;border:1px solid #222C28;border-radius:10px;padding:8px;text-align:center}
@@ -8048,7 +8049,7 @@ OPRO.rate = rate;
 /* ---- session bookkeeping & UI ---- */
 function sess() {
   if (!G) return null;
-  if (!C.session || C.session.sid !== G.sessionId) C.session = { sid: G.sessionId, hands: 0, graded: 0, mistakes: 0, loss: 0, prof: newProfile(), log: [], agg: newAgg(), style: HH.newStyle(), by: HH.partsNew(), top: [], blk: newAgg(), blkNo: 0, d: G.botLevel === "pro" ? 2 : 1 };
+  if (!C.session || C.session.sid !== G.sessionId) C.session = { sid: G.sessionId, hands: 0, graded: 0, mistakes: 0, loss: 0, prof: newProfile(), log: [], agg: newAgg(), style: HH.newStyle(), by: HH.partsNew(), top: [], blk: newAgg(), blkNo: 0, d: G.botLevel === "pro" ? 2 : 1, bots: !(typeof remoteMode !== "undefined" && remoteMode) };
   return C.session;
 }
 OPRO.profile = () => (sess() || {}).prof;
@@ -8076,6 +8077,7 @@ function afterHand() {
   if (ss.blk.n >= 10) playBlock(ss);
   ss.log.push(rec); if (ss.log.length > 60) ss.log.shift();
   try { HH.partsAdd(ss.by, rec); ss.top = ss.top.concat(HH.costly([rec])).sort(HH.costCmp).slice(0, 5); } catch (e) { console.warn(e); }
+  if (ss.hands % 25 === 0) bgSend(ss);
   C.last = rec; C.hand = null;
   // mistakes become review drills in the gym
   rec.decisions.forEach((d) => { if (d.spot && (d.spot.kind === "push" || d.spot.kind === "call") && d.grade === "mistake") GYM.addReview({ mod: d.spot.kind === "push" ? "push" : "call", p: d.spot, src: "live" }); });
@@ -8133,6 +8135,23 @@ OPRO.handNotes = function (name) {
 };
 
 // league: every 10 scored decisions vs the bots go to the league as one item, weighted by their score (the server caps it)
+// a short summary of the game for the player's history: numbers and leak names, never the hands (games against the bots only, not a live room)
+function bgSummary(ss) {
+  const A = ss.agg, by = HH.partsRows(ss.by || HH.partsNew()), S = ss.style || HH.newStyle(), st = {};
+  HH_STYLE.forEach(([, a, b]) => { st[a] = [S[a], S[b]]; });
+  const wp = by.posRows.filter(([, a]) => a.bb > 0.05).sort((x, y) => y[1].bb - x[1].bb)[0];
+  return { sid: lgHash(String(ss.sid)), hands: ss.hands, n: A.n, sc: aggScore(A), mis: A.lv.mistake + A.lv.blunder, bb: Math.round(A.bb * 10) / 10, lv: ss.d === 2 ? "pro" : "std",
+    cash: typeof isCashMode === "function" && isCashMode() ? 1 : 0, lk: leaksOf(A).map((l) => ({ k: l.id, he: l.he, bad: l.bad, n: l.n })), st, wp: wp ? { pos: wp[0], bb: Math.round(wp[1].bb * 10) / 10 } : null };
+}
+function bgSend(ss, beacon) {
+  try {
+    if (!ss || !ss.bots || !isStudent() || ss.hands < 10 || !ss.agg || ss.agg.n < 5 || ss.bgSent === ss.hands) return;
+    const body = JSON.stringify(bgSummary(ss)); ss.bgSent = ss.hands;
+    if (beacon && navigator.sendBeacon) navigator.sendBeacon("/api/me/botgame", new Blob([body], { type: "application/json" }));
+    else fetch("/api/me/botgame", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true, credentials: "same-origin" }).catch(() => {});
+  } catch (e) {}
+}
+OPRO.bgSend = (beacon) => bgSend(C.session, beacon);
 function playBlock(ss, final) {
   const b = ss.blk; if (!b || b.n < (final ? 5 : 10)) return;
   const sc = aggScore(b); ss.blkNo++; ss.blk = newAgg();
@@ -8269,11 +8288,27 @@ function sessionReview() {
   ${A.n ? `<div class="opv-bar">${bar}</div><div class="opv-leg">${legend}</div>` : ""}
   <div class="opv-fb"><div class="opc-t">משוב מהמאמן</div>${words.map((w) => `<p>${bidi(w)}</p>`).join("")}</div>
   ${leaks.length ? `<div class="opc-t">הדליפות הגדולות בסשן</div>${leaks.map((l, i) => `<div class="opv-leak"><div class="opv-lh"><b>${i + 1}. ${bidi(l.he)}</b><span>${l.bad} מתוך ${l.n} לא מדויקות · ציון ${l.score}${l.pct ? " · " + ISO("-" + l.pct.toFixed(2) + "%") : l.bb ? " · " + ISO("-" + l.bb.toFixed(1) + "BB") : ""}</span></div>${l.tip ? `<p>${bidi(l.tip)}</p>` : ""}</div>`).join("")}` : ""}
+  <div id="opBgHist"></div>
   ${HH.deep({ by, cost: ss.top, S: ss.style, open: "OPRO.reviewHand", where: "במשחק הזה", note: "המספרים נספרו מהידיים במשחק הזה." })}
   ${hands ? `<div class="opc-t">יד אחרי יד (לחיצה לניתוח המלא)</div><div class="opv-hands">${hands}</div>` : '<p class="opc-empty">עוד אין החלטות שנבדקו בסשן הזה.</p>'}
   <p class="opr-note">הציון הוא ממוצע של כל ההחלטות שיש להן תשובה: "הכי טוב" 100, "טוב" 90, "אי-דיוק" 65, "טעות" 30, "טעות חמורה" 0. החלטות שנבדקו לפי קירוב (טבלאות טווחים, כללי בורד, הערכת אקוויטי) נשקלות פחות ומקבלות ציון רך יותר: אי-דיוק 75, טעות 50, ובלי "טעות חמורה". פולדים קלים עם ידיים רחוקות מהטווח לא נכנסים לציון. סטייה מהקו הבסיסי שמנצלת דליפה של הבוט (לפי הנתונים שלו בסשן) נחשבת "טוב".${isStudent() ? " כל 10 החלטות שנבדקו נכנסות לליגה לפי הציון שלהן ולפי הקושי של המצבים: מצבים צמודים שווים יותר, ומצבים ברורים פחות. בלי נקודות מתחת לציון 50, ועד חצי מהתקרה היומית." : ""}</p>
   <div class="opm-f">${A.n ? '<button type="button" class="btn" onclick="OPRO.sessionCopy()">העתקה למאמן</button>' : ""}<button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`;
   modal(html, "wide");
+  bgHist(ss);
+}
+// progress across the player's games against the bots: this game against the ones before, the leak that comes back
+async function bgHist(ss) {
+  if (!ss || !ss.bots || !isStudent()) return;
+  let L = []; try { const r = await fetch("/api/me/botgames", { credentials: "same-origin" }); const j = await r.json(); L = (j && j.list) || []; } catch (e) { return; }
+  const box = document.getElementById("opBgHist"); if (!box || !C.session || C.session !== ss) return;
+  const me = lgHash(String(ss.sid)), prev = L.filter((g) => g && g.sid !== me && g.sc != null && g.n >= 5); if (!prev.length) return;
+  const A = ss.agg, sc = aggScore(A), last = prev.slice(0, 5), avg = Math.round(last.reduce((a, g) => a + g.sc, 0) / last.length), out = [];
+  if (sc != null) { const df = sc - avg; out.push(`הציון במשחק הזה: ${sc}. ${last.length === 1 ? "במשחק הקודם" : `בממוצע של ${last.length} המשחקים הקודמים`}: ${avg}${Math.abs(df) >= 3 ? ` (${df > 0 ? "עלייה" : "ירידה"} של ${Math.abs(df)} נקודות)` : ""}.`); }
+  const top = leaksOf(A)[0];
+  if (top) { const k = last.filter((g) => (g.lk || []).some((l) => l.k === top.id)).length; if (k >= 2) out.push(`הדליפה "${top.he}" הופיעה גם ב-${k} מתוך ${last.length} המשחקים הקודמים. כדאי להתמקד בה.`); }
+  const dt = (t) => { const d = new Date(t); return d.getDate() + "." + (d.getMonth() + 1); };
+  const rows = prev.slice(0, 6).map((g) => [dt(g.ts), g.hands, `<b class="${scoreCls(g.sc)}">${g.sc}</b>`, g.mis, esc((g.lk && g.lk[0] && g.lk[0].he) || "-")]);
+  box.innerHTML = `<div class="opc-t">ההתקדמות שלך מול הבוטים</div>${out.map((w) => `<p class="opv-bgp">${bidi(w)}</p>`).join("")}${hhTable(["מתי", "ידיים", "ציון", "טעויות", "הדליפה הראשונה"], rows)}<p class="opr-note">בחשבון שלך נשמר רק סיכום של כל משחק (מספרים ושמות הדליפות), בלי הידיים עצמן.</p>`;
 }
 OPRO.sessionReview = sessionReview;
 OPRO.sessionCopy = () => { const ss = C.session; if (ss) HH.copy({ title: "משחק מול בוטים - OUTPLAY POKER LAB", hands: ss.hands, A: ss.agg, by: HH.partsRows(ss.by || HH.partsNew()), S: ss.style, cost: ss.top }); };
@@ -9907,22 +9942,22 @@ function hookStart() {
     const _f = finishTournament;
     window.finishTournament = finishTournament = function () {
       const r = _f.apply(this, arguments);
-      try { if (C.session && C.session.sid === (G && G.sessionId)) { playBlock(C.session, true); endReviewBtn(); } } catch (e) { console.warn(e); }
+      try { if (C.session && C.session.sid === (G && G.sessionId)) { playBlock(C.session, true); bgSend(C.session); endReviewBtn(); } } catch (e) { console.warn(e); }
       return r;
     };
     finishTournament._op = 1;
   }
   if (typeof backToLobby === "function" && !backToLobby._op) {
     const _b = backToLobby;
-    window.backToLobby = backToLobby = function () { try { if (C.session) playBlock(C.session, true); } catch (e) {} return _b.apply(this, arguments); };
+    window.backToLobby = backToLobby = function () { try { if (C.session) { playBlock(C.session, true); bgSend(C.session); } } catch (e) {} return _b.apply(this, arguments); };
     backToLobby._op = 1;
   }
-  window.addEventListener("pagehide", () => { try { if (C.session) { playBlock(C.session, true); if (LGQ.length && navigator.sendBeacon) navigator.sendBeacon("/api/me/league", new Blob([JSON.stringify({ items: LGQ.splice(0, 30) })], { type: "application/json" })); } } catch (e) {} });
+  window.addEventListener("pagehide", () => { try { if (C.session) { playBlock(C.session, true); bgSend(C.session, true); if (LGQ.length && navigator.sendBeacon) navigator.sendBeacon("/api/me/league", new Blob([JSON.stringify({ items: LGQ.splice(0, 30) })], { type: "application/json" })); } } catch (e) {} });
   const _st = startSession;
   window.startSession = startSession = function () {
     const r = _st.apply(this, arguments);
     try { if (G) G.payouts = payoutsFrom("payouts"); } catch (e) {}
-    try { if (C.session) playBlock(C.session, true); } catch (e) {}
+    try { if (C.session) { playBlock(C.session, true); bgSend(C.session); } } catch (e) {}
     try { if (G) { G.botLevel = (document.getElementById("botLevel") || {}).value || LS.get("op_bot_level", "pro"); C.session = null; C.last = null; renderCoach(); } } catch (e) {}
     return r;
   };

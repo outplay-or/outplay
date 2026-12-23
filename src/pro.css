@@ -223,6 +223,7 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .opv-tb th{color:#A3AFA9;font-weight:600;text-align:right;padding:7px 9px;border-bottom:1px solid #222C28}
 .opv-tb td{padding:6px 9px;border-top:1px solid #16201c;color:#F3F6F4}.opv-tb tr:first-child td{border-top:0}.opv-tb td:first-child{font-weight:700}
 .opv-costly .opv-h{border-color:#3a2326}
+.opv-bgp{margin:4px 0;font-size:14px;line-height:1.55}
 @media (max-width:560px){.opv-costly .opv-h{flex-wrap:wrap;row-gap:4px}.opv-costly .opv-ds{order:9;flex:1 0 100%;white-space:normal;line-height:1.35}}
 .opv-kpi{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
 .opv-kpi>div,.opv-src>div{background:#0b100e;border:1px solid #222C28;border-radius:10px;padding:8px;text-align:center}

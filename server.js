@@ -192,6 +192,29 @@ async function rSet(key, val) {
 async function rDel(key) {
   try { if (UP_URL) await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["DEL", key]) }); else { const f = path.join(ARCH_DIR, safeKey(key) + ".json"); if (fs.existsSync(f)) fs.unlinkSync(f); } } catch (e) {}
 }
+/* ---------- games against the bots: a short summary of each game per player (numbers and leak names, never the hands) ---------- */
+const BG_MAX = 30, BG_ST = ["vpip", "pfr", "tb", "f3", "st", "bbs", "cb", "fcb", "lp"], BG_POS = ["UTG", "UTG+1", "UTG+2", "LJ", "HJ", "MP", "CO", "BTN", "SB", "BB"];
+function bgClean(b) {
+  const int = (v, lo, hi) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : lo; };
+  const bb1 = (v) => Math.round(Math.max(0, Math.min(1e6, +v || 0)) * 10) / 10;
+  const sid = String((b && b.sid) || "").replace(/[^\w:-]/g, "").slice(0, 40), hands = int(b && b.hands, 0, 5000);
+  if (!sid || hands < 1) return null;
+  const n = int(b.n, 0, 50000);
+  const g = { sid, ts: Date.now(), hands, n, sc: b.sc == null || b.sc === "" ? null : int(b.sc, 0, 100), mis: Math.min(n, int(b.mis, 0, 50000)), bb: bb1(b.bb), lv: b.lv === "std" ? "std" : "pro", cash: b.cash ? 1 : 0 };
+  g.lk = (Array.isArray(b.lk) ? b.lk : []).slice(0, 10).map((l) => ({ k: String((l && l.k) || "").replace(/[^\w]/g, "").slice(0, 30), he: String((l && l.he) || "").replace(/[<>"'`\\]/g, "").slice(0, 60), bad: int(l && l.bad, 0, 50000), n: int(l && l.n, 0, 50000) })).filter((l) => l.k).slice(0, 3);
+  g.st = {}; for (const k of BG_ST) { const v = b.st && b.st[k]; if (Array.isArray(v)) { const den = int(v[1], 0, 5000); g.st[k] = [Math.min(den, int(v[0], 0, 5000)), den]; } }
+  if (b.wp && BG_POS.includes(b.wp.pos)) g.wp = { pos: b.wp.pos, bb: bb1(b.wp.bb) };
+  return g;
+}
+async function bgList(user) { let a = []; try { const v = await rGet("outplay_bg:" + user); a = v ? JSON.parse(v) : []; } catch {} return Array.isArray(a) ? a : []; }
+// one game is saved again as it goes (by its id); a failed read never writes a shorter list over the saved one
+function bgAdd(user, g) {
+  return archLock("bg:" + user, async () => {
+    const v = await rGetStrict("outplay_bg:" + user); let a = []; try { a = v ? JSON.parse(v) : []; } catch {} if (!Array.isArray(a)) a = [];
+    a = [g].concat(a.filter((x) => x && x.sid !== g.sid)).sort((x, y) => y.ts - x.ts).slice(0, BG_MAX);
+    await rSet("outplay_bg:" + user, JSON.stringify(a)); return a.length;
+  });
+}
 const archQueue = new Map(); // serialize writes per owner
 function archLock(owner, fn) { const prev = archQueue.get(owner) || Promise.resolve(); const next = prev.then(fn, fn); archQueue.set(owner, next.catch(() => {})); return next; }
 // strict (before a write): a failed read throws, so the index is never written over with a shorter one
@@ -2014,7 +2037,7 @@ const server = http.createServer(async (req, res) => {
           bots: bo ? { open: !!bo.open, trial: !!bo.trial, until: bo.until || 0, noEnd: !!bo.noEnd, src } : null,
           trial: a && a.trialStart ? { start: a.trialStart, until: a.trialUntil || 0, what: a.trialWhat || "all" } : null,
           gift: gr ? { st: gr.st, ts: gr.ts, given: gr.given || 0, lv: gr.lv || 0, src: gr.src || "" } : null,
-          book: bk, notes: NOTES[key] || [], log: ALOG.filter((x) => (a && x.user === a.user) || (email && x.email === email)).slice(-120).reverse() });
+          book: bk, notes: NOTES[key] || [], log: ALOG.filter((x) => (a && x.user === a.user) || (email && x.email === email)).slice(-120).reverse(), bg: a ? await bgList(a.user) : [] });
       }
       if (p === "/api/admin/sched" && req.method === "GET") { const now = Date.now(); return sendJSON(res, 200, { ok: true, list: (await schedGet()).filter((x) => x.ts > now - 86400000).sort((x, y) => x.ts - y.ts) }); }
       const b = await jsonBody(req, res, 6000); if (!b) return;
@@ -2409,6 +2432,18 @@ const server = http.createServer(async (req, res) => {
         // each product counts only while it is open: bot sessions (play:) need the bots, exercises need the lab
         const items = (Array.isArray(lb.items) ? lb.items : []).slice(0, 30).filter((it) => { const isPlay = String((it && it.k) || "").startsWith("play:"); return isPlay ? botsOpen : !ac.locked; });
         return sendJSON(res, 200, Object.assign({ ok: true }, await lgAdd(rec, items)));
+      }
+      if (p === "/api/me/botgames" && req.method === "GET") {
+        if (id.kind !== "player") return sendJSON(res, 200, { ok: true, list: [] });
+        return sendJSON(res, 200, { ok: true, list: await bgList(rec.user) });
+      }
+      if (p === "/api/me/botgame" && req.method === "POST") {
+        if (id.kind !== "player") return sendJSON(res, 200, { ok: true, none: true });
+        const ac = accessOf(id); if (ac.bots && !ac.bots.open) return sendJSON(res, 403, { ok: false, error: "locked" });
+        if (limited(req, "botgame", 30, 60000)) return sendJSON(res, 429, { ok: false });
+        const gb = await jsonBody(req, res, 6000); if (!gb) return;
+        const g = bgClean(gb); if (!g) return sendJSON(res, 400, { ok: false });
+        try { return sendJSON(res, 200, { ok: true, n: await bgAdd(rec.user, g) }); } catch (e) { console.error("bot game save failed:", e.message); return sendJSON(res, 503, { ok: false }); }
       }
       if (p === "/api/me" && req.method === "GET") {
         const st = id.kind === "player" ? statsPersonal(rec) : null;
