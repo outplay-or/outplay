@@ -22,6 +22,7 @@ step "live table traffic: requests per second, clocks on the players' screens" t
 step "punch-card validity: expiry by pack, first-to-expire used, notice, expiry" timeout 120 node tools/gate/cards.js .
 step "data safety: failed Upstash reads never start empty or save over the data" timeout 200 node tools/gate/upstash.js . 8193
 step "end of session: summaries, page, mail with the key hands, mail status, retry, mail kept through a restart" timeout 240 node tools/gate/summary.js . 8201
+step "summary hands: most useful first, the coach swaps a hand, the mail waits for it, videos pause on a hidden tab and resume, sample mail" timeout 300 node tools/gate/sumfix.js . 8211
 step "table video: off without keys, a token only for someone in the room" timeout 90 node tools/gate/video.js .
 step "error log, daily backup and status page; admin stays signed in" timeout 90 node tools/gate/errlog.js . 8248 "$(mktemp -d)/errlog.png"
 step "sign-in page drawn in its final look, branded 404 for unknown addresses" timeout 90 node tools/gate/signin.js . "$(mktemp -d)/signin.png"

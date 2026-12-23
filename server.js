@@ -809,6 +809,15 @@ async function highlightJob(sid, opt) {
    Each student gets his own 2 key hands (videos rendered by the coach's tab). The full recording and the
    highlights (all players) go to OUTPLAY's Drive only. The mail leaves once the student's videos are in (or after a timeout). */
 const AUTO_MAIL = String(process.env.AUTO_SUMMARY_MAIL || "1") !== "0";
+// the mail waits at least this long after the session, so the coach can still swap a key hand (SUM_PICK_SEC, default 3 minutes)
+const PICK_MS = Math.max(0, (process.env.SUM_PICK_SEC == null || process.env.SUM_PICK_SEC === "" ? 180 : +process.env.SUM_PICK_SEC || 0) * 1000);
+// why a key hand is in the summary: the coach's tab sends one of these codes, and only these texts are shown
+const KEY_WHY = { star: "המאמן סימן את היד הזו לדיון", coach: "המאמן בחר את היד הזו בשבילך", mistake: "יד עם החלטה שכדאי לתקן", inacc: "יד עם החלטה שאפשר לשפר", swing: "אחת הקופות הגדולות שלך באימון" };
+const keyWhy = (h) => (h && typeof h.why === "string" && Object.prototype.hasOwnProperty.call(KEY_WHY, h.why) ? KEY_WHY[h.why] : "");
+function keyClean(h) {
+  if (!h || typeof h !== "object" || Array.isArray(h)) return null;
+  const o = Object.assign({}, h); if (!keyWhy(o)) delete o.why; return o;
+}
 const mailTimers = {};
 function playerByTok(tok) { for (const pl of Object.values(PLAYERS)) if ((pl.summaries || []).some((x) => x.tok === tok)) return pl; return null; }
 async function sendSummaryMails(toks, base, force) {
@@ -1177,7 +1186,7 @@ const safeName = (x) => String(x || "").replace(/[^\w.\-\u0590-\u05FF ]+/g, "_")
 const MAIL_ON = !!(MAIL_FROM && (process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)));
 const LESSONS = [null,
   { t: "תכנון יד וסיבות להמר", sub: "קורה בכל יד שמשחקים פוסט-פלופ, וכל השאר נבנה עליו", hw: "10 ידיים מהסשן האחרון, סיבה לכל בט. לסמן כל \"להגן\" או \"לבדוק\".", kpi: "80% מההימורים בתרגול עם סיבה ותוכנית לטרן", drill: "לפני כל הימור כותבים שורה: ערך או בלוף, מי משלם, מה בטרן.", ask: "מה הסיבה להימור כאן: ערך או בלוף? מי משלם, ומה התוכנית לטרן?", st: ["cb", "pfr"] },
-  { t: "הגנה מהביג ומשחק מחוץ לעמדה", sub: "הספוט השכיח ביותר בטורניר, ושם הפילד מדמם הכי הרבה", hw: "לרשום את כל ההגנות מהביג בסשן הבא ולסמן ידיים שהפסידו צ'יפים מול פתיחה מוקדמת.", kpi: "פחות מ-10% טעויות הגנה, וצ'ק-רייז או probe בכל 10 ידיים", drill: "50 ידיים מהביג מול פתיחות מעמדות וגדלים שונים, עם ציון על כל החלטה.", ask: "מה קבע כאן את רוחב ההגנה: עמדת הפותח, גודל הפתיחה או העומק?", st: ["vpip", "f3"] },
+  { t: "הגנה מה-BB ומשחק מחוץ לעמדה", sub: "הספוט השכיח ביותר בטורניר, ושם הפילד מדמם הכי הרבה", hw: "לרשום את כל ההגנות מה-BB בסשן הבא ולסמן ידיים שהפסידו צ'יפים מול פתיחה מוקדמת.", kpi: "פחות מ-10% טעויות הגנה, וצ'ק-רייז או probe בכל 10 ידיים", drill: "50 ידיים מה-BB מול פתיחות מעמדות וגדלים שונים, עם ציון על כל החלטה.", ask: "מה קבע כאן את רוחב ההגנה: עמדת הפותח, גודל הפתיחה או העומק?", st: ["vpip", "f3"] },
   { t: "אגרסיביות פוסט-פלופ", sub: "הפילד מוותר על סירים שאפשר לקחת רק עם יוזמה", hw: "לסמן כל סיר שהגיע לריבר בלי הימור בטרן, ולשאול אם היה שם סטאב.", kpi: "ירידה בסירים שנגמרים בצ'ק-צ'ק, מהסשן הראשון לשלישי", drill: "המאמן משחק כשחקן פסיבי טיפוסי. סופרים סירים שנלקחו בהימור מול סירים שהגיעו לשואודאון בצ'ק-צ'ק.", ask: "האם היריב הראה חולשה כאן, ומה הנשק שבחרת: סטאב, דילייד c-bet או פלוט?", st: ["cb", "wtsd"] },
   { t: "הריבר: ערך דק ופולד", sub: "הסירים הכי גדולים, והפילד טועה בהם לשני הכיוונים", hw: "לכתוב כל תשלום שהפסדת בריבר ומה היו הבלופים שהיריב יכול היה להחזיק.", kpi: "70% החלטות נכונות מול הסיפור וסוג היריב", drill: "כל הידיים מתחילות בריבר עם סיפור יד וסוג יריב: בט, צ'ק, משלם או פולד.", ask: "איזו יד חלשה יותר משלמת לך כאן? ואם היריב מהמר, אילו בלופים יש בטווח שלו?", st: ["wtsd", "wsd"] },
   { t: "לחץ בבועה ו-ICM", sub: "השלב שבו פסיביות עולה הכי הרבה כסף אמיתי", hw: "5 ידיים מהבועה בטורניר האחרון: מי היה בלחץ ומה היית עושה אחרת.", kpi: "הביג סטאק פותח 40%+ מ-CO ו-BTN בבועה, והבינוניים עומדים בטבלאות התשלום", drill: "טורניר קצר שמתחיל 10 שחקנים לפני הכסף. אחרי כל יד: מי היה בלחץ?", ask: "מי כאן היה בלחץ ומי לחץ? איך ה-ICM שינה את ההחלטה?", st: ["ats", "f3"] },
@@ -1191,10 +1200,10 @@ function styleOf(st) {
   if (h < 15 || S.vpip == null) return { label: "עדיין אין מספיק ידיים לאבחון סגנון", desc: "שחקו עוד כמה עשרות ידיים כדי שנוכל לתאר את הסגנון שלכם בדיוק.", tips: [], S };
   const t = S.vpip < 18 ? 0 : S.vpip < 27 ? 1 : S.vpip < 40 ? 2 : 3;
   const ratio = S.vpip > 0 ? (S.pfr || 0) / S.vpip : 0, a = ratio < 0.5 ? 0 : ratio < 0.75 ? 1 : 2;
-  const L = [["טייט-פסיבי", "טייט", "טייט-אגרסיבי (TAG)"], ["מאוזן-פסיבי", "מאוזן", "אגרסיבי מאוזן"], ["לוז-פסיבי (קולינג סטיישן)", "לוז", "לוז-אגרסיבי (LAG)"], ["משחק יותר מדי ידיים, בעיקר בתשלום", "משחק יותר מדי ידיים", "משחק יותר מדי ידיים באגרסיה"]];
+  const L = [["טייט-פסיבי", "טייט", "טייט-אגרסיבי (TAG)"], ["מאוזן-פסיבי", "מאוזן", "אגרסיבי מאוזן"], ["לוז-פסיבי (משלם הרבה)", "לוז", "לוז-אגרסיבי (LAG)"], ["משחק יותר מדי ידיים, בעיקר בתשלום", "משחק יותר מדי ידיים", "משחק יותר מדי ידיים באגרסיה"]];
   const T = ["נכנסים לקופה עם טווח צר", "נכנסים לקופה עם טווח סטנדרטי", "נכנסים לקופה עם טווח רחב", "נכנסים לקופה כמעט עם כל יד"], A = ["ובעיקר נכנסים לקופה בתשלום ולא ברייז.", "עם שילוב בריא של תשלום ורייז.", "ובעיקר נכנסים לקופה ברייז ולא בתשלום."];
   const tips = [];
-  if (S.vpip > 30 && a === 0) tips.push("הרבה קולים בלי יוזמה: נסו לפתוח ברייז יותר ידיים טובות במקום לשלם.");
+  if (S.vpip > 30 && a === 0) tips.push("משלמים הרבה בלי יוזמה: נסו לפתוח ברייז יותר ידיים טובות במקום לשלם.");
   if (S.vpip < 14) tips.push("הטווח צר מאוד: אפשר להוסיף ידיים בעמדה מאוחרת.");
   if (S.vpip > 40) tips.push("הטווח רחב מדי: צמצמו ידיים חלשות מעמדה מוקדמת.");
   if (S.f3 != null && st.oppF3 >= 4 && S.f3 > 70) tips.push("מקפלים יותר מדי מול 3-bet: זה הופך אתכם לקלים לניצול.");
@@ -1404,13 +1413,14 @@ function summaryPage(d) {
 ${B.score}${B.insights}${B.curve}${B.mistakes}
 ${lessonBlock(d)}<div class="card"><h2>סגנון המשחק שלך</h2><p class="style">${escH(d.style.label)}</p><p style="margin:0">${escH(d.style.desc)}</p>${d.style.tips.length ? "<ul class=tips>" + d.style.tips.map((t) => "<li>" + escH(t) + "</li>").join("") + "</ul>" : ""}</div>
 ${B.stats}${B.positions}${B.progress}
-<div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">הידיים עם התנודה הגדולה ביותר בסשן. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[d.lesson] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[d.lesson].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}${labHwBlock(d)}
-<div class="ft">OUTPLAY POKER LAB · הסיכום נוצר אוטומטית בסיום האימון</div></div>
-<script>const KEY=${json};const VID=${JSON.stringify((d.vid || []).map((v, i) => (v && d.tok ? "/v/" + d.tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") : null)))};const SU={s:"♠",h:"♥",d:"♦",c:"♣"};
+<div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">הידיים שהכי כדאי ללמוד מהן מהאימון. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[d.lesson] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[d.lesson].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}${labHwBlock(d)}
+<div class="ft">OUTPLAY POKER LAB</div></div>
+<script>const KEY=${json};const WHY=${JSON.stringify(KEY_WHY)};const VID=${JSON.stringify((d.vid || []).map((v, i) => (v && d.tok ? "/v/" + d.tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") + (v.ts ? "?t=" + v.ts : "") : null)))};const SU={s:"♠",h:"♥",d:"♦",c:"♣"};
 function cd(c,back){if(back||!c)return'<div class="cd bk">.</div>';const r=c[0]==='T'?'10':c[0];return'<div class="cd '+((c[1]==='h'||c[1]==='d')?'r':'')+'"><span>'+r+'</span><span>'+SU[c[1]]+'</span></div>'}
 function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
-function mount(h,idx){const root=document.createElement('div');if(!h||!h.fr||!h.fr.length){root.innerHTML='<div class="hh"><b>יד #'+esc(h&&h.h)+'</b></div>'+(VID[idx]?'<video controls playsinline preload="metadata" src="'+VID[idx]+'#t=0.1" style="width:100%;max-height:72vh;border-radius:14px;background:#000;display:block;margin:8px 0"></video>':'');return root}root.style.marginTop=idx?'22px':'0';let k=0,timer=null;
- root.innerHTML='<div class="hh"><b>יד #'+esc(h.h)+' · '+esc(h.head||'')+'</b><span class="badge '+(h.net>0?'pos':h.net<0?'neg':'')+'" style="direction:ltr;unicode-bidi:isolate">'+(h.net>0?'+':'')+h.net+' BB</span></div>'+(VID[idx]?'<video controls playsinline preload="metadata" src="'+VID[idx]+'#t=0.1" style="width:100%;max-height:72vh;border-radius:14px;background:#000;display:block;margin:8px 0"></video><p style="margin:4px 0 8px;color:#5C6B64;font-size:13px">או עברו על היד צעד אחר צעד:</p>':'')+'<div class="rp"><div class="ov"></div><div class="bd"></div><div class="pot"></div></div><div class="cap"></div><div class="ctl"><button data-a="p">▶</button><button class="g" data-a="b">‹ אחורה</button><button class="g" data-a="n">קדימה ›</button></div>';
+function why(h){return h&&Object.prototype.hasOwnProperty.call(WHY,h.why)?'<p style="margin:2px 0 6px;color:#22D160;font-size:13px;font-weight:700">'+esc(WHY[h.why])+'</p>':''}
+function mount(h,idx){const root=document.createElement('div');if(!h||!h.fr||!h.fr.length){root.innerHTML='<div class="hh"><b>יד #'+esc(h&&h.h)+'</b></div>'+why(h)+(VID[idx]?'<video controls playsinline preload="metadata" src="'+VID[idx]+'#t=0.1" style="width:100%;max-height:72vh;border-radius:14px;background:#000;display:block;margin:8px 0"></video>':'');return root}root.style.marginTop=idx?'22px':'0';let k=0,timer=null;
+ root.innerHTML='<div class="hh"><b>יד #'+esc(h.h)+' · '+esc(h.head||'')+'</b><span class="badge '+(h.net>0?'pos':h.net<0?'neg':'')+'" style="direction:ltr;unicode-bidi:isolate">'+(h.net>0?'+':'')+h.net+' BB</span></div>'+why(h)+(VID[idx]?'<video controls playsinline preload="metadata" src="'+VID[idx]+'#t=0.1" style="width:100%;max-height:72vh;border-radius:14px;background:#000;display:block;margin:8px 0"></video><p style="margin:4px 0 8px;color:#5C6B64;font-size:13px">או עברו על היד צעד אחר צעד:</p>':'')+'<div class="rp"><div class="ov"></div><div class="bd"></div><div class="pot"></div></div><div class="cap"></div><div class="ctl"><button data-a="p">▶</button><button class="g" data-a="b">‹ אחורה</button><button class="g" data-a="n">קדימה ›</button></div>';
  const rp=root.querySelector('.rp'),bd=root.querySelector('.bd'),pot=root.querySelector('.pot'),cap=root.querySelector('.cap'),n=h.names.length;
  const seats=h.names.map((nm,i)=>{const d=(i-h.hero+n)%n,th=Math.PI/2+d*2*Math.PI/n,x=50+39*Math.cos(th),y=46+33*Math.sin(th);const e=document.createElement('div');e.className='st';e.style.left=x+'%';e.style.top=y+'%';rp.appendChild(e);const b=document.createElement('div');b.className='bt2';b.style.left=(50+(x-50)*.55)+'%';b.style.top=(50+(y-50)*.55)+'%';rp.appendChild(b);return{e,b,x,y}});
  function draw(){const f=h.fr[k];bd.innerHTML=f.b.map(c=>cd(c)).join('');pot.textContent='Pot '+f.pot+' BB';cap.textContent=f.c;
@@ -1478,11 +1488,11 @@ function keyVidBlock(d, url) {
   const key = (d.key || []).slice(0, 2); if (!key.length) return "";
   const tok = (String(url).match(/\/s\/([a-f0-9]+)/) || [])[1] || "", base = String(url).replace(/\/s\/[a-f0-9]+\/?$/, "");
   const rows = key.map((h, i) => {
-    const v = d.vid && d.vid[i], href = v && tok ? base + "/v/" + tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") : url;
+    const v = d.vid && d.vid[i], href = v && tok ? base + "/v/" + tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") + (v.ts ? "?t=" + v.ts : "") : url;
     const net = h && h.net != null ? (h.net > 0 ? "+" : "") + h.net : "";
-    return `<a href="${escH(href)}" style="display:block;text-decoration:none;border-radius:10px;padding:11px 14px;margin:8px 0;background:${i ? BR.sf2 : BR.gr};color:${i ? BR.tx : BR.on};border:1px solid ${i ? BR.bd : BR.gr}"><b>▶ יד ${i + 1}${h && h.h ? " (#" + escH(h.h) + ")" : ""}</b>${h && h.head ? " - " + ltrRuns(h.head) : ""}<span style="display:block;font-size:12px;opacity:.85">${v ? "סרטון של היד" : "צפייה ביד צעד אחר צעד"}${net ? ` · תוצאה: <span dir="ltr" style="unicode-bidi:embed">${escH(net)} BB</span>` : ""}</span></a>`;
+    return `<a href="${escH(href)}" style="display:block;text-decoration:none;border-radius:10px;padding:11px 14px;margin:8px 0;background:${i ? BR.sf2 : BR.gr};color:${i ? BR.tx : BR.on};border:1px solid ${i ? BR.bd : BR.gr}"><b>▶ יד ${i + 1}${h && h.h ? " (#" + escH(h.h) + ")" : ""}</b>${h && h.head ? " - " + ltrRuns(h.head) : ""}${keyWhy(h) ? `<span style="display:block;font-size:13px;font-weight:700">${escH(keyWhy(h))}</span>` : ""}<span style="display:block;font-size:12px;opacity:.85">${v ? "סרטון של היד" : "צפייה ביד צעד אחר צעד"}${net ? ` · תוצאה: <span dir="ltr" style="unicode-bidi:embed">${escH(net)} BB</span>` : ""}</span></a>`;
   }).join("");
-  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים עם התנודה הגדולה ביותר שלך בסשן.${LESSONS[d.lesson] ? " שאלה לכל יד: " + escH(LESSONS[d.lesson].ask) : ""}</div>${rows}</div>`;
+  return `<div style="background:${BR.sf};border:1px solid ${BR.bd};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים שהכי כדאי ללמוד מהן מהאימון.${LESSONS[d.lesson] ? " שאלה לכל יד: " + escH(LESSONS[d.lesson].ask) : ""}</div>${rows}</div>`;
 }
 function summaryEmail(d, url, nx) {
   const B = deepBlocks(d, { mistakes: 3 }), L = LESSONS[d.lesson];
@@ -1498,10 +1508,42 @@ ${B.score}${B.insights}${B.mistakes}${keyVidBlock(d, url)}${B.stats}${B.position
 <div style="background:${BR.sf};border:1px solid ${BR.bd};border-right:4px solid ${BR.am};border-radius:16px;padding:16px;margin:0 0 14px"><div style="font-size:17px;font-weight:800;margin:0 0 2px;color:${BR.tx}">שיעורי הבית שלך</div><div style="font-size:13px;color:${BR.mu};margin:0 0 6px">נבנו מהנתונים והידיים שלך באימון הזה.</div><table role="presentation" style="width:100%;border-collapse:collapse">${hw}</table></div>
 ${nx || ""}
 <div style="text-align:center;margin:20px 0 8px"><a href="${url}" style="background:${BR.gr};color:${BR.on};text-decoration:none;font-weight:800;font-size:16px;padding:13px 30px;border-radius:12px;display:inline-block">לסיכום המלא וגרף הסשן</a></div>
-<div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB · הסיכום נוצר אוטומטית בסיום האימון.<br>אפשר להשיב למייל הזה עם שאלות למאמן.</div>
+<div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB<br>אפשר להשיב למייל הזה עם שאלות למאמן.</div>
 </div></div>`;
 }
 
+/* the sample summary (admin: settings): a made-up student and made-up hands, through the same mail and page a student gets.
+   The one mistake in it is computed: the push/fold table has A2o as an all-in from the SB at 10BB when everyone folded. */
+const SAMPLE_KEY = "outplay_sample_sum";
+function sampleHand(h, names, pos, btn, hero, ho, sh, start, evs, head, why) {
+  const n = names.length, r1 = (v) => Math.round(v * 10) / 10, S = { stack: start.slice(), bet: Array(n).fill(0), folded: Array(n).fill(0), win: Array(n).fill(0), allin: Array(n).fill(0), pot: 0, board: [] };
+  const fr = [], snap = (c, done) => fr.push({ b: S.board.slice(), pot: r1(S.pot), s: names.map((_, i) => [r1(S.stack[i]), r1(S.bet[i]), S.folded[i], r1(S.win[i]), S.allin[i]]), c, d: done ? 1 : 0 });
+  const ST = { FLOP: "פלופ", TURN: "טרן", RIVER: "ריבר" };
+  for (const e of evs) {
+    if (e[0] === "post") { S.stack[e[1]] -= e[2]; S.bet[e[1]] += e[2]; S.pot += e[2]; }
+    else if (e[0] === "open") snap("פתיחת היד");
+    else if (e[0] === "board") { S.board = e[1]; S.bet = Array(n).fill(0); snap(ST[e[2]]); }
+    else if (e[0] === "act") {
+      const [, i, t, add] = e; S.stack[i] -= add || 0; S.pot += add || 0; S.bet[i] += add || 0; if (t === "fold") S.folded[i] = 1;
+      snap(names[i] + ": " + (t === "fold" ? "פולד" : t === "check" ? "צ'ק" : t === "call" ? "משלם " + r1(add) + " BB" : t === "bet" ? "הימור " + r1(add) + " BB" : "רייז ל-" + r1(S.bet[i]) + " BB"));
+    } else if (e[0] === "win") { S.win[e[1]] = S.pot; S.stack[e[1]] += S.pot; snap("סיום היד", true); }
+  }
+  return { h, names, pos, btn, hero, ho, sh, net: r1(S.stack[hero] - start[hero]), head, fr, why };
+}
+function sampleSummary(tok) {
+  const st = { hands: 46, vpip: 12, pfr: 9, opp3: 20, b3: 2, oppAts: 10, ats: 4, oppF3: 5, f3: 3, oppCb: 8, cb: 5, oppFcb: 6, fcb: 3, sawFlop: 14, wtsd: 5, wsd: 3, bets: 20, calls: 9 };
+  const me = "תלמיד לדוגמה";
+  const h1 = sampleHand(17, [me, "שחקן B", "שחקן C"], ["BTN", "SB", "BB"], 0, 0, [["Ah", "Qd"], null, ["Qh", "Jc"]], [1, 0, 1], [30, 30, 30],
+    [["post", 1, 0.5], ["post", 2, 1], ["open"], ["act", 0, "raise", 2.2], ["act", 1, "fold"], ["act", 2, "call", 1.2], ["board", ["Qc", "7d", "2s"], "FLOP"], ["act", 2, "check"], ["act", 0, "bet", 1.6], ["act", 2, "call", 1.6],
+     ["board", ["Qc", "7d", "2s", "5h"], "TURN"], ["act", 2, "check"], ["act", 0, "check"], ["board", ["Qc", "7d", "2s", "5h", "Kd"], "RIVER"], ["act", 2, "bet", 4], ["act", 0, "call", 4], ["win", 0]], "הגעה לשואודאון", "star");
+  const h2 = sampleHand(23, ["שחקן C", me, "שחקן B"], ["BTN", "SB", "BB"], 0, 1, [null, ["Ah", "2c"], null], [0, 0, 0], [18, 10, 25],
+    [["post", 1, 0.5], ["post", 2, 1], ["open"], ["act", 0, "fold"], ["act", 1, "fold"], ["win", 2]], "זכייה ללא קרב (כולם קיפלו)", "mistake");
+  const x = cleanExt({ g: { score: 74, n: 38, good: 27, inacc: 7, mist: 3, carr: 1, est: 2, loss: 5.2, pre: [24, 19], post: [14, 8],
+    top: [{ h: 23, st: "PREFLOP", k: "A2o", hole: ["Ah", "2c"], pos: "SB", lab: "פולד", best: "אול-אין", txt: "ב-10BB מה-SB, כשכולם קיפלו לפניך, A2o היא אול-אין לפי טבלת הפוש-פולד. פולד כאן מוותר על הבליינדים שאפשר לקחת.", loss: 0.6, g: "m" }] },
+    pos: { BTN: { h: 8, vp: 4, pr: 4, net: 9.1 }, CO: { h: 8, vp: 2, pr: 2, net: 1.5 }, SB: { h: 8, vp: 1, pr: 1, net: -1.5 }, BB: { h: 7, vp: 3, pr: 1, net: -3.4 }, UTG: { h: 8, vp: 1, pr: 1, net: -1 }, HJ: { h: 7, vp: 1, pr: 0, net: -0.5 } },
+    curve: [0, -1, -1.5, 0.5, 2, 1.5, 4, 3, 6.5, 6, 8.2, 7.6, 4.2], ev: { a: 4.2, e: 3.1 }, best: { h: 17, net: 8.3 }, worst: { h: 31, net: -6.2 } });
+  return { v: 1, sample: true, tok, ck: "", name: me, coach: "OUTPLAY", ts: Date.now(), room: "SAMPLE", hands: 46, net: 4.2, st, style: styleOf(Object.assign({ hands: 46 }, st)), key: [h1, h2], x, prev: null, lesson: 1, level: "basic", quiz: null, sessions: 1, mailed: Date.now() };
+}
 // the block at the end of the mail after a session: the next session at the student's level and a sign-up button
 async function nextBlock(pl) {
   const lv = levelOfPlayer(pl), s = booking.nextOpen(lv) || await nextSession(lv), url = (s && s.url) || SITE_URL;
@@ -1666,10 +1708,10 @@ const server = http.createServer(async (req, res) => {
       const vi = dd && dd.vid && dd.vid[+vm[2]];
       if (!vi) { res.writeHead(404); res.end(); return; }
       // the joined video is kept for a few minutes, so each Range request does not rebuild it (audit P1-3)
-      const vk = vm[1] + ":" + vm[2]; let buf = VIDC.get(vk) && VIDC.get(vk).cnt === vi.cnt ? VIDC.get(vk).buf : null;
+      const vk = vm[1] + ":" + vm[2]; let buf = VIDC.get(vk) && VIDC.get(vk).cnt === vi.cnt && VIDC.get(vk).ts === (vi.ts || 0) ? VIDC.get(vk).buf : null;
       if (!buf) {
         const parts = []; for (let i = 0; i < vi.cnt; i++) { const c = await rGet("outplay_vid:" + vm[1] + ":" + vm[2] + ":" + i); if (!c) { res.writeHead(404); res.end(); return; } parts.push(Buffer.from(c, "base64")); }
-        buf = Buffer.concat(parts); VIDC.delete(vk); VIDC.set(vk, { buf, cnt: vi.cnt, t: Date.now() });
+        buf = Buffer.concat(parts); VIDC.delete(vk); VIDC.set(vk, { buf, cnt: vi.cnt, ts: vi.ts || 0, t: Date.now() });
         while (VIDC.size > 3) VIDC.delete(VIDC.keys().next().value);
       }
       const total = buf.length, type = vi.type === "video/webm" ? "video/webm" : "video/mp4";
@@ -1803,6 +1845,18 @@ const server = http.createServer(async (req, res) => {
         const code = String(b.code || "").toUpperCase(), r = rooms.get(code); if (!r) return sendJSON(res, 404, { ok: false, error: "החדר לא נמצא" });
         const key = `room_${code}_meta`; try { const m = JSON.parse(store.get(key)); m.ended = true; store.set(key, JSON.stringify(m)); kvBump(key); } catch {}
         rooms.delete(code); snapDirty.add(code); return sendJSON(res, 200, { ok: true });
+      }
+      if (p === "/api/admin/mail/sample") {
+        if (limited(req, "sample", 6, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי בקשות, נסו שוב בעוד דקה" });
+        if (!MAIL_ON) return sendJSON(res, 200, { ok: false, error: "שליחה במייל לא זמינה כרגע" });
+        const to = String(b.to || "").trim().toLowerCase() || OUTPLAY_INBOX;
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return sendJSON(res, 400, { ok: false, error: "חסרה כתובת מייל תקינה" });
+        const tok = crypto.randomBytes(12).toString("hex"), d = sampleSummary(tok), url = baseUrl(req) + "/s/" + tok;
+        let old = ""; try { old = (await rGet(SAMPLE_KEY)) || ""; } catch {}
+        await rSet("outplay_sum:" + tok, JSON.stringify(d)); await rSet(SAMPLE_KEY, tok);
+        if (/^[a-f0-9]{24}$/.test(old)) { try { await rDel("outplay_sum:" + old); } catch {} }
+        const r = await sendMail({ to, subject: "דוגמה: הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, url, "") });
+        return sendJSON(res, 200, { ok: !!r.ok, error: r.ok ? null : String(r.error || "השליחה נכשלה"), url, to });
       }
       if (p.startsWith("/api/admin/player/")) {
         const u = normUser(b.user), a = PLAYERS[u]; if (!a) return sendJSON(res, 404, { ok: false, error: "תלמיד לא נמצא" });
@@ -2191,7 +2245,7 @@ const server = http.createServer(async (req, res) => {
         const prevInfo = ps ? (() => { const S0 = styleOf(Object.assign({ hands: ps.hands || 0 }, ps.stats || {})).S; return { ts: ps.ts, hands: ps.hands || 0, net: ps.netBB == null ? null : ps.netBB, vpip: S0.vpip, pfr: S0.pfr, score: ps.score == null ? null : ps.score }; })() : null;
         const rec = { id: rid, tok, ck: room.coach || "", ts, room: code, coach: room.coach ? coachName(room.coach) : "", hands, netBB: net, stats: clean, score: xx && xx.g ? xx.g.score : (prev && prev.score != null ? prev.score : null) };
         pl.summaries = (pl.summaries || []).filter((x) => x.id !== rec.id); pl.summaries.push(rec); if (pl.summaries.length > 60) pl.summaries.shift();
-        const kh = b.keyHands && Array.isArray(b.keyHands[nm]) ? b.keyHands[nm].slice(0, 2) : [];
+        const kh = b.keyHands && Array.isArray(b.keyHands[nm]) ? b.keyHands[nm].slice(0, 2).map(keyClean).filter(Boolean) : [];
         const lesson = Math.max(0, Math.min(6, +b.lesson || 0));
         let prevD = null; try { const pr = await rGet("outplay_sum:" + tok); prevD = pr ? JSON.parse(pr) : null; } catch {}
         const pageData = { v: 1, ck: room.coach || "", vid: (prevD && prevD.vid) || undefined, name: pl.name, coach: rec.coach, ts, room: code, hands, net, st: clean, style: styleOf(Object.assign({ hands }, clean)), key: kh, x: xx || (prevD && prevD.x) || null, prev: prevInfo, lesson, level: pl.level || null, quiz: pl.quiz == null ? null : pl.quiz, sessions: (pl.summaries || []).length, game: b.game === "cash" ? "cash" : "mtt", depth: Math.max(0, Math.min(1000, Math.round(+b.bbDepth || 0))) || null };
@@ -2309,14 +2363,35 @@ const server = http.createServer(async (req, res) => {
       const raw = await rGet("outplay_sum:" + tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
       if (!d) return sendJSON(res, 404, { ok: false, error: "summary not found" });
       if (LICENSED && d.ck && d.ck !== owner) return sendJSON(res, 403, { ok: false, error: "not yours" });
+      // the video of a hand the coach has since swapped out is not kept
+      if (b.h != null && Array.isArray(d.key) && d.key[n] && String(d.key[n].h) !== String(b.h)) return sendJSON(res, 409, { ok: false, error: "hand changed" });
       await rSet("outplay_vid:" + tok + ":" + n + ":" + i, data);
       if (i === cnt - 1) {
         d.vid = Array.isArray(d.vid) ? d.vid : []; d.vid[n] = { cnt, type: b.type === "video/webm" ? "video/webm" : "video/mp4", size: Math.round(+b.size) || 0, ts: Date.now() };
         await rSet("outplay_sum:" + tok, JSON.stringify(d));
         const need = Math.min(2, (d.key || []).length || 2);
-        if (!d.mailed && d.vid.filter(Boolean).length >= need) scheduleMail("sum:" + tok, [tok], d.base || baseUrl(req), 5000);
+        if (!d.mailed && d.vid.filter(Boolean).length >= need) scheduleMail("sum:" + tok, [tok], d.base || baseUrl(req), Math.max(5000, (+d.ts || 0) + PICK_MS - Date.now()));
       }
       return sendJSON(res, 200, { ok: true });
+    }
+    /* ---- the coach swaps one of a student's 2 key hands: the page shows the new hand, the old video is dropped,
+       the coach's tab makes the new one, and a mail that did not leave yet waits for it ---- */
+    if (p === "/api/session/keyhand" && req.method === "POST") {
+      const owner = LICENSED ? coachFromReq(req) : "_open";
+      if (!owner) return sendJSON(res, 403, { ok: false, error: "coach only" });
+      const b = await jsonBody(req, res, 300000); if (!b) return;
+      const tok = String(b.tok || ""), n = Math.round(+b.n), h = keyClean(b.hand);
+      if (!/^[a-f0-9]{16,40}$/.test(tok) || (n !== 0 && n !== 1) || !h || !Array.isArray(h.fr) || !h.fr.length || h.fr.length > 400 || h.h == null) return sendJSON(res, 400, { ok: false, error: "bad" });
+      const raw = await rGet("outplay_sum:" + tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
+      if (!d) return sendJSON(res, 404, { ok: false, error: "הסיכום לא נמצא" });
+      if (LICENSED && d.ck && d.ck !== owner) return sendJSON(res, 403, { ok: false, error: "not yours" });
+      d.key = Array.isArray(d.key) ? d.key.slice(0, 2) : [];
+      if (n > d.key.length) return sendJSON(res, 400, { ok: false, error: "bad" });
+      h.why = "coach"; d.key[n] = h;
+      if (Array.isArray(d.vid) && d.vid[n]) d.vid[n] = null;
+      await rSet("outplay_sum:" + tok, JSON.stringify(d));
+      if (!d.mailed) scheduleMail("sum:" + tok, [tok], d.base || baseUrl(req), 25 * 60000);
+      return sendJSON(res, 200, { ok: true, mailed: !!d.mailed });
     }
     if (p === "/api/session/meta" && req.method === "POST") {
       const owner = LICENSED ? coachFromReq(req) : "_open";
@@ -2352,8 +2427,10 @@ const server = http.createServer(async (req, res) => {
         if (!pl.google) { results.push({ user: pl.user, ok: false, error: "אין מייל לחשבון" }); continue; }
         const raw = await rGet("outplay_sum:" + rec.tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
         if (!d) { results.push({ user: pl.user, ok: false, error: "הסיכום לא נמצא" }); continue; }
-        const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, baseUrl(req) + "/s/" + rec.tok) });
-        if (r.ok) { d.mailed = Date.now(); await rSet("outplay_sum:" + rec.tok, JSON.stringify(d)); }
+        if (d.mailed && !b.force) { results.push({ user: pl.user, name: pl.name, ok: true, skipped: true }); continue; }
+        let nx = ""; try { nx = await nextBlock(pl); } catch (e) { console.error("next session block", e.message); }
+        const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, baseUrl(req) + "/s/" + rec.tok, nx) });
+        if (r.ok) { d.mailed = Date.now(); delete d.mailErr; await rSet("outplay_sum:" + rec.tok, JSON.stringify(d)); }
         results.push({ user: pl.user, name: pl.name, ok: r.ok, error: r.error || null });
       }
       return sendJSON(res, 200, { ok: true, results });
