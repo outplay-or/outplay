@@ -239,3 +239,15 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .gym-fb.mid{border-color:#F5A62377}
 .gym-fbh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}.gym-fbh>b{font-size:14px;color:#A3AFA9}
 .gym-end .opv-top{margin:10px 0 6px}.gym-end .gym-row b .sc-hi,.gym-end .gym-row b .sc-mid,.gym-end .gym-row b .sc-lo{font-weight:800}
+
+/* hand-history analyzer */
+.hh-ta{width:100%;min-height:150px;max-height:40vh;box-sizing:border-box;background:#0b100e;color:#F3F6F4;border:1px solid #222C28;border-radius:12px;padding:10px 12px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical;margin:6px 0 4px}
+.hh-ta:focus{outline:none;border-color:#22D160}
+.hh-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0}
+.hh-row label[for]{color:#A3AFA9;font-size:13px}
+.hh-row select,.hh-row input{background:#101513;color:#F3F6F4;border:1px solid #222C28;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;min-width:0}
+.hh-row input{flex:1 1 220px}
+.hh-pz{flex-direction:column;align-items:stretch}
+.hh-mut{color:#A3AFA9;font-size:12.5px}
+.hh-msg{min-height:20px;color:#A3AFA9;font-size:13.5px;margin:8px 0 2px}
+.hidden.hh-pz{display:none}
