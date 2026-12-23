@@ -24,7 +24,7 @@
 | פוש/פולד ותשלום מול אול-אין עד 25BB, עם ובלי אנטה | `tools/build-solver-data.js` | computed | נאש בחישוב (fictitious play), אקוויטי מונטה קרלו |
 | ICM בשולחן גמר ובבועה | `ICM` | computed | Malmuth-Harville לפי מבנה הפרסים |
 | מחיר קופה, MDF, אקוויטי, קומבינטוריקה | המעבדה | computed | חשבון |
-| קאש 6 שחקנים 100BB (פתיחה, מול פתיחה, מול 3-bet, גדלים) | `DR.CASH` | solver | מחקר הקאש, ראו `docs/cash-research.md` |
+| קאש 6 שחקנים 100BB (פתיחה, מול פתיחה, מול 3-bet, גדלים) | `DR.CASH` | solver | מחקר הקאש, ראו `docs/cash-research.md`. פתיחה מ-UTG וה-BB מול כל כיסא לפי שורות שאומתו בשני מקורות לפחות, ונבדקים בכל העלאה |
 | קאש אחרי הפלופ (c-bet, בוט פול) | `CASHPOST` | solver + מחקרי אוכלוסייה | מחקר הקאש |
 | הגנת ה-BB לפי גודל פתיחה ועומק, עם אנטה | `BBD` | solver | `BBD.SRC` |
 | פלופ בטורנירים 20-60BB | `BX.PLAN` | solver | מחקרי פלופ של GTO Wizard ל-MTT |

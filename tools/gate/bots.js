@@ -1,7 +1,8 @@
 // Bot play against the verified research, so a bot leak cannot come back. Part of the quality gate (tools/gate/run.sh).
 // usage: node tools/gate/bots.js [repo dir] [port]
 // Starts its own server on its own port with a temporary data file; never point it at the live site.
-// Each spot deals every one of the 169 hands to the bot (8-max tournament, BB ante, chip EV), plays the actions before it,
+// Each spot deals every one of the 169 hands to the bot (8-max tournament, BB ante, chip EV; cash spots: 6-max 100BB, no ante),
+// plays the actions before it,
 // and runs the bot's decision several times. Shares are combo-weighted; "reach" weights each hand by how often the bot
 // gets to the spot (its own limp or open). Ranges come from the research rows verified by 2+ sources (docs/sources.md);
 // the SB-after-limp checks are price checks (a raise or all-in with any two hands must not win by itself).
@@ -32,6 +33,18 @@ const SPOTS = [
   // an opener facing an all-in: calls with the opener range of our re-steal solve, never folds the top
   { id: "UTG opens 20BB, BTN all-in", bot: "UTG", hero: "BTN", eff: 20, seq: [["UTG", 2], ["BTN", "jam"]], reach: "live:7", hands: ["AA", "KK", "AKs", "T9s"], chk: (o, h) => [h[0].call === 1 && h[1].call === 1 && h[2].call === 1 && h[3].call === 0 && inR(o.call, 35, 70), "calls " + o.call + "% of its opens; AA/KK/AKs/T9s: " + h.map((x) => x.call).join("/")] },
   { id: "BTN opens 20BB, BB all-in", bot: "BTN", eff: 20, seq: [["BTN", 2], ["BB", "jam"]], reach: "live:2", hands: ["AA", "TT", "AJo", "T7s"], chk: (o, h) => [h[0].call === 1 && h[1].call === 1 && h[2].call === 1 && h[3].call === 0, "calls " + o.call + "% of its opens; AA/TT/AJo/T7s: " + h.map((x) => x.call).join("/")] },
+  // cash, 6-max 100BB without ante (rows verified by 2+ sources; docs/cash-research.md). Each bound is the research range
+  // plus room for the noise left after 24 decisions a hand (under 0.5 points), so a real leak fails and a fair run does not
+  ...[
+    ["UTG", 16.5, 19, "17.5-18.3"], ["HJ", 20, 23.5, "21.6"], ["CO", 26.5, 30.5, "27.7"], ["BTN", 40, 45, "40.5-43.4"],
+  ].map(([s, lo, hi, r]) => ({ id: "cash " + s + " first in", bot: s, hero: s === "UTG" ? "HJ" : "UTG", n: 6, mode: "c100", R: 24, eff: 100, seq: [], chk: (o) => [inR(o.raise, lo, hi), "raise " + o.raise + "% (research " + r + ")"] })),
+  { id: "cash SB first in", bot: "SB", hero: "UTG", n: 6, mode: "c100", R: 24, eff: 100, seq: [], chk: (o) => [inR(o.raise, 36, 45) && o.limp <= 3, `raise ${o.raise} limp ${o.limp} (research raise-or-fold 43.4)`] },
+  ...[
+    ["UTG", 2.5, 71, 76, 4.5, 7.5, "72.5-73.5 / 5.1-6.0"], ["HJ", 2.5, 68, 74.5, 6, 9, "69.4-71.0 / 7.5"], ["CO", 2.5, 62, 68.5, 8, 11.5, "63.3-66.3 / 9.5-10.4"],
+    ["BTN", 2.5, 53, 61, 11, 15.5, "54.9-59.5 / 11.5-14"], ["SB", 3, 41, 52, 14.5, 18.5, "42.0-50.0 / 16.2-16.9"],
+  ].map(([s, x, flo, fhi, rlo, rhi, r]) => ({ id: "cash BB vs " + s + " open " + x + "BB", bot: "BB", hero: s === "UTG" ? "HJ" : s === "SB" ? "BTN" : "UTG", n: 6, mode: "c100", R: 24, eff: 100, seq: [[s, x]],
+    chk: (o) => [inR(o.fold, flo, fhi) && inR(o.raise, rlo, rhi), `fold ${o.fold} call ${o.call} 3-bet ${o.raise} (research fold / 3-bet ${r})`] })),
+  { id: "cash SB vs BTN open 2.5BB", bot: "SB", hero: "UTG", n: 6, mode: "c100", R: 24, eff: 100, seq: [["BTN", 2.5]], chk: (o) => [inR(o.fold, 80, 88) && inR(o.raise, 12, 16), `fold ${o.fold} call ${o.call} 3-bet ${o.raise} (research 84 / 2 / 14)`] },
 ];
 
 (async () => {
@@ -44,7 +57,7 @@ const SPOTS = [
         await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForTimeout(700);
         const r = await p.evaluate(({ sp, level }) => {
           window.render = function () {}; window._renderImpl = function () {};
-          $("num").value = "8"; renderPlayers();
+          $("num").value = String(sp.n || 8); if (sp.mode) { sel = sp.mode; $("ante").value = "0"; } renderPlayers();
           window.botThinkMs = botThinkMs = () => 1e9; startSession(); G.botLevel = level;
           const S = OPRO.solver, h = heroSeat(), heroLbl = sp.hero || "BB";
           const labs = () => posLabels(G.n, G.hs.inHand, G.hs.sbSeat, G.hs.bbSeat);
@@ -68,7 +81,7 @@ const SPOTS = [
             }
             return "the bot never got to act";
           }
-          const R = 6, t = { fold: 0, limp: 0, call: 0, check: 0, raise: 0, jam: 0 }, per = {}; let T = 0;
+          const R = sp.R || 6, t = { fold: 0, limp: 0, call: 0, check: 0, raise: 0, jam: 0 }, per = {}; let T = 0;
           for (const k of S.classes) {
             const w = reach(k); if (w <= 0) continue;
             const e = setup(k); if (e) return { err: k + ": " + e };
