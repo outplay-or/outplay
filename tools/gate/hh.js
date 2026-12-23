@@ -229,13 +229,13 @@ const MARKS = ["Zorvan", "Elstow", "Garrow", "TM91000", "250000000001", "Dealt t
     const [tPos, tDep, tSt] = D.tabs;
     const sumHands = (tPos || []).reduce((a, r) => a + (+r[1] || 0), 0), bbRow = (tPos || []).find((r) => r[0] === "BB") || [], utg = (tPos || []).find((r) => r[0] === "UTG") || [];
     ok(sumHands === 9 && bbRow[1] === "3" && bbRow[5] === "33% / 0%" && utg[5] === "100% / 100%" && +utg[3] >= 1, "by position: 9 hands, the BB 3 hands (VPIP 33%, PFR 0%), the UTG open counted as a mistake", JSON.stringify(tPos));
-    ok(tDep && tDep.length >= 2 && tDep.reduce((a, r) => a + (+r[1] || 0), 0) === 9 && tDep.some((r) => r[0] === "עד 12BB"), "by stack depth: every hand in a row", JSON.stringify(tDep));
+    ok(tDep && tDep.length >= 2 && tDep.reduce((a, r) => a + (+r[1] || 0), 0) === 9 && tDep.some((r) => /^עד\s12BB$/.test(r[0])), "by stack depth: every hand in a row", JSON.stringify(tDep));
     const sumN = (t) => (t || []).reduce((a, r) => a + (+r[6] || 0), 0), sumSt = (tSt || []).reduce((a, r) => a + (+r[4] || 0), 0);
     ok(tSt && tSt[0][0] === "לפני הפלופ" && tSt.some((r) => r[0] === "ריבר") && sumSt === D.n && sumN(tPos) === D.n, "by street: the graded decisions add up, the same as by position and on top (" + D.n + ")", JSON.stringify(tSt));
     ok(D.costly.includes("#1") && D.costly.includes("#2") && D.costly.length <= 5, "the costliest decisions include the UTG open and the folded aces", JSON.stringify(D.costly));
     ok(/(כל|רוב) ההפסד בטעויות היה ב-BB/.test(D.fb), "the coach says where most of the loss was", D.fb.slice(-160));
-    ok(utg[4] === "" && bbRow[4] && /BB$/.test(bbRow[4]), "a mistake with no price in BB leaves the loss empty, the BB shows its loss", JSON.stringify([utg[6], bbRow[6]]));
-    ok(D.heads.indexOf("ההחלטות שעלו הכי הרבה") >= 0 && D.heads.indexOf("ההחלטות שעלו הכי הרבה") < D.heads.indexOf("יד אחרי יד (לחיצה לניתוח המלא)"), "the parts are in order", JSON.stringify(D.heads));
+    ok(utg[4] === "-" && bbRow[4] && /BB$/.test(bbRow[4]), "a mistake with no price in BB shows \"-\" for the loss, the BB shows its loss", JSON.stringify([utg[4], bbRow[4]]));
+    ok(D.heads.indexOf("הטעויות הכי גדולות") >= 0 && D.heads.indexOf("הטעויות הכי גדולות") < D.heads.indexOf("יד אחרי יד (לחיצה לניתוח המלא)"), "the parts are in order", JSON.stringify(D.heads));
     // the copy for the coach
     await p.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } }); } catch (e) {} });
     await p.click("#opModal .opm-f button:first-child"); await p.waitForTimeout(300);
@@ -268,6 +268,92 @@ const MARKS = ["Zorvan", "Elstow", "Garrow", "TM91000", "250000000001", "Dealt t
     await p.evaluate(() => OPRO.closeModal());
     const big = await p.evaluate((t) => { const P = OPRO.hh.parse(t); return P.hands.length; }, Array.from({ length: 450 }, (_, k) => hA.replace("TM9100001", "TM8" + String(k).padStart(6, "0"))).join("\n\n"));
     ok(big === 450, "reads 450 hands");
+
+    // a game against the bots: the same deeper report. First the style numbers from the table's own record of a hand
+    // (seat 0 is the player), then a game of 48 hands at 4 depths and a look at the review
+    const q = await ctx.newPage(), errs2 = []; q.on("pageerror", (e) => errs2.push(e.message));
+    await q.route(/fonts\.googleapis|accounts\.google/, (x) => x.abort());
+    await q.goto(`http://127.0.0.1:${PORT}/`); await q.waitForTimeout(800);
+    const EN = await q.evaluate(() => {
+      const S = OPRO.hh.newStyle(), P = (st, i, t) => ({ st, i, t, ai: false }), F4 = [2000, 2000, 2000, 2000], F6 = [2000, 2000, 2000, 2000, 2000, 2000];
+      const hands = [
+        // 4 players, the player on the BTN: UTG folds, the player opens, SB folds, BB pays; the flop: BB checks, the player bets, BB folds
+        [{ start: F4, inHand: [1, 1, 1, 1], button: 0, sbSeat: 1, bbSeat: 2, acts: [P("PREFLOP", 3, "fold"), P("PREFLOP", 0, "raise"), P("PREFLOP", 1, "fold"), P("PREFLOP", 2, "call"), P("FLOP", 2, "check"), P("FLOP", 0, "bet"), P("FLOP", 2, "fold")] }, "BTN"],
+        // the player in the BB: UTG folds, the BTN opens, SB folds, the player folds
+        [{ start: F4, inHand: [1, 1, 1, 1], button: 2, sbSeat: 3, bbSeat: 0, acts: [P("PREFLOP", 1, "fold"), P("PREFLOP", 2, "raise"), P("PREFLOP", 3, "fold"), P("PREFLOP", 0, "fold")] }, "BB"],
+        // 6 players, the player UTG opens, the BTN raises again, the blinds fold, the player folds
+        [{ start: F6, inHand: [1, 1, 1, 1, 1, 1], button: 3, sbSeat: 4, bbSeat: 5, acts: [P("PREFLOP", 0, "raise"), P("PREFLOP", 1, "fold"), P("PREFLOP", 2, "fold"), P("PREFLOP", 3, "raise"), P("PREFLOP", 4, "fold"), P("PREFLOP", 5, "fold"), P("PREFLOP", 0, "fold")] }, "UTG"],
+        // 6 players, the player limps from the HJ, the BB raises, the player pays; the flop: the BB bets, the player folds
+        [{ start: F6, inHand: [1, 1, 1, 1, 1, 1], button: 4, sbSeat: 5, bbSeat: 0, acts: [P("PREFLOP", 1, "fold"), P("PREFLOP", 2, "call"), P("PREFLOP", 3, "fold"), P("PREFLOP", 4, "fold"), P("PREFLOP", 5, "fold"), P("PREFLOP", 0, "raise"), P("PREFLOP", 2, "call"), P("FLOP", 0, "bet"), P("FLOP", 2, "fold")] }, "HJ", 2],
+      ];
+      hands.forEach(([H, pos, hero]) => OPRO.hh.styleAdd(S, OPRO.hh.fromEngine(H, hero || 0), pos));
+      return S;
+    });
+    const wantE = { hands: 4, vpip: 3, pfr: 2, tbOpp: 1, tb: 0, f3Opp: 1, f3: 1, stOpp: 1, st: 1, bbsOpp: 1, bbs: 1, cbOpp: 1, cb: 1, fcbOpp: 1, fcb: 1, lpOpp: 3, lp: 1 };
+    const badE = Object.keys(wantE).filter((k) => EN[k] !== wantE[k]);
+    const posE = EN.pos || {}, posOk = posE.BTN && posE.BTN.pfr === 1 && posE.BB && posE.BB.vpip === 0 && posE.UTG && posE.UTG.pfr === 1 && posE.HJ && posE.HJ.vpip === 1 && posE.HJ.pfr === 0;
+    ok(!badE.length && posOk, "style numbers from the table's own record: a steal and a c-bet, the BB folds to a steal, fold to a 3-bet, a limp and fold to a c-bet", badE.map((k) => k + "=" + EN[k] + " want " + wantE[k]).join(", ") + (posOk ? "" : " pos " + JSON.stringify(posE)));
+
+    // where the loss was: "most" only for more than half, "the biggest part" from 30%, nothing below
+    const WW = await q.evaluate(() => {
+      const w = (sh, dep) => OPRO.hh.whereWords({ n: 10, bb: 10 }, { posRows: sh.map((x, k) => [["SB", "BTN", "CO"][k], { n: 3, bb: x * 10 }]), depRows: (dep || []).map((x, k) => [String(k), { n: 3, bb: x * 10 }]) }).join(" ");
+      return [w([0.4, 0.3, 0.3]), w([0.6, 0.4]), w([0.2, 0.2, 0.2]), w([1], [0.5, 0.5]), w([1], [0.6, 0.4])];
+    });
+    ok(/^החלק הכי גדול של ההפסד בטעויות היה ב-SB/.test(WW[0]) && /^רוב ההפסד בטעויות היה ב-SB/.test(WW[1]) && WW[2] === "" && /^כל ההפסד/.test(WW[3]) && !/עומק/.test(WW[3]) && /לפי עומק הסטאק, רוב ההפסד היה בעומק של/.test(WW[4]),
+      "the coach's words say \"most\" only for more than half", JSON.stringify(WW));
+
+    const GM = await q.evaluate(() => {
+      OPRO.coach.cfg.pauseOnMistake = false;
+      $("soloBots").value = "0"; { const N = $("num"); if (![...N.options].some((x) => x.value === "6")) { const x = document.createElement("option"); x.textContent = "6"; N.appendChild(x); } N.value = "6"; } renderPlayers(); sel = "d20"; $("ante").value = "0"; if ($("tourneyFormat")) $("tourneyFormat").value = "0";
+      startSession(); clearInterval(timer); clearTimeout(nextTimer); G.auto = false; G.botLevel = "pro"; G.botSeats = [1, 2, 3, 4, 5];
+      const DEP = [10, 20, 40, 80]; let hands = 0, err = "";
+      for (let h = 0; h < 48; h++) {
+        G.p.forEach((x, i) => { x.stack = DEP[(h + i) % 4] * G.bb; x.busted = false; });
+        G.street = "SHOWDOWN"; G.ended = false; G.button = nextSeat(G.button);
+        try { newHand(); } catch (e) { err = String(e); break; }
+        let g = 0;
+        while (G.current != null && G.street !== "SHOWDOWN" && g++ < 120) {
+          const i = G.current;
+          try {
+            // the player: half the hands as the bot would play them, half paying everything (mistakes with a price)
+            if (i === 0) { const d = h % 2 ? { type: "call" } : botDecide(0); revealSeat = 0; act(d.type, d.amount); }
+            else { const d = botDecide(i); revealSeat = i; act(d.type, d.amount); }
+          } catch (e) { err = String(e); break; }
+        }
+        hands++;
+      }
+      const ss = OPRO.coach.session;
+      return { hands, err, ss: ss ? { hands: ss.hands, n: ss.agg.n, bb: ss.agg.bb, log: ss.log.length, style: ss.style.hands, top: ss.top.length, dep: Object.keys(ss.by.dep).length } : null };
+    });
+    ok(GM.ss && !GM.err && GM.ss.hands >= 40 && GM.ss.style === GM.ss.hands && GM.ss.dep >= 2 && GM.ss.top >= 1, "a game of " + GM.hands + " hands against the bots keeps the style numbers, the tables and the costliest decisions", JSON.stringify(GM));
+    await q.evaluate(() => OPRO.sessionReview());
+    const SR = await q.evaluate(() => {
+      const M = document.querySelector("#opModal"), clean = (t) => t.replace(/[\u2066-\u2069\u2060]/g, "").trim();
+      const tbl = (t) => { const h = [...M.querySelectorAll(".opc-t")].find((x) => x.textContent === t), w = h && h.nextElementSibling; return w && w.querySelector("table") ? [...w.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => clean(td.textContent))) : null; };
+      const kpi = {}; M.querySelectorAll(".opv-top .opv-kpi > div").forEach((d) => { kpi[d.querySelector("span").textContent] = clean(d.querySelector("b").textContent); });
+      const c0 = M.querySelector(".opv-costly .opv-h > b");
+      return { h: M.querySelector("h3").textContent, kpi, pos: tbl("לפי עמדה"), dep: tbl("לפי עומק הסטאק"), st: tbl("לפי רחוב"), tiles: M.querySelectorAll(".opv-st > div").length,
+        vpip: clean((M.querySelector(".opv-st > div i") || {}).textContent || ""), costly: M.querySelectorAll(".opv-costly .opv-h").length, c0: c0 ? c0.textContent : "",
+        titles: [...M.querySelectorAll(".opc-t")].map((x) => x.textContent), copyBtn: !!M.querySelector('.opm-f [onclick="OPRO.sessionCopy()"]'), fb: clean(M.querySelector(".opv-fb").textContent) };
+    });
+    const sumC = (t, c) => (t || []).reduce((a, r) => a + (+r[c] || 0), 0), POS = ["UTG", "UTG+1", "UTG+2", "LJ", "HJ", "MP", "CO", "BTN", "SB", "BB"];
+    ok(SR.h === "סיכום הסשן" && +SR.kpi["ידיים"] === GM.ss.hands && +SR.kpi["החלטות שנבדקו"] === GM.ss.n, "the review of the game opens with the same counts", JSON.stringify(SR.kpi));
+    ok(SR.pos && sumC(SR.pos, 1) === GM.ss.hands && sumC(SR.pos, 6) === GM.ss.n && SR.pos.every((r) => POS.includes(r[0])), "by position: every hand and every decision of the whole game, real seat names", JSON.stringify(SR.pos));
+    ok(SR.dep && SR.dep.length >= 2 && sumC(SR.dep, 1) === GM.ss.hands && sumC(SR.dep, 5) === GM.ss.n, "by stack depth: every hand, at least 2 depths", JSON.stringify(SR.dep));
+    ok(!SR.st || sumC(SR.st, 4) === GM.ss.n, "by street: the decisions add up", JSON.stringify(SR.st));
+    ok(SR.tiles === 9 && SR.vpip.endsWith("מתוך " + GM.ss.hands), "the style tiles count every hand of the game", SR.vpip);
+    const wantT = ["משוב מהמאמן", "הטעויות הכי גדולות", "הסגנון שלך במשחק הזה", "לפי עמדה", "לפי עומק הסטאק", "יד אחרי יד (לחיצה לניתוח המלא)"];
+    const at = wantT.map((t) => SR.titles.indexOf(t));
+    ok(at.every((x, k) => x >= 0 && (k === 0 || x > at[k - 1])) && SR.costly >= 1 && SR.copyBtn, "the sections in order, the costliest decisions and the copy button", JSON.stringify(SR.titles));
+    ok(!/ההפסד בטעויות היה ב-\?/.test(SR.fb), "the coach's words never name an unknown seat", SR.fb.slice(0, 200));
+    await q.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } }); } catch (e) {} });
+    await q.click('#opModal .opm-f [onclick="OPRO.sessionCopy()"]'); await q.waitForTimeout(200);
+    const CP = await q.evaluate(() => window.__copied || "");
+    ok(CP.startsWith("משחק מול בוטים - OUTPLAY POKER LAB") && CP.includes(GM.ss.hands + " ידיים · ") && CP.includes("VPIP ") && CP.includes("לפי עמדה (ציון): ") && CP.includes("יד #"), "copy for the coach from a game against the bots", CP.slice(0, 160));
+    await q.click("#opModal .opv-costly .opv-h");
+    const H1 = await q.evaluate(() => document.querySelector("#opModal h3").textContent);
+    ok(H1.includes("יד " + SR.c0), "a costly decision opens its hand", H1 + " / " + SR.c0);
+    ok(!errs2.length, "no page errors in the game against the bots", errs2.slice(0, 3).join(" | "));
     await b.close();
   } catch (e) { fails++; console.log("FAIL", e && e.stack); }
   srv.kill();
