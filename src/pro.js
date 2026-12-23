@@ -545,6 +545,13 @@ function seatsAfter(seat, foldedBefore) {
   return out;
 }
 const SRC = { icm: "ICM לפי מבנה הפרסים", chip: "נאש ב-chip EV", range: "טבלת טווחים (קירוב)", approx: "הערכת אקוויטי (קירוב)", board: "כללי בורד לטורנירים (קירוב)", math: "חישוב מדויק", theory: "עקרונות ממחקר סולבר בטורנירים (קירוב)", pro: "ניתוח של יד אמיתית" };
+let _strength = null;
+function handStrength() {
+  if (_strength) return _strength;
+  const N = S.N, W = S.W, E = S.E, X = new Float32Array(N);
+  for (let i = 0; i < N; i++) { let a = 0, b = 0; for (let j = 0; j < N; j++) { a += W[i * N + j] * E[i * N + j]; b += W[i * N + j]; } X[i] = b ? a / b : 0.5; }
+  return (_strength = X);
+}
 function grade(d, hero, q, c, bb, type, target) {
   const acts = (G.hs && G.hs.acts) || [];
   const live = G.p.map((p, i) => i).filter((i) => !G.p[i].fold && G.p[i].hole && G.p[i].hole.length === 2);
@@ -556,6 +563,49 @@ function grade(d, hero, q, c, bb, type, target) {
     const calls = pre.filter((a) => a.t === "call");
     const heroActed = pre.some((a) => a.i === hero);
     const effBB = Math.min(startTotal(q), Math.max(...others.map((i) => startTotal(G.p[i])))) / bb;
+    // ---- the hero opened, one player went all-in over the open, nobody else is in, 8-30BB: call or fold.
+    // The hero's equity vs the all-in range of our re-steal solve (chip EV, computed), against the real price of the hand.
+    // Exact when the all-in came from the BB (the spot the solve is built on) with an ante and no ICM. Otherwise an estimate,
+    // and a clear mistake only when the answer holds also vs a range half as wide (for a fold) or twice as wide (for a call).
+    const rjI = others.length === 1 ? others[0] : -1;
+    if (rjI >= 0 && raises.length === 2 && raises[0].i === hero && raises[1].i === rjI && !calls.length && G.p[rjI].allin && effBB > 8 && effBB <= 30 &&
+      !(typeof isCashMode === "function" && isCashMode()) && (type === "fold" || type === "call" || type === "jam")) {
+      const og = { EP: "EP", HJ: "HJ", CO: "CO", BTN: "BTN", SB: "SB" }[d.pos];
+      if (og) {
+        const dealt = G.p.filter((x) => x.hole && x.hole.length === 2).length, n = Math.max(3, Math.min(9, dealt));
+        const T = Array(n).fill(effBB), t = RS.table({ n, op: og, stacks: T });
+        T[t.a] = startTotal(q) / bb; T[t.h] = startTotal(G.p[rjI]) / bb;
+        const osz = Math.max(2, Math.round(((raises[0].to || q.bet) / bb) * 10) / 10), sol = RS.solve({ op: og, o: osz, n, stacks: T }, null);
+        const N = S.N, W = S.W, E = S.E, hi = S.idxOf[d.key], st = handStrength(), nc = S.nCombos;
+        const eqv = (X) => { let a = 0, b = 0; for (let j = 0; j < N; j++) { const w = W[hi * N + j] * X[j]; a += w * E[hi * N + j]; b += w; } return b > 0 ? a / b : 0.5; };
+        const combos = (X) => { let a = 0; for (let j = 0; j < N; j++) a += X[j] * nc[j]; return a; };
+        // the same range with half or twice as many hands, by hand strength
+        const resize = (X, f) => {
+          const tot = combos(X), goal = Math.min(1326, tot * f), ord = [...Array(N).keys()].sort((a, b) => st[b] - st[a]), Y = new Float32Array(N); let a = 0;
+          if (f < 1) { for (const j of ord) { if (a >= goal) break; Y[j] = X[j]; a += X[j] * nc[j]; } }
+          else { for (let j = 0; j < N; j++) Y[j] = X[j]; a = tot; for (const j of ord) { if (a >= goal) break; a += (1 - Y[j]) * nc[j]; Y[j] = 1; } }
+          return Y;
+        };
+        const pay = Math.min(c, q.stack), over = Math.max(0, G.p[rjI].bet - (q.bet + q.stack)), win = G.pot - over + pay, need = pay / win;
+        const ev = (e) => (e * win - pay) / bb, eq = eqv(sol.J), diff = ev(eq), close = Math.abs(diff) < 0.05;
+        const right = diff > 0 ? "call" : "fold", mine = type === "fold" ? "fold" : "call", fromBB = seatCat(rjI) === "BB";
+        const exact = fromBB && ante && !ICM.on();
+        const sure = mine !== right && !close && (mine === "fold" ? ev(eqv(resize(sol.J, 0.5))) > 0.3 : ev(eqv(resize(sol.J, 2))) < -0.3);
+        d.src = "chip"; d.exact = exact; d.margin = diff; d.spotId = "vs3bet"; d.best = close ? "" : right === "call" ? "משלם" : "פולד";
+        d.loss = !close && mine !== right && (exact || sure) ? Math.abs(diff) : 0;
+        d.grade = close || mine === right ? "good" : exact ? (d.loss > 0.3 ? "mistake" : "inaccuracy") : sure ? "mistake" : "inaccuracy";
+        if (!exact) { d.estimate = true; if (sure) d.sure = true; }
+        if (type !== "fold" && pay >= q.stack) d.allIn = true;
+        d.text = `${d.key} מ-${d.posName || d.pos}: פתחת ל-${osz}BB, ו-${seatName(rjI)} עשה אול-אין של ${(G.p[rjI].bet / bb).toFixed(1)}BB. כדי לשלם צריך ${pct(need)} אקוויטי.` +
+          ` לפי פתרון הריסטיל שלנו (chip EV) הוא עושה אול-אין עם כ-${pct(combos(sol.J) / 1326)} מהידיים, ומול הטווח הזה יש לך ${pct(eq)}: תשלום ${bbf(diff)} לעומת פולד.` +
+          (close ? " זה קרוב מאוד, ושתי הפעולות סבירות." : "") +
+          (sure && mine === "fold" ? " גם אם הוא עושה אול-אין רק עם החצי החזק של הטווח הזה, התשלום עדיין מרוויח." : "") +
+          (sure && mine === "call" ? " גם אם הוא עושה אול-אין עם פי שניים ידיים, התשלום עדיין מפסיד." : "") +
+          (!fromBB ? ` הפתרון בנוי על אול-אין מה-BB, אז מול ${seatName(rjI)} זו הערכה.` : "") +
+          (ICM.on() ? " החישוב בלי ICM, אז במבנה הפרסים הזה זו הערכה." : "") + (!ante ? " החישוב מניח אנטה של BB, אז בלי אנטה זו הערכה." : "");
+        return;
+      }
+    }
     // ---- deep stacks (>25bb): grade against the solver-style range tables
     if (effBB > 25 || (effBB > 8 && d.pos === "BB")) {
       const sp = deepSpot(hero);

@@ -1,7 +1,8 @@
 // usage: node tools/gate/coach.js <repo>
 // Live coach audit: builds preflop spots in the solo game (seat, stacks, cards, who acted before) and checks what the coach
 // says about the hero's action: seat names as the table shows them, push/fold and call/fold against a shove in clear cases
-// (Nash, chip EV), the amount to call, a big raise read as all-in, deep first-in opens. Spots: tools/gate/coach-spots.json
+// (Nash, chip EV), the amount to call, a big raise read as all-in, deep first-in opens, the opener facing an all-in.
+// Spots: tools/gate/coach-spots.json
 const cp = require("child_process"), fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const REPO = path.resolve(process.argv[2] || "."), PORT = +(process.argv[4] || 8073), RUN = fs.mkdtempSync(path.join(require("os").tmpdir(), "opcoach-"));
@@ -34,6 +35,15 @@ const srv = cp.spawn("node", ["server.js"], { cwd: REPO, env: Object.assign({}, 
           if (!a) act("fold"); else if (a === "jam") act("raise", G.p[i].bet + G.p[i].stack); else if (a === "call") act("call"); else act("raise", a * bb);
         }
         if (G.current !== h) return { err: "hero not to act", street: G.street, cur: G.current, h, trace, log: G.log.slice(-5), paused: G.paused, rs: revealSeat };
+        // the hero opens first (sp.open, in BB), then the players after act by position name (sp.after), then the hero decides
+        if (sp.open) {
+          revealSeat = h; act("raise", sp.open * bb); const U2 = {};
+          for (let g = 0; g < 30 && G.current !== h && G.street === "PREFLOP"; g++) {
+            const i = G.current, nm = posLabels(G.n, G.hs.inHand, G.hs.sbSeat, G.hs.bbSeat)[i], cat = (sp.after || {})[nm] ? nm : GTO.pos(i).cat, a = U2[cat] ? null : (sp.after || {})[cat]; if (a) U2[cat] = 1; revealSeat = i;
+            if (!a) act("fold"); else if (a === "jam") act("raise", G.p[i].bet + G.p[i].stack); else if (a === "call") act("call"); else act("raise", a * bb);
+          }
+          if (G.current !== h) return { err: "hero not to act after the open", street: G.street, cur: G.current, h, log: G.log.slice(-5) };
+        }
         revealSeat = h; const q = G.p[h];
         const t = sp.act === "jam" ? q.bet + q.stack : sp.act === "raise" ? sp.to * bb : null;
         act(sp.act === "jam" ? "raise" : sp.act, t);

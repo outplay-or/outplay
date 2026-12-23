@@ -177,7 +177,7 @@ const MARKS = ["Zorvan", "Elstow", "Garrow", "TM91000", "250000000001", "Dealt t
     ok(R[3] && R[3].ds.length === 1 && R[3].ds[0].type === "call" && good(lv(3, 0)), "calling the all-in with aces is right", show(3));
     ok(R[4] && R[4].pos === "SB" && R[4].effBB === 10 && R[4].ds[0].type === "jam" && good(lv(4, 0)), "SB all-in with A-K offsuit at 10BB is right", show(4));
     ok(R[5] && R[5].n === 2 && R[5].ds[0].type === "jam" && !bad(lv(5, 0)), "heads-up: the button posts the small blind, K-9 offsuit all-in at 12BB is not a mistake", show(5));
-    ok(R[6] && R[6].posName === "CO" && R[6].ds.length === 2 && good(lv(6, 0)) && R[6].ds[1].type === "call" && !bad(lv(6, 1)), "CO open with A-Q suited, then the call vs the BTN all-in: two decisions on the rebuilt hand", show(6));
+    ok(R[6] && R[6].posName === "CO" && R[6].ds.length === 2 && good(lv(6, 0)) && R[6].ds[1].type === "call" && good(lv(6, 1)), "CO open with A-Q suited and the call vs the BTN all-in: two decisions, both right", show(6));
     ok(R[7] && R[7].game === "cash" && R[7].pos === "BTN" && R[7].ds.map((d) => d.st).join(",") === "PREFLOP,FLOP,TURN,RIVER" && good(lv(7, 0)) && R[7].ds[3].board === 5, "cash: BTN open with A-K suited, then the flop, turn and river decisions on the real board", show(7));
     ok(R[8] && R[8].n === 9 && R[8].posName === "UTG+1" && good(lv(8, 0)), "9-max tournament: the player on the last seat is UTG+1, kings open is right", show(8));
     ok(R[9] && R[9].game === "cash" && R[9].pos === "BB" && R[9].ds[0].type === "fold" && good(lv(9, 0)), "cash: folding 7-2 offsuit in the BB to an open is right", show(9));
