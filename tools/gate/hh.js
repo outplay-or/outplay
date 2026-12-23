@@ -1,4 +1,5 @@
-// The hand-history analyzer: the player's own GGPoker / PokerStars hands, rebuilt on the table engine and graded by the coach.
+// The hand-history analyzer: the player's own GGPoker hands and hands in the PokerStars layout, rebuilt on the table engine
+// and graded by the coach. ClubGG's own files are checked in tools/gate/hhclub.js.
 // Part of the quality gate (tools/gate/run.sh). usage: node tools/gate/hh.js [repo dir] [port]
 // Starts its own server on its own port with a temporary data file; never point it at the live site.
 // The hands below are made up (made-up names and hand numbers), written in the two sites' text formats.

@@ -1434,7 +1434,8 @@ function modal(html, cls) {
 OPRO.closeModal = () => { const m = document.getElementById("opModal"); if (m) m.classList.remove("open"); };
 
 /* =====================================================================
-   HAND-HISTORY ANALYZER: the player's own hands (GGPoker / PokerStars text), graded by the same coach as the table.
+   HAND-HISTORY ANALYZER: the player's own hands (GGPoker and ClubGG text, and the PokerStars layout that tracking tools
+   write for ClubGG), graded by the same coach as the table.
    Everything runs in this browser. The text is read here; each hand is replayed on the table engine inside a hidden
    copy of this page (/?hh=1: it joins no room, plays no sound and cannot write to this browser's storage), the coach
    grades every decision of the player, and the results come back to this page. Nothing is sent to the server or saved.
@@ -1442,23 +1443,27 @@ OPRO.closeModal = () => { const m = document.getElementById("opModal"); if (m) m
 const HH = (OPRO.hh = { MAX: 400, frame: null, last: null, busy: false });
 const hhAmt = (s) => { const v = parseFloat(String(s == null ? "" : s).replace(/[^\d.]/g, "")); return isFinite(v) ? v : NaN; };
 const hhCard = (c) => { const m = /^(10|[2-9TJQKA])([cdhs])$/i.exec(String(c || "").trim()); return m ? (m[1] === "10" ? "T" : m[1].toUpperCase()) + m[2].toLowerCase() : null; };
-const HH_HEAD = /^(?:PokerStars (?:Zoom |Home Game )?Hand #|Poker Hand #)/;
-HH.split = (text) => String(text || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
-  .split(/\n(?=[ \t]*(?:PokerStars (?:Zoom |Home Game )?Hand #|Poker Hand #))/).map((b) => b.trim()).filter((b) => HH_HEAD.test(b));
+const HH_HEAD = /^(?:PokerStars (?:Zoom |Home Game )?Hand #|ClubGG Hand #|Poker Hand #)/;
+// the text as the sites write it, without direction marks (Hebrew names and tournament names), zero-width signs or odd spaces
+HH.clean = (text) => String(text || "").replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "").replace(/\u00A0/g, " ").replace(/\r\n?/g, "\n");
+HH.split = (text) => HH.clean(text)
+  .split(/\n(?=[ \t]*(?:PokerStars (?:Zoom |Home Game )?Hand #|ClubGG Hand #|Poker Hand #))/).map((b) => b.trim()).filter((b) => HH_HEAD.test(b));
 // one hand -> { h } or { why }. Names stay only inside this object, to match actions to seats; the results show positions
 HH.parseOne = (blk) => {
   const L = blk.split("\n").map((x) => x.trim()).filter(Boolean), head = L[0] || "";
-  if (!/Hold'?em No Limit/i.test(head) || /Omaha|Short ?Deck|6\+|Six Plus/i.test(head)) return { why: "game" };
+  // ClubGG's PokerCraft writes NLH for hold'em. A bomb pot has no blinds and no decisions before the flop
+  if (!/(?:Hold'?em|\bNLH) No Limit/i.test(head) || /Omaha|Short ?Deck|6\+|Six Plus/i.test(head)) return { why: "game" };
+  if (/Bomb Pot/i.test(head)) return { why: "bomb" };
   const tour = /Tournament #|\bLevel ?[\dIVXL]/i.test(head);
   const hi = L.findIndex((x) => /^\*\*\* HOLE CARDS \*\*\*/i.test(x)); if (hi < 0) return { why: "format" };
   const bt = /Seat #(\d+) is the button/i.exec(L.slice(0, hi).join("\n"));
   const seats = [], raw = []; let sbName = null, bbName = null, odd = false;
   for (let k = 1; k < hi; k++) {
     const x = L[k]; let m;
-    if ((m = /^Seat (\d+): (.+?) \(\s*[$€£]?([\d,.]+) in chips/i.exec(x))) { seats.push({ seat: +m[1], name: m[2], stack: hhAmt(m[3]) }); continue; }
-    if ((m = /^(.+?): posts (?:the )?ante [$€£]?([\d,.]+)/i.exec(x))) { raw.push([m[1], "ante", hhAmt(m[2])]); continue; }
-    if ((m = /^(.+?): posts small blind [$€£]?([\d,.]+)/i.exec(x))) { raw.push([m[1], "sb", hhAmt(m[2])]); if (sbName) odd = true; sbName = m[1]; continue; }
-    if ((m = /^(.+?): posts big blind [$€£]?([\d,.]+)/i.exec(x))) { raw.push([m[1], "bb", hhAmt(m[2])]); if (bbName) odd = true; bbName = m[1]; continue; }
+    if ((m = /^Seat (\d+): (.+?) \(\s*[$€£¥₪]?([\d,.]+) in chips/i.exec(x))) { seats.push({ seat: +m[1], name: m[2], stack: hhAmt(m[3]) }); continue; }
+    if ((m = /^(.+?): posts (?:the )?ante [$€£¥₪]?([\d,.]+)/i.exec(x))) { raw.push([m[1], "ante", hhAmt(m[2])]); continue; }
+    if ((m = /^(.+?): posts small blind [$€£¥₪]?([\d,.]+)/i.exec(x))) { raw.push([m[1], "sb", hhAmt(m[2])]); if (sbName) odd = true; sbName = m[1]; continue; }
+    if ((m = /^(.+?): posts big blind [$€£¥₪]?([\d,.]+)/i.exec(x))) { raw.push([m[1], "bb", hhAmt(m[2])]); if (bbName) odd = true; bbName = m[1]; continue; }
     if (/: posts (?:small & big blinds|straddle|dead|missed|the dead)|: straddles?\b/i.test(x)) odd = true;
   }
   let hero = null, cards = null, st = "PREFLOP", board = [];
@@ -1470,18 +1475,21 @@ HH.parseOne = (blk) => {
     if ((m = /^\*\*\* FLOP \*\*\* \[([^\]]+)\]/i.exec(x))) { board = m[1].trim().split(/\s+/).map(hhCard); st = "FLOP"; continue; }
     if ((m = /^\*\*\* TURN \*\*\* \[[^\]]+\] \[([^\]]+)\]/i.exec(x))) { board.push(hhCard(m[1])); st = "TURN"; continue; }
     if ((m = /^\*\*\* RIVER \*\*\* \[[^\]]+\] \[([^\]]+)\]/i.exec(x))) { board.push(hhCard(m[1])); st = "RIVER"; continue; }
-    if ((m = /^(.+?): (folds|checks|calls|bets|raises)(?: [$€£]?([\d,.]+))?(?: to [$€£]?([\d,.]+))?/.exec(x))) {
+    if ((m = /^(.+?): (folds|checks|calls|bets|raises)(?: [$€£¥₪]?([\d,.]+))?(?: to [$€£¥₪]?([\d,.]+))?/.exec(x))) {
       const t = { folds: "fold", checks: "check", calls: "call", bets: "bet", raises: "raise" }[m[2]];
       acts.push({ st, name: m[1], t, v: m[3] != null ? hhAmt(m[3]) : 0, to: m[4] != null ? hhAmt(m[4]) : t === "bet" ? hhAmt(m[3]) : 0, allin: /all-in/i.test(x) });
     }
+    // ClubGG's PokerCraft sometimes leaves out the word "raises": "Name: 600,230 to 620,230 and is all-in"
+    else if ((m = /^(.+?): [$€£¥₪]?([\d,.]+) to [$€£¥₪]?([\d,.]+)(?: and is all-in)?$/.exec(x))) acts.push({ st, name: m[1], t: "raise", v: hhAmt(m[2]), to: hhAmt(m[3]), allin: /all-in/i.test(x) });
   }
+  if (new Set(seats.map((s) => s.name)).size !== seats.length) return { why: "format" };
   if (!hero || !seats.some((s) => s.name === hero)) return { why: "nohero" };
   const inHand = new Set([hero].concat(raw.map((r) => r[0]), acts.map((a) => a.name)));
   for (let k = seats.length - 1; k >= 0; k--) if (!inHand.has(seats[k].name)) seats.splice(k, 1);
   if (odd || !bbName) return { why: "blinds" };
   if (seats.length < 2 || board.some((c) => !c) || board.length === 1 || board.length === 2) return { why: "format" };
   if (seats.length > 9) return { why: "seats" };
-  const hm = /\(\s*[$€£]?([\d,.]+)\s*\/\s*[$€£]?([\d,.]+)/.exec(head.replace(/^[^\-]*?(?=Level|\(\s*[$€£]?\d)/i, ""));
+  const hm = /Level\s*[\dIVXL]*\s*\(\s*[$€£¥₪]?([\d,.]+)\s*\/\s*[$€£¥₪]?([\d,.]+)/i.exec(head) || /\(\s*[$€£¥₪]?([\d,.]+)\s*\/\s*[$€£¥₪]?([\d,.]+)/.exec(head.replace(/^[^\-]*?(?=Level|\(\s*[$€£¥₪]?\d)/i, ""));
   const all = seats.map((s) => s.stack).concat(raw.map((r) => r[2]), acts.map((a) => a.v), acts.map((a) => a.to), hm ? [hhAmt(hm[1]), hhAmt(hm[2])] : []);
   if (all.some((v) => !isFinite(v))) return { why: "format" };
   // cash amounts in cents, so the engine works in whole chips
@@ -1597,7 +1605,7 @@ function hhBoot() {
   window.OP_HH = { ready: true, run: (h, opt) => { try { return JSON.parse(JSON.stringify(HH.runOne(h, opt))); } catch (e) { return { ok: false, why: "engine" }; } } };
   return true;
 }
-const HH_WHY = { nohero: "בלי הקלפים שלך (יד שצפית בה)", game: "לא הולדם ללא הגבלה", blinds: "סטראדל, בליינד מת או בליינדים לא רגילים", format: "לא הצלחתי לקרוא את היד", seats: "יותר מ-9 שחקנים", dup: "הופיעו פעמיים", sync: "לא הצלחתי לשחזר את היד", engine: "שגיאה בשחזור" };
+const HH_WHY = { nohero: "בלי הקלפים שלך (יד שצפית בה)", game: "לא הולדם ללא הגבלה", bomb: "בומב פוט, בלי החלטות לפני הפלופ", blinds: "סטראדל, בליינד מת או בליינדים לא רגילים", format: "לא הצלחתי לקרוא את היד", seats: "יותר מ-9 שחקנים", dup: "הופיעו פעמיים", sync: "לא הצלחתי לשחזר את היד", engine: "שגיאה בשחזור" };
 HH.getFrame = () => new Promise((res, rej) => {
   try { const w = HH.frame && HH.frame.contentWindow; if (w && w.OP_HH && w.OP_HH.ready) return res(w.OP_HH); } catch (e) {}
   const f = document.createElement("iframe"); f.src = "/?hh=1"; f.title = "hh"; f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
@@ -1607,16 +1615,54 @@ HH.getFrame = () => new Promise((res, rej) => {
 });
 HH.drop = () => { try { if (HH.frame) HH.frame.remove(); } catch (e) {} HH.frame = null; };
 HH.text = "";
+// the files the player picks, read here: text (UTF-8, UTF-16 or Hebrew Windows text) and zip files of text, as PokerCraft gives them
+HH.decode = (u8) => {
+  try {
+    if (u8[0] === 0xff && u8[1] === 0xfe) return new TextDecoder("utf-16le").decode(u8);
+    if (u8[0] === 0xfe && u8[1] === 0xff) return new TextDecoder("utf-16be").decode(u8);
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(u8); } catch (e) { return new TextDecoder("windows-1255").decode(u8); }
+  } catch (e) { return ""; }
+};
+HH.unzip = async (u8) => {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), n = u8.length, out = [];
+  let e = -1;
+  for (let k = n - 22; k >= 0 && k >= n - 22 - 65535; k--) if (dv.getUint32(k, true) === 0x06054b50) { e = k; break; }
+  if (e < 0) throw new Error("zip");
+  let p = dv.getUint32(e + 16, true), total = 0;
+  for (let k = 0, cnt = dv.getUint16(e + 10, true); k < cnt && k < 5000 && p + 46 <= n && dv.getUint32(p, true) === 0x02014b50; k++) {
+    const flag = dv.getUint16(p + 8, true), meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), usz = dv.getUint32(p + 24, true);
+    const fl = dv.getUint16(p + 28, true), lo = dv.getUint32(p + 42, true), name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + fl));
+    p += 46 + fl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+    if (!/\.txt$/i.test(name) || /(^|\/)(__MACOSX|\.)/.test(name) || flag & 1 || csz === 0xffffffff || lo + 30 > n || dv.getUint32(lo, true) !== 0x04034b50) continue;
+    if ((total += usz) > 80e6) break;
+    const s0 = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.subarray(s0, s0 + csz);
+    if (meth === 0) out.push(raw);
+    else if (meth === 8) out.push(new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()));
+  }
+  return out;
+};
+HH.readFiles = async (files) => {
+  const txt = []; let zipFail = false;
+  for (const f of files) {
+    try {
+      const u8 = new Uint8Array(await f.arrayBuffer());
+      if (u8[0] === 0x50 && u8[1] === 0x4b && u8[2] === 0x03 && u8[3] === 0x04) { try { (await HH.unzip(u8)).forEach((x) => txt.push(HH.decode(x))); } catch (e) { zipFail = true; } }
+      else txt.push(HH.decode(u8));
+    } catch (e) {}
+  }
+  return { text: txt.join("\n\n"), zipFail };
+};
 HH.open = () => {
   // students: the report opens with the bots (a card, a trial or a subscription)
   if (isStudent() && PLAN.acc && PLAN.acc.bots && PLAN.acc.bots.open === false) { modal(`<div class="opm-h"><h3>ניתוח ידיים עם המאמן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>${botsLockHTML(PLAN.acc.bots)}`); return; }
   if (typeof remoteMode !== "undefined" && remoteMode) { modal(`<div class="opm-h"><h3>ניתוח ידיים</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div><p>אתה בתוך חדר חי. את הניתוח אפשר לעשות אחרי השיעור, מחוץ לחדר.</p><div class="opm-f"><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`); return; }
   const o = LS.get("op_hh_opt", { icm: "chip", prizes: "" }); HH.text = "";
   modal(`<div class="opm-h"><h3>ניתוח ידיים עם המאמן</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
-   <p>מדביקים כאן ידיים מ-GGPoker או מ-PokerStars, או בוחרים קובץ טקסט. המאמן בודק כל החלטה שלך, באותה שיטה כמו בשולחן, ובסוף מקבלים דוח: ציון, הדליפות והטעויות הכי גדולות, הסגנון שלך, וטבלאות לפי עמדה, עומק ורחוב.</p>
+   <p>מדביקים כאן ידיים מ-GGPoker או מ-ClubGG, או בוחרים את הקובץ כמו שהוא ירד (טקסט או zip). המאמן בודק כל החלטה שלך, באותה שיטה כמו בשולחן, ובסוף מקבלים דוח: ציון, הדליפות והטעויות הכי גדולות, הסגנון שלך, וטבלאות לפי עמדה, עומק ורחוב.</p>
+   <details class="hh-how"><summary>איך מורידים את הידיים</summary><p><b>GGPoker:</b> ב-PokerCraft בוחרים את הטורנירים או הסשנים ומורידים את ה-Hand History.</p><p><b>ClubGG:</b> ב-PokerCraft (בטלפון: בלשונית Me, למעלה) בוחרים סוג משחק ו-Club Games, תאריכים וסכומים, לוחצים Show, מסמנים את הסשנים ולוחצים Download History. ב-ClubGG ההורדה פתוחה רק במנוי WSOP+ Premium, ורק ל-90 הימים האחרונים.</p></details>
    <p class="opr-note">הידיים נשארות אצלך: הניתוח רץ בדפדפן, והידיים לא נשלחות לשרת ולא נשמרות.</p>
    <textarea id="hhText" class="hh-ta" dir="ltr" spellcheck="false" placeholder="Poker Hand #..."></textarea>
-   <div class="hh-row"><label class="btn sm">בחירת קובץ<input type="file" id="hhFile" accept=".txt,text/plain" multiple hidden></label><span id="hhFileName" class="hh-mut"></span></div>
+   <div class="hh-row"><label class="btn sm">בחירת קובץ<input type="file" id="hhFile" accept=".txt,.zip,text/plain,application/zip,application/x-zip-compressed" multiple hidden></label><span id="hhFileName" class="hh-mut"></span></div>
    <div class="hh-row"><label for="hhIcm">טורנירים</label><select id="hhIcm"><option value="chip">רגיל: לפי צ'יפים (chip EV)</option><option value="bubble">ליד הבועה: ICM</option><option value="ft">שולחן גמר: ICM</option><option value="custom">מבנה פרסים שלי: ICM</option></select></div>
    <div class="hh-row hh-pz${o.icm === "custom" ? "" : " hidden"}"><input id="hhPrizes" dir="ltr" placeholder="5000, 3000, 2000" value="${esc(o.prizes || "")}"><div id="hhPrizesHint" class="hh-mut"></div></div>
    <p class="opr-note">ICM משנה את הבדיקה של אול-אין ושל תשלום מול אול-אין בסטאקים קצרים, לפי הסטאקים שבשולחן של היד. בקאש אין ICM.</p>
@@ -1630,10 +1676,11 @@ HH.open = () => {
   pz.addEventListener("input", () => { hint(); save(); }); hint();
   document.getElementById("hhFile").addEventListener("change", (e) => {
     const fs = [...(e.target.files || [])]; if (!fs.length) return;
-    Promise.all(fs.map((f) => new Promise((r) => { const rd = new FileReader(); rd.onload = () => r(String(rd.result || "")); rd.onerror = () => r(""); rd.readAsText(f); }))).then((txts) => {
-      HH.text = txts.join("\n\n"); ta.value = ""; ta.placeholder = "";
+    HH.readFiles(fs).then((r) => {
+      HH.text = r.text; ta.value = ""; ta.placeholder = "";
       const n = HH.split(HH.text).length;
       document.getElementById("hhFileName").textContent = `${fs.length === 1 ? fs[0].name : fs.length + " קבצים"} · ${n} ידיים`;
+      HH.msg(r.zipFail ? "לא הצלחתי לפתוח את קובץ ה-zip בדפדפן הזה. פותחים אותו ובוחרים את קבצי הטקסט שבתוכו." : "");
     });
   });
   ta.addEventListener("input", () => { if (ta.value.trim()) { HH.text = ""; document.getElementById("hhFileName").textContent = ""; } });
@@ -1647,7 +1694,7 @@ HH.msg = (t) => { const m = document.getElementById("hhMsg"); if (m) m.textConte
 HH.run = async (text, opt) => {
   if (HH.busy) return;
   const P = HH.parse(text);
-  if (!P.hands.length) { HH.msg(P.total ? `לא מצאתי ידיים שאפשר לנתח. ${HH.skipTxt(P.skip)}` : "לא מצאתי ידיים. מדביקים את הטקסט של היד כמו שהוא, מהשורה שמתחילה ב-Poker Hand או ב-PokerStars Hand."); return; }
+  if (!P.hands.length) { HH.msg(P.total ? `לא מצאתי ידיים שאפשר לנתח. ${HH.skipTxt(P.skip)}` : "לא מצאתי ידיים. מדביקים את הטקסט של היד כמו שהוא, מהשורה שמתחילה ב-Poker Hand."); return; }
   HH.busy = true; const go = document.getElementById("hhGo"); if (go) go.disabled = true;
   const list = P.hands.slice(0, HH.MAX), recs = [], skip = Object.assign({}, P.skip);
   try {
@@ -3629,7 +3676,7 @@ function applyBots(acc) {
   let hc = document.getElementById("opHhCard");
   if (isStudent() && acc && acc.bots && acc.bots.open && tf) {
     if (!hc) { hc = document.createElement("div"); hc.id = "opHhCard"; hc.className = "op-hh-card"; tf.prepend(hc); }
-    hc.innerHTML = `<div><b>דוח ניתוח לידיים שלך</b><span>מדביקים ידיים מ-GGPoker או מ-PokerStars. המאמן בודק כל החלטה ומראה דליפות, סגנון וטעויות לפי עמדה ועומק.</span></div><button type="button" class="btn gold sm" onclick="OPRO.hh.open()">לניתוח</button>`;
+    hc.innerHTML = `<div><b>דוח ניתוח לידיים שלך</b><span>מדביקים ידיים מ-GGPoker או מ-ClubGG. המאמן בודק כל החלטה ומראה דליפות, סגנון וטעויות לפי עמדה ועומק.</span></div><button type="button" class="btn gold sm" onclick="OPRO.hh.open()">לניתוח</button>`;
   } else if (hc) hc.remove();
   // a student with only the bots: open on the bots table, not on the closed lab
   if (!applyBots.moved && isStudent() && acc && acc.locked && acc.bots && acc.bots.open && document.body.classList.contains("student")) { applyBots.moved = 1; try { switchTab("free"); } catch (e) {} }

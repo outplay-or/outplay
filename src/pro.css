@@ -261,3 +261,8 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 .hh-mut{color:#A3AFA9;font-size:12.5px}
 .hh-msg{min-height:20px;color:#A3AFA9;font-size:13.5px;margin:8px 0 2px}
 .hidden.hh-pz{display:none}
+.hh-how{margin:4px 0 8px;font-size:13.5px;line-height:1.6;color:#A3AFA9}
+.hh-how summary{cursor:pointer;color:#F3F6F4;font-weight:600;width:max-content;max-width:100%}
+.hh-how summary:focus-visible{outline:2px solid #22D160;outline-offset:2px;border-radius:6px}
+.hh-how p{margin:6px 0}
+.hh-how b{color:#F3F6F4}
