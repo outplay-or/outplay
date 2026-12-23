@@ -33,18 +33,37 @@ const MAX_ROOMS_PER_COACH = +process.env.MAX_ROOMS_PER_COACH || 5;
 const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || "").trim().replace(/^["']+|["']+$/g, "");
 const cleanEnv = (v) => String(v || "").trim().replace(/^["']+|["']+$/g, "").trim();
 const UP_URL = cleanEnv(process.env.UPSTASH_REDIS_REST_URL).replace(/\/$/, ""), UP_TOK = cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN);
+// one value from Upstash: null only when the key is not there. A network or Upstash error is tried 3 times and then thrown,
+// so a failed read is never taken for "no data" (the next save would then write the empty data over the real data).
+async function upGet(key) {
+  let err = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(UP_URL, { method: "POST", signal: AbortSignal.timeout(8000), headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["GET", key]) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || j.error) throw new Error((j && j.error) || "upstash HTTP " + r.status);
+      return j.result == null ? null : j.result;
+    } catch (e) { err = e; if (i < 2) await new Promise((ok) => setTimeout(ok, 500 * (i + 1) * (i + 1))); }
+  }
+  throw err;
+}
+// a load the server cannot start without: tried again until it works. Nothing is served meanwhile (the server listens only after it),
+// so during a deploy the old server keeps running, and nothing can be saved over the real data.
+async function loadUntilOk(name, fn) {
+  for (let i = 0; ; i++) {
+    try { await fn(); if (i) console.log(name + " loaded after " + (i + 1) + " tries"); return; }
+    catch (e) { console.error(name + " load failed (try " + (i + 1) + "), trying again:", e.message); await new Promise((ok) => setTimeout(ok, Math.min(30000, 2000 * (i + 1)))); }
+  }
+}
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "accounts.json");
 const ACCOUNTS_ON = !!ADMIN_PASSWORD;
 // coach accounts made before the display name was asked for: the full name students see (only while the name is still the username)
 const NAME_FIX = { zadok: "דניאל צדוק", nezer: "אור נצר", ben: "בן חג׳ג׳", rami: "רמי בכר" };
 let ACCTS = {}; // username -> { user, name, salt, hash, expires(ms, 0 = none), maxRooms, disabled, created }
 async function dbLoad() {
-  try {
-    if (UP_URL) {
-      const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["GET", "outplay_accounts"]) });
-      const d = await r.json(); ACCTS = d && d.result ? JSON.parse(d.result) : {};
-    } else if (fs.existsSync(DATA_FILE)) ACCTS = JSON.parse(fs.readFileSync(DATA_FILE, "utf8") || "{}");
-  } catch (e) { console.error("accounts load failed:", e.message); }
+  // Upstash: a failed read throws (loadUntilOk tries again), never an empty list of coaches
+  if (UP_URL) { const v = await upGet("outplay_accounts"); ACCTS = v ? JSON.parse(v) : {}; return; }
+  try { if (fs.existsSync(DATA_FILE)) ACCTS = JSON.parse(fs.readFileSync(DATA_FILE, "utf8") || "{}"); } catch (e) { console.error("accounts load failed:", e.message); }
 }
 async function dbSave() {
   const v = JSON.stringify(ACCTS);
@@ -53,7 +72,8 @@ async function dbSave() {
     const d = await r.json(); if (!d || d.error) throw new Error((d && d.error) || "db write failed");
   } else fs.writeFileSync(DATA_FILE, v);
 }
-const READY = ACCOUNTS_ON ? Promise.resolve().then(() => Promise.all([dbLoad(), playersLoad()])).then(async () => { let ch = false; for (const a of Object.values(ACCTS)) if (ensureRoomCode(a)) ch = true; for (const a of Object.values(ACCTS)) { const n = NAME_FIX[String(a.user || "").toLowerCase()]; if (n && (!a.name || String(a.name).trim().toLowerCase() === String(a.user).toLowerCase())) { a.name = n; ch = true; } } if (ch) { try { await dbSave(); } catch {} } }) : Promise.resolve();
+// started on the next tick: the loaders use PLAYERS and other state declared further down this file
+const READY = ACCOUNTS_ON ? Promise.resolve().then(() => Promise.all([loadUntilOk("accounts", dbLoad), loadUntilOk("players", playersLoad)])).then(async () => { let ch = false; for (const a of Object.values(ACCTS)) if (ensureRoomCode(a)) ch = true; for (const a of Object.values(ACCTS)) { const n = NAME_FIX[String(a.user || "").toLowerCase()]; if (n && (!a.name || String(a.name).trim().toLowerCase() === String(a.user).toLowerCase())) { a.name = n; ch = true; } } if (ch) { try { await dbSave(); } catch {} } }) : Promise.resolve();
 // async, so many logins at once do not freeze the server (audit P1-2)
 function hashPw(pw, salt) { return new Promise((ok, no) => crypto.scrypt(String(pw), salt, 32, (e, k) => (e ? no(e) : ok(k.toString("base64url"))))); }
 function normUser(u) { return String(u || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 32); }
@@ -65,10 +85,9 @@ function playersFile() { return path.join(path.dirname(DATA_FILE), "players.json
 let PLAYERS = {}; // user -> { user, name, salt, hash, google, avV, created, last, disabled, stats:{base,sessions} }
 let playersTimer = null;
 async function playersLoad() {
-  try {
-    if (UP_URL) { const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["GET", "outplay_players"]) }); const d = await r.json(); PLAYERS = d && d.result ? JSON.parse(d.result) : {}; }
-    else if (fs.existsSync(playersFile())) PLAYERS = JSON.parse(fs.readFileSync(playersFile(), "utf8") || "{}");
-  } catch (e) { console.error("players load failed:", e.message); }
+  // Upstash: a failed read throws (loadUntilOk tries again), never an empty list of students
+  if (UP_URL) { const v = await upGet("outplay_players"); PLAYERS = v ? JSON.parse(v) : {}; return; }
+  try { if (fs.existsSync(playersFile())) PLAYERS = JSON.parse(fs.readFileSync(playersFile(), "utf8") || "{}"); } catch (e) { console.error("players load failed:", e.message); }
 }
 function playersSaveSoon() {
   if (playersTimer) return;
@@ -115,10 +134,9 @@ const STATS_FILE = (o) => path.join(path.dirname(DATA_FILE), "stats_" + o.replac
 async function statsLoad(owner) {
   if (STATS.has(owner)) return STATS.get(owner);
   let d = null;
-  try {
-    if (UP_URL) { const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["GET", "outplay_stats:" + owner]) }); const j = await r.json(); if (j && j.result) d = JSON.parse(j.result); }
-    else if (fs.existsSync(STATS_FILE(owner))) d = JSON.parse(fs.readFileSync(STATS_FILE(owner), "utf8"));
-  } catch (e) { console.error("stats load failed:", e.message); }
+  // Upstash: a failed read throws (the request fails, and nothing is kept or saved); only a missing key starts empty
+  if (UP_URL) { const v = await upGet("outplay_stats:" + owner); try { d = v ? JSON.parse(v) : null; } catch (e) { console.error("stats load failed:", e.message); throw e; } }
+  else try { if (fs.existsSync(STATS_FILE(owner))) d = JSON.parse(fs.readFileSync(STATS_FILE(owner), "utf8")); } catch (e) { console.error("stats load failed:", e.message); }
   if (!d || typeof d !== "object") d = { base: {}, sessions: {} };
   d.base = d.base || {}; d.sessions = d.sessions || {};
   STATS.set(owner, d); return d;
@@ -158,9 +176,14 @@ const ARCH_DIR = path.join(path.dirname(DATA_FILE), "archive");
 const safeKey = (k) => String(k).replace(/[^a-zA-Z0-9_:.-]/g, "_");
 async function rGet(key) {
   try {
-    if (UP_URL) { const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["GET", key]) }); const j = await r.json(); return j && j.result ? j.result : null; }
+    if (UP_URL) return (await upGet(key)) || null;
     const f = path.join(ARCH_DIR, safeKey(key) + ".json"); return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
   } catch (e) { console.error("archive get failed:", e.message); return null; }
+}
+// for a read that is followed by a write: a failed read throws instead of looking like "nothing saved yet"
+async function rGetStrict(key) {
+  if (UP_URL) return (await upGet(key)) || null;
+  const f = path.join(ARCH_DIR, safeKey(key) + ".json"); return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
 }
 async function rSet(key, val) {
   if (UP_URL) { const r = await fetch(UP_URL, { method: "POST", headers: { Authorization: "Bearer " + UP_TOK }, body: JSON.stringify(["SET", key, val]) }); const j = await r.json(); if (!j || j.error) throw new Error((j && j.error) || "write failed"); return; }
@@ -171,7 +194,8 @@ async function rDel(key) {
 }
 const archQueue = new Map(); // serialize writes per owner
 function archLock(owner, fn) { const prev = archQueue.get(owner) || Promise.resolve(); const next = prev.then(fn, fn); archQueue.set(owner, next.catch(() => {})); return next; }
-async function archIndex(owner) { try { const v = await rGet("outplay_arch_idx:" + owner); const a = v ? JSON.parse(v) : []; return Array.isArray(a) ? a : []; } catch { return []; } }
+// strict (before a write): a failed read throws, so the index is never written over with a shorter one
+async function archIndex(owner, strict) { let v = null; if (strict) v = await rGetStrict("outplay_arch_idx:" + owner); else v = await rGet("outplay_arch_idx:" + owner); let a = []; try { a = v ? JSON.parse(v) : []; } catch {} return Array.isArray(a) ? a : []; }
 
 const store = new Map();
 const createdAt = new Map();
@@ -982,7 +1006,7 @@ const qrOut = (R) => ({
     { level: "top", he: LEVEL_HE[3], from: null, to: null, text: `לפחות ${R.topBC} מתוך ${R.bMax + R.cMax} בחלקים ב' ו-ג', וגם ${R.topC} מתוך ${R.cMax} בקריאת יד. מאמן מאשר בשיחה קצרה` },
   ],
 });
-async function quizIdx() { try { const r = await rGet("outplay_quizidx"); const x = r ? JSON.parse(r) : []; return Array.isArray(x) ? x : []; } catch { return []; } }
+async function quizIdx(strict) { const r = strict ? await rGetStrict("outplay_quizidx") : await rGet("outplay_quizidx"); let x = []; try { x = r ? JSON.parse(r) : []; } catch {} return Array.isArray(x) ? x : []; }
 // first login: match the quiz by the id in the sign-up link, else by e-mail, else by a name that only one open quiz has
 async function claimQuiz(a, { q, email, name }) {
   if (a.intake) return false;
@@ -1009,7 +1033,7 @@ async function subPending(a, email) {
   await rDel("outplay_subpend:" + em); return true;
 }
 async function subPendAdd(email, product, lv, days, untilIn) {
-  const key = "outplay_subpend:" + email; let x = {}; try { const r = await rGet(key); x = r ? JSON.parse(r) : {}; } catch {}
+  const key = "outplay_subpend:" + email; let x = {}; const raw = await rGetStrict(key); try { x = raw ? JSON.parse(raw) : {}; } catch {}
   if (x.until && !x.lab && !x.bots) x = { lab: { level: x.level || 0, until: x.until }, bots: { until: x.until } };
   const now = Date.now(), set = (cur) => (untilIn > now ? untilIn : Math.max(cur > 0 ? cur : 0, now) + days * 86400000);
   if (product === "lab" || product === "both") x.lab = { level: lv || (x.lab && x.lab.level) || 0, until: set(x.lab && x.lab.until) };
@@ -1020,8 +1044,8 @@ const siteSigOk = (req, raw) => { const sig = String(req.headers["x-outplay-sign
 
 /* upcoming sessions per level (set in /admin), for the "next session" block in the mail after each session */
 let SCHED = null;
-async function schedGet() { if (SCHED) return SCHED; try { const r = await rGet("outplay_sched"); SCHED = r ? JSON.parse(r) : []; } catch { SCHED = []; } if (!Array.isArray(SCHED)) SCHED = []; return SCHED; }
-async function schedSave() { await rSet("outplay_sched", JSON.stringify(SCHED || [])); }
+async function schedGet() { if (SCHED) return SCHED; let r; try { r = await rGetStrict("outplay_sched"); } catch (e) { console.error("schedule read failed:", e.message); return []; } try { SCHED = r ? JSON.parse(r) : []; } catch { SCHED = []; } if (!Array.isArray(SCHED)) SCHED = []; return SCHED; }
+async function schedSave() { if (!Array.isArray(SCHED)) throw new Error("schedule not loaded"); await rSet("outplay_sched", JSON.stringify(SCHED)); }
 const levelOfPlayer = (a) => +a.tier || (a.intake && +a.intake.level) || (a.level === "adv" ? 2 : 1);
 async function nextSession(lv) { const now = Date.now(); return (await schedGet()).filter((s) => s.ts > now && (!s.lv || s.lv === lv)).sort((x, y) => x.ts - y.ts)[0] || null; }
 const whenHe = (ts) => { try { return new Date(ts).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", weekday: "long", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return new Date(ts).toISOString().slice(0, 16).replace("T", " "); } };
@@ -1036,7 +1060,7 @@ const lgMonthOf = (t) => ilDay(t).slice(0, 7);
 const lgPrevMonth = (m) => { let [y, mo] = m.split("-").map(Number); mo--; if (!mo) { mo = 12; y--; } return y + "-" + String(mo).padStart(2, "0"); };
 const lgDaysLeft = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jerusalem" })); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1; };
 const LGC = {};
-async function lgGet(m) { if (LGC[m]) return LGC[m]; let d = null; try { const r = await rGet("outplay_league:" + m); d = r ? JSON.parse(r) : null; } catch {} return (LGC[m] = d && d.rows ? d : { month: m, rows: {}, prizes: {} }); }
+async function lgGet(m) { if (LGC[m]) return LGC[m]; let d = null; const r = await rGetStrict("outplay_league:" + m); try { d = r ? JSON.parse(r) : null; } catch {} return (LGC[m] = d && d.rows ? d : { month: m, rows: {}, prizes: {} }); }
 async function lgSave(m) { await rSet("outplay_league:" + m, JSON.stringify(LGC[m])); }
 const lgTimers = {}; const lgSaveSoon = (m) => { clearTimeout(lgTimers[m]); lgTimers[m] = setTimeout(() => lgSave(m).catch((e) => console.error("league save", e.message)), 1500); };
 function lgDivOf(a) { const lv = levelOfPlayer(a); if (a.lgLv !== lv) { a.lgLv = lv; a.lgDiv = "bronze"; } return LG_DIVS.includes(a.lgDiv) ? a.lgDiv : (a.lgDiv = "bronze"); }
@@ -1053,7 +1077,7 @@ function lgMoves(list, div) { // top 2 up, bottom 2 down (only with enough playe
 let lgRolling = null;
 async function lgRoll() { // apply last month's moves once, the first time anyone touches the league in a new month
   const prev = lgPrevMonth(lgMonthOf(Date.now()));
-  let done = null; try { done = await rGet("outplay_league_rolled"); } catch {}
+  let done = null; try { done = await rGetStrict("outplay_league_rolled"); } catch (e) { console.error("league read failed:", e.message); return; }
   if (done === prev) return;
   if (lgRolling) return lgRolling;
   lgRolling = (async () => {
@@ -1403,6 +1427,12 @@ function smtpSend({ to, subject, html }) {
 }
 async function sendMail({ to, subject, html }) {
   if (!MAIL_ON) return { ok: false, error: "שליחה במייל לא זמינה כרגע" };
+  const r = await sendMailRaw({ to, subject, html });
+  // logged without the address (an SMTP refusal can quote it)
+  if (!r.ok) { const why = String(r.error || "send failed").replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, "<address>"), what = String(subject || "").slice(0, 60); console.error("mail failed:", why, "|", what); try { logErr("mail", why, what); } catch {} }
+  return r;
+}
+async function sendMailRaw({ to, subject, html }) {
   try {
     if (process.env.RESEND_API_KEY) {
       const r = await fetch("https://api.resend.com/emails", { signal: AbortSignal.timeout(10000), method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${MAIL_NAME} <${MAIL_ADDR}>`, reply_to: MAIL_REPLY, to: [to], subject, html }) });
@@ -1528,11 +1558,11 @@ ${st.parts.map((x) => `<div class="r"><span>${x.he}</span><span class="${x.ok ? 
 const BAK_KEEP = 14, BAK_IDX = "outplay_bak_idx";
 const bakData = () => ({ v: 1, ts: Date.now(), accounts: ACCTS, players: PLAYERS, sessions: booking._db() });
 let bakState = { last: 0, day: "", ok: null, err: "" }, bakBusy = false;
-async function bakIndex() { try { const r = await rGet(BAK_IDX), a = r ? JSON.parse(r) : []; return Array.isArray(a) ? a : []; } catch { return []; } }
+async function bakIndex(strict) { let a = []; const r = strict ? await rGetStrict(BAK_IDX) : await rGet(BAK_IDX); try { a = r ? JSON.parse(r) : []; } catch {} return Array.isArray(a) ? a : []; }
 async function backupNow(force) {
   if (bakBusy) return bakState; bakBusy = true;
   try {
-    const t = Date.now(), day = ilDay(t), idx = await bakIndex();
+    const t = Date.now(), day = ilDay(t), idx = await bakIndex(true);
     if (!force && idx.some((x) => x.day === day)) { const x = idx.find((y) => y.day === day); bakState = { last: x.ts, day, ok: true, err: "" }; return bakState; }
     const data = bakData(), parts = { accounts: JSON.stringify(data.accounts), players: JSON.stringify(data.players), sessions: JSON.stringify(data.sessions) };
     for (const [k, v] of Object.entries(parts)) await rSet("outplay_bak:" + day + ":" + k, v);
@@ -1549,7 +1579,7 @@ async function backupNow(force) {
 setTimeout(() => { if (ACCOUNTS_ON) backupNow(false).catch(() => {}); }, 5 * 60000).unref();
 setInterval(() => { if (ACCOUNTS_ON) backupNow(false).catch(() => {}); }, 3600000).unref();
 
-const booking = require("./booking.js")({
+const booking = require("./booking.js")({ upGet, loadUntilOk,
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, publicUrl: PUBLIC_URL, googleClientId: GOOGLE_CLIENT_ID,
   accts: () => ACCTS, players: () => PLAYERS, identOf, coachFromReq, isAdmin, sign, verify, tokEq, sendJSON, jsonBody, limited, baseUrl,
   sendMail, mailOn: () => MAIL_ON, baseCss: BASE_CSS, logo: LOGO_SVG, openBookedRoom, bookedRoomLive, whatsappUrl: WHATSAPP_URL,
@@ -1569,7 +1599,7 @@ const booking = require("./booking.js")({
 });
 
 /* ---------- the new practice lab (lab.js, /lab) ---------- */
-const lab = require("./lab.js")({
+const lab = require("./lab.js")({ upGet,
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, googleClientId: GOOGLE_CLIENT_ID, siteUrl: SITE_URL, quizUrl: QUIZ_URL, whatsappUrl: WHATSAPP_URL,
   players: () => PLAYERS, playersSaveNow, cleanName, plCookie: (a) => setAccess("pl", a.user, 90), identOf, accessOf, coachFromReq, isAdmin,
   sendJSON, jsonBody, limited, baseUrl, coachName,
@@ -1948,7 +1978,7 @@ const server = http.createServer(async (req, res) => {
         const id = crypto.randomBytes(8).toString("hex"), topics = pickTopics(lv, b);
         const rec = Object.assign({ id, ts: Date.now(), name, phone, email, level: lv, levelSent: lvSent && lvSent !== lv ? lvSent : undefined, topics, score, scoreMax: sc.max, scoreText: sc.text, answers }, flags);
         await rSet("outplay_quiz:" + id, JSON.stringify(rec));
-        const idx = await quizIdx(); idx.push({ id, ts: rec.ts, email, phone, nameN: normName(name) }); while (idx.length > 3000) idx.shift();
+        const idx = await quizIdx(true); idx.push({ id, ts: rec.ts, email, phone, nameN: normName(name) }); while (idx.length > 3000) idx.shift();
         await rSet("outplay_quizidx", JSON.stringify(idx));
         return sendJSON(res, 200, { ok: true, id, level: LEVEL_KEY[lv], levelSent: LEVEL_KEY[lvSent], byRules: !!byRule, byScore: !!byScore, near: !!(byRule && byRule.near), topPending: !!(byRule && byRule.topPending), basicTrack: PT.track === "basic", topics: topics.map((t) => TOPICS[lv].find((x) => x.id === t).he), signup: baseUrl(req) + "/join/" + LEVEL_KEY[lv] + "?q=" + id, sessions: baseUrl(req) + "/sessions/" + LEVEL_KEY[lv] + "?q=" + id });
       }
@@ -2080,7 +2110,7 @@ const server = http.createServer(async (req, res) => {
       if (p === "/api/archive/list") { const idx = await archIndex(own); idx.sort((a, b) => (b.updated || 0) - (a.updated || 0)); return sendJSON(res, 200, { ok: true, sessions: idx }); }
       if (p === "/api/archive/get") {
         const sid = safeKey(new URL(req.url, "http://x").searchParams.get("sid") || "");
-        const idx = await archIndex(own), m = idx.find((x) => String(x.sid) === sid);
+        const idx = await archIndex(own, true), m = idx.find((x) => String(x.sid) === sid);
         if (!m) return sendJSON(res, 404, { ok: false, error: "not found" });
         let hands = [];
         for (let c = 0; c < (m.chunks || 1); c++) { const v = await rGet("outplay_arch:" + own + ":" + sid + ":" + c); if (v) { try { hands = hands.concat(JSON.parse(v)); } catch {} } }
@@ -2088,7 +2118,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === "/api/archive/delete" && req.method === "POST") {
         const b = await jsonBody(req, res, 2000); if (!b) return; const sid = safeKey(b.sid || "");
-        await archLock(own, async () => { const idx = await archIndex(own), m = idx.find((x) => String(x.sid) === sid); if (!m) return; for (let c = 0; c < (m.chunks || 1) + 1; c++) await rDel("outplay_arch:" + own + ":" + sid + ":" + c); await rSet("outplay_arch_idx:" + own, JSON.stringify(idx.filter((x) => String(x.sid) !== sid))); });
+        await archLock(own, async () => { const idx = await archIndex(own, true), m = idx.find((x) => String(x.sid) === sid); if (!m) return; for (let c = 0; c < (m.chunks || 1) + 1; c++) await rDel("outplay_arch:" + own + ":" + sid + ":" + c); await rSet("outplay_arch_idx:" + own, JSON.stringify(idx.filter((x) => String(x.sid) !== sid))); });
         return sendJSON(res, 200, { ok: true });
       }
       if (p === "/api/archive/put" && req.method === "POST") {
@@ -2099,7 +2129,7 @@ const server = http.createServer(async (req, res) => {
         try {
           await archLock(own, async () => {
             await rSet("outplay_arch:" + own + ":" + sid + ":" + c, JSON.stringify(b.hands));
-            let idx = await archIndex(own), m = idx.find((x) => String(x.sid) === sid);
+            let idx = await archIndex(own, true), m = idx.find((x) => String(x.sid) === sid);
             if (!m) { m = { sid, started: Date.now() }; idx.push(m); }
             m.title = String(mm.title || "").slice(0, 80); m.mode = String(mm.mode || "").slice(0, 40); m.n = +mm.n || 0; m.bb = +mm.bb || 0; m.hero = String(mm.hero || "").slice(0, 40);
             m.started = +mm.started || m.started; m.updated = Date.now(); m.hands = Math.max(+b.total || 0, 0); m.chunks = Math.max(m.chunks || 1, c + 1);
@@ -2572,4 +2602,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-snapRestore().finally(() => server.listen(PORT, () => console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)"))));
+Promise.all([READY, booking.ready, lab.ready().catch(() => {})]).then(() => snapRestore()).finally(() => server.listen(PORT, () => console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)"))));

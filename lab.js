@@ -77,16 +77,17 @@ module.exports = function makeLab(D) {
   /* ---------- storage: one JSON document (Upstash key, or a file next to DATA_FILE) ---------- */
   let DB = { prog: {}, links: {}, ch: {}, hw: {} }, saveT = null, loaded = null;
   const FILE = path.join(D.dataDir, "lab.json"), KEY = "outplay_lab";
+  let LOADED = false; // nothing is saved before the real data is in memory
   async function load() {
-    try {
-      if (D.upUrl) { const r = await fetch(D.upUrl, { method: "POST", headers: { Authorization: "Bearer " + D.upTok }, body: JSON.stringify(["GET", KEY]) }); const d = await r.json(); if (d && d.result) DB = JSON.parse(d.result); }
-      else if (fs.existsSync(FILE)) DB = JSON.parse(fs.readFileSync(FILE, "utf8") || "{}");
-    } catch (e) { console.error("lab load failed:", e.message); }
+    if (D.upUrl) { const v = D.upGet ? await D.upGet(KEY) : null; if (v) DB = JSON.parse(v); } // a failed read throws: the next request tries again
+    else try { if (fs.existsSync(FILE)) DB = JSON.parse(fs.readFileSync(FILE, "utf8") || "{}"); } catch (e) { console.error("lab load failed:", e.message); }
     DB.prog = DB.prog || {}; DB.links = DB.links || {}; DB.ch = DB.ch || {}; DB.hw = DB.hw || {};
+    LOADED = true;
   }
-  const ready = () => loaded || (loaded = load());
+  const ready = () => loaded || (loaded = load().catch((e) => { loaded = null; console.error("lab load failed:", e.message); throw e; }));
   async function saveNow() {
     if (saveT) { clearTimeout(saveT); saveT = null; }
+    if (!LOADED) throw new Error("lab not loaded yet");
     const v = JSON.stringify(DB);
     if (D.upUrl) { const r = await fetch(D.upUrl, { method: "POST", headers: { Authorization: "Bearer " + D.upTok }, body: JSON.stringify(["SET", KEY, v]) }); const d = await r.json(); if (!d || d.error) throw new Error((d && d.error) || "save failed"); }
     else { const tmp = FILE + ".tmp"; fs.writeFileSync(tmp, v); fs.renameSync(tmp, FILE); }
@@ -442,5 +443,5 @@ module.exports = function makeLab(D) {
   }
   // open homework from a coach, for the session summary page (/s/)
   function hwOpen(user, ck) { const uid = "p:" + user, t = Date.now(); return Object.values(DB.hw).filter((h) => !h.off && h.to.includes(uid) && (!ck || h.by === ck) && !(h.done[uid] || {}).fin && h.due > t - DAY).map((h) => ({ title: h.title, mod: h.mod, n: h.n, due: h.due })); }
-  return { handle, hwOpen, hwFor, _db: () => DB, PRODUCTS, DRILLS };
+  return { ready, handle, hwOpen, hwFor, _db: () => DB, PRODUCTS, DRILLS };
 };

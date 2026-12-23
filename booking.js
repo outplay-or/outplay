@@ -48,17 +48,18 @@ module.exports = function makeBooking(D) {
   /* ---------- storage: one JSON document (Upstash key, or a file next to DATA_FILE) ---------- */
   let DB = { sessions: {}, cards: {}, ledger: [], txns: {}, phones: {} }, saveT = null;
   const FILE = path.join(D.dataDir, "sessions.json"), KEY = "outplay_sessions";
+  let LOADED = false; // nothing is saved before the real data is in memory
   async function load() {
-    try {
-      if (D.upUrl) { const r = await fetch(D.upUrl, { method: "POST", headers: { Authorization: "Bearer " + D.upTok }, body: JSON.stringify(["GET", KEY]) }); const d = await r.json(); if (d && d.result) DB = JSON.parse(d.result); }
-      else if (fs.existsSync(FILE)) DB = JSON.parse(fs.readFileSync(FILE, "utf8") || "{}");
-    } catch (e) { console.error("sessions load failed:", e.message); }
+    if (D.upUrl) { const v = await D.upGet(KEY); if (v) DB = JSON.parse(v); } // a failed read throws: loadUntilOk tries again
+    else try { if (fs.existsSync(FILE)) DB = JSON.parse(fs.readFileSync(FILE, "utf8") || "{}"); } catch (e) { console.error("sessions load failed:", e.message); }
     DB.sessions = DB.sessions || {}; DB.cards = DB.cards || {}; DB.ledger = DB.ledger || []; DB.txns = DB.txns || {}; DB.phones = DB.phones || {};
     DB.templates = DB.templates || {}; DB.coachMail = DB.coachMail || {}; DB.coachDay = DB.coachDay || {};
     for (const s of Object.values(DB.sessions)) if (s && s.status === "open" && !(s.flags && s.flags.checked)) s.min = MIN_PLAYERS;
+    LOADED = true;
   }
   async function saveNow() {
     if (saveT) { clearTimeout(saveT); saveT = null; }
+    if (!LOADED) throw new Error("sessions not loaded yet");
     const v = JSON.stringify(DB);
     if (D.upUrl) { const r = await fetch(D.upUrl, { method: "POST", signal: AbortSignal.timeout(10000), headers: { Authorization: "Bearer " + D.upTok }, body: JSON.stringify(["SET", KEY, v]) }); const d = await r.json(); if (!d || d.error) throw new Error((d && d.error) || "db write failed"); }
     else fs.writeFileSync(FILE, v);
@@ -66,7 +67,7 @@ module.exports = function makeBooking(D) {
   // a flag that stops a resend is written before the mail goes out: a crash mid-send can never resend in a loop
   async function saveFirst() { try { await saveNow(); } catch (e) { console.error("sessions save failed:", e.message); } }
   function saveSoon() { if (saveT) return; saveT = setTimeout(() => { saveT = null; saveNow().catch((e) => console.error("sessions save failed:", e.message)); }, 800); }
-  const READY = load();
+  const READY = D.loadUntilOk ? D.loadUntilOk("sessions", load) : load();
 
   /* ---------- punch cards (by e-mail, so a payment can arrive before the account exists) ---------- */
   /* Each load of sessions (a payment, a load by hand) is a lot with its own expiry. A booking uses the lot that expires
@@ -759,5 +760,5 @@ draw();times();info()})();
   const homeOf = (req) => { const w = me(req); return w ? mineView(w, D.baseUrl(req)) : null; };
   // bought live sessions at least once (paid through the hook or loaded by hand)
   const bought = (email) => { const em = lowMail(email); return !!em && (Object.values(DB.txns || {}).some((x) => x.email === em && x.n > 0) || (DB.ledger || []).some((x) => x.email === em && x.n > 0 && (x.why === "pay" || x.why === "admin"))); };
-  return { bought, handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
+  return { ready: READY, bought, handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
 };
