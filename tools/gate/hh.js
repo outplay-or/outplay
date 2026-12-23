@@ -5,6 +5,8 @@
 // Checks: reading (counts, skipped hands and why), the seats and blinds rebuilt right (9-max, 6-max, heads-up, cash and
 // tournaments), grades with a clear answer, the review screens, and privacy: no request carries the text, nothing of the
 // page's saved data changes, no live room is rejoined, and the hidden copy of the page is gone at the end.
+// The deeper report: the play-style numbers counted exactly on hands made for it, the tables by position, stack depth
+// and street, the costliest decisions, where most was lost, and the text the player copies for the coach.
 const cp = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 const { chromium } = require("playwright");
 const DIR = path.resolve(process.argv[2] || path.join(__dirname, "..", "..")), PORT = +process.argv[3] || 8264;
@@ -132,6 +134,30 @@ const sOmaha = hG.replace("250000000001", "250000000011").replace("Hold'em No Li
 const sNoHero = hA.replace("TM9100001", "TM9100012").replace("Dealt to Hero [7h 2c]", "Dealt to Hero ");
 const sStraddle = hG.replace("250000000001", "250000000013").replace("Elstow: posts big blind $0.10", "Elstow: posts big blind $0.10\nAldren: posts straddle $0.20");
 const ALL = [hA, hB, hC, hD, hE, hF, hG, hH, hI, sOmaha, sNoHero, sStraddle, hA].join("\n\n\n");
+// five cash hands for the style numbers, each with a known answer
+const cashHand = (id, btn, names, sb, bb, cards, lines) => `Poker Hand #RC91000002${id}: Hold'em No Limit ($0.25/$0.5) - 2026/12/01 23:${id}:00
+Table 'RushAndCash9' 6-max Seat #${btn} is the button
+${seatsOf(names, [50], usd)}
+${sb}: posts small blind $0.25
+${bb}: posts big blind $0.5
+*** HOLE CARDS ***
+Dealt to Hero [${cards}]
+${lines.join("\n")}
+*** SUMMARY ***
+`;
+const N6 = ["Zorvan", "Pelko", "Quist", "Ravid", "Hero", "Sumla"], U6 = ["Zorvan", "Pelko", "Quist", "Ravid", "Sumla", "Hero"];
+const STYLE = [
+  // 1. BB: the BTN opens, Hero calls, checks the flop and folds to the c-bet
+  cashHand("01", 3, N6, "Ravid", "Hero", "Qd 9s", ["Sumla: folds", "Zorvan: folds", "Pelko: folds", "Quist: raises $0.75 to $1.25", "Ravid: folds", "Hero: calls $0.75", "*** FLOP *** [Ah 7c 2d]", "Hero: checks", "Quist: bets $0.85", "Hero: folds", "Uncalled bet ($0.85) returned to Quist"]),
+  // 2. BB: the BTN opens, Hero folds
+  cashHand("02", 3, N6, "Ravid", "Hero", "8d 3s", ["Sumla: folds", "Zorvan: folds", "Pelko: folds", "Quist: raises $0.75 to $1.25", "Ravid: folds", "Hero: folds", "Uncalled bet ($0.75) returned to Quist"]),
+  // 3. UTG: Hero limps, the BB checks, check-check on the flop
+  cashHand("03", 3, U6, "Ravid", "Sumla", "8s 7s", ["Hero: calls $0.5", "Zorvan: folds", "Pelko: folds", "Quist: folds", "Ravid: folds", "Sumla: checks", "*** FLOP *** [Kc 9d 4h]", "Sumla: checks", "Hero: checks"]),
+  // 4. BTN: the CO opens, Hero 3-bets, everyone folds
+  cashHand("04", 6, U6, "Zorvan", "Pelko", "Ah Qs", ["Quist: folds", "Ravid: folds", "Sumla: raises $0.75 to $1.25", "Hero: raises $2.75 to $4", "Zorvan: folds", "Pelko: folds", "Sumla: folds", "Uncalled bet ($2.75) returned to Hero"]),
+  // 5. CO: folded to Hero, Hero opens, the BTN 3-bets, Hero folds
+  cashHand("05", 6, N6, "Zorvan", "Pelko", "Kh Ts", ["Quist: folds", "Ravid: folds", "Hero: raises $0.75 to $1.25", "Sumla: raises $2.75 to $4", "Zorvan: folds", "Pelko: folds", "Hero: folds", "Uncalled bet ($2.75) returned to Sumla"]),
+].join("\n\n\n");
 const MARKS = ["Zorvan", "Elstow", "Garrow", "TM91000", "250000000001", "Dealt to"];
 
 (async () => {
@@ -187,6 +213,39 @@ const MARKS = ["Zorvan", "Elstow", "Garrow", "TM91000", "250000000001", "Dealt t
     const why = ["לא הולדם ללא הגבלה", "בלי הקלפים שלך", "סטראדל", "הופיעו פעמיים"].filter((w) => !rv.txt.includes(w));
     ok(rv.score && rv.rows >= 8 && rv.txt.includes("דילגתי על") && !why.length, "the review: score, a row per hand, the skipped hands and why", "rows " + rv.rows + (why.length ? " missing: " + why.join(", ") : ""));
     ok(!/סשן|בוט/.test(rv.txt), "the review speaks of hands, not of a session or bots");
+    // the deeper report: style numbers on these 9 hands, the tables, the costliest decisions, where most was lost
+    const D = await p.evaluate(() => {
+      const M = document.querySelector("#opModal"), tt = (e) => (e ? e.innerText.replace(/[\u2066-\u2069]/g, "").trim() : "");
+      const tiles = {}; M.querySelectorAll(".opv-st > div").forEach((d) => (tiles[tt(d.querySelector("span"))] = { v: tt(d.querySelector("b")), i: tt(d.querySelector("i")) }));
+      const tabs = [...M.querySelectorAll(".opv-tb")].map((t) => [...t.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map(tt)));
+      const heads = [...M.querySelectorAll(".opc-t")].map(tt), costly = [...M.querySelectorAll(".opv-costly .opv-h > b")].map(tt);
+      const kn = [...M.querySelectorAll(".opv-kpi:not(.opv-st) > div")].find((d) => /החלטות שנבדקו/.test(d.innerText));
+      return { tiles, tabs, heads, costly, fb: tt(M.querySelector(".opv-fb")), n: kn ? +tt(kn.querySelector("b")) : -1 };
+    });
+    const T = D.tiles;
+    ok(T.VPIP && T.VPIP.v === "78%" && /7 מתוך 9/.test(T.VPIP.i) && T.PFR && T.PFR.v === "67%" && /6 מתוך 9/.test(T.PFR.i), "style: VPIP 7 of 9, PFR 6 of 9", JSON.stringify([T.VPIP, T.PFR]));
+    ok(T["סטיל"] && T["סטיל"].v === "100%" && /4 מתוך 4/.test(T["סטיל"].i) && T["c-bet בפלופ"] && /1 מתוך 1/.test(T["c-bet בפלופ"].i) && T["3-bet"] && /0 מתוך 1/.test(T["3-bet"].i), "style: steals 4 of 4, c-bet 1 of 1, 3-bet 0 of 1", JSON.stringify([T["סטיל"], T["c-bet בפלופ"], T["3-bet"]]));
+    ok(T["פולד ב-BB מול סטיל"] && T["פולד ב-BB מול סטיל"].v === "-" && /אין מקרים/.test(T["פולד ב-BB מול סטיל"].i) && T["לימפ"] && /0 מתוך 4/.test(T["לימפ"].i), "style: no BB-vs-steal case shows a dash, no limps in 4 chances", JSON.stringify([T["פולד ב-BB מול סטיל"], T["לימפ"]]));
+    const [tPos, tDep, tSt] = D.tabs;
+    const sumHands = (tPos || []).reduce((a, r) => a + (+r[1] || 0), 0), bbRow = (tPos || []).find((r) => r[0] === "BB") || [], utg = (tPos || []).find((r) => r[0] === "UTG") || [];
+    ok(sumHands === 9 && bbRow[1] === "3" && bbRow[5] === "33% / 0%" && utg[5] === "100% / 100%" && +utg[3] >= 1, "by position: 9 hands, the BB 3 hands (VPIP 33%, PFR 0%), the UTG open counted as a mistake", JSON.stringify(tPos));
+    ok(tDep && tDep.length >= 2 && tDep.reduce((a, r) => a + (+r[1] || 0), 0) === 9 && tDep.some((r) => r[0] === "עד 12BB"), "by stack depth: every hand in a row", JSON.stringify(tDep));
+    const sumN = (t) => (t || []).reduce((a, r) => a + (+r[6] || 0), 0), sumSt = (tSt || []).reduce((a, r) => a + (+r[4] || 0), 0);
+    ok(tSt && tSt[0][0] === "לפני הפלופ" && tSt.some((r) => r[0] === "ריבר") && sumSt === D.n && sumN(tPos) === D.n, "by street: the graded decisions add up, the same as by position and on top (" + D.n + ")", JSON.stringify(tSt));
+    ok(D.costly.includes("#1") && D.costly.includes("#2") && D.costly.length <= 5, "the costliest decisions include the UTG open and the folded aces", JSON.stringify(D.costly));
+    ok(/(כל|רוב) ההפסד בטעויות היה ב-BB/.test(D.fb), "the coach says where most of the loss was", D.fb.slice(-160));
+    ok(utg[4] === "" && bbRow[4] && /BB$/.test(bbRow[4]), "a mistake with no price in BB leaves the loss empty, the BB shows its loss", JSON.stringify([utg[6], bbRow[6]]));
+    ok(D.heads.indexOf("ההחלטות שעלו הכי הרבה") >= 0 && D.heads.indexOf("ההחלטות שעלו הכי הרבה") < D.heads.indexOf("יד אחרי יד (לחיצה לניתוח המלא)"), "the parts are in order", JSON.stringify(D.heads));
+    // the copy for the coach
+    await p.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } }); } catch (e) {} });
+    await p.click("#opModal .opm-f button:first-child"); await p.waitForTimeout(300);
+    const cp = await p.evaluate(() => window.__copied || "");
+    ok(/^ניתוח ידיים - OUTPLAY POKER LAB/.test(cp) && cp.includes("VPIP 78%") && cp.includes("לפי עמדה (ציון): ") && /יד #2 /.test(cp) && !cp.includes("Zorvan"), "copy for the coach: the score, the style, by position, the costliest hands, no names", cp.slice(0, 200));
+    // the style numbers on five hands made for it, each count known
+    const SN = await p.evaluate((t) => { const S = OPRO.hh.style(OPRO.hh.parse(t).hands); delete S.pos; return S; }, STYLE);
+    const want = { hands: 5, vpip: 4, pfr: 2, tbOpp: 3, tb: 1, f3Opp: 1, f3: 1, stOpp: 1, st: 1, bbsOpp: 2, bbs: 1, cbOpp: 0, cb: 0, fcbOpp: 1, fcb: 1, lpOpp: 2, lp: 1 };
+    const bad5 = Object.keys(want).filter((k) => SN[k] !== want[k]);
+    ok(!bad5.length, "style numbers on 5 made-up hands: BB defence and fold to a steal, fold to a c-bet, a limp, a 3-bet, fold to a 3-bet", bad5.map((k) => k + "=" + SN[k] + " want " + want[k]).join(", "));
     await p.click("#opModal .opv-h");
     const det = await p.evaluate(() => ({ h: document.querySelector("#opModal h3").textContent, blocks: document.querySelectorAll("#opModal .opr-d, #opModal .opd, #opModal [class*='opr-dec']").length, txt: document.querySelector("#opModal").innerText.length }));
     ok(/יד #\d/.test(det.h) && det.txt > 80, "a hand opens with the coach's words for each decision", JSON.stringify(det));
