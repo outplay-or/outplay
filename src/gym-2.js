@@ -287,9 +287,9 @@ const BUILD = {
     const diff = r.ev - r.fold, right = diff > 0 ? (isPush ? "jam" : "call") : "fold";
     const cv = isPush ? chip.push[p.i] : chip.call[chip.behind.indexOf(p.hero)][p.i], chipRight = cv >= 0.5 ? (isPush ? "jam" : "call") : "fold";
     const close = (100 * Math.abs(diff)) / pool < 0.03;
-    const he = p.kind === "ft" ? (p.pz && p.pz !== "ft" ? PZ[p.pz].he : "שולחן גמר") : p.kind === "sat" ? "בועה של סאטלייט" : "בועה";
+    const he = p.kind === "ft" ? (p.pz && p.pz !== "ft" ? PZ[p.pz].he : "שולחן גמר") : p.kind === "sat" ? "באבל של סאטלייט" : "באבל";
     const stk = p.stacks.map((x, i) => (i === p.hero ? `<b><span dir="ltr">${nm(i)} ${x}BB</span> (אתה)</b>` : `<span dir="ltr">${nm(i)} ${x}BB</span>`)).join(" · ");
-    const pz = icmGymPrizes(p), pzTxt = p.kind === "ft" ? `פרסים (יחסית למקום ראשון): <span dir="ltr">${pz.join(" / ")}</span>` : p.kind === "sat" ? `${n - 1} כרטיסים שווים, ומקום ${n} יוצא בלי כלום. אין יתרון למקום ראשון: רק לא לצאת.` : `${n - 1} מקומות משלמים ומקום ${n} יוצא בלי כלום (בועה)`;
+    const pz = icmGymPrizes(p), pzTxt = p.kind === "ft" ? `פרסים (יחסית למקום ראשון): <span dir="ltr">${pz.join(" / ")}</span>` : p.kind === "sat" ? `${n - 1} כרטיסים שווים, ומקום ${n} יוצא בלי כלום. אין יתרון למקום ראשון: רק לא לצאת.` : `${n - 1} מקומות משלמים ומקום ${n} יוצא בלי כלום (באבל)`;
     const ctx = `${he}, ${n} שחקנים, אנטה BB. ${isPush ? `כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.` : `<b>${nm(p.sh)}</b> עושה אול-אין ראשון לקופה עם ${p.stacks[p.sh]}BB, כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.`}<br><span class="gym-stk">${stk}</span><br><span class="gym-stk">${pzTxt}</span>`;
     const lbl = (x) => (x === "jam" ? "אול-אין" : x === "call" ? "משלם" : "פולד");
     return {
@@ -333,7 +333,7 @@ const BUILD = {
           ok, loss: 0, freq: mine, top: Math.max(...Object.values(x.w)), src: "approx",
           html: `<p>אקוויטי משוער מול הטווח שמהמר כאן: <b>${pct(x.eq)}</b>. מחיר הקופה דורש <b>${pct(x.need)}</b>${x.street !== "RIVER" ? ` (לפני הריבר מספיק בערך ${Math.round(x.margin * 100)}% פחות, כי עוד יש קלפים לבוא)` : ""}. לכן: <b>${mix}</b>.</p>
                  <p>${x.eq >= 0.68 ? "יד חזקה מול הטווח: רייז לוואליו בונה קופה, תשלום משאיר בפנים את הבלופים שלו." : x.eq >= x.need - x.margin ? "יש מספיק אקוויטי כדי להמשיך במחיר הזה." : "אין מספיק אקוויטי מול הטווח שמהמר כאן. תשלום כאן מפסיד לאורך זמן."}</p>
-                 <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>. הטווח של היריב: ${Math.round(x.cut * 100)}% הידיים הטובות לפי מה שעשה לפני הפלופ, מסונן לפי הידיים שמהמרות על הלוח הזה. זה אומדן, לא פלט של סולבר.</p>`,
+                 <p class="opr-note">ביד האמיתית השחקן בחר: <b>${HE[pl] || pl}</b>. הטווח של היריב: ${Math.round(x.cut * 100)}% הידיים הטובות לפי מה שעשה לפני הפלופ, מסונן לפי הידיים שמהמרות על הבורד הזה. זה אומדן, לא פלט של סולבר.</p>`,
         };
       },
     };
@@ -376,7 +376,7 @@ const BUILD = {
     const val = (x) => (icm ? (100 * x) / sol.pool : x), close = Math.abs(val(d)) < (icm ? 0.03 : 0.05);
     const nm = (x) => (x === t.n - 1 ? "BB" : posName(t.n - 1 - x, t.n));
     const jamPct = S.rangePct(sol.J.map((x) => (x >= 0.5 ? 1 : 0))), openPct = S.rangePct(sol.O), callPct = S.rangePct(sol.O.map((x, b) => x * sol.C[b]));
-    const stk = icm ? `<br><span class="gym-stk">${p.stacks.map((x, i) => (i === t.h ? `<b><span dir="ltr">${nm(i)} ${x}BB</span> (אתה)</b>` : `<span dir="ltr">${nm(i)} ${x}BB</span>`)).join(" · ")}</span><br><span class="gym-stk">${p.kind === "ft" ? `שולחן גמר, פרסים: <span dir="ltr">${icmGymPrizes(p).join(" / ")}</span>` : `בועה: ${p.n - 1} מקומות משלמים`}</span>` : "";
+    const stk = icm ? `<br><span class="gym-stk">${p.stacks.map((x, i) => (i === t.h ? `<b><span dir="ltr">${nm(i)} ${x}BB</span> (אתה)</b>` : `<span dir="ltr">${nm(i)} ${x}BB</span>`)).join(" · ")}</span><br><span class="gym-stk">${p.kind === "ft" ? `שולחן גמר, פרסים: <span dir="ltr">${icmGymPrizes(p).join(" / ")}</span>` : `באבל: ${p.n - 1} מקומות משלמים`}</span>` : "";
     const ctx = `${icm ? "טורניר עם ICM" : "טורניר בלי ICM (chip EV)"}, אנטה BB. <b>${nm(t.a)}</b> פותח ראשון ל-<b>${p.o}BB</b>${t.sb !== t.a ? ", ה-SB מקפל" : ""}, ואתה ב-<b>BB</b>. הסטאק האפקטיבי <b>${Math.min(p.stacks[t.h], p.stacks[t.a])}BB</b>. ריסטיל: אול-אין או פולד?${stk}`;
     return {
       sp, title: icm ? "ריסטיל עם ICM" : "ריסטיל: אול-אין מה-BB?", ctx, cards, opts: [["jam", "אול-אין (ריסטיל)"], ["fold", "פולד"]], right,

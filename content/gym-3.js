@@ -52,9 +52,9 @@ const BUILD = {
       const nm = p.cls.length === 2 && p.cls[0] !== p.cls[1] ? p.cls + " (סוטד ואופסוט)" : p.cls;
       return {
         sp, title: "כמה קומבינציות?", cards: p.hero, board: p.board, opts: [...set].sort((a, b) => a - b).map((x) => [String(x), String(x)]), right: String(n),
-        ctx: `אתה מחזיק את הקלפים שלך, ובלוח 3 קלפים. כמה קומבינציות של <b>${ISO(nm)}</b> יכולות להיות ליריב?`,
+        ctx: `אתה מחזיק את הקלפים שלך, ובבורד 3 קלפים. כמה קומבינציות של <b>${ISO(nm)}</b> יכולות להיות ליריב?`,
         explain(choice) {
-          return { ok: choice === String(n), loss: 0, src: "math", lvl: choice === String(n) ? "best" : Math.abs(+choice - n) === 1 ? "inacc" : "mistake", html: `<p>בלי בלוקרים יש ל-${ISO(p.cls)} <b>${full}</b> קומבינציות. אחרי הקלפים שרואים (שלך ושל הלוח) נשארו <b>${n}</b>.</p><p class="opr-note">זוג: 6 קומבינציות (כל קלף שרואים מאותה דרגה מוריד ל-3, ושניים ל-1). סוטד: 4. אופסוט: 12. כל קלף שרואים מוריד קומבינציות, וזה בדיוק מה שהופך בלוקרים לחשובים בבלוף ובתשלום.</p>` };
+          return { ok: choice === String(n), loss: 0, src: "math", lvl: choice === String(n) ? "best" : Math.abs(+choice - n) === 1 ? "inacc" : "mistake", html: `<p>בלי בלוקרים יש ל-${ISO(p.cls)} <b>${full}</b> קומבינציות. אחרי הקלפים שרואים (שלך ושל הבורד) נשארו <b>${n}</b>.</p><p class="opr-note">זוג: 6 קומבינציות (כל קלף שרואים מאותה דרגה מוריד ל-3, ושניים ל-1). סוטד: 4. אופסוט: 12. כל קלף שרואים מוריד קומבינציות, וזה בדיוק מה שהופך בלוקרים לחשובים בבלוף ובתשלום.</p>` };
         },
       };
     }

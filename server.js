@@ -1152,7 +1152,7 @@ const TOPICS = {
       { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם סטאק קצר", mod: "push" },
       { id: "cashpre", he: "קאש 100BB: אילו ידיים פותחים מכל עמדה", mod: "cash" }],
   2: [{ id: "bbdef", he: "הגנה מה-BB: פולד, משלם או 3-bet", mod: "bbdef" }, { id: "cbet", he: "c-bet או צ'ק: מתי ממשיכים להמר אחרי הפלופ", mod: "realp" },
-      { id: "vs3bet", he: "סירים עם 3-bet: מה עושים אחרי שקיבלת 3-bet", mod: "vs3bet" }, { id: "mdf", he: "MDF: כמה צריך להגן מול הימור", mod: "odds" },
+      { id: "vs3bet", he: "פוטים של 3-bet: מה עושים אחרי שקיבלת 3-bet", mod: "vs3bet" }, { id: "mdf", he: "MDF: כמה צריך להגן מול הימור", mod: "odds" },
       { id: "range", he: "טווח פוש לפי עמדה", mod: "range" }, { id: "call", he: "תשלום מול אול-אין לפי EV", mod: "call" },
       { id: "resteal", he: "ריסטיל: אול-אין מה-BB מול פתיחה ב-12-25BB", mod: "resteal" },
       { id: "cashvs", he: "קאש 100BB: פולד, משלם או 3-bet מול פתיחה", mod: "cash" }],
@@ -1394,7 +1394,7 @@ function styleOf(st) {
   if (S.vpip > 30 && a === 0) tips.push("משלמים הרבה בלי יוזמה: נסו לפתוח ברייז יותר ידיים טובות במקום לשלם.");
   if (S.vpip < 14) tips.push("הטווח צר מאוד: אפשר להוסיף ידיים בעמדה מאוחרת.");
   if (S.vpip > 40) tips.push("הטווח רחב מדי: צמצמו ידיים חלשות מעמדה מוקדמת.");
-  if (S.f3 != null && st.oppF3 >= 4 && S.f3 > 70) tips.push("מקפלים יותר מדי מול 3-bet: זה הופך אתכם לקלים לניצול.");
+  if (S.f3 != null && st.oppF3 >= 4 && S.f3 > 70) tips.push("מקפלים יותר מדי מול 3-bet: קל לנצל את זה.");
   if (S.cb != null && st.oppCb >= 4 && S.cb < 40) tips.push("c-bet נמוך: שווה לשקול c-bet יותר בפלופים שמתאימים לטווח שלכם.");
   if (S.cb != null && st.oppCb >= 4 && S.cb > 85) tips.push("c-bet כמעט תמיד: גוונו עם צ'ק בפלופים רטובים.");
   if (S.wtsd != null && st.sawFlop >= 6 && S.wtsd > 33 && (S.wsd == null || S.wsd < 48)) tips.push("מגיעים לשואודאון הרבה ומפסידים בו: נסו לוותר על זוגות חלשים מול לחץ.");
@@ -1432,7 +1432,7 @@ function hwList(d) {
   const T = [];
   (d.key || []).slice(0, 2).forEach((k) => {
     const w = k.net > 0;
-    T.push([`יד #${k.h}`, w ? "פתחו את היד ובכל רחוב כתבו מה היה הטווח של היריב ולמה בחרתם בגודל ההימור. בסוף: האם אפשר היה להרוויח יותר?" : "פתחו את היד ובכל רחוב כתבו מה היה הטווח של היריב ולמה בחרתם בפעולה. בסוף: מה הייתם עושים אחרת, ובאיזה רחוב הטעות הראשונה?"]);
+    T.push([`יד #${k.h}`, w ? "פתחו את היד ובכל שלב כתבו מה היה הטווח של היריב ולמה בחרתם בגודל ההימור. בסוף: האם אפשר היה להרוויח יותר?" : "פתחו את היד ובכל שלב כתבו מה היה הטווח של היריב ולמה בחרתם בפעולה. בסוף: מה הייתם עושים אחרת, ובאיזה שלב ביד הייתה הטעות הראשונה?"]);
   });
   const P = [];
   if (h >= 15 && S.vpip != null) {
@@ -1937,7 +1937,7 @@ function welcomeEmail(a, base) {
 <div style="font-size:14.5px;color:${BR.mu};line-height:1.6">נרשמת לקבוצת <b style="color:${BR.gr}">${LEVEL_HE[lv]}</b>.${trial ? ` יש לך ${Math.max(1, Math.round((a.trialUntil - (a.trialStart || a.trialUntil)) / 86400000)) || CFG.trial.days} ימי ניסיון ${a.trialWhat === "bots" ? "במשחק מול הבוטים ובדוח הניתוח" : "במעבדה ובמשחק מול הבוטים"}, עד ${escH(new Date(a.trialUntil).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" }))}.` : ""}</div>`, { edge: `border-top:4px solid ${BR.gr};`, pad: "20px" })}
 ${plan && plan.topics.length ? card(`<div style="font-size:17px;font-weight:800;margin:0 0 4px">3 הנושאים שלך מהשאלון</div><div style="font-size:13px;color:${BR.mu};margin:0 0 8px">מכאן מתחילים. בפלטפורמה מחכה לך אתגר בחדר הכושר שמתאים בדיוק להם.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${plan.topics.map((t) => li(ltrRuns(t.he))).join("")}</table>`, BR.am) : ""}
 ${card(`<div style="font-size:17px;font-weight:800;margin:0 0 8px">מה מחכה לך בפלטפורמה</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">
-${li(`חדר כושר ברמת ${LEVEL_HE[lv]}: אימון יומי של ${ltrRuns("15")} תרגילים, עם הסבר על כל החלטה`)}${li("ספריית ידיים וספוטים")}${li("משחק מול בוטים שמתאימים את עצמם אליך, ודוח דליפות אחרי כל משחק")}${li(ltrRuns("דוח ניתוח לידיים שלך: מדביקים ידיים מ-GGPoker או מ-ClubGG, והמאמן בודק כל החלטה"))}${li("סיכום אישי אחרי כל סשן עם המאמן: הידיים המרכזיות שלך ושיעורי בית")}</table>`)}
+${li(`חדר כושר ברמת ${LEVEL_HE[lv]}: אימון יומי של ${ltrRuns("15")} תרגילים, עם הסבר על כל החלטה`)}${li("ספריית ידיים וספוטים")}${li("משחק מול בוטים שמתאימים את עצמם אליך, ודוח ליקים אחרי כל משחק")}${li(ltrRuns("דוח ניתוח לידיים שלך: מדביקים ידיים מ-GGPoker או מ-ClubGG, והמאמן בודק כל החלטה"))}${li("סיכום אישי אחרי כל סשן עם המאמן: הידיים המרכזיות שלך ושיעורי בית")}</table>`)}
 ${mBtn(base, "כניסה לפלטפורמה", { center: true, m: "20px auto 10px", pad: "13px 30px", fs: 16 })}
 ${WHATSAPP_URL ? mBtn(WHATSAPP_URL, "להצטרפות לקהילת הוואטסאפ", { center: true, m: "0 auto 10px", bg: BR.sf2, fg: BR.tx, bd: BR.bd, fw: 700 }) : ""}
 <div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB · אפשר להשיב למייל הזה עם כל שאלה.</div>`, { title: "ברוך הבא ל-OUTPLAY POKER LAB" });

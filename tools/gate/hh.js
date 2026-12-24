@@ -333,7 +333,7 @@ const MARKS = ["Zorvan", "Elstow", "Garrow", "TM91000", "250000000001", "Dealt t
       const tbl = (t) => { const h = [...M.querySelectorAll(".opc-t")].find((x) => x.textContent === t), w = h && h.nextElementSibling; return w && w.querySelector("table") ? [...w.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => clean(td.textContent))) : null; };
       const kpi = {}; M.querySelectorAll(".opv-top .opv-kpi > div").forEach((d) => { kpi[d.querySelector("span").textContent] = clean(d.querySelector("b").textContent); });
       const c0 = M.querySelector(".opv-costly .opv-h > b");
-      return { h: M.querySelector("h3").textContent, kpi, pos: tbl("לפי עמדה"), dep: tbl("לפי עומק הסטאק"), st: tbl("לפי רחוב"), tiles: M.querySelectorAll(".opv-st > div").length,
+      return { h: M.querySelector("h3").textContent, kpi, pos: tbl("לפי עמדה"), dep: tbl("לפי עומק הסטאק"), st: tbl("לפי שלב ביד"), tiles: M.querySelectorAll(".opv-st > div").length,
         vpip: clean((M.querySelector(".opv-st > div i") || {}).textContent || ""), costly: M.querySelectorAll(".opv-costly .opv-h").length, c0: c0 ? c0.textContent : "",
         titles: [...M.querySelectorAll(".opc-t")].map((x) => x.textContent), copyBtn: !!M.querySelector('.opm-f [onclick="OPRO.sessionCopy()"]'), fb: clean(M.querySelector(".opv-fb").textContent) };
     });

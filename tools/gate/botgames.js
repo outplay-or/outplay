@@ -103,7 +103,7 @@ const game = (sid, o) => Object.assign({ sid, hands: 40, n: 60, sc: 70, mis: 8, 
     const RV = await q.evaluate(() => { const box = document.getElementById("opBgHist"), clean = (t) => t.replace(/[\u2066-\u2069\u2060]/g, ""); return { txt: box ? clean(box.innerText) : "", rows: box ? box.querySelectorAll("tbody tr").length : -1, sc: OPRO.sessionScore().score, top: (OPRO.sessionScore().leaks[0] || {}).id }; });
     const avg = Math.round((64 + 50) / 2);
     ok(RV.rows === 2 && RV.txt.includes("ההתקדמות שלך מול הבוטים") && RV.txt.includes(`הציון במשחק הזה: ${RV.sc}. בממוצע של 2 המשחקים הקודמים: ${avg}`), "the review compares this game with the games before (not with itself)", RV.txt.slice(0, 200));
-    ok(TOP && RV.txt.includes(`הדליפה "${TOP.he}" הופיעה גם ב-2 מתוך 2 המשחקים הקודמים`), "the leak that comes back is named", RV.txt.slice(0, 260));
+    ok(TOP && RV.txt.includes(`הליק "${TOP.he}" הופיע גם ב-2 מתוך 2 המשחקים הקודמים`), "the leak that comes back is named", RV.txt.slice(0, 260));
     ok(RV.txt.includes("בלי הידיים עצמן"), "the review says only numbers are kept, never the hands");
     // the end of the game saves the rest; nothing is sent twice for the same hand
     const before = (await req("GET", "/api/me/botgames", plc("bg2"))).j.list.length;

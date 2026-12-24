@@ -1304,7 +1304,7 @@ const miniCard = (c) => `<span class="mc ${c[1] === "h" ? "red" : c[1] === "d" ?
 const hydrate = (x) => String(x || "").replace(/\{\{c:([^}]+)\}\}/g, (m, c) => `<span class="mcs">${c.trim().split(/\s+/).map(miniCard).join("")}</span>`).replace(/\{\{i:([^}]+)\}\}/g, (m, t) => L(t));
 // a hand view instead of the table: the hero's cards, the board and the story
 function handView(cards, board, ctx, extra) {
-  return `<div class="hview"><div class="hv-row">${board && board.length ? `<div><div class="hv-l">הלוח</div><div class="hv-cards">${board.map(cardHTML).join("")}</div></div>` : ""}${cards && cards.length ? `<div><div class="hv-l">היד שלך</div><div class="hv-cards">${cards.map(cardHTML).join("")}</div></div>` : ""}</div>${extra || ""}<div class="hv-ctx">${ctx}</div></div>`;
+  return `<div class="hview"><div class="hv-row">${board && board.length ? `<div><div class="hv-l">הבורד</div><div class="hv-cards">${board.map(cardHTML).join("")}</div></div>` : ""}${cards && cards.length ? `<div><div class="hv-l">היד שלך</div><div class="hv-cards">${cards.map(cardHTML).join("")}</div></div>` : ""}</div>${extra || ""}<div class="hv-ctx">${ctx}</div></div>`;
 }
 
 Object.assign(DRILLS, {
@@ -1366,7 +1366,7 @@ Object.assign(DRILLS, {
     },
   },
   hq: {
-    he: "יד אחרי יד", prod: "hand", desc: "יד שלמה, החלטה בכל רחוב", content: "hq",
+    he: "יד אחרי יד", prod: "hand", desc: "יד שלמה, החלטה בכל שלב", content: "hq",
     // a run of hands: every street of a hand is one question
     items(r, n) {
       const L2 = ((CONTENT && CONTENT.hq) || []).slice(), out = [];
@@ -1385,7 +1385,7 @@ Object.assign(DRILLS, {
           const g = { grade: o[1] >= 2 ? "best" : o[1] === 1 ? "inacc" : "mistake", loss: 0 };
           const last = p.s === H.steps.length - 1;
           return Object.assign(g, { right: "o" + best, rightTxt: esc(st.opts[best][0]), unit: "none", why: esc(o[2]),
-            det: `${st.opts.filter((x, k) => k !== j).map((x) => `<p><b>${esc(x[0])}:</b> ${esc(x[2])}</p>`).join("")}${last && H.live ? `<p><b>בשדה החי:</b> ${esc(H.live)}</p>` : ""}${last && H.lesson ? `<p><b>השיעור:</b> ${esc(H.lesson)}</p>` : ""}`,
+            det: `${st.opts.filter((x, k) => k !== j).map((x) => `<p><b>${esc(x[0])}:</b> ${esc(x[2])}</p>`).join("")}${last && H.live ? `<p><b>בלייב:</b> ${esc(H.live)}</p>` : ""}${last && H.lesson ? `<p><b>השיעור:</b> ${esc(H.lesson)}</p>` : ""}`,
             src: "ידיים לדוגמה שלנו, עם ציון לכל אפשרות" });
         },
       };
@@ -1416,7 +1416,7 @@ function tqBuild(tid, p) {
   const ord = S.opts.map((x, j) => j);
   for (let k = ord.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [ord[k], ord[r]] = [ord[r], ord[k]]; }
   const cards = splitCards(S.cards), board = splitCards(S.board);
-  const felt = cards.length || board.length ? `<div class="hview tqf"><div class="hv-row">${board.length ? `<div><div class="hv-l">הלוח</div><div class="hv-cards">${board.map(cardHTML).join("")}</div></div>` : ""}${cards.length ? `<div><div class="hv-l">${cards.length === 1 ? "הקלף שלך" : "היד שלך"}</div><div class="hv-cards">${cards.map(cardHTML).join("")}</div></div>` : ""}</div></div>` : "";
+  const felt = cards.length || board.length ? `<div class="hview tqf"><div class="hv-row">${board.length ? `<div><div class="hv-l">הבורד</div><div class="hv-cards">${board.map(cardHTML).join("")}</div></div>` : ""}${cards.length ? `<div><div class="hv-l">${cards.length === 1 ? "הקלף שלך" : "היד שלך"}</div><div class="hv-cards">${cards.map(cardHTML).join("")}</div></div>` : ""}</div></div>` : "";
   return {
     view: `${felt}<div class="card tqq">${tqMath(esc(S.q))}</div>`, tags: ["נושא " + tid], q: "", sub: "",
     list: S.opts.length > 4 || S.opts.some((o) => String(o).length > 12), opts: ord.map((j) => ["o" + j, tqMath(esc(S.opts[j]))]),
@@ -1596,13 +1596,13 @@ Object.assign(DRILLS, {
         const nm = p.cls.length === 2 && p.cls[0] !== p.cls[1] ? `${L(p.cls)} (סוטד ואופסוט)` : L(p.cls);
         const opts = numOpts(n, [n - 1, n + 1, n - 2, n + 2, n - 3, n + 3, full], 0, 16, 1).map((x) => ["v" + x, L(String(x))]);
         return {
-          view: handView(p.hero, p.board, `אתה מחזיק את הקלפים שלך ובלוח 3 קלפים. כמה קומבינציות של ${nm} יכולות להיות ליריב?`), tags: ["פלופ", "בלוקרים"],
+          view: handView(p.hero, p.board, `אתה מחזיק את הקלפים שלך ובבורד 3 קלפים. כמה קומבינציות של ${nm} יכולות להיות ליריב?`), tags: ["פלופ", "בלוקרים"],
           q: "כמה קומבינציות?", sub: "", opts,
           answer(a) {
             const v = +a.slice(1), g = { grade: v === n ? "best" : Math.abs(v - n) === 1 ? "inacc" : "mistake", loss: 0 };
             return Object.assign(g, {
               right: "v" + n, rightTxt: String(n), unit: "none",
-              why: `בלי בלוקרים יש ל-${L(p.cls)} ${L(String(full))} קומבינציות. אחרי הקלפים שרואים (שלך ושל הלוח) נשארו ${L(String(n))}.`,
+              why: `בלי בלוקרים יש ל-${L(p.cls)} ${L(String(full))} קומבינציות. אחרי הקלפים שרואים (שלך ושל הבורד) נשארו ${L(String(n))}.`,
               det: `<p>זוג: 6 קומבינציות. כל קלף שרואים מהדרגה שלו משאיר 3, ושני קלפים משאירים 1. יד לא זוג: 16 (4 סוטד, 12 אופסוט). קלף שרואים מאחת הדרגות משאיר 12.</p>`,
               src: "חישוב מדויק",
             });
@@ -1860,7 +1860,7 @@ function summaryView() {
     <div class="mu">${esc(o.review ? "חזרה על טעויות" : o.ch ? o.ch.title || "אתגר ספוט" : o.title || DRILLS[o.mod].he)}</div>
     <div class="big">${score}</div><div class="mu">ציון הסבב</div>
     <div class="bars">${Object.keys(cnt).map((g) => `<div><b>${cnt[g]}</b>${GRADE_HE[g]}</div>`).join("")}</div>
-    <p>${score >= 90 ? "סבב חזק. השחקן שמחליט ככה לאורך זמן מרוויח." : score >= 70 ? "סבב טוב, עם כמה החלטות לשפר." : "יש כאן דליפה ברורה. כדאי לעבור על הטעויות ולחזור לתרגיל."}${lossBB > 0.05 ? ` הטעויות עלו ${L(lossBB.toFixed(2) + "BB")}.` : ""}</p>
+    <p>${score >= 90 ? "סבב חזק. השחקן שמחליט ככה לאורך זמן מרוויח." : score >= 70 ? "סבב טוב, עם כמה החלטות לשפר." : "יש כאן ליק ברור. כדאי לעבור על הטעויות ולחזור לתרגיל."}${lossBB > 0.05 ? ` הטעויות עלו ${L(lossBB.toFixed(2) + "BB")}.` : ""}</p>
     ${o.daily && ME && ME.daily && ME.daily.fin ? `<p><b>התרגיל היומי הושלם.</b>${ME.daily.streak > 1 ? ` ${ME.daily.streak} ימים ברצף.` : ""} מחר מחכה לך תרגיל חדש.</p>` : ""}
     ${RUN.lgGot ? `<p class="mu sm">${RUN.lgGot} נקודות לליגה החודשית</p>` : ""}
     ${bad && ME && ME.signedIn ? `<p class="mu sm">${bad} החלטות שלא היו "טוב" ומעלה נכנסו לחזרה על טעויות. הן יחזרו בעוד 10 דקות, ואחר כך במרווחים הולכים וגדלים.</p>` : ""}

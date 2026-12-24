@@ -3,13 +3,22 @@
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
-const FILES = ["index.html", "lab.html", "src/pro.js", "src/lab/app.js", "src/gym-2.js", "src/gym-3.js", "server.js", "lab.js", "booking.js", "content/pro-hands.json", "content/hq-hands.json", "content/homework.json"];
-const BANNED = ["קולים", "קולינג", "קורא", "קרא ל", "מתקפל", "דוחף", "דחף", "פוזיציה", "שתי זוגות", "גניבה", "גונב", "חוסם", "ערימה", "שלישיי", "נזר", "\u2014", "\u2013", "חשוב לציין", "באופן כללי"];
+const FILES = ["index.html", "lab.html", "src/pro.js", "src/lab/app.js", "src/gym-2.js", "src/gym-3.js", "server.js", "lab.js", "booking.js", "admin-crm.js", "static-send.js", "content/pro-hands.json", "content/hq-hands.json", "content/homework.json"];
+// translated words that players don't say (Or, 24.12: "סטאק", never "הון"): the board is "בורד", a leak "ליק", the live field "לייב" or "הפילד",
+// a pot "פוט", value "ואליו", the donk bet "דונק", the main pot "מיין פוט", an exploit "אקספלויט"
+const BANNED = ["קולים", "קולינג", "קורא", "קרא ל", "מתקפל", "דוחף", "דחף", "פוזיציה", "שתי זוגות", "גניבה", "גונב", "חוסם", "ערימה", "שלישיי", "נזר", "\u2014", "\u2013", "חשוב לציין", "באופן כללי",
+  "דליפ", "השדה החי", "בשדה החי", "שחקנים חיים", "שחקן חי ", "על לוח", "על הלוח", "קלפי הלוח", "לוח רטוב", "לוח יבש", "בלוח 3", "ניצול נכון", "סטייה מנצלת", "סטיות מנצלות", "קלים לניצול",
+  "הימור לתוך", "מהמר לתוך", "קופה ראשית", "קופה צדדית", "קופות צדדיות", "יחס סטאק", "ערך בשואודאון", "אגרוף העליון"];
 // whole words only: "קול" (call) is "משלם" / "תשלום"; the word for sound in the recording screen is allowed
 const BANNED_RE = [[/(^|[^\u05d0-\u05ea])[והלמבכ]{0,2}קול(?![\u05d0-\u05ea])/g, "קול"], [/(^|[^\u05d0-\u05ea])ש?ה?קול(?![\u05d0-\u05ea])/g, "קול"],
   // positions are written in English: "מה-BTN", "ב-BB" (Or, 23.12). "ביג סטאק" is a stack, not a seat.
   [/(^|[^\u05d0-\u05ea])[והמבלשכ]{0,3}(באטן|באטון)(?![\u05d0-\u05ea])/g, "BTN בעברית"], [/(^|[^\u05d0-\u05ea])[והמבלשכ]{1,3}ביג(?![\u05d0-\u05ea])(?! ?סטאק)/g, "BB בעברית"],
-  [/(^|[^\u05d0-\u05ea])[והמבלשכ]{0,3}(קאטאוף|קטאוף|סמול בליינד|ביג בליינד)(?![\u05d0-\u05ea])/g, "עמדה בעברית"]];
+  [/(^|[^\u05d0-\u05ea])[והמבלשכ]{0,3}(קאטאוף|קטאוף|סמול בליינד|ביג בליינד)(?![\u05d0-\u05ea])/g, "עמדה בעברית"],
+  // whole words, with a one- to three-letter prefix: "הון" and "ערימה" are "סטאק", "בועה" is "באבל", "רחוב" is a "שלב" of the hand,
+  // "סיר" is "פוט", "לערך" is "לוואליו" ("בערך", about, is fine)
+  [/(^|[^\u05d0-\u05ea])[והמבלשכ]{0,3}הון(?![\u05d0-\u05ea])/g, "הון (סטאק)"], [/(^|[^\u05d0-\u05ea])[והמבלכ]{0,3}(בועה|בועות|בועת)(?![\u05d0-\u05ea])/g, "בועה (באבל)"],
+  [/(^|[^\u05d0-\u05ea])[והמבלשכ]{0,3}(רחוב|רחובות)(?![\u05d0-\u05ea])/g, "רחוב (שלב)"], [/(^|[^\u05d0-\u05ea])[ובל]?(סיר|סירים|סירי)(?![\u05d0-\u05ea])/g, "סיר (פוט)"],
+  [/(^|[^\u05d0-\u05ea])ו?לערך(?![\u05d0-\u05ea])/g, "לערך (לוואליו)"]];
 const SOUND = /מיקרופון|הקלט|ACT_EN/;
 const SOFT = ["אסטרטגיה מעורבת", "מאפשר", "ממקסם", "אופטימלי", "פוטנציאל", "בנוסף", "כלומר", "רצף"];
 let bad = 0;
