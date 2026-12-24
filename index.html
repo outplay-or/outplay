@@ -621,7 +621,7 @@ h2{font-weight:900;font-size:22px}
 .stuhome .sh-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #222C28;font-size:13.5px}.stuhome .sh-row:first-of-type{border-top:0}.stuhome .sh-row a{color:#22D160;font-weight:700;text-decoration:none;white-space:nowrap}
 .stuhome .ch-go{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.stuhome .sh-code{display:inline-block;margin-top:10px;background:none;border:0;color:#A3AFA9;font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer;padding:0}
 body.stu-nojoin #tabRemote{display:none!important}body.stu-nojoin #mainBox{display:none!important}
-.coachhome .ch-go a:hover,.coachhome .ch-go button:hover{border-color:#22D16077}.coachhome .ch-go b{font-size:14.5px}.coachhome .ch-go span{font-size:12px;color:#A3AFA9}
+.coachhome .ch-go .ch-admin{grid-column:1/-1;border-color:#22D16055}.coachhome .ch-go a:hover,.coachhome .ch-go button:hover{border-color:#22D16077}.coachhome .ch-go b{font-size:14.5px}.coachhome .ch-go span{font-size:12px;color:#A3AFA9}
 .coachbadge{display:inline-flex;gap:8px;align-items:center;margin-inline-start:12px;font-size:13px;color:var(--muted)}.coachbadge button{background:none;border:1px solid var(--line2);color:var(--muted);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}
 @media(max-width:700px){.top{flex-wrap:wrap;row-gap:6px}.hudmini{flex-basis:100%;order:3;justify-content:center}.top .logo{display:none}.hudmini{overflow-x:auto;scrollbar-width:none;max-width:100%}.hudmini::-webkit-scrollbar{display:none}.pill{padding:5px 9px;font-size:11px}}
 
@@ -4089,8 +4089,11 @@ function renderCoachHome(d){const el=$('coachHome');if(!el)return;d=d||window.CF
   +`<div class="ch-go"><a href="/coach/sessions"><b>לוח האימונים</b><span>פתיחת אימונים ומי רשום</span></a>`
   +`<button type="button" onclick="switchTab('remote');showRemotePane('create');try{$('tabRemote').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>${nx&&nx.room?'כניסה לחדר המוכן':'פתיחת חדר'}</b><span>משחק מרחוק עם התלמידים</span></button>`
   +`<a href="/lab"><b>התלמידים שלי</b><span>תרגול, שיעורי בית ואתגרים</span></a>`
-  +`<button type="button" onclick="switchTab('free');try{$('tabFree').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>שולחן תרגול</b><span>משחק מול בוטים</span></button></div>`;
+  +`<button type="button" onclick="switchTab('free');try{$('tabFree').scrollIntoView({behavior:'smooth'})}catch(e){}"><b>שולחן תרגול</b><span>משחק מול בוטים</span></button>`
+  +(d.owner?`<button type="button" class="ch-admin" onclick="ownerAdmin(this)"><b>מרכז הניהול</b><span>חשבונות, אימונים, תלמידים והגדרות</span></button>`:'')+`</div>`;
  el.classList.remove('hidden')}
+// the owner's account only (the server checks it): opens the admin center on this device without the admin password
+async function ownerAdmin(b){if(b)b.disabled=true;try{const r=await fetch('/api/owner/admin',{method:'POST',credentials:'same-origin'});const d=await r.json().catch(()=>null);if(d&&d.ok){location.href='/admin';return}}catch(e){}if(b)b.disabled=false;toast('לא הצלחנו לפתוח את מרכז הניהול. נסו שוב.')}
 // the student home: one place after the login with the next session, the card, booking, homework, the lab and the bots
 let STU_HOME=null;
 function loadStuHome(){fetch('/api/home',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(h=>{if(h&&h.ok){STU_HOME=h;renderStuHome(h)}}).catch(()=>{})}

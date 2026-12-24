@@ -31,6 +31,7 @@ step "summary hands: most useful first, the coach swaps a hand, the mail waits f
 step "mail through SMTP, as the live site sends it: the hand pictures inside the mail and the videos attached, byte for byte; the admin's test mail" timeout 120 node tools/gate/smtpmime.js . 8085 2527
 step "table video: off without keys, a token only for someone in the room" timeout 90 node tools/gate/video.js .
 step "error log, daily backup and status page; admin stays signed in" timeout 90 node tools/gate/errlog.js . 8248 "$(mktemp -d)/errlog.png"
+step "admin center from the owner's coach login: only his username, checked on the server, nothing for other coaches" timeout 90 node tools/gate/owner.js . 8283
 step "sign-in page drawn in its final look, branded 404 for unknown addresses" timeout 90 node tools/gate/signin.js . "$(mktemp -d)/signin.png"
 if [ -d ../outplay-hands ]; then step "hands data store" node tools/hands/ingest.js ../outplay-hands "$(mktemp -d)/s.json"; fi
 [ $FAIL -eq 0 ] && echo "GATE PASSED" || { echo "GATE FAILED"; exit 1; }

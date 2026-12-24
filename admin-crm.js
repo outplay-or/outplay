@@ -44,6 +44,7 @@
     if (x.what === "trial") return "נפתח ניסיון עם הקנייה" + (t.trial ? " עד " + fd(t.trial) : "") + (t.what === "all" ? " (כולל המעבדה)" : " (בוטים ודוח)");
     if (x.what === "access") return "נפתחו הבוטים והדוח עם הכרטיסייה" + (t.bots ? " עד " + fd(t.bots) : "") + (t.trial ? ", וניסיון עד " + fd(t.trial) : "");
     if (x.what === "note") return "הערה: " + H(t.text || "");
+    if (x.what === "owner-admin") return "כניסה למרכז הניהול מתוך כניסת המאמן";
     if (x.what === "player") {
       const parts = [];
       if ("disabled" in t) parts.push(t.disabled ? "חסימה" : "שחרור");
