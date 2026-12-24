@@ -96,7 +96,9 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .pot span{font-size:12px;color:#b9c9c0}
 .seat{position:absolute;transform:translate(-50%,-50%);width:74px;text-align:center;z-index:3}
 .seat .bx{background:#0c110f;border:1px solid var(--bd);border-radius:12px;padding:4px 2px 5px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
-.seat .ps{font-size:11px;font-weight:800;color:var(--mu);letter-spacing:.3px}
+.seat .ps{font-size:11px;font-weight:800;color:var(--mu);white-space:nowrap}
+/* the player's own label ("UTG+2 · אתה") stays on one line; the box grows if a font is wider */
+.seat.hero{width:auto;min-width:74px}
 .seat .st{font-size:13px;font-weight:700}
 .seat.fold .bx{opacity:.38}
 .seat.act .bx{border-color:var(--yl);box-shadow:0 0 0 2px rgba(232,197,71,.25)}
@@ -105,7 +107,12 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .seat .bt.ai{background:var(--rd);color:#fff}
 .seat .bt.rz{background:var(--yl);color:#1a1405}
 .seat .dl{position:absolute;top:-8px;left:-6px;width:20px;height:20px;border-radius:50%;background:#f3f6f4;color:#0a0d0c;font-size:11px;font-weight:900;display:grid;place-items:center}
+/* the dealer button on the box's outer corner (away from the middle, where the cards and the bets are) */
+.seat .dl.r{left:auto;right:-6px}
+.seat .dl.b{top:auto;bottom:-8px}
 .hero-cards{position:absolute;left:50%;bottom:-1%;transform:translateX(-50%);display:flex;gap:8px;z-index:4}
+/* a short screen squeezes the table: smaller cards keep the bets and the seats next to the player clear */
+@media (max-height:540px){.tbl .hero-cards .cd{width:46px;height:66px}.tbl .hero-cards .cd .r{font-size:22px}.tbl .hero-cards .cd .s{font-size:19px}}
 .cd{width:52px;height:74px;border-radius:9px;background:#fff;color:#111;position:relative;box-shadow:0 6px 16px rgba(0,0,0,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;line-height:1}
 .cd .r{font-size:27px}
 .cd .s{font-size:23px;margin-top:2px}
@@ -975,12 +982,64 @@ function tableHTML(T) {
     const x = cx + rx * Math.cos(th), y = cy + ry * Math.sin(th) + (k === 0 ? 3 : 0);
     const bx = k === 0 ? x - 22 : cx + (x - cx) * 0.55, by = k === 0 ? y - 3 : cy + (y - cy) * 0.55;
     const cls = ["seat", s.f ? "fold" : "", k === 0 ? "hero" : "", s.act ? "act" : ""].join(" ");
-    h += `<div class="${cls}" style="left:${x}%;top:${y}%">${names[a] === "BTN" ? '<span class="dl">D</span>' : ""}<div class="bx"><div class="ps">${names[a]}${k === 0 ? " · אתה" : ""}</div><div class="st">${s.f && !s.show ? "Fold" : bbTxt(s.st)}</div></div></div>`;
-    if (s.bet) h += `<div class="seat" style="left:${bx}%;top:${by}%;width:auto"><span class="bt ${s.bk || ""}" style="position:static;transform:none;display:inline-block">${s.bk === "ai" ? "All-in " : ""}${bbTxt(s.bet)}</span></div>`;
+    h += `<div class="${cls}" style="left:${x}%;top:${y}%">${names[a] === "BTN" ? `<span class="dl${x < 50 ? "" : " r"}${y > cy ? " b" : ""}">D</span>` : ""}<div class="bx"><div class="ps">${names[a]}${k === 0 ? " · אתה" : ""}</div><div class="st">${s.f && !s.show ? "Fold" : bbTxt(s.st)}</div></div></div>`;
+    if (s.bet) h += `<div class="seat chipw" data-k="${k}" data-sx="${x}" data-sy="${y}" style="left:${bx}%;top:${by}%;width:auto"><span class="bt ${s.bk || ""}" style="position:static;transform:none;display:inline-block">${s.bk === "ai" ? "All-in " : ""}${bbTxt(s.bet)}</span></div>`;
   }
-  if (T.board) h += `<div style="position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) scale(.58);display:flex;gap:6px;z-index:2">${T.board.map(cardHTML).join("")}</div>`;
+  if (T.board) h += `<div class="brd" style="position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) scale(.58);display:flex;gap:6px;z-index:2">${T.board.map(cardHTML).join("")}</div>`;
   h += `<div class="hero-cards" style="bottom:23%">${T.cards.map(cardHTML).join("")}</div></div>`;
   return h;
+}
+// a bet chip that would sit under the player's cards, the board, the pot or a seat moves to the nearest clear spot:
+// along its line from the seat to the middle (the table's centre is 50%/45%, as in tableHTML), a little higher or lower,
+// a little to the side. A chip that is clear stays where tableHTML put it. If no spot is clear, the one that covers the
+// least, where a folded seat counts least. A chip never moves to where it looks like another seat's bet: it stays nearer
+// its own seat than any other. Each chip is measured once; the spots are tried as numbers, not on the page.
+// Runs after a table is on the page, and again on resize.
+function placeChips(root) {
+  if (!root) return;
+  root.querySelectorAll(".tbl").forEach((tb) => {
+    const R = (e) => e.getBoundingClientRect(), T = R(tb);
+    if (!T.width) return;
+    const txt = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+    const hit = (a, b) => a.left < b.right + 2 && a.right > b.left - 2 && a.top < b.bottom + 2 && a.bottom > b.top - 2;
+    const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    const taken = [...tb.querySelectorAll(".hero-cards .cd, .brd .cd")].map((e) => [R(e), 3])
+      .concat([...tb.querySelectorAll(".seat:not(.chipw)")].map((e) => [R(e.querySelector(".bx")), e.classList.contains("fold") ? 0.5 : 2]))
+      .concat([...tb.querySelectorAll(".pot b")].map((e) => [txt(e), 2]), [...tb.querySelectorAll(".pot span")].map((e) => [txt(e), 1]));
+    const at = (x, y) => [T.left + (T.width * x) / 100, T.top + (T.height * y) / 100];
+    const seats = [...tb.querySelectorAll(".seat:not(.chipw)")].map((e) => at(parseFloat(e.style.left), parseFloat(e.style.top)));
+    [...tb.querySelectorAll(".chipw")].forEach((c) => {
+      const sx = +c.dataset.sx, sy = +c.dataset.sy, own = c.dataset.k === "0", r0 = R(c.firstElementChild);
+      // the usual spot, as tableHTML puts it (also after a resize, when the chip may have moved before)
+      const x0 = own ? sx - 22 : 50 + (sx - 50) * 0.55, y0 = own ? sy - 3 : 45 + (sy - 45) * 0.55;
+      const ox = (r0.left + r0.right) / 2 - (T.left + (T.width * parseFloat(c.style.left)) / 100), oy = (r0.top + r0.bottom) / 2 - (T.top + (T.height * parseFloat(c.style.top)) / 100);
+      const rect = ([x, y]) => { const cx = T.left + (T.width * x) / 100 + ox, cy = T.top + (T.height * y) / 100 + oy; return { left: cx - r0.width / 2, right: cx + r0.width / 2, top: cy - r0.height / 2, bottom: cy + r0.height / 2 }; };
+      // the player's own chip sits beside their seat, left first; the others go to the nearest spot around the usual one,
+      // where a step toward the middle (away from the seat) counts more than a step to the side
+      const tries = [], [mx, my] = at(sx, sy), p0 = at(x0, y0), d0 = Math.hypot(p0[0] - mx, p0[1] - my);
+      if (own) [[-22, -3], [22, -3], [-22, 3], [22, 3], [-26, -8], [26, -8]].forEach(([dx, dy], j) => tries.push([sx + dx, sy + dy, j]));
+      else [0.55, 0.65, 0.45, 0.75, 0.35, 0.85, 0.25].forEach((f) => [0, -4, 4, -8, 8, -12, 12, -16].forEach((dy) => [0, -4, 4, -8, 8, -12, 12].forEach((dx) => {
+        const x = 50 + (sx - 50) * f + dx, y = 45 + (sy - 45) * f + dy, [qx, qy] = at(x, y);
+        tries.push([x, y, Math.hypot(qx - p0[0], qy - p0[1]) + 0.75 * Math.max(0, Math.hypot(qx - mx, qy - my) - d0)]);
+      })));
+      tries.sort((a, b) => a[2] - b[2]);
+      // a moved chip stays clearly nearer its own seat than any other (the player's own chip keeps its place beside them)
+      const mine = ([x, y]) => {
+        if (own || (x === x0 && y === y0)) return true;
+        const [px, py] = at(x, y), d = Math.hypot(px + ox - mx, py + oy - my);
+        return seats.every(([qx, qy]) => (Math.abs(qx - mx) < 1 && Math.abs(qy - my) < 1) || 0.9 * Math.hypot(px + ox - qx, py + oy - qy) > d);
+      };
+      let best = null, least = Infinity;
+      for (const t of tries) {
+        const r = rect(t); if (r.left < T.left || r.right > T.right || r.top < T.top || r.bottom > T.bottom || !mine(t)) continue;
+        if (!taken.some(([b]) => hit(r, b))) { best = t; break; }
+        const a = taken.reduce((n, [b, w]) => n + area(r, b) * w, 0); if (a < least) { least = a; best = t; }
+      }
+      const b = best || [x0, y0];
+      c.style.left = b[0] + "%"; c.style.top = b[1] + "%";
+      taken.push([rect(b), 3]);
+    });
+  });
 }
 // a preflop table: everyone `st`, blinds posted, the given actions
 function preTable(n, hero, st, ante, acts, cards) {
@@ -1767,6 +1826,7 @@ function showQ() {
   $("qx").onclick = () => { RUN = null; route(); };
   APP.querySelectorAll(".acts .btn").forEach((b) => (b.onclick = () => answer(b.dataset.a)));
   if (Q.mount) Q.mount();
+  placeChips(APP);
 }
 function answer(a) {
   if (!RUN || RUN.done) return;
@@ -2072,7 +2132,7 @@ function tabMake() {
   h += CO.links.length ? `<div class="mkl">${CO.links.map((l) => `<div class="card"><div class="mkh"><div><b>${esc(l.title || drillHe(l.mod))}</b><div class="mu sm">${drillHe(l.mod)} · ${l.n} שאלות · ${dateTxt(l.ts)}${l.coach ? " · " + esc(l.coach) : ""}</div></div><span class="tag g">${l.uses} נכנסו</span></div>
     ${l.res.length ? `<div class="board">${l.res.slice(0, 6).map((r) => `<div class="br"><span class="nm">${esc(r.name)}</span><span class="mu sm">${r.k} החלטות</span><b>${r.score}</b></div>`).join("")}</div>` : ""}
     <details class="more"><summary>קישור לשליחה</summary>${shareBox(l.url, (l.title || drillHe(l.mod)) + " - תרגיל ב-OUTPLAY:")}</details></div>`).join("")}</div>` : `<div class="mu sm">עוד לא יצרת קישור.</div>`;
-  $("cbody").innerHTML = h; bindCopy($("cbody"));
+  $("cbody").innerHTML = h; bindCopy($("cbody")); placeChips($("cbody"));
   if (!canMake) return;
   $("chMod").onchange = (e) => { CB = { mod: e.target.value, spots: CB.mod === e.target.value ? CB.spots : [], cur: null, title: $("chT").value }; tabMake(); };
   $("chT").oninput = (e) => (CB.title = e.target.value);
@@ -2177,6 +2237,9 @@ async function route() {
   homeView();
 }
 window.addEventListener("popstate", () => { if (RUN) { RUN = null; } route(); });
+let chipsRaf = 0;
+window.addEventListener("resize", () => { cancelAnimationFrame(chipsRaf); chipsRaf = requestAnimationFrame(() => placeChips(APP)); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeChips(APP));
 document.addEventListener("keydown", (e) => {
   if (!RUN) return;
   if (!RUN.done) { const b = APP.querySelector(`.acts .btn[data-k="${e.key}"]`); if (b) b.click(); }

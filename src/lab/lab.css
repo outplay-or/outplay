@@ -84,7 +84,9 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .pot span{font-size:12px;color:#b9c9c0}
 .seat{position:absolute;transform:translate(-50%,-50%);width:74px;text-align:center;z-index:3}
 .seat .bx{background:#0c110f;border:1px solid var(--bd);border-radius:12px;padding:4px 2px 5px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
-.seat .ps{font-size:11px;font-weight:800;color:var(--mu);letter-spacing:.3px}
+.seat .ps{font-size:11px;font-weight:800;color:var(--mu);white-space:nowrap}
+/* the player's own label ("UTG+2 · אתה") stays on one line; the box grows if a font is wider */
+.seat.hero{width:auto;min-width:74px}
 .seat .st{font-size:13px;font-weight:700}
 .seat.fold .bx{opacity:.38}
 .seat.act .bx{border-color:var(--yl);box-shadow:0 0 0 2px rgba(232,197,71,.25)}
@@ -93,7 +95,12 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .seat .bt.ai{background:var(--rd);color:#fff}
 .seat .bt.rz{background:var(--yl);color:#1a1405}
 .seat .dl{position:absolute;top:-8px;left:-6px;width:20px;height:20px;border-radius:50%;background:#f3f6f4;color:#0a0d0c;font-size:11px;font-weight:900;display:grid;place-items:center}
+/* the dealer button on the box's outer corner (away from the middle, where the cards and the bets are) */
+.seat .dl.r{left:auto;right:-6px}
+.seat .dl.b{top:auto;bottom:-8px}
 .hero-cards{position:absolute;left:50%;bottom:-1%;transform:translateX(-50%);display:flex;gap:8px;z-index:4}
+/* a short screen squeezes the table: smaller cards keep the bets and the seats next to the player clear */
+@media (max-height:540px){.tbl .hero-cards .cd{width:46px;height:66px}.tbl .hero-cards .cd .r{font-size:22px}.tbl .hero-cards .cd .s{font-size:19px}}
 .cd{width:52px;height:74px;border-radius:9px;background:#fff;color:#111;position:relative;box-shadow:0 6px 16px rgba(0,0,0,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;line-height:1}
 .cd .r{font-size:27px}
 .cd .s{font-size:23px;margin-top:2px}
