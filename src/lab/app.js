@@ -326,7 +326,7 @@ const DRILLS = {
       const opts = set.sort((a, b) => a - b).map((v) => ["v" + v, L(v + "%")]);
       const T = { n: 2, hero: 0, seats: [{ st: 40, bet: 0 }, { st: 40 - p.bet, bet: p.bet, bk: "rz", act: true }], pot: p.pot, potSub: "בקופה לפני ההימור", cards, board };
       return {
-        T, tags: ["ריבר", "ראש בראש"], opts,
+        T, tags: ["ריבר", "הדס-אפ"], opts,
         q: p.m ? "באיזו תדירות צריך להמשיך?" : "כמה אקוויטי צריך כדי לשלם?", sub: `היריב מהמר ${p.bet}BB לקופה של ${p.pot}BB`,
         answer(ch) {
           const v = +ch.slice(1), off = Math.abs(v - right);
@@ -688,7 +688,7 @@ Object.assign(DRILLS, {
       const bet = Math.round(p.pot * p.f), right = Math.round((100 * bet) / (p.pot + 2 * bet));
       const opts = numOpts(right, [right - 10, right + 10, right - 17, right + 17, right + 25], 3, 70, 6).map((x) => ["v" + x, L(x + "%")]);
       return {
-        view: handView([], p.board, `ריבר. בקופה ${bbTxt(p.pot)} ואתה מהמר ${bbTxt(bet)} עם טווח מקוטב: ידיים חזקות ובלופים.`), tags: ["ריבר", "יחס ואליו מול בלופים"],
+        view: handView([], p.board, `ריבר. בקופה ${bbTxt(p.pot)} ואתה מהמר ${bbTxt(bet)} עם טווח פולרייזד: ידיים חזקות ובלופים.`), tags: ["ריבר", "יחס ואליו מול בלופים"],
         q: "איזה חלק מהטווח צריך להיות בלופים?", sub: "כדי שליריב לא ישנה אם הוא משלם או מקפל", opts,
         answer(a) {
           const v = +a.slice(1), g = { grade: v === right ? "best" : Math.abs(v - right) <= 6 ? "good" : Math.abs(v - right) <= 12 ? "inacc" : "mistake", loss: 0 };
