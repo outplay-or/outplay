@@ -61,7 +61,7 @@ function tableHTML(T) {
     const x = cx + rx * Math.cos(th), y = cy + ry * Math.sin(th) + (k === 0 ? 3 : 0);
     const bx = k === 0 ? x - 22 : cx + (x - cx) * 0.55, by = k === 0 ? y - 3 : cy + (y - cy) * 0.55;
     const cls = ["seat", s.f ? "fold" : "", k === 0 ? "hero" : "", s.act ? "act" : ""].join(" ");
-    h += `<div class="${cls}" style="left:${x}%;top:${y}%">${names[a] === "BTN" ? `<span class="dl${x < 50 ? "" : " r"}${y > cy ? " b" : ""}">D</span>` : ""}<div class="bx"><div class="ps">${names[a]}${k === 0 ? " · אתה" : ""}</div><div class="st">${s.f && !s.show ? "Fold" : bbTxt(s.st)}</div></div></div>`;
+    h += `<div class="${cls}" style="left:${x}%;top:${y}%">${names[a] === "BTN" ? `<span class="dl${x >= 50 ? " r" : ""}${y > cy ? " b" : ""}${x < 20 || x > 80 ? " e" : ""}">D</span>` : ""}<div class="bx"><div class="ps">${names[a]}${k === 0 ? " · אתה" : ""}</div><div class="st">${s.f && !s.show ? "Fold" : bbTxt(s.st)}</div></div></div>`;
     if (s.bet) h += `<div class="seat chipw" data-k="${k}" data-sx="${x}" data-sy="${y}" style="left:${bx}%;top:${by}%;width:auto"><span class="bt ${s.bk || ""}" style="position:static;transform:none;display:inline-block">${s.bk === "ai" ? "All-in " : ""}${bbTxt(s.bet)}</span></div>`;
   }
   if (T.board) h += `<div class="brd" style="position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) scale(.58);display:flex;gap:6px;z-index:2">${T.board.map(cardHTML).join("")}</div>`;
@@ -71,7 +71,7 @@ function tableHTML(T) {
 // a bet chip that would sit under the player's cards, the board, the pot or a seat moves to the nearest clear spot:
 // along its line from the seat to the middle (the table's centre is 50%/45%, as in tableHTML), a little higher or lower,
 // a little to the side. A chip that is clear stays where tableHTML put it. If no spot is clear, the one that covers the
-// least, where a folded seat counts least. A chip never moves to where it looks like another seat's bet: it stays nearer
+// least, where a folded seat counts least. The dealer button counts as taken too. A chip never moves to where it looks like another seat's bet: it stays nearer
 // its own seat than any other. Each chip is measured once; the spots are tried as numbers, not on the page.
 // Runs after a table is on the page, and again on resize.
 function placeChips(root) {
@@ -82,7 +82,7 @@ function placeChips(root) {
     const txt = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
     const hit = (a, b) => a.left < b.right + 2 && a.right > b.left - 2 && a.top < b.bottom + 2 && a.bottom > b.top - 2;
     const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    const taken = [...tb.querySelectorAll(".hero-cards .cd, .brd .cd")].map((e) => [R(e), 3])
+    const taken = [...tb.querySelectorAll(".hero-cards .cd, .brd .cd")].map((e) => [R(e), 3]).concat([...tb.querySelectorAll(".seat .dl")].map((e) => [R(e), 2]))
       .concat([...tb.querySelectorAll(".seat:not(.chipw)")].map((e) => [R(e.querySelector(".bx")), e.classList.contains("fold") ? 0.5 : 2]))
       .concat([...tb.querySelectorAll(".pot b")].map((e) => [txt(e), 2]), [...tb.querySelectorAll(".pot span")].map((e) => [txt(e), 1]));
     const at = (x, y) => [T.left + (T.width * x) / 100, T.top + (T.height * y) / 100];
