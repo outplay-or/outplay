@@ -13,7 +13,12 @@ globalThis.fetch = async (u, o = {}) => {
   if (s.startsWith("https://api.resend.com/")) {
     // while the file "<MOCK_MAIL_LOG>.fail" exists, the mail service refuses (a test turns it on and off)
     if (fs.existsSync(process.env.MOCK_MAIL_LOG + ".fail")) return new Response("busy", { status: 500 });
-    try { const b = JSON.parse(o.body); fs.appendFileSync(process.env.MOCK_MAIL_LOG, JSON.stringify({ to: b.to[0], subject: b.subject, html: b.html }) + "\n"); } catch {}
+    try {
+      const b = JSON.parse(o.body);
+      // attachments: name, type, inline id, size in bytes (and the bytes' sha256, so a test can match a file)
+      const att = (b.attachments || []).map((a) => { const buf = Buffer.from(String(a.content || ""), "base64"); return { f: a.filename, t: a.content_type, cid: a.content_id || null, n: buf.length, sha: require("crypto").createHash("sha256").update(buf).digest("hex") }; });
+      fs.appendFileSync(process.env.MOCK_MAIL_LOG, JSON.stringify({ to: b.to[0], subject: b.subject, html: b.html, att }) + "\n");
+    } catch {}
     return new Response(JSON.stringify({ id: "m" + Date.now() }), { status: 200, headers: { "Content-Type": "application/json" } });
   }
   if (/^https?:\/\/(127\.0\.0\.1|localhost)/.test(s)) return real(u, o);

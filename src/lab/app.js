@@ -421,6 +421,9 @@ Object.assign(DRILLS, {
    and the server grades the answer. The order of the answers is shuffled every time a question is shown. */
 const TQM = (m) => { const x = /^tq(\d{1,2})$/.exec(String(m || "")); return x ? +x[1] : 0; };
 const TQX = {}, TQS = {};
+// the math in a homework text sits between LRI and PDI marks: keep an expression with spaces on one line, and let a
+// long one break only before "=" (17px bold on a small phone); "9BB" alone stays as it is, so the actions keep their English
+const tqMath = (h) => String(h).replace(/\u2066([^\u2069]*)\u2069/g, (m, x) => !x.includes(" ") ? m : "\u2066" + (x.length > 22 ? x.split(/ (?==)/) : [x]).map((y) => `<span style="white-space:nowrap">${y}</span>`).join(" ") + "\u2069");
 let PEND_TP = 0;
 const tqTitle = (tid) => { const t = (CFG.topics || []).find((x) => x.id === tid); return t ? t.title : "נושא " + tid; };
 function regTopics() {
@@ -439,11 +442,11 @@ function tqBuild(tid, p) {
   const cards = splitCards(S.cards), board = splitCards(S.board);
   const felt = cards.length || board.length ? `<div class="hview tqf"><div class="hv-row">${board.length ? `<div><div class="hv-l">הלוח</div><div class="hv-cards">${board.map(cardHTML).join("")}</div></div>` : ""}${cards.length ? `<div><div class="hv-l">${cards.length === 1 ? "הקלף שלך" : "היד שלך"}</div><div class="hv-cards">${cards.map(cardHTML).join("")}</div></div>` : ""}</div></div>` : "";
   return {
-    view: `${felt}<div class="card tqq">${esc(S.q)}</div>`, tags: ["נושא " + tid], q: "", sub: "",
-    list: S.opts.length > 4 || S.opts.some((o) => String(o).length > 12), opts: ord.map((j) => ["o" + j, esc(S.opts[j])]),
+    view: `${felt}<div class="card tqq">${tqMath(esc(S.q))}</div>`, tags: ["נושא " + tid], q: "", sub: "",
+    list: S.opts.length > 4 || S.opts.some((o) => String(o).length > 12), opts: ord.map((j) => ["o" + j, tqMath(esc(S.opts[j]))]),
     answer(a) {
       const j = +String(a).slice(1), right = j === S.ans;
-      return { grade: right ? "best" : "mistake", loss: 0, choice: j, label: right ? "נכון" : "לא נכון", ansLbl: "התשובה הנכונה", right: "o" + S.ans, rightTxt: esc(S.opts[S.ans]), unit: "none", why: esc(S.why), det: "", src: "" };
+      return { grade: right ? "best" : "mistake", loss: 0, choice: j, label: right ? "נכון" : "לא נכון", ansLbl: "התשובה הנכונה", right: "o" + S.ans, rightTxt: tqMath(esc(S.opts[S.ans])), unit: "none", why: tqMath(esc(S.why)), det: "", src: "" };
     },
   };
 }

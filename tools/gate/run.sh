@@ -27,7 +27,8 @@ step "punch-card validity: expiry by pack, first-to-expire used, notice, expiry"
 step "access: trial and card days open the bots and the report, group gift, admin settings, log, student card, prices" timeout 180 node tools/gate/access.js .
 step "data safety: failed Upstash reads never start empty or save over the data" timeout 200 node tools/gate/upstash.js . 8193
 step "end of session: summaries, page, mail with the key hands, mail status, retry, mail kept through a restart" timeout 240 node tools/gate/summary.js . 8201
-step "summary hands: most useful first, the coach swaps a hand, the mail waits for it, videos pause on a hidden tab and resume, sample mail, the student home lists past sessions and fresh videos" timeout 300 node tools/gate/sumfix.js . 8211
+step "summary hands: most useful first, the coach swaps a hand, the mail waits for it, videos pause on a hidden tab and resume, sample mail, the student home lists past sessions and fresh videos; the mail with everything inside: the hand pictures (made in the page, decoded back), the videos attached, the homework written in" timeout 300 node tools/gate/sumfix.js . 8211
+step "mail through SMTP, as the live site sends it: the hand pictures inside the mail and the videos attached, byte for byte; the admin's test mail" timeout 120 node tools/gate/smtpmime.js . 8085 2527
 step "table video: off without keys, a token only for someone in the room" timeout 90 node tools/gate/video.js .
 step "error log, daily backup and status page; admin stays signed in" timeout 90 node tools/gate/errlog.js . 8248 "$(mktemp -d)/errlog.png"
 step "sign-in page drawn in its final look, branded 404 for unknown addresses" timeout 90 node tools/gate/signin.js . "$(mktemp -d)/signin.png"

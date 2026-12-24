@@ -863,7 +863,8 @@ async function sendSummaryMails(toks, base, force) {
     if (!d) { out.push({ tok, ok: false, error: "הסיכום לא נמצא" }); continue; }
     if (d.mailed && !force) { out.push({ tok, ok: true, skipped: true }); continue; }
     let nx = ""; try { nx = await nextBlock(pl); } catch (e) { console.error("next session block", e.message); }
-    const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, base + "/s/" + tok, nx) });
+    let P = { x: {}, att: [] }; try { P = await mailParts(tok, d, pl); } catch (e) { console.error("mail parts", e.message); }
+    const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, base + "/s/" + tok, nx, P.x), att: P.att });
     if (r.ok) { d.mailed = Date.now(); delete d.mailErr; await rSet("outplay_sum:" + tok, JSON.stringify(d)); }
     else { console.error("summary mail failed", pl.user, r.error); d.mailErr = { ts: Date.now(), error: String(r.error || "שגיאה").slice(0, 200) }; try { await rSet("outplay_sum:" + tok, JSON.stringify(d)); } catch {} }
     out.push({ tok, user: pl.user, name: pl.name, ok: r.ok, error: r.error || null });
@@ -1405,14 +1406,15 @@ function lessonBlock(d) {
 <div class="kp"><b>היעד לאימון הבא</b>${escH(L.kpi)}</div>${chips ? `<div class="chips">${chips}</div>` : ""}${hw}</div>`;
 }
 // the same card in the mail after the session
-function topicMail(d, url) {
+function topicMail(d, url, hw) {
   const tid = topicOf(d), L = LESSONS[tid]; if (!L) return "";
-  const base = String(url).replace(/\/s\/[a-f0-9]+\/?$/, ""), open = !topicHidden(tid);
+  const open = !topicHidden(tid);
   const row = (k, v) => `<div style="font-size:14px;line-height:1.55;color:${BR.tx};margin:0 0 6px"><b style="color:${BR.gr}">${k}:</b> ${escH(v)}</div>`;
   return mCard(`<div style="font-size:12px;font-weight:800;color:${BR.gr};margin:0 0 4px">הנושא של האימון</div>
 <div style="font-size:18px;font-weight:800;color:${BR.tx};margin:0 0 4px">${escH(L.t)}</div>
 <div style="font-size:14px;color:${BR.mu};margin:0 0 10px">${escH(L.sub)}</div>${row("המשימה אחרי האימון", L.hw)}${row("היעד לאימון הבא", L.kpi)}
-${open ? `<div style="font-size:14px;color:${BR.mu};margin:8px 0 12px">שיעורי הבית של הנושא מחכים לך במעבדה: שאלות קצרות עם הסבר אחרי כל תשובה, להגיש תוך 7 ימים.</div>${mBtn(base + "/lab/hw/" + tid, "לשיעורי הבית של הנושא", { m: "0" })}` : ""}`, { edge: `border-right:4px solid ${BR.gr};` });
+${open && hw ? `<div style="font-size:14px;color:${BR.mu};margin:8px 0 0">שיעורי הבית של הנושא נמצאים בהמשך המייל: ${hw.spots.length} שאלות, והתשובות בסוף.</div>`
+  : open ? `<div style="font-size:14px;color:${BR.mu};margin:8px 0 12px">שיעורי הבית של הנושא מחכים לך במעבדה: שאלות קצרות עם הסבר אחרי כל תשובה, להגיש תוך 7 ימים.</div>${mBtn(String(url).replace(/\/s\/[a-f0-9]+\/?$/, "") + "/lab/hw/" + tid, "לשיעורי הבית של הנושא", { m: "0" })}` : ""}`, { edge: `border-right:4px solid ${BR.gr};` });
 }
 function hwList(d) {
   const I = (t) => "\u2066" + t + "\u2069";
@@ -1661,7 +1663,29 @@ function mount(h,idx){const root=document.createElement('div');if(!h||!h.fr||!h.
  draw();return root}
 const H=document.getElementById('hands');if(!KEY.length)H.innerHTML='<p style="color:#6F7C76">לא נשמרו ידיים מרכזיות בסשן הזה.</p>';KEY.forEach((h,i)=>H.appendChild(mount(h,i)));</script></body></html>`;
 }
-function smtpSend({ to, subject, html }) {
+// the mail body: the page alone, or with its pictures (inline, by Content-ID) and its files (attachments)
+// header text (the subject, the sender's name) as RFC 2047 encoded words of at most 75 characters each, folded,
+// never cutting a letter in two: one long word is shown raw by some strict mail apps
+function encWords(t) {
+  const out = []; let cur = "";
+  for (const ch of String(t == null ? "" : t)) { if (cur && Buffer.byteLength(cur + ch, "utf8") > 45) { out.push(cur); cur = ""; } cur += ch; }
+  out.push(cur);
+  return out.map((x) => "=?UTF-8?B?" + Buffer.from(x, "utf8").toString("base64") + "?=").join("\r\n ");
+}
+function mimeBody(html, att) {
+  const b64l = (buf) => (buf.toString("base64").match(/.{1,76}/g) || []).join("\r\n");
+  const page = ["Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64l(Buffer.from(html, "utf8"))].join("\r\n");
+  const A = Array.isArray(att) ? att : [], inl = A.filter((a) => a.cid), files = A.filter((a) => !a.cid);
+  if (!A.length) return page;
+  const bnd = () => "op_" + crypto.randomBytes(12).toString("hex");
+  const part = (a) => [`Content-Type: ${a.type}; name="${a.name}"`, "Content-Transfer-Encoding: base64", ...(a.cid ? [`Content-ID: <${a.cid}>`] : []),
+    `Content-Disposition: ${a.cid ? "inline" : "attachment"}; filename="${a.name}"`, "", b64l(a.data)].join("\r\n");
+  let body = page;
+  if (inl.length) { const r = bnd(); body = [`Content-Type: multipart/related; type="text/html"; boundary="${r}"`, "", "--" + r, page, ...inl.flatMap((a) => ["--" + r, part(a)]), "--" + r + "--"].join("\r\n"); }
+  if (files.length) { const m = bnd(); body = [`Content-Type: multipart/mixed; boundary="${m}"`, "", "--" + m, body, ...files.flatMap((a) => ["--" + m, part(a)]), "--" + m + "--"].join("\r\n"); }
+  return body;
+}
+function smtpSend({ to, subject, html, att }) {
   return new Promise((resolve) => {
     const host = process.env.SMTP_HOST, port = +process.env.SMTP_PORT || 465, user = process.env.SMTP_USER, pass = process.env.SMTP_PASS, from = MAIL_FROM;
     let sock, buf = "", waiter = null, done = false, step = 0;
@@ -1670,7 +1694,7 @@ function smtpSend({ to, subject, html }) {
     const read = () => new Promise((r) => { waiter = r; });
     const send = async (line, expect) => { sock.write(line + "\r\n"); const r = await read(); const code = r[r.length - 1].slice(0, 3); if (expect && !expect.includes(code)) throw new Error("SMTP " + r.join(" ").slice(0, 120)); return r; };
     const b64 = (s) => Buffer.from(s, "utf8").toString("base64");
-    const msg = ["From: =?UTF-8?B?" + b64(MAIL_NAME) + "?= <" + MAIL_ADDR + ">", "Reply-To: " + MAIL_REPLY, "To: " + to, "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomBytes(12).toString("hex") + "@" + (MAIL_ADDR.split("@")[1] || "outplay") + ">", "Subject: =?UTF-8?B?" + b64(subject) + "?=", "MIME-Version: 1.0", "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", (b64(html).match(/.{1,76}/g) || []).join("\r\n")].join("\r\n");
+    const msg = ["From: " + encWords(MAIL_NAME) + " <" + MAIL_ADDR + ">", "Reply-To: " + MAIL_REPLY, "To: " + to, "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomBytes(12).toString("hex") + "@" + (MAIL_ADDR.split("@")[1] || "outplay") + ">", "Subject: " + encWords(subject), "MIME-Version: 1.0", mimeBody(html, att)].join("\r\n");
     const run = async () => {
       let r = await read(); if (!r[r.length - 1].startsWith("220")) throw new Error("SMTP greeting");
       let ehlo = await send("EHLO outplay", ["250"]);
@@ -1681,7 +1705,7 @@ function smtpSend({ to, subject, html }) {
       await send(msg + "\r\n.", ["250"]); try { sock.write("QUIT\r\n"); } catch {}
       finish(true);
     };
-    const t = setTimeout(() => finish(false, "SMTP timeout"), 25000);
+    const t = setTimeout(() => finish(false, "SMTP timeout"), 25000 + Math.min(120000, Math.round(msg.length / 250)));
     const conn = () => { sock.on("data", onData); run().catch((e) => finish(false, e.message)).finally(() => clearTimeout(t)); };
     // the error handler goes on at creation: a refused/reset connection before "connect" must not kill the process
     try { sock = port === 465 ? tlsMod.connect({ host, port, servername: host }) : netMod.connect({ host, port }); } catch (e) { clearTimeout(t); return finish(false, e.message); }
@@ -1691,25 +1715,137 @@ function smtpSend({ to, subject, html }) {
     sock.once(port === 465 ? "secureConnect" : "connect", conn);
   });
 }
-async function sendMail({ to, subject, html }) {
+async function sendMail({ to, subject, html, att }) {
   if (!MAIL_ON) return { ok: false, error: "שליחה במייל לא זמינה כרגע" };
-  const r = await sendMailRaw({ to, subject, html });
+  const r = await sendMailRaw({ to, subject, html, att });
   // logged without the address (an SMTP refusal can quote it)
   if (!r.ok) { const why = String(r.error || "send failed").replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, "<address>"), what = String(subject || "").slice(0, 60); console.error("mail failed:", why, "|", what); try { logErr("mail", why, what); } catch {} }
   return r;
 }
-async function sendMailRaw({ to, subject, html }) {
+async function sendMailRaw({ to, subject, html, att }) {
   try {
     if (process.env.RESEND_API_KEY) {
-      const r = await fetch("https://api.resend.com/emails", { signal: AbortSignal.timeout(10000), method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${MAIL_NAME} <${MAIL_ADDR}>`, reply_to: MAIL_REPLY, to: [to], subject, html }) });
+      const A = Array.isArray(att) ? att : [], big = A.reduce((n, a) => n + a.data.length, 0);
+      const r = await fetch("https://api.resend.com/emails", { signal: AbortSignal.timeout(10000 + Math.min(120000, Math.round(big / 200))), method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ from: `${MAIL_NAME} <${MAIL_ADDR}>`, reply_to: MAIL_REPLY, to: [to], subject, html }, A.length ? { attachments: A.map((a) => Object.assign({ filename: a.name, content: a.data.toString("base64"), content_type: a.type }, a.cid ? { content_id: a.cid } : {})) } : {})) });
       return r.ok ? { ok: true } : { ok: false, error: "Resend " + r.status };
     }
-    return await smtpSend({ to, subject, html });
+    return await smtpSend({ to, subject, html, att });
   } catch (e) { return { ok: false, error: e.message }; }
 }
 // keep Latin/number runs (4-bet, AK, 3x) readable inside Hebrew text in mail clients
 // (split first, escape after: escaping first turned the apostrophe in צ'ק into &#39; and then wrapped the 39)
 const ltrRuns = (t) => String(t == null ? "" : t).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/]*(?: [A-Za-z0-9][A-Za-z0-9+\-.%/]*)*)/).map((x, i) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed">${escH(x)}</span>` : escH(x))).join("");
+// homework texts mark their math ("37.8 / 5.9 = 6.4") with LRI/PDI: keep it left to right and on one line, and let a
+// long one break only before "=" (the marks stay inside, for an app that drops dir)
+const hwText = (t) => String(t == null ? "" : t).split(/\u2066([^\u2069]*)\u2069/).map((x, i) => {
+  if (!(i % 2)) return ltrRuns(x);
+  const parts = x.length > 30 ? x.split(/ (?==)/) : [x];
+  return `<span dir="ltr" style="unicode-bidi:embed">\u2066${parts.map((p) => `<span style="white-space:nowrap">${escH(p)}</span>`).join(" ")}\u2069</span>`;
+}).join("");
+// one key hand in words, street by street: positions (the student's in green), the board, the pot, every action,
+// who won, and only the cards shown at showdown
+function handSteps(h) {
+  const fr = Array.isArray(h.fr) ? h.fr : []; if (!fr.length) return "";
+  const names = Array.isArray(h.names) ? h.names : [], pos = Array.isArray(h.pos) ? h.pos : [], hero = h.hero;
+  const who = (i) => `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap;font-weight:800;color:${i === hero ? BR.gr : BR.tx}">${escH(pos[i] || "?")}</span>`;
+  const by = (c) => { let b = -1, bl = 0; names.forEach((n, i) => { if (n && c.startsWith(n + ": ") && n.length > bl) { b = i; bl = n.length; } }); return b; };
+  const amt = (v) => `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${escH(String(v))} BB</span>`;
+  const STREET = { "פלופ": 1, "טרן": 1, "ריבר": 1 }, rows = []; let cur = null, end = null;
+  let pf = null;
+  for (const f of fr) {
+    const c = String((f && f.c) || ""), prev = pf; pf = f;
+    if (c === "פתיחת היד" || STREET[c] || !cur) { cur = { t: STREET[c] ? c : "פריפלופ", b: STREET[c] && Array.isArray(f.b) ? f.b : [], pot: f.pot, a: [] }; rows.push(cur); if (c === "פתיחת היד" || STREET[c]) continue; }
+    if (c === "סיום היד") { end = f; continue; }
+    if (c === "הימור שלא נענה חוזר") {
+      let gi = -1, back = 0;
+      if (prev && Array.isArray(prev.s) && Array.isArray(f.s)) f.s.forEach((x, i) => { const p = prev.s[i], dv = p && x ? (+p[1] || 0) - (+x[1] || 0) : 0; if (dv > back + 1e-9) { back = dv; gi = i; } });
+      cur.a.push(gi >= 0 ? `${who(gi)}: מקבל בחזרה ${amt(Math.round(back * 100) / 100)}` : `<span style="color:${BR.mu}">${escH(c)}</span>`); continue;
+    }
+    const i = by(c); if (i >= 0) cur.a.push(`${who(i)}: ${ltrRuns(c.slice(names[i].length + 2))}`);
+  }
+  if (end && Array.isArray(end.s)) {
+    const r = { t: "סיום", b: [], pot: null, a: [] };
+    end.s.forEach((x, i) => { if (x && x[3] > 0) r.a.push(`${who(i)} זוכה ב-${amt(x[3])}`); });
+    (h.sh || []).forEach((v, i) => { const ho = (h.ho || [])[i]; if (v && i !== hero && Array.isArray(ho) && ho.length === 2) r.a.push(`${who(i)} הראה <span dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${ho.map((x) => cardHtml(x, 20, true)).join("")}</span>`); });
+    if (r.a.length) rows.push(r);
+  }
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;margin:10px 0 0">${rows.map((r) => `<tr><td style="padding:7px 0;border-top:1px solid ${BR.bd}">
+<div style="font-size:12.5px;font-weight:800;color:${BR.gr};margin:0 0 3px">${r.t}${r.b.length ? ` <span dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${r.b.map((x) => cardHtml(x, 20, true)).join("")}</span>` : ""}${r.pot != null ? `<span style="color:${BR.mu};font-weight:700"> · קופה ${amt(r.pot)}</span>` : ""}</div>
+<div style="font-size:13.5px;line-height:1.6;color:${BR.tx}">${r.a.join(` <span style="color:${BR.mu}">·</span> `) || `<span style="color:${BR.mu}">אין פעולות</span>`}</div></td></tr>`).join("")}</table>`;
+}
+// the two key hands in the mail: each with its animated picture (inline in the mail), the hand in words, and its video
+// attached to the mail (a video too big to attach opens from a link, with no sign-in)
+function keyHandsMail(d, url, x) {
+  const key = (d.key || []).slice(0, 2); if (!key.length) return "";
+  const X = x || {}, tok = (String(url).match(/\/s\/([a-f0-9]+)/) || [])[1] || "", base = String(url).replace(/\/s\/[a-f0-9]+\/?$/, ""), L = LESSONS[topicOf(d)];
+  const cards = key.map((h, i) => {
+    if (!h || typeof h !== "object") return "";
+    const hero = h.hero, pos = (h.pos || [])[hero] || "", ho = (h.ho || [])[hero], f0 = (h.fr || [])[0];
+    const st0 = f0 && Array.isArray(f0.s) && f0.s[hero] ? Math.round(((+f0.s[hero][0] || 0) + (+f0.s[hero][1] || 0)) * 10) / 10 : null;
+    const net = h.net != null && isFinite(+h.net) ? +h.net : null, netCol = net > 0 ? BR.gr : net < 0 ? "#FF6B6B" : BR.mu;
+    const top = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse"><tr>
+<td style="vertical-align:top;font-family:${FONT}"><div style="font-size:16px;font-weight:800;color:${BR.tx}">יד ${i + 1}${h.h != null ? ` <span dir="ltr" style="unicode-bidi:embed;color:${BR.mu};font-weight:700;font-size:13px">#${escH(h.h)}</span>` : ""}${h.head ? `<span style="color:${BR.mu};font-weight:700;font-size:13px"> · ${ltrRuns(h.head)}</span>` : ""}</div>
+${keyWhy(h) ? `<div style="font-size:13px;font-weight:700;color:${BR.am};margin:2px 0 0">${escH(keyWhy(h))}</div>` : ""}</td>
+${net != null ? `<td align="left" style="vertical-align:top;white-space:nowrap;font-size:15px;font-weight:800;color:${netCol}"><span dir="ltr" style="unicode-bidi:embed">${net > 0 ? "+" : ""}${escH(String(net))} BB</span></td>` : ""}</tr></table>
+<div style="font-size:14px;color:${BR.tx};margin:6px 0 0">היד שלך:${Array.isArray(ho) && ho.length === 2 ? ` <span dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${ho.map((c) => cardHtml(c, 22, true)).join("")}</span>` : ""}${pos ? ` ב-<span dir="ltr" style="unicode-bidi:embed;font-weight:800">${escH(pos)}</span>` : ""}${st0 != null ? `<span style="color:${BR.mu}"> · סטאק <span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${st0} BB</span></span>` : ""}</div>`;
+    const G = X.gif && X.gif[i], pic = G ? `<div style="text-align:center;margin:12px 0 2px"><img src="${escH(G.src)}" width="${G.w}" height="${G.h}" alt="היד צעד אחר צעד" style="display:inline-block;width:${G.w}px;max-width:100%;height:auto;border:0;border-radius:12px"></div>` : "";
+    const v = d.vid && d.vid[i], vm = X.vid && X.vid[i];
+    const vurl = v && tok ? base + "/v/" + tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") + (v.ts ? "?t=" + v.ts : "") : "";
+    const vl = vm === "att" ? `<div style="font-size:13.5px;color:${BR.tx};margin:10px 0 0"><b style="color:${BR.gr}">▶</b> הסרטון של היד, עם סאונד, מצורף למייל הזה (בסוף המייל).${vurl ? `<span style="color:${BR.mu};font-size:12.5px"> אם הוא לא נפתח: <a href="${escH(vurl)}" style="color:${BR.gr};text-decoration:underline">לצפייה בדפדפן</a>, בלי התחברות.</span>` : ""}</div>`
+      : v && tok ? `<div style="font-size:13.5px;margin:10px 0 0"><a href="${escH(base + "/v/" + tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") + (v.ts ? "?t=" + v.ts : ""))}" style="color:${BR.gr};font-weight:800;text-decoration:underline">▶ לצפייה בסרטון של היד</a><span style="color:${BR.mu}"> (נפתח בלי התחברות)</span></div>` : "";
+    return mCard(top + pic + handSteps(h) + vl, { bg: BR.sf2, r: 12, pad: "14px", m: "12px 0 0", mb: 0 });
+  }).join("");
+  return mCard(`<div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים שהכי כדאי ללמוד מהן מהאימון.${L ? " שאלה לכל יד: " + escH(L.ask) : ""}</div>${cards}`);
+}
+// the topic's homework inside the mail: the questions here, the answers and their explanations at the end of the mail
+const HW_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו"];
+function mailHw(d, pl) {
+  const tid = topicOf(d); if (!tid || topicHidden(tid) || !TP.get(tid)) return null;
+  let dl = 0;
+  if (pl) { try { const H = lab.hwOpen(pl.user, d.ck || null).find((x) => x.mod === "tq" + tid); if (H && H.lv) dl = H.lv; } catch {} }
+  if (!dl) dl = TP.depth(tid, pl ? levelOfPlayer(pl) : lvOf(d.level) || 1);
+  const spots = TP.spotsOf(tid, dl).slice(0, 8).map(TP.spotOut).filter((q) => Array.isArray(q.opts) && q.opts.length >= 2 && q.opts.length <= HW_LETTERS.length && q.opts[q.ans] != null);
+  return spots.length ? { tid, lv: dl, spots } : null;
+}
+function hwQuestionsMail(H, base) {
+  if (!H || !H.spots.length) return "";
+  const L = LESSONS[H.tid];
+  const qs = H.spots.map((q, k) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;margin:${k ? 14 : 6}px 0 0"><tr><td width="30" style="width:30px;vertical-align:top;padding:1px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="${BR.gr}" align="center" style="width:22px;height:22px;background-color:${BR.gr};border-radius:11px;color:${BR.on};font-weight:800;font-size:12px;line-height:22px;text-align:center">${k + 1}</td></tr></table></td>
+<td style="vertical-align:top"><div style="font-size:14.5px;line-height:1.6;color:${BR.tx};font-weight:700">${hwText(q.q)}</div>${q.opts.map((o, j) => `<div style="font-size:14px;line-height:1.55;color:${BR.tx};margin:4px 0 0"><b style="color:${BR.gr}">${HW_LETTERS[j]}.</b> ${hwText(o)}</div>`).join("")}</td></tr></table>`).join("");
+  return mCard(`<div style="font-size:17px;font-weight:800;margin:0 0 2px;color:${BR.tx}">שיעורי הבית של הנושא</div><div style="font-size:13px;color:${BR.mu};margin:0 0 4px">${H.spots.length} שאלות${L ? " על " + escH(L.t) : ""}. כדאי לענות לבד קודם: התשובות וההסברים מחכים בסוף המייל.</div>${qs}${base != null ? `<div style="font-size:12.5px;line-height:1.6;color:${BR.mu};margin:14px 0 0">רוצה שהמאמן יראה את התשובות שלך? <a href="${escH(base + "/lab/hw/" + H.tid)}" style="color:${BR.gr};font-weight:700;text-decoration:underline">אפשר לענות גם במעבדה</a></div>` : ""}`, { edge: `border-right:4px solid ${BR.gr};` });
+}
+function hwAnswersMail(H) {
+  if (!H || !H.spots.length) return "";
+  return mCard(`<div style="font-size:17px;font-weight:800;margin:0 0 2px;color:${BR.tx}">התשובות לשיעורי הבית</div>${H.spots.map((q, k) => `<div style="font-size:14px;line-height:1.55;color:${BR.tx};margin:12px 0 0"><b>${k + 1}. <span style="color:${BR.gr}">${HW_LETTERS[q.ans]}</span> - ${hwText(q.opts[q.ans])}</b></div><div style="font-size:13.5px;line-height:1.65;color:${BR.mu};margin:2px 0 0">${hwText(q.why)}</div>`).join("")}`, { edge: `border-right:4px solid ${BR.gr};` });
+}
+// what goes inside a student's mail: the animated hands (inline pictures), the hand videos (attached while they fit in
+// MAIL_ATT_MAX together), and the topic's homework questions at the student's depth
+const MAIL_ATT_MAX = 15 * 1024 * 1024, GIF_W = 270;
+function gifBox(data) { const w = data.readUInt16LE(6) || 540, h = data.readUInt16LE(8) || 960; return { w: GIF_W, h: Math.round((GIF_W * h) / w) }; }
+async function mailParts(tok, d, pl) {
+  const x = { gif: [], vid: [], hw: mailHw(d, pl) }, att = [], key = (d.key || []).slice(0, 2); let size = 0;
+  for (let n = 0; n < key.length; n++) {
+    const g = d.gif && d.gif[n]; if (!g || !key[n] || (g.h != null && String(g.h) !== String(key[n].h))) continue;
+    try { const s = await rGet("outplay_gif:" + tok + ":" + n); if (!s) continue; const data = Buffer.from(s, "base64"), cid = "hand" + (n + 1) + "@outplay";
+      att.push({ name: "hand-" + (n + 1) + ".gif", type: "image/gif", data, cid }); size += data.length; x.gif[n] = Object.assign({ src: "cid:" + cid }, gifBox(data)); } catch (e) { console.error("mail picture", e.message); }
+  }
+  for (let n = 0; n < key.length; n++) {
+    const v = d.vid && d.vid[n]; if (!v || v.type !== "video/mp4" || !(v.cnt >= 1) || (v.size > 0 && size + v.size > MAIL_ATT_MAX)) continue;
+    try { const parts = []; for (let i = 0; i < v.cnt; i++) { const c = await rGet("outplay_vid:" + tok + ":" + n + ":" + i); if (!c) throw new Error("a part is missing"); parts.push(Buffer.from(c, "base64")); }
+      const data = Buffer.concat(parts); if (size + data.length > MAIL_ATT_MAX) continue;
+      att.push({ name: "OUTPLAY-hand-" + (n + 1) + ".mp4", type: "video/mp4", data }); size += data.length; x.vid[n] = "att"; } catch (e) { console.error("mail video", e.message); }
+  }
+  return { x, att };
+}
+// the sample summary's pictures and videos: made by the platform's own drawing from the same made-up hands (samples/)
+function sampleParts(d) {
+  const x = { gif: [], vid: [], hw: mailHw(d, null) }, att = [];
+  for (const n of [1, 2]) {
+    try { const data = fs.readFileSync(path.join(__dirname, "samples", "sample-hand-" + n + ".gif")), cid = "hand" + n + "@outplay"; att.push({ name: "hand-" + n + ".gif", type: "image/gif", data, cid }); x.gif[n - 1] = Object.assign({ src: "cid:" + cid }, gifBox(data)); } catch {}
+    try { const data = fs.readFileSync(path.join(__dirname, "samples", "sample-hand-" + n + ".mp4")); att.push({ name: "OUTPLAY-hand-" + n + ".mp4", type: "video/mp4", data }); x.vid[n - 1] = "att"; } catch {}
+  }
+  return { x, att };
+}
 function keyVidBlock(d, url) {
   const key = (d.key || []).slice(0, 2); if (!key.length) return "";
   const tok = (String(url).match(/\/s\/([a-f0-9]+)/) || [])[1] || "", base = String(url).replace(/\/s\/[a-f0-9]+\/?$/, "");
@@ -1720,7 +1856,8 @@ function keyVidBlock(d, url) {
   }).join("");
   return mCard(`<div style="font-size:17px;font-weight:800;color:${BR.tx};margin-bottom:2px">שתי הידיים המרכזיות שלך</div><div style="font-size:13px;color:${BR.mu}">הידיים שהכי כדאי ללמוד מהן מהאימון.${LESSONS[topicOf(d)] ? " שאלה לכל יד: " + escH(LESSONS[topicOf(d)].ask) : ""}</div>${rows}`);
 }
-function summaryEmail(d, url, nx) {
+function summaryEmail(d, url, nx, parts) {
+  const X = parts || {};
   const B = deepBlocks(d, { mistakes: 3, mail: true }), L = LESSONS[topicOf(d)];
   const date = new Date(d.ts || Date.now()).toLocaleDateString("he-IL");
   const hw = hwList(d).map((x, i) => `<tr><td width="30" style="width:30px;vertical-align:top;padding:6px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="${BR.am}" align="center" style="width:22px;height:22px;background-color:${BR.am};border-radius:11px;color:${BR.on};font-weight:800;font-size:12px;line-height:22px;text-align:center">${i + 1}</td></tr></table></td><td style="padding:6px 0;font-size:14px;line-height:1.55;color:${BR.tx}"><b style="color:${BR.am}">${escH(x[0])}:</b> ${escH(x[1])}</td></tr>`).join("");
@@ -1730,10 +1867,13 @@ function summaryEmail(d, url, nx) {
 <div style="font-size:14px;color:${BR.tx};margin-top:10px">סגנון המשחק שלך: <b style="color:${BR.gr}">${escH(d.style.label)}</b></div>`;
   const hwCard = `<div style="font-size:17px;font-weight:800;margin:0 0 2px;color:${BR.tx}">שיעורי הבית שלך</div><div style="font-size:13px;color:${BR.mu};margin:0 0 6px">נבנו מהנתונים והידיים שלך באימון הזה.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${hw}</table>`;
   return mDoc(`${mCard(head, { edge: `border-top:4px solid ${BR.gr};`, pad: "20px" })}
-${topicMail(d, url)}${B.score}${B.insights}${B.mistakes}${keyVidBlock(d, url)}${B.stats}${B.positions}${B.progress}
+${topicMail(d, url, X.hw)}${B.score}${B.insights}${B.mistakes}${keyHandsMail(d, url, X)}${B.stats}${B.positions}${B.progress}
 ${mCard(hwCard, { edge: `border-right:4px solid ${BR.am};` })}
+${hwQuestionsMail(X.hw, String(url).replace(/\/s\/[a-f0-9]+\/?$/, ""))}
 ${nx || ""}
-${mBtn(url, "לסיכום המלא וגרף הסשן", { center: true, m: "20px auto 8px", pad: "13px 30px", fs: 16 })}
+${mBtn(url, "לסיכום המלא וגרף הסשן", { center: true, m: "20px auto 4px", pad: "13px 30px", fs: 16 })}
+<div style="text-align:center;font-size:12px;color:${BR.mu};margin:0 0 6px">נפתח בלי התחברות</div>
+${hwAnswersMail(X.hw)}
 <div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB<br>אפשר להשיב למייל הזה עם שאלות למאמן.</div>`, { title: "הסיכום שלך מהאימון", pre: (d.name ? d.name + ", " : "") + "הסיכום מהאימון" + (L ? " בנושא " + L.t : "") + ": הידיים המרכזיות, הציון ושיעורי הבית." });
 }
 
@@ -1751,6 +1891,7 @@ function sampleHand(h, names, pos, btn, hero, ho, sh, start, evs, head, why) {
     else if (e[0] === "act") {
       const [, i, t, add] = e; S.stack[i] -= add || 0; S.pot += add || 0; S.bet[i] += add || 0; if (t === "fold") S.folded[i] = 1;
       snap(names[i] + ": " + (t === "fold" ? "פולד" : t === "check" ? "צ'ק" : t === "call" ? "משלם " + r1(add) + " BB" : t === "bet" ? "הימור " + r1(add) + " BB" : "רייז ל-" + r1(S.bet[i]) + " BB"));
+    } else if (e[0] === "unc") { S.stack[e[1]] += e[2]; S.pot -= e[2]; S.bet[e[1]] -= e[2]; snap("הימור שלא נענה חוזר");
     } else if (e[0] === "win") { S.win[e[1]] = S.pot; S.stack[e[1]] += S.pot; snap("סיום היד", true); }
   }
   return { h, names, pos, btn, hero, ho, sh, net: r1(S.stack[hero] - start[hero]), head, fr, why };
@@ -1762,7 +1903,7 @@ function sampleSummary(tok) {
     [["post", 1, 0.5], ["post", 2, 1], ["open"], ["act", 0, "raise", 2.2], ["act", 1, "fold"], ["act", 2, "call", 1.2], ["board", ["Qc", "7d", "2s"], "FLOP"], ["act", 2, "check"], ["act", 0, "bet", 1.6], ["act", 2, "call", 1.6],
      ["board", ["Qc", "7d", "2s", "5h"], "TURN"], ["act", 2, "check"], ["act", 0, "check"], ["board", ["Qc", "7d", "2s", "5h", "Kd"], "RIVER"], ["act", 2, "bet", 4], ["act", 0, "call", 4], ["win", 0]], "הגעה לשואודאון", "star");
   const h2 = sampleHand(23, ["שחקן C", me, "שחקן B"], ["BTN", "SB", "BB"], 0, 1, [null, ["Ah", "2c"], null], [0, 0, 0], [18, 10, 25],
-    [["post", 1, 0.5], ["post", 2, 1], ["open"], ["act", 0, "fold"], ["act", 1, "fold"], ["win", 2]], "זכייה ללא קרב (כולם קיפלו)", "mistake");
+    [["post", 1, 0.5], ["post", 2, 1], ["open"], ["act", 0, "fold"], ["act", 1, "fold"], ["unc", 2, 0.5], ["win", 2]], "זכייה ללא קרב (כולם קיפלו)", "mistake");
   const x = cleanExt({ g: { score: 74, n: 38, good: 27, inacc: 7, mist: 3, carr: 1, est: 2, loss: 5.2, pre: [24, 19], post: [14, 8],
     top: [{ h: 23, st: "PREFLOP", k: "A2o", hole: ["Ah", "2c"], pos: "SB", lab: "פולד", best: "אול-אין", txt: "ב-10BB מה-SB, כשכולם קיפלו לפניך, A2o היא אול-אין לפי טבלת הפוש-פולד. פולד כאן מוותר על הבליינדים שאפשר לקחת.", loss: 0.6, g: "m" }] },
     pos: { BTN: { h: 8, vp: 4, pr: 4, net: 9.1 }, CO: { h: 8, vp: 2, pr: 2, net: 1.5 }, SB: { h: 8, vp: 1, pr: 1, net: -1.5 }, BB: { h: 7, vp: 3, pr: 1, net: -3.4 }, UTG: { h: 8, vp: 1, pr: 1, net: -1 }, HJ: { h: 7, vp: 1, pr: 0, net: -0.5 } },
@@ -2189,7 +2330,7 @@ const server = http.createServer(async (req, res) => {
         let old = ""; try { old = (await rGet(SAMPLE_KEY)) || ""; } catch {}
         await rSet("outplay_sum:" + tok, JSON.stringify(d)); await rSet(SAMPLE_KEY, tok);
         if (/^[a-f0-9]{24}$/.test(old)) { try { await rDel("outplay_sum:" + old); } catch {} }
-        const r = await sendMail({ to, subject: "דוגמה: הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, url, "") });
+        const P = sampleParts(d), r = await sendMail({ to, subject: "דוגמה: הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, url, "", P.x), att: P.att });
         alog({ what: "sample", email: to, to: { ok: !!r.ok } });
         return sendJSON(res, 200, { ok: !!r.ok, error: r.ok ? null : String(r.error || "השליחה נכשלה"), url, to });
       }
@@ -2736,6 +2877,24 @@ const server = http.createServer(async (req, res) => {
       if (!raw) return sendJSON(res, 404, { ok: false }); const r = JSON.parse(raw);
       return sendJSON(res, 200, { ok: true, rec: { link: r.link, marks: (r.marks || []).length }, hl: r.hl || null, job: jobState[sid] || null });
     }
+    /* ---- the animated hand (GIF) the coach's tab makes from the video's own frames: shown inside the summary mail ---- */
+    if (p === "/api/session/gif" && req.method === "POST") {
+      const owner = LICENSED ? coachFromReq(req) : "_open";
+      if (!owner) return sendJSON(res, 403, { ok: false, error: "coach only" });
+      const b = await jsonBody(req, res, 900000); if (!b) return;
+      const tok = String(b.tok || ""), n = Math.round(+b.n), data = String(b.data || "");
+      if (!/^[a-f0-9]{16,40}$/.test(tok) || (n !== 0 && n !== 1) || !data || data.length > 820000 || !/^[A-Za-z0-9+/=]+$/.test(data)) return sendJSON(res, 400, { ok: false, error: "bad" });
+      const buf = Buffer.from(data, "base64");
+      if (buf.length < 32 || buf.length > 600000 || buf.toString("latin1", 0, 6) !== "GIF89a" || buf[buf.length - 1] !== 0x3b) return sendJSON(res, 400, { ok: false, error: "bad" });
+      const raw = await rGet("outplay_sum:" + tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
+      if (!d) return sendJSON(res, 404, { ok: false, error: "summary not found" });
+      if (LICENSED && d.ck && d.ck !== owner) return sendJSON(res, 403, { ok: false, error: "not yours" });
+      if (b.h != null && Array.isArray(d.key) && d.key[n] && String(d.key[n].h) !== String(b.h)) return sendJSON(res, 409, { ok: false, error: "hand changed" });
+      await rSet("outplay_gif:" + tok + ":" + n, data);
+      d.gif = Array.isArray(d.gif) ? d.gif : []; d.gif[n] = { size: buf.length, ts: Date.now(), h: d.key && d.key[n] ? d.key[n].h : null };
+      await rSet("outplay_sum:" + tok, JSON.stringify(d));
+      return sendJSON(res, 200, { ok: true });
+    }
     if (p === "/api/session/video" && req.method === "POST") {
       const owner = LICENSED ? coachFromReq(req) : "_open";
       if (!owner) return sendJSON(res, 403, { ok: false, error: "coach only" });
@@ -2771,6 +2930,7 @@ const server = http.createServer(async (req, res) => {
       if (n > d.key.length) return sendJSON(res, 400, { ok: false, error: "bad" });
       h.why = "coach"; d.key[n] = h;
       if (Array.isArray(d.vid) && d.vid[n]) d.vid[n] = null;
+      if (Array.isArray(d.gif) && d.gif[n]) d.gif[n] = null;
       await rSet("outplay_sum:" + tok, JSON.stringify(d)); sumVids(tok, d);
       if (!d.mailed) scheduleMail("sum:" + tok, [tok], d.base || baseUrl(req), 25 * 60000);
       return sendJSON(res, 200, { ok: true, mailed: !!d.mailed });

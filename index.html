@@ -5349,6 +5349,94 @@ async function makeHandVideo(H,hero,sp){
  if(vidGenCancel||!chunks.length)return null;
  const type=(rec.mimeType||VR.mime||mime||'video/webm').split(';')[0];return {blob:new Blob(chunks,{type}),type};
 }
+/* @gif:start - a small GIF89a encoder for the animated hand in the summary mail. Two passes over the frames, so one
+   frame is held at a time: the first counts the colours, the second writes. One palette of up to 255 colours for the
+   whole animation (median cut, then each colour to its nearest palette entry), the first frame whole, then only the box
+   that changed in each frame (pixels that did not change inside it are transparent). Loops forever.
+   frameAt(k) gives {px: RGBA bytes of W*H pixels, d: delay in 1/100 s} (it may be async). Returns a Uint8Array. */
+async function opGifEncode(count,W,H,frameAt){
+ const N=W*H,NB=32768,hist=new Uint32Array(NB),sr=new Float64Array(NB),sg=new Float64Array(NB),sb=new Float64Array(NB);
+ const keyAt=(px,o)=>((px[o]&248)<<7)|((px[o+1]&248)<<2)|(px[o+2]>>3),pause=()=>new Promise(r=>setTimeout(r,0));
+ for(let f=0;f<count;f++){const px=(await frameAt(f)).px;for(let o=0;o<N*4;o+=4){const k=keyAt(px,o);hist[k]++;sr[k]+=px[o];sg[k]+=px[o+1];sb[k]+=px[o+2]}await pause()}
+ const bins=[];for(let k=0;k<NB;k++)if(hist[k])bins.push(k);
+ const col=(k,c)=>(c===0?sr[k]:c===1?sg[k]:sb[k])/hist[k];
+ const info=bx=>{const mn=[255,255,255],mx=[0,0,0];let n=0;for(let j=bx.a;j<bx.b;j++){const k=bins[j];for(let c=0;c<3;c++){const v=col(k,c);if(v<mn[c])mn[c]=v;if(v>mx[c])mx[c]=v}n+=hist[k]}
+  bx.n=n;bx.ax=0;bx.rg=-1;for(let c=0;c<3;c++)if(mx[c]-mn[c]>bx.rg){bx.rg=mx[c]-mn[c];bx.ax=c}return bx};
+ const boxes=[info({a:0,b:bins.length})];
+ while(boxes.length<255){
+  let bi=-1,best=0;for(let i=0;i<boxes.length;i++){const bx=boxes[i];if(bx.b-bx.a>1&&bx.rg>0&&bx.n*bx.rg>best){best=bx.n*bx.rg;bi=i}}
+  if(bi<0)break;
+  const bx=boxes[bi],ax=bx.ax,part=bins.slice(bx.a,bx.b).sort((p,q)=>col(p,ax)-col(q,ax));
+  for(let j=0;j<part.length;j++)bins[bx.a+j]=part[j];
+  let m=bx.a,acc=hist[bins[m]];while(m<bx.b-2&&acc<bx.n/2){m++;acc+=hist[bins[m]]}
+  const nb={a:m+1,b:bx.b};bx.b=m+1;info(bx);boxes.push(info(nb));
+ }
+ const P=boxes.length,pal=new Uint8Array(768),lut=new Uint8Array(NB);
+ boxes.forEach((bx,i)=>{let r=0,g=0,b=0;for(let j=bx.a;j<bx.b;j++){const k=bins[j];r+=sr[k];g+=sg[k];b+=sb[k]}pal[i*3]=Math.round(r/bx.n);pal[i*3+1]=Math.round(g/bx.n);pal[i*3+2]=Math.round(b/bx.n)});
+ for(const k of bins){const r=col(k,0),g=col(k,1),b=col(k,2);let bi=0,bd=Infinity;for(let i=0;i<P;i++){const dr=r-pal[i*3],dg=g-pal[i*3+1],db=b-pal[i*3+2],d=2*dr*dr+4*dg*dg+3*db*db;if(d<bd){bd=d;bi=i}}lut[k]=bi}
+ const T=255;
+ let out=new Uint8Array(1<<16),p=0;
+ const need=n=>{if(p+n<=out.length)return;let m=out.length;while(m<p+n)m*=2;const o=new Uint8Array(m);o.set(out.subarray(0,p));out=o};
+ const b1=v=>{need(1);out[p++]=v},b2=v=>{need(2);out[p++]=v&255;out[p++]=(v>>8)&255},str=s=>{for(let i=0;i<s.length;i++)b1(s.charCodeAt(i))};
+ str('GIF89a');b2(W);b2(H);b1(0xF7);b1(0);b1(0);need(768);out.set(pal,p);p+=768;
+ b1(0x21);b1(0xFF);b1(11);str('NETSCAPE2.0');b1(3);b1(1);b2(0);b1(0);
+ // LZW from 9-bit codes up to 12 bits, then a clear code starts the table again
+ const tab=new Int16Array(4096*256),stamp=new Uint16Array(4096*256);let gen=0;
+ const lzw=ix=>{
+  b1(8);let blk=p;b1(0);let cur=0,sh=0,size=9,next=258;
+  const put=c=>{cur|=c<<sh;sh+=size;while(sh>=8){b1(cur&255);cur>>>=8;sh-=8;if(p-blk===256){out[blk]=255;blk=p;b1(0)}}};
+  const reset=()=>{gen=(gen+1)&65535;if(!gen){stamp.fill(0);gen=1}size=9;next=258};
+  reset();put(256);
+  let pre=ix[0];
+  for(let i=1;i<ix.length;i++){
+   const c=ix[i],k=(pre<<8)|c;
+   if(stamp[k]===gen){pre=tab[k];continue}
+   put(pre);
+   if(next===4096){put(256);reset()}
+   else{if(next>=(1<<size))size++;tab[k]=next++;stamp[k]=gen}
+   pre=c;
+  }
+  put(pre);put(257);
+  if(sh>0){b1(cur&255);if(p-blk===256){out[blk]=255;blk=p;b1(0)}}
+  if(p-blk>1){out[blk]=p-blk-1;b1(0)}else out[blk]=0;
+ };
+ let prev=null,pend=null;
+ const flush=()=>{if(!pend)return;const c=pend;
+  b1(0x21);b1(0xF9);b1(4);b1(c.tr?0x05:0x04);b2(c.d);b1(c.tr?T:0);b1(0);
+  b1(0x2C);b2(c.x);b2(c.y);b2(c.w);b2(c.h);b1(0);lzw(c.ix);pend=null};
+ for(let f=0;f<count;f++){
+  const F=await frameAt(f),px=F.px,d=Math.max(2,Math.min(65535,Math.round(F.d)||10)),ix=new Uint8Array(N);
+  for(let i=0,o=0;i<N;i++,o+=4)ix[i]=lut[keyAt(px,o)];
+  if(!prev){pend={x:0,y:0,w:W,h:H,ix,tr:false,d};prev=ix;continue}
+  let x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++){const r=y*W;for(let x=0;x<W;x++)if(ix[r+x]!==prev[r+x]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(x1<0){pend.d=Math.min(65535,pend.d+d);continue}
+  flush();
+  const w=x1-x0+1,h=y1-y0+1,sub=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){const r=(y0+y)*W+x0;for(let x=0;x<w;x++){const v=ix[r+x];sub[y*w+x]=prev[r+x]===v?T:v}}
+  pend={x:x0,y:y0,w,h,ix:sub,tr:true,d};prev=ix;
+  await pause();
+ }
+ flush();b1(0x3B);
+ return out.slice(0,p);
+}
+/* @gif:end */
+// the animated hand in the summary mail: the video's own frames in flat colours, one frame per step, 540x960
+async function makeHandGif(H,hero){
+ const steps=vidSteps(H);if(!steps.length||steps.length>80)return null;
+ const sc=.75,big=document.createElement('canvas');big.width=VID_W;big.height=VID_H;const c=big.getContext('2d');
+ const w=Math.round(VID_W*sc),h=Math.round(VID_H*sc),sm=document.createElement('canvas');sm.width=w;sm.height=h;
+ const s=sm.getContext('2d',{willReadFrequently:true});s.imageSmoothingEnabled=true;s.imageSmoothingQuality='high';
+ const at=k=>{const st=steps[k];drawVideoFrame(c,H,st,st.hold,{hero,all:false,bb:true,noFoot:true,flat:true});s.clearRect(0,0,w,h);s.drawImage(big,0,0,w,h);
+  return {px:s.getImageData(0,0,w,h).data,d:Math.round(st.hold*(k===steps.length-1?100:70))}};
+ const g=await opGifEncode(steps.length,w,h,at);
+ return g.length<=600000?g:null;
+}
+async function uploadSummaryGif(tok,n,g,h){
+ let s='';for(let j=0;j<g.length;j+=30000)s+=String.fromCharCode.apply(null,g.subarray(j,j+30000));
+ const r=await fetch('/api/session/gif',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tok,n,h:h==null?undefined:h,data:btoa(s)})});
+ const d=await r.json().catch(()=>null);if(r.status===409)return 'changed';return !!(d&&d.ok);
+}
 async function uploadSummaryVideo(tok,n,blob,type,h){
  const buf=new Uint8Array(await blob.arrayBuffer()),CH=420000,cnt=Math.max(1,Math.ceil(buf.length/CH));
  if(cnt>40)return false;
@@ -5405,6 +5493,7 @@ async function genStudentVideos(auto,only){
    vidStatus('מפיק סרטוני ידיים לתלמידים: '+(j+1)+' מתוך '+(jobs.length+vidExtra.length)+' ('+J.name+'). השאירו את הלשונית פתוחה ופעילה.');
    const raw=vidJobHand(J);if(!raw){skip=true;break}
    let v=null;const H=normalizeHand(raw);
+   if(!J.gif){try{const g=await makeHandGif(H,J.name);if(g){const r=await uploadSummaryGif(J.tok,J.n,g,H.hand);if(r==='changed'){skip=true;break}if(r)J.gif=1}}catch(e){console.error('hand gif failed',e)}}
    try{v=await makeHandVideo(H,J.name,0.7)}catch(e){console.error('hand video failed',e)}
    if(v&&v.hidden)continue; // the tab was hidden during the recording: the same hand again once the tab is back
    if(v){try{const r=await uploadSummaryVideo(J.tok,J.n,v.blob,v.type,H.hand);if(r==='changed')skip=true;else if(r)good=true}catch(e){console.error('hand video upload failed',e)}}
@@ -6037,13 +6126,13 @@ function drawVideoFrame(c,H,step,t,opts){
  const W=opts.W||VID_W,Hh=opts.H||VID_H,land=W>Hh,F='Heebo,system-ui,-apple-system,Segoe UI,Arial,sans-serif';
  const S=replayStateAt(H,step.k),hero=opts.hero,all=opts.all,u=v=>opts.bb&&H.bb?(v/H.bb).toFixed(1).replace(/\.0$/,'')+' BB':fmt(v);
  const rr=(x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
- const g=c.createRadialGradient(W/2,Hh*.46,0,W/2,Hh*.46,Math.max(W,Hh)*.75);g.addColorStop(0,'#1c2a24');g.addColorStop(.45,'#111a16');g.addColorStop(.8,'#080b0a');g.addColorStop(1,'#050706');c.fillStyle=g;c.fillRect(0,0,W,Hh);
+ if(opts.flat){c.fillStyle='#0A0F0D';c.fillRect(0,0,W,Hh)}else{const g=c.createRadialGradient(W/2,Hh*.46,0,W/2,Hh*.46,Math.max(W,Hh)*.75);g.addColorStop(0,'#1c2a24');g.addColorStop(.45,'#111a16');g.addColorStop(.8,'#080b0a');g.addColorStop(1,'#050706');c.fillStyle=g;c.fillRect(0,0,W,Hh)}
  // header
  if(!opts.noHead){c.textAlign='center';c.font=`900 italic 32px Montserrat,${F}`;const lw=c.measureText('OUTPLAY').width;c.font=`800 18px ${F}`;const pw=c.measureText('POKER LAB').width,lx=W/2-(lw+12+pw)/2;c.textAlign='left';c.font=`900 italic 32px Montserrat,${F}`;c.fillStyle='#22D160';c.fillText('OUTPLAY',lx,54);c.fillStyle='#F3F6F4';c.font=`800 18px ${F}`;c.fillText('POKER LAB',lx+lw+12,54);c.textAlign='center';
  c.fillStyle='#A3AFA9';c.font=`600 22px ${F}`;c.save();c.direction='rtl';c.fillText(`יד ${H.hand}  ·  ${fmt(H.sb)}/${fmt(H.bb)}${H.bba?' ('+fmt(H.bba)+')':''}`,W/2,88);c.restore();}
  // felt
  const cx=W/2,cy=land?Hh/2+6:650,rx=land?W/2-120:300,ry=land?Hh/2-92:470;
- c.save();c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);const fg=c.createRadialGradient(cx,cy-ry*.15,40,cx,cy,Math.max(rx,ry));fg.addColorStop(0,'#23794F');fg.addColorStop(.55,'#17603D');fg.addColorStop(1,'#0C3E27');c.fillStyle=fg;c.fill();c.lineWidth=22;c.strokeStyle='#161A19';c.stroke();c.lineWidth=1.5;c.strokeStyle='#2A3430';c.beginPath();c.ellipse(cx,cy,rx+11,ry+11,0,0,Math.PI*2);c.stroke();c.beginPath();c.ellipse(cx,cy,rx-11,ry-11,0,0,Math.PI*2);c.lineWidth=2;c.strokeStyle='rgba(34,209,96,.35)';c.stroke();c.restore();
+ c.save();c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);const fg=c.createRadialGradient(cx,cy-ry*.15,40,cx,cy,Math.max(rx,ry));fg.addColorStop(0,'#23794F');fg.addColorStop(.55,'#17603D');fg.addColorStop(1,'#0C3E27');c.fillStyle=opts.flat?'#17603D':fg;c.fill();c.lineWidth=22;c.strokeStyle='#161A19';c.stroke();c.lineWidth=1.5;c.strokeStyle='#2A3430';c.beginPath();c.ellipse(cx,cy,rx+11,ry+11,0,0,Math.PI*2);c.stroke();c.beginPath();c.ellipse(cx,cy,rx-11,ry-11,0,0,Math.PI*2);c.lineWidth=2;c.strokeStyle='rgba(34,209,96,.35)';c.stroke();c.restore();
  const card=(cd,x,y,w,h)=>opCvCard(c,cd,x,y,w,h,F);
  const back=(x,y,w,h)=>opCvBack(c,x,y,w,h);
  // board + pot
@@ -6103,9 +6192,14 @@ function drawVideoFrame(c,H,step,t,opts){
  if(S.done){
   const w=H.names.map((n,i)=>H.collect[i]>0?i:-1).filter(i=>i>=0);
   if(w.length){const i=w[0];let d='';try{d=H.showdown&&H.hole[i].length===2&&H.board.length===5?describeHandCategory(best7([...H.hole[i],...H.board])):''}catch(e){}
-   const a=Math.min(1,t/0.4);c.globalAlpha=a;c.fillStyle='rgba(16,21,19,.94)';rr(cx-150,cy+78,300,d?88:58,18);c.fill();c.lineWidth=2;c.strokeStyle='#22D160';c.stroke();
-   c.fillStyle='#22D160';c.font=`900 25px ${F}`;let wt=`${H.names[i]} זוכה ב-${u(H.collect[i])}`;c.save();c.direction='rtl';while(c.measureText(wt).width>280&&wt.length>8)wt=wt.slice(0,-2);c.fillText(wt,cx,cy+116);c.restore();
-   if(d){c.save();c.fillStyle='#dff3e8';c.font=`700 20px ${F}`;if(/[֐-׿]/.test(d))c.direction='rtl';while(c.measureText(d).width>284&&d.length>6)d=d.slice(0,-2);c.fillText(d,cx,cy+148);c.restore()}
+   const a=Math.min(1,t/0.4);c.globalAlpha=a;
+   // a long name is shortened, never the amount won
+   c.font=`900 25px ${F}`;const amt=u(H.collect[i]),mw=Math.min(W-60,460);let nm=H.names[i],wt=`${nm} זוכה ב-${amt}`;
+   while(c.measureText(wt).width>mw-32&&nm.length>2){nm=nm.slice(0,-1);wt=`${nm.trim()}… זוכה ב-${amt}`}
+   const bw=Math.max(300,Math.min(mw,c.measureText(wt).width+40));
+   c.fillStyle='rgba(16,21,19,.94)';rr(cx-bw/2,cy+78,bw,d?88:58,18);c.fill();c.lineWidth=2;c.strokeStyle='#22D160';c.stroke();
+   c.fillStyle='#22D160';c.save();c.direction='rtl';c.fillText(wt,cx,cy+116);c.restore();
+   if(d){c.save();c.fillStyle='#dff3e8';c.font=`700 20px ${F}`;if(/[֐-׿]/.test(d))c.direction='rtl';while(c.measureText(d).width>bw-16&&d.length>6)d=d.slice(0,-2);c.fillText(d,cx,cy+148);c.restore()}
    c.globalAlpha=1}
  }
  // progress

@@ -3,6 +3,8 @@
 // then the biggest pots; each hand says why it is there (only known reasons); the coach swaps a hand (the old video is
 // dropped, a stale video is refused, the mail waits for the new one); the mail waits a few minutes after the session so a
 // swap still makes it; a coach's send does not mail twice unless asked; the admin's sample summary mail and page.
+// Everything inside the mail: each hand's animated picture inline (the coach's page sends it; bad ones are refused),
+// the videos attached, the hand step by step, the topic's homework questions with the answers at the end.
 // In the browser: the picker in the summary window, a hidden tab pauses the videos, a closed tab is warned and can resume.
 // The student's home lists the past coached sessions with the summary page and how many videos are ready; after a swap
 // the same video address gives the new video (no stale copy in memory, and the links carry the upload time).
@@ -31,6 +33,11 @@ async function req(m, u, c, body, h) { const r = await fetch(B + u, { method: m,
 const mails = () => fs.readFileSync(MAILS, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
 const mailsTo = (a) => mails().filter((m) => m.to === a);
 const mailProblems = require("./mailsafe.js");
+// a key hand's header in the mail: "יד 1 #44" (the number in its own left-to-right span)
+const keyH = (html, h) => new RegExp("יד \\d <span[^>]*>#" + h + "</span>").test(html);
+const plain = (h) => h.replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
+const TP = require(path.join(DIR, "topics.js"));
 async function waitMail(a, n, ms) { const t = Date.now(); while (Date.now() - t < ms) { if (mailsTo(a).length >= n) return true; await sleep(300); } return false; }
 const F = { b: [], pot: 1.5, s: [[29.5, 0.5, 0, 0, 0], [29, 1, 0, 0, 0]], c: "פתיחת היד", d: 0 };
 const hand = (h, net, why) => ({ h, net, head: "הגעה לשואודאון", names: ["שחקן", "בוט"], pos: ["SB", "BB"], btn: 0, hero: 0, ho: [["Ah", "Kd"], null], sh: [0, 0], fr: [F], why });
@@ -86,7 +93,7 @@ async function room(code) {
   ok((await vid(t2, 1, 44)).j.ok && (await vid(t2, 0, 14)).j.ok, "the videos of the hands in the summary are taken");
   ok(await waitMail("p2@x.com", 1, 25000), "student 2's mail left once the new video was in");
   const m2 = mailsTo("p2@x.com")[0] || { html: "" };
-  ok(m2.html.includes("(#44)") && !m2.html.includes("(#31)") && m2.html.includes("המאמן בחר את היד הזו בשבילך") && m2.html.includes("יד עם החלטה שכדאי לתקן"), "the mail has the coach's hand and both reasons");
+  ok(keyH(m2.html, 44) && !keyH(m2.html, 31) && m2.html.includes("המאמן בחר את היד הזו בשבילך") && m2.html.includes("יד עם החלטה שכדאי לתקן"), "the mail has the coach's hand and both reasons");
 
   // after the mail: the swap still updates the page and says the mail already left
   const sw2 = await req("POST", "/api/session/keyhand", coach, { tok: t1, n: 0, hand: hand(20, 3) });
@@ -99,7 +106,7 @@ async function room(code) {
   ok(e2.j && e2.j.ok && e2.j.results[0].ok && !e2.j.results[0].skipped, "send again on purpose");
   ok(await waitMail("p1@x.com", 2, 5000), "student 1 got the summary again");
   const m1b = mailsTo("p1@x.com")[1] || { html: "" };
-  ok(m1b.html.includes("(#20)") && m1b.html.includes("המאמן בחר את היד הזו בשבילך") && m1b.html.includes("הסשן הבא ברמת"), "the second mail has the new hand and the next session block");
+  ok(keyH(m1b.html, 20) && m1b.html.includes("המאמן בחר את היד הזו בשבילך") && m1b.html.includes("הסשן הבא ברמת"), "the second mail has the new hand and the next session block");
 
   // ---------- the admin's sample summary ----------
   ok((await req("POST", "/api/admin/mail/sample", "", { to: "sample-test@example.com" })).s === 401, "sample mail: admin only");
@@ -108,11 +115,19 @@ async function room(code) {
   ok(sm.j && sm.j.ok && /\/s\/[a-f0-9]{24}$/.test(sm.j.url || ""), "sample mail sent " + sm.t.slice(0, 120));
   ok(await waitMail("sample-test@example.com", 1, 5000), "the sample mail arrived");
   const ms = mailsTo("sample-test@example.com")[0] || { html: "", subject: "" };
-  ok(/דוגמה/.test(ms.subject) && ms.html.includes("תלמיד לדוגמה") && ms.html.includes("(#17)") && ms.html.includes("(#23)") && ms.html.includes("המאמן סימן את היד הזו לדיון") && ms.html.includes("יד עם החלטה שכדאי לתקן"), "the sample mail looks like a student's mail, with the two hands and their reasons");
+  ok(/דוגמה/.test(ms.subject) && ms.html.includes("תלמיד לדוגמה") && keyH(ms.html, 17) && keyH(ms.html, 23) && ms.html.includes("המאמן סימן את היד הזו לדיון") && ms.html.includes("יד עם החלטה שכדאי לתקן"), "the sample mail looks like a student's mail, with the two hands and their reasons");
   ok(ms.html.includes("A2o") && ms.html.includes("אול-אין") && !ms.html.includes("נוצר אוטומטית"), "the sample mistake is the computed push/fold one");
   const smp = mailProblems(ms.html).concat(mailProblems(m1b.html));
   ok(!smp.length, "the summary mails keep their look in every mail app: a dark document, colors only on table cells " + smp.slice(0, 3).join(" | "));
   ok(ms.html.includes("ציון ההחלטות שלך") && ms.html.includes("שיעורי הבית שלך") && ms.html.includes("לסיכום המלא וגרף הסשן"), "the sample mail keeps all its parts");
+  const SA = ms.att || [], sf = (f) => sha(fs.readFileSync(path.join(DIR, "samples", f)));
+  ok(SA.length === 4 && SA.filter((a) => a.t === "image/gif").map((a) => a.cid + ":" + a.sha).join() === ["hand1@outplay:" + sf("sample-hand-1.gif"), "hand2@outplay:" + sf("sample-hand-2.gif")].join()
+    && SA.filter((a) => a.t === "video/mp4").map((a) => a.f + ":" + a.sha).join() === ["OUTPLAY-hand-1.mp4:" + sf("sample-hand-1.mp4"), "OUTPLAY-hand-2.mp4:" + sf("sample-hand-2.mp4")].join()
+    && ms.html.includes('src="cid:hand1@outplay"') && ms.html.includes('src="cid:hand2@outplay"'), "the sample mail has both hands' pictures inside it and both videos attached " + JSON.stringify(SA.map((a) => [a.f, a.cid, a.n])));
+  const MS = plain(ms.html);
+  ok(MS.includes("BTN זוכה ב-16.1 BB") && MS.includes("BB: מקבל בחזרה 0.5 BB") && MS.includes("BB זוכה ב-1 BB") && MS.includes("היד שלך: A♥Q♦ ב-BTN · סטאק 30 BB"), "the sample hands step by step: the pot, the bet that came back, who won");
+  ok(MS.includes("כדאי לענות לבד קודם") && MS.indexOf("כדאי לענות לבד קודם") < MS.indexOf("לסיכום המלא וגרף הסשן") && MS.indexOf("לסיכום המלא וגרף הסשן") < MS.indexOf("התשובות לשיעורי הבית"), "the sample mail has the homework questions, and the answers only at the end");
+  ok(Buffer.byteLength(ms.html) < 95000, "the sample mail stays under the size where Gmail cuts a mail (" + Buffer.byteLength(ms.html) + " bytes)");
   const spath = sm.j ? sm.j.url.replace(B, "") : "/s/x";
   const sp = await req("GET", spath, "");
   ok(sp.s === 200 && sp.t.includes("תלמיד לדוגמה") && sp.t.includes("פתיחת היד") && sp.t.includes("A2o"), "the sample page opens with the hands step by step");
@@ -143,6 +158,32 @@ async function room(code) {
   const g1v = await vget(u21b), g0v = await vget(u21);
   ok(u21b && u21b !== u21 && g1v === "video-new" && g0v === "video-new", "the new video plays, also from the old link: no stale copy " + JSON.stringify([g1v, g0v]));
   ok((((await hm("g2")).past || [])[0] || {}).vids === 2, "home: both videos ready again");
+  // ---------- everything inside the mail: student 3's hand pictures and videos, the homework written in ----------
+  const GIF1 = Buffer.from("47494638396101000100800000ffffff0000002c00000000010001000002024401003b", "hex"), GIF2 = Buffer.from(GIF1);
+  GIF2[13] = 0x22; GIF2[14] = 0xd1; GIF2[15] = 0x60; // the same 1x1 picture in another color
+  const gif = (tok, n, h, data, c) => req("POST", "/api/session/gif", c == null ? coach : c, { tok, n, h, data: (data || GIF1).toString("base64") });
+  const gbad = [Buffer.from("GIF87a" + "x".repeat(40) + ";"), Buffer.concat([GIF1.subarray(0, GIF1.length - 1), Buffer.from([0])]), Buffer.concat([Buffer.from("GIF89a"), Buffer.alloc(600001 - 7), Buffer.from([0x3b])])];
+  const gbs = []; for (const x of gbad) gbs.push((await gif(t3, 0, 15, x)).s);
+  ok(gbs.every((x) => x === 400), "a picture that is not a GIF, is cut short or is too big is refused " + gbs.join(","));
+  ok((await gif(t3, 1, 99)).s === 409, "a picture of a hand that is not in the summary is refused");
+  const gc2 = await gif(t3, 0, 15, null, coach2), gc0 = await gif(t3, 0, 15, null, "");
+  ok(gc2.s === 403 && (gc0.s === 401 || gc0.s === 403), "no picture from another coach or from no coach " + [gc2.s, gc0.s].join(","));
+  ok(((await gif(t3, 0, 15)).j || {}).ok && ((await gif(t3, 1, 32, GIF2)).j || {}).ok, "the coach's page sends both hand pictures");
+  ok(mailsTo("p3@x.com").length === 0, "student 3's mail still waits for the videos");
+  ok((await vid(t3, 0, 15)).j.ok && (await vid(t3, 1, 32)).j.ok, "student 3's videos are in");
+  ok(await waitMail("p3@x.com", 1, 25000), "student 3's mail left");
+  const m3 = mailsTo("p3@x.com")[0] || { html: "", att: [] }, A3 = m3.att || [], g3 = A3.filter((a) => a.t === "image/gif"), v3 = A3.filter((a) => a.t === "video/mp4");
+  ok(g3.length === 2 && g3[0].cid === "hand1@outplay" && g3[1].cid === "hand2@outplay" && g3[0].sha === sha(GIF1) && g3[1].sha === sha(GIF2) && m3.html.includes('src="cid:hand1@outplay"') && m3.html.includes('src="cid:hand2@outplay"'), "each hand's picture is inside the mail, the same bytes the page sent " + JSON.stringify(g3.map((a) => [a.f, a.cid, a.n])));
+  ok(v3.length === 2 && v3.map((a) => a.f).join() === "OUTPLAY-hand-1.mp4,OUTPLAY-hand-2.mp4" && v3.every((a) => a.n === 7 && !a.cid) && (m3.html.match(/מצורף למייל הזה/g) || []).length === 2, "both videos are attached, and each hand says so " + JSON.stringify(v3.map((a) => [a.f, a.n])));
+  ok(/\/v\/[a-f0-9]+\/0\.mp4\?t=\d+/.test(m3.html) && /\/v\/[a-f0-9]+\/1\.mp4\?t=\d+/.test(m3.html) && /לצפייה בדפדפן<\/a>, בלי התחברות/.test(m3.html), "an attached video also opens from a link, with no sign-in");
+  const M3 = plain(m3.html), lv3 = [1, 2, 3].find((lv) => { const sp = TP.spotsOf(1, lv).slice(0, 8).map(TP.spotOut); return sp.length > 0 && sp.every((q) => M3.includes(q.q) && M3.includes(q.why) && q.opts.every((o) => M3.includes(o))); });
+  ok(!!lv3, "the topic's homework is written in the mail: every question, option and explanation (level " + lv3 + ")");
+  const qn = lv3 ? Math.min(8, TP.spotsOf(1, lv3).length) : -1, ia = M3.indexOf("התשובות לשיעורי הבית");
+  ok(M3.includes(qn + " שאלות על ") && M3.indexOf("כדאי לענות לבד קודם") < M3.indexOf("לסיכום המלא וגרף הסשן") && M3.indexOf("לסיכום המלא וגרף הסשן") < ia && ia > 0
+    && TP.spotsOf(1, lv3).slice(0, 8).map(TP.spotOut).every((q) => M3.indexOf(q.why) > ia), "the questions come first and every explanation only after them, at the end of the mail");
+  ok(m3.html.includes(B + "/lab/hw/1") && M3.includes("רוצה שהמאמן יראה את התשובות שלך? אפשר לענות גם במעבדה") && !m3.html.includes("לשיעורי הבית של הנושא</a>"), "the lab is an option under the questions, not a button the student needs");
+  const p3m = mailProblems(m3.html);
+  ok(!p3m.length && Buffer.byteLength(m3.html) < 95000, "student 3's mail keeps its look in every mail app and its size (" + Buffer.byteLength(m3.html) + " bytes) " + p3m.slice(0, 2).join(" | "));
   const mailsBefore = mails().length;
 
   // ---------- B. in the browser: the picker, a hidden tab, the warning on close, resume ----------
@@ -155,16 +196,17 @@ async function room(code) {
       $("soloBots").value = "5"; const S = $("num"); S.value = "6"; renderPlayers(); sel = "d20"; $("ante").value = "0";
       startSession(); clearInterval(timer); clearTimeout(nextTimer); G.auto = false; G.botLevel = "pro"; G.botSeats = G.p.map((x, i) => i);
       G.p[2].name = "שחקן1";
-      for (let h = 0; h < 45; h++) {
+      // the coach stars a small hand the student played; the coach's grading found a clear mistake in another small hand
+      const me = "שחקן1", played = (k) => { const H = normalizeHand(history[k]), hi = H.names.indexOf(me); return H.acts.some((x) => x.i === hi && !(x.st === "PREFLOP" && x.t === "fold")); };
+      // 45 hands, and more while the student has played fewer than 2 small hands (the deal is random)
+      let rk0 = [], small = [];
+      for (let h = 0; h < 150; h++) {
         G.p.forEach((q) => { if (q.stack <= 0) { q.stack = 20 * G.bb; q.busted = false; } });
         G.street = "SHOWDOWN"; G.ended = false; G.button = nextSeat(G.button); newHand();
         let g = 0; while (G.current != null && G.street !== "SHOWDOWN" && g++ < 120) { const i = G.current, d = botDecide(i); revealSeat = i; act(d.type, d.amount); }
+        if (h >= 44) { rk0 = keyHandRank(history, me); small = rk0.slice(2).filter((x) => played(x.k)); if (small.length >= 2) break; }
       }
       clearInterval(timer); clearTimeout(nextTimer);
-      const me = "שחקן1", rk0 = keyHandRank(history, me);
-      // the coach stars a small hand the student played; the coach's grading found a clear mistake in another small hand
-      const played = (k) => { const H = normalizeHand(history[k]), hi = H.names.indexOf(me); return H.acts.some((x) => x.i === hi && !(x.st === "PREFLOP" && x.t === "fold")); };
-      const small = rk0.slice(2).filter((x) => played(x.k));
       if (small.length < 2) return { err: "few hands " + rk0.length };
       const star = small[small.length - 1], mis = small[small.length - 2];
       history[star.k].mark = true; OPRO.handNotes = () => ({ [mis.hand]: { m: 1, i: 0, loss: 2 } });
@@ -175,6 +217,23 @@ async function room(code) {
     ok(!G1.err && G1.hands >= 30, "the browser played " + G1.hands + " bot hands " + (G1.err || ""));
     ok(G1.top && G1.top[0][0] === G1.star && G1.top[0][1] === "star" && G1.top[1][0] === G1.mis && G1.top[1][1] === "mistake", "default: the starred hand first, then the mistake, then the pots " + JSON.stringify(G1.top));
     ok(G1.ks && G1.ks.length === 2 && G1.ks.includes(G1.star) && G1.ks.includes(G1.mis) && G1.ks[0] < G1.ks[1], "the summary takes those 2, in hand order");
+    // the hand picture of the mail: made in the page from a real hand, then decoded back by the browser itself
+    const GF = await p.evaluate(async (k) => {
+      const me = "שחקן1", H = normalizeHand(history[k]), steps = vidSteps(H), t0 = performance.now(), g = await makeHandGif(H, me), ms = Math.round(performance.now() - t0);
+      if (!g) return { err: "no picture", steps: steps.length };
+      const dec = new ImageDecoder({ data: g, type: "image/gif" }); await dec.tracks.ready; await dec.completed;
+      const tr = dec.tracks.selectedTrack || dec.tracks[0]; if (!tr) return { err: "the browser found no frames", size: g.length };
+      const n = tr.frameCount, cv = document.createElement("canvas"); cv.width = 540; cv.height = 960;
+      const cx = cv.getContext("2d", { willReadFrequently: true }), last = await dec.decode({ frameIndex: n - 1 }), w = last.image.displayWidth, h = last.image.displayHeight;
+      cx.drawImage(last.image, 0, 0); last.image.close(); const a = cx.getImageData(0, 0, 540, 960).data;
+      const big = document.createElement("canvas"); big.width = VID_W; big.height = VID_H; const st = steps[steps.length - 1];
+      drawVideoFrame(big.getContext("2d"), H, st, st.hold, { hero: me, all: false, bb: true, noFoot: true, flat: true });
+      cx.clearRect(0, 0, 540, 960); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high"; cx.drawImage(big, 0, 0, 540, 960); const b = cx.getImageData(0, 0, 540, 960).data;
+      let sum = 0, max = 0, far = 0; for (let i = 0; i < a.length; i += 4) { let m = 0; for (let c = 0; c < 3; c++) { const d = Math.abs(a[i + c] - b[i + c]); sum += d; if (d > m) m = d; } if (m > max) max = m; if (m > 48) far++; }
+      return { size: g.length, head: String.fromCharCode(...g.subarray(0, 6)), end: g[g.length - 1], n, steps: steps.length, w, h, ms, mean: Math.round((sum / (a.length / 4 * 3)) * 100) / 100, max, far };
+    }, G1.ks[0]);
+    ok(!GF.err && GF.head === "GIF89a" && GF.end === 0x3b && GF.size <= 600000 && GF.w === 540 && GF.h === 960 && GF.n >= 2 && GF.n <= GF.steps && GF.mean < 3 && GF.far < 540 * 960 * 0.002,
+      "the hand's picture for the mail: made from the real hand, under the size limit, and decoded back to the same drawing " + JSON.stringify(GF));
     const HT2 = await room("SUMB");
     const sb = await req("POST", "/api/session/summary", coach, { room: "SUMB", sid: "SB1", hands: G1.hands, durationMin: 30, uids: { "שחקן1": "p:g1" }, stats: { "שחקן1": { hands: 40, vpip: 10, pfr: 8 } }, net: { "שחקן1": 2 }, keyHands: { "שחקן1": G1.frames }, lesson: 0 }, { "x-host-token": HT2 });
     const tb = sb.j && sb.j.list && sb.j.list[0] ? sb.j.list[0].url.split("/s/")[1] : "";
@@ -267,6 +326,10 @@ async function room(code) {
   } catch (e) { fails++; console.log("ERR", e.stack || e.message); }
   await br.close();
   ok(!/TypeError|ReferenceError|unhandledRejection/.test(log), "server log clean");
+  // the pictures the coach's page made and sent on its own (with the videos) are inside the student's mail
+  const mB = mails().slice(mailsBefore).filter((m) => m.to === "p1@x.com"), mBl = mB[mB.length - 1] || { html: "", att: [] }, gB = (mBl.att || []).filter((a) => a.t === "image/gif");
+  ok(mB.length >= 1 && gB.length === 2 && gB.every((a) => a.n > 2000 && a.n <= 600000) && mBl.html.includes('src="cid:hand1@outplay"') && mBl.html.includes('src="cid:hand2@outplay"'),
+    "the browser session's mail shows the two hand pictures the page made " + JSON.stringify({ mails: mB.length, gif: gB.map((a) => [a.cid, a.n]) }));
   void mailsBefore;
   console.log(fails ? `${fails} FAILED` : "ALL OK");
   try { srv.kill("SIGKILL"); } catch {}
