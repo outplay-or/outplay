@@ -1154,7 +1154,7 @@ const withCookies = (h, ...more) => ({ "Set-Cookie": [].concat(h && h["Set-Cooki
 const TOPICS = {
   1: [{ id: "whybet", he: "סיבה לכל הימור: ואליו או בלוף", mod: "whybet" }, { id: "plan", he: "תכנון יד: לדעת מה עושים בטרן כבר כשמהמרים בפלופ", mod: "pro" },
       { id: "aggr", he: "אגרסיביות אחרי הפלופ: לקחת את הקופות שהיריבים מוותרים עליהן", mod: "whybet" }, { id: "pre", he: "פריפלופ פשוט: אילו ידיים פותחים מכל עמדה", mod: "real" },
-      { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם סטאק קצר", mod: "push" },
+      { id: "odds", he: "מחיר הקופה: מתי משלמים עם דרואו", mod: "odds" }, { id: "push", he: "פוש או פולד עם ערימה קצרה", mod: "push" },
       { id: "cashpre", he: "קאש 100BB: אילו ידיים פותחים מכל עמדה", mod: "cash" }],
   2: [{ id: "bbdef", he: "הגנה מה-BB: פולד, משלם או 3-bet", mod: "bbdef" }, { id: "cbet", he: "c-bet או צ'ק: מתי ממשיכים להמר אחרי הפלופ", mod: "realp" },
       { id: "vs3bet", he: "פוטים של 3-bet: מה עושים אחרי שקיבלת 3-bet", mod: "vs3bet" }, { id: "mdf", he: "MDF: כמה צריך להגן מול הימור", mod: "odds" },
@@ -1802,7 +1802,7 @@ function keyHandsMail(d, url, x) {
 <td style="vertical-align:top;font-family:${FONT}"><div style="font-size:16px;font-weight:800;color:${BR.tx}">יד ${i + 1}${h.h != null ? ` <span dir="ltr" style="unicode-bidi:embed;color:${BR.mu};font-weight:700;font-size:13px">#${escH(h.h)}</span>` : ""}${h.head ? `<span style="color:${BR.mu};font-weight:700;font-size:13px"> · ${ltrRuns(h.head)}</span>` : ""}</div>
 ${keyWhy(h) ? `<div style="font-size:13px;font-weight:700;color:${BR.am};margin:2px 0 0">${escH(keyWhy(h))}</div>` : ""}</td>
 ${net != null ? `<td align="left" style="vertical-align:top;white-space:nowrap;font-size:15px;font-weight:800;color:${netCol}"><span dir="ltr" style="unicode-bidi:embed">${net > 0 ? "+" : ""}${escH(String(net))} BB</span></td>` : ""}</tr></table>
-<div style="font-size:14px;color:${BR.tx};margin:6px 0 0">היד שלך:${Array.isArray(ho) && ho.length === 2 ? ` <span dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${ho.map((c) => cardHtml(c, 22, true)).join("")}</span>` : ""}${pos ? ` ב-<span dir="ltr" style="unicode-bidi:embed;font-weight:800">${escH(pos)}</span>` : ""}${st0 != null ? `<span style="color:${BR.mu}"> · סטאק <span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${st0} BB</span></span>` : ""}</div>`;
+<div style="font-size:14px;color:${BR.tx};margin:6px 0 0">היד שלך:${Array.isArray(ho) && ho.length === 2 ? ` <span dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${ho.map((c) => cardHtml(c, 22, true)).join("")}</span>` : ""}${pos ? ` ב-<span dir="ltr" style="unicode-bidi:embed;font-weight:800">${escH(pos)}</span>` : ""}${st0 != null ? `<span style="color:${BR.mu}"> · ערימה <span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${st0} BB</span></span>` : ""}</div>`;
     const G = X.gif && X.gif[i], pic = G ? `<div style="text-align:center;margin:12px 0 2px"><img src="${escH(G.src)}" width="${G.w}" height="${G.h}" alt="היד צעד אחר צעד" style="display:inline-block;width:${G.w}px;max-width:100%;height:auto;border:0;border-radius:12px"></div>` : "";
     const v = d.vid && d.vid[i], vm = X.vid && X.vid[i];
     const vurl = v && tok ? base + "/v/" + tok + "/" + i + (v.type === "video/webm" ? ".webm" : ".mp4") + (v.ts ? "?t=" + v.ts : "") : "";

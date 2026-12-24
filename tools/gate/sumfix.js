@@ -132,7 +132,7 @@ async function room(code) {
     && SA.filter((a) => a.t === "video/mp4").map((a) => a.f + ":" + a.sha).join() === ["OUTPLAY-hand-1.mp4:" + sf("sample-hand-1.mp4"), "OUTPLAY-hand-2.mp4:" + sf("sample-hand-2.mp4")].join()
     && ms.html.includes('src="cid:hand1@outplay"') && ms.html.includes('src="cid:hand2@outplay"'), "the sample mail has both hands' pictures inside it and both videos attached " + JSON.stringify(SA.map((a) => [a.f, a.cid, a.n])));
   const MS = plain(ms.html);
-  ok(MS.includes("BTN זוכה ב-16.1 BB") && MS.includes("BB: מקבל בחזרה 0.5 BB") && MS.includes("BB זוכה ב-1 BB") && MS.includes("היד שלך: A♥Q♦ ב-BTN · סטאק 30 BB"), "the sample hands step by step: the pot, the bet that came back, who won");
+  ok(MS.includes("BTN זוכה ב-16.1 BB") && MS.includes("BB: מקבל בחזרה 0.5 BB") && MS.includes("BB זוכה ב-1 BB") && MS.includes("היד שלך: A♥Q♦ ב-BTN · ערימה 30 BB"), "the sample hands step by step: the pot, the bet that came back, who won");
   ok(MS.includes("כדאי לענות לבד קודם") && MS.indexOf("כדאי לענות לבד קודם") < MS.indexOf("לסיכום המלא וגרף הסשן") && MS.indexOf("לסיכום המלא וגרף הסשן") < MS.indexOf("התשובות לשיעורי הבית"), "the sample mail has the homework questions, and the answers only at the end");
   ok(Buffer.byteLength(ms.html) < 95000, "the sample mail stays under the size where Gmail cuts a mail (" + Buffer.byteLength(ms.html) + " bytes)");
   const spath = sm.j ? sm.j.url.replace(B, "") : "/s/x";

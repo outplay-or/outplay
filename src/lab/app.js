@@ -155,7 +155,7 @@ function pickHand(r, score, tries) { let best = 0, bw = -1; for (let t = 0; t < 
 /* ---------- drills ---------- */
 const DRILLS = {
   push: {
-    he: "פוש או פולד", prod: "icm", desc: "סטאק קצר, כולם קיפלו אליך",
+    he: "פוש או פולד", prod: "icm", desc: "ערימה קצרה, כולם קיפלו אליך",
     gen(r) {
       const b = pick(r, [1, 2, 3, 4, 5, 6, 7, 8]), st = pick(r, [4, 5, 6, 7, 8, 9, 10, 12, 14]), ante = r() < 0.8 ? 1 : 0, want = r() < 0.5;
       const i = pickHand(r, (i) => { const v = S.pushVerdict(i, b, st, ante), d = v.oc === "out" ? -0.3 : v.d; return ((d > 0) === want ? 3 : 1) * (Math.abs(d) < 0.03 || v.both ? 0.2 : Math.abs(d) < 1.2 ? 2 : 0.3); });
@@ -166,7 +166,7 @@ const DRILLS = {
       const T = preTable(n, hero, p.st, p.ante, foldsUpTo(0, hero), cards);
       if (hero === n - 2) T.seats[hero].st = p.st - 0.5;
       return {
-        T, tags: [p.ante ? "טורניר עם אנטה" : "טורניר בלי אנטה", `סטאק ${p.st}BB`],
+        T, tags: [p.ante ? "טורניר עם אנטה" : "טורניר בלי אנטה", `ערימה ${p.st}BB`],
         q: "פוש או פולד?", sub: hero === 0 ? "אתה ראשון לדבר" : `כולם קיפלו אליך ב-${posName(n, hero)}, נשארו ${p.b} אחריך`,
         opts: [["fold", "פולד"], ["jam", "אול-אין", bbTxt(p.st)]],
         answer(a) {
@@ -199,7 +199,7 @@ const DRILLS = {
       const T = preTable(n, hero, p.st, p.ante, acts, cards);
       const toCall = p.st - p.cb;
       return {
-        T, tags: [p.ante ? "טורניר עם אנטה" : "טורניר בלי אנטה", `סטאק ${p.st}BB`],
+        T, tags: [p.ante ? "טורניר עם אנטה" : "טורניר בלי אנטה", `ערימה ${p.st}BB`],
         q: "משלמים?", sub: `${posName(n, sh)} עשה אול-אין ${p.st}BB${sh < hero - 1 ? ", כל השאר קיפלו" : ""}`,
         opts: [["fold", "פולד"], ["call", "משלם", bbTxt(toCall)]],
         answer(a) {
@@ -230,7 +230,7 @@ const DRILLS = {
       const acts = foldsUpTo(0, a).concat([[a, "r", p.o]]).concat(foldsUpTo(a + 1, hero));
       const T = preTable(n, hero, p.e, 1, acts, cards);
       return {
-        T, tags: ["טורניר עם אנטה", `סטאק אפקטיבי ${p.e}BB`],
+        T, tags: ["טורניר עם אנטה", `ערימה אפקטיבית ${p.e}BB`],
         q: "ריסטיל: אול-אין או פולד?", sub: `${p.op} פתח ל-${p.o}BB`,
         opts: [["fold", "פולד"], ["jam", "אול-אין", bbTxt(p.e)]],
         answer(ch) {
@@ -265,7 +265,7 @@ const DRILLS = {
       const opts = [["fold", "פולד"], ["call", "משלם", bbTxt(p.o - 1)], ["raise", short ? "רייז" : "\u20663-bet\u2069", "ל-" + bbTxt(to)]];
       if (short) opts.push(["jam", "אול-אין", bbTxt(p.e)]);
       return {
-        T, tags: ["טורניר עם אנטה", `סטאק ${p.e}BB`],
+        T, tags: ["טורניר עם אנטה", `ערימה ${p.e}BB`],
         q: "מה עושים מה-BB?", sub: `${posName(n, a)} פתח ל-${p.o}BB, כולם קיפלו`,
         opts,
         answer(ch) {
@@ -295,7 +295,7 @@ const DRILLS = {
       const n = 9, hero = n - 1 - p.b, k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
       const T = preTable(n, hero, p.e, 1, foldsUpTo(0, hero), cards);
       return {
-        T, tags: ["טורניר עם אנטה", "9 שחקנים", `סטאק ${p.e}BB`],
+        T, tags: ["טורניר עם אנטה", "9 שחקנים", `ערימה ${p.e}BB`],
         q: "פותחים?", sub: hero === 0 ? "אתה ראשון לדבר" : `כולם קיפלו אליך ב-${posName(n, hero)}`,
         opts: [["fold", "פולד"], ["raise", "רייז", "ל-" + bbTxt(2)]],
         answer(ch) {
@@ -418,7 +418,7 @@ Object.assign(DRILLS, {
               <p>כמה מהפרסים שווה כל תוצאה: פולד <b>${L(x.evFold.toFixed(1) + "%")}</b>, ניצחון ${L(x.win.toFixed(1) + "%")}, הפסד ${L(x.lose.toFixed(1) + "%")}. תשלום שווה בממוצע <b>${L(x.evCall.toFixed(1) + "%")}</b></p>
               <p>הטווח שלו: אול-אין לפי נאש ב-chip EV מ-${NAMES_N[n][p.sh]} בעומק ${L(x.effR + "BB")}, בערך ${L(pct(x.rangePct))} מהידיים.</p>
               <div class="legend">טווח האול-אין שלו:</div>${grid13((i) => (x.R[i] ? "in" : ""), p.i)}`,
-            src: "ICM לפי Malmuth-Harville (חישוב מדויק על הסטאקים והפרסים). טווח האול-אין של היריב הוא נאש ב-chip EV, הנחה שלנו ולא פתרון ICM מלא",
+            src: "ICM לפי Malmuth-Harville (חישוב מדויק על הערימות והפרסים). טווח האול-אין של היריב הוא נאש ב-chip EV, הנחה שלנו ולא פתרון ICM מלא",
           });
         },
       };
@@ -639,7 +639,7 @@ Object.assign(DRILLS, {
       const e = S.evCall(p.i, p.b, p.st, 1, 1), right = Math.round(e.eq * 100);
       const opts = numOpts(right, [right + 10, right - 10, right + 18, right - 18, right + 25, right - 25], 3, 97, 7).map((v) => ["v" + v, L(v + "%")]);
       return {
-        T, tags: ["טורניר עם אנטה", `סטאק ${p.st}BB`],
+        T, tags: ["טורניר עם אנטה", `ערימה ${p.st}BB`],
         q: "כמה אקוויטי יש לך מול הטווח שלו?", sub: `${posName(n, sh)} עשה אול-אין ${p.st}BB${sh < hero - 1 ? ", כל השאר קיפלו" : ""}`, opts,
         answer(a) {
           const v = +a.slice(1), off = Math.abs(v - right);
@@ -716,7 +716,7 @@ Object.assign(DRILLS, {
       const sub = push ? `${posName(n, hero)}, ${p.st}BB, כולם קיפלו אליך. צבע את כל הידיים שעושים איתן אול-אין.` : `${posName(n, hero)}, ${p.e}BB, כולם קיפלו אליך. צבע את כל הידיים שפותחים איתן.`;
       return {
         view: `<div class="pwrap"><div class="pbar"><span>צבעת <b id="pgc" class="ltr">0%</b> מהידיים</span><button class="btn sm2" id="pgclr">ניקוי</button></div>${paintGrid(PAINT)}</div>`,
-        mount: paintMount, tags: ["טורניר עם אנטה", "9 שחקנים", `סטאק ${push ? p.st : p.e}BB`],
+        mount: paintMount, tags: ["טורניר עם אנטה", "9 שחקנים", `ערימה ${push ? p.st : p.e}BB`],
         q: push ? "צבע את טווח האול-אין" : "צבע את טווח הפתיחה", sub, opts: [["done", "בדיקה"]],
         answer() {
           let inter = 0, uni = 0, miss = 0, extra = 0;
@@ -866,7 +866,7 @@ const SK = {
 const skOf = (mod, p) => { try { return SK[mod] ? SK[mod](p) : ""; } catch { return ""; } };
 const PROD = {
   spot: { he: "אתגר ספוט", desc: "המאמן בונה ספוט, כולם משחקים אותו ונכנסים לטבלה. כל שבוע יש גם אתגר לכולם.", drills: [], soon: "" },
-  icm: { he: "מאמן ICM וסטאקים קצרים", desc: "פוש, משלם וריסטיל לפי נאש, ותשלום בשולחן גמר לפי ICM.", drills: ["push", "call", "resteal", "ftcall"], soon: "" },
+  icm: { he: "מאמן ICM וערימות קצרות", desc: "פוש, משלם וריסטיל לפי נאש, ותשלום בשולחן גמר לפי ICM.", drills: ["push", "call", "resteal", "ftcall"], soon: "" },
   hand: { he: "יד אחרי יד", desc: "יד שלמה עם שאלה: מה עושים כאן ולמה?", drills: ["hq"], soon: "" },
   odds: { he: "מחיר קופה ואקוויטי", desc: "כמה צריך כדי לשלם, אקוויטי מול טווח, וספירת קומבינציות.", drills: ["odds", "eqrange", "combos"], soon: "" },
   ranges: { he: "בניית טווחים בפריפלופ", desc: "פתיחה לפי עמדה, צביעת טווחים, הגנה מה-BB ומול 3-bet.", drills: ["open", "paint", "bbdef", "vs3bet", "cashopen", "cashvs"], soon: "" },

@@ -19,7 +19,7 @@ module.exports = function makeLab(D) {
   /* products and who gets them (by level: 1 basics, 2 advanced, 3 top) */
   const PRODUCTS = {
     spot: { he: "אתגר ספוט", lv: [1, 2, 3] },
-    icm: { he: "מאמן ICM וסטאקים קצרים", lv: [2, 3] },
+    icm: { he: "מאמן ICM וערימות קצרות", lv: [2, 3] },
     // "play like a pro" is not offered: its answer was what the player did in the hand, and players' hands are data, not answers
     hand: { he: "יד אחרי יד", lv: [1, 3] },
     odds: { he: "מחיר קופה ואקוויטי", lv: [1, 2, 3] },

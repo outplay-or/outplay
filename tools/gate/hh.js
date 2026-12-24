@@ -300,7 +300,7 @@ const MARKS = ["Zorvan", "Elstow", "Garrow", "TM91000", "250000000001", "Dealt t
       const w = (sh, dep) => OPRO.hh.whereWords({ n: 10, bb: 10 }, { posRows: sh.map((x, k) => [["SB", "BTN", "CO"][k], { n: 3, bb: x * 10 }]), depRows: (dep || []).map((x, k) => [String(k), { n: 3, bb: x * 10 }]) }).join(" ");
       return [w([0.4, 0.3, 0.3]), w([0.6, 0.4]), w([0.2, 0.2, 0.2]), w([1], [0.5, 0.5]), w([1], [0.6, 0.4])];
     });
-    ok(/^החלק הכי גדול של ההפסד בטעויות היה ב-SB/.test(WW[0]) && /^רוב ההפסד בטעויות היה ב-SB/.test(WW[1]) && WW[2] === "" && /^כל ההפסד/.test(WW[3]) && !/עומק/.test(WW[3]) && /לפי עומק הסטאק, רוב ההפסד היה בעומק של/.test(WW[4]),
+    ok(/^החלק הכי גדול של ההפסד בטעויות היה ב-SB/.test(WW[0]) && /^רוב ההפסד בטעויות היה ב-SB/.test(WW[1]) && WW[2] === "" && /^כל ההפסד/.test(WW[3]) && !/עומק/.test(WW[3]) && /לפי עומק הערימה, רוב ההפסד היה בעומק של/.test(WW[4]),
       "the coach's words say \"most\" only for more than half", JSON.stringify(WW));
 
     const GM = await q.evaluate(() => {
@@ -333,7 +333,7 @@ const MARKS = ["Zorvan", "Elstow", "Garrow", "TM91000", "250000000001", "Dealt t
       const tbl = (t) => { const h = [...M.querySelectorAll(".opc-t")].find((x) => x.textContent === t), w = h && h.nextElementSibling; return w && w.querySelector("table") ? [...w.querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((td) => clean(td.textContent))) : null; };
       const kpi = {}; M.querySelectorAll(".opv-top .opv-kpi > div").forEach((d) => { kpi[d.querySelector("span").textContent] = clean(d.querySelector("b").textContent); });
       const c0 = M.querySelector(".opv-costly .opv-h > b");
-      return { h: M.querySelector("h3").textContent, kpi, pos: tbl("לפי עמדה"), dep: tbl("לפי עומק הסטאק"), st: tbl("לפי שלב ביד"), tiles: M.querySelectorAll(".opv-st > div").length,
+      return { h: M.querySelector("h3").textContent, kpi, pos: tbl("לפי עמדה"), dep: tbl("לפי עומק הערימה"), st: tbl("לפי שלב ביד"), tiles: M.querySelectorAll(".opv-st > div").length,
         vpip: clean((M.querySelector(".opv-st > div i") || {}).textContent || ""), costly: M.querySelectorAll(".opv-costly .opv-h").length, c0: c0 ? c0.textContent : "",
         titles: [...M.querySelectorAll(".opc-t")].map((x) => x.textContent), copyBtn: !!M.querySelector('.opm-f [onclick="OPRO.sessionCopy()"]'), fb: clean(M.querySelector(".opv-fb").textContent) };
     });
@@ -343,7 +343,7 @@ const MARKS = ["Zorvan", "Elstow", "Garrow", "TM91000", "250000000001", "Dealt t
     ok(SR.dep && SR.dep.length >= 2 && sumC(SR.dep, 1) === GM.ss.hands && sumC(SR.dep, 5) === GM.ss.n, "by stack depth: every hand, at least 2 depths", JSON.stringify(SR.dep));
     ok(!SR.st || sumC(SR.st, 4) === GM.ss.n, "by street: the decisions add up", JSON.stringify(SR.st));
     ok(SR.tiles === 9 && SR.vpip.endsWith("מתוך " + GM.ss.hands), "the style tiles count every hand of the game", SR.vpip);
-    const wantT = ["משוב מהמאמן", "הטעויות הכי גדולות", "הסגנון שלך במשחק הזה", "לפי עמדה", "לפי עומק הסטאק", "יד אחרי יד (לחיצה לניתוח המלא)"];
+    const wantT = ["משוב מהמאמן", "הטעויות הכי גדולות", "הסגנון שלך במשחק הזה", "לפי עמדה", "לפי עומק הערימה", "יד אחרי יד (לחיצה לניתוח המלא)"];
     const at = wantT.map((t) => SR.titles.indexOf(t));
     ok(at.every((x, k) => x >= 0 && (k === 0 || x > at[k - 1])) && SR.costly >= 1 && SR.copyBtn, "the sections in order, the costliest decisions and the copy button", JSON.stringify(SR.titles));
     ok(!/ההפסד בטעויות היה ב-\?/.test(SR.fb), "the coach's words never name an unknown seat", SR.fb.slice(0, 200));
