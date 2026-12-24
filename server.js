@@ -492,6 +492,11 @@ function coachFromReq(req) {
   const hdr = String(req.headers["x-coach-code"] || "").trim().toUpperCase();
   return COACHES.has(hdr) ? hdr : null;
 }
+// the owner opens the admin center from his own coach login, without typing the admin password (Or, 24.12). His account
+// only, checked here on the server at every use: the coach username in OWNER_USER (comma-separated), else "nezer".
+// A coach can change his display name but never his username, so the name is never used for this.
+const OWNER_USERS = String(process.env.OWNER_USER || "nezer").split(",").map(normUser).filter(Boolean);
+const isOwnerCoach = (c) => !!(c && ACCOUNTS_ON && c.startsWith("u:") && OWNER_USERS.includes(c.slice(2)) && acctActive(ACCTS[c.slice(2)]));
 
 /* ---------- per-room authorization ---------- */
 function who(req, room) {
@@ -2129,7 +2134,15 @@ const server = http.createServer(async (req, res) => {
       if (limited(req, "adminlogin", 6, 300000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד כמה דקות" });
       const b = await jsonBody(req, res, 2000); if (!b) return;
       if (loginBlocked(req, "a", null)) return sendJSON(res, 429, { ok: false, error: LOCK_MSG });
-      if (!tokEq(String(b.password || ""), ADMIN_PASSWORD)) { loginFailed(req, "a", null); return sendJSON(res, 403, { ok: false, error: "סיסמה שגויה" }); }
+      if (!tokEq(String(b.password || "").trim(), ADMIN_PASSWORD)) { loginFailed(req, "a", null); return sendJSON(res, 403, { ok: false, error: "סיסמה שגויה" }); }
+      return sendJSON(res, 200, { ok: true }, adminCookie());
+    }
+    if (p === "/api/owner/admin" && req.method === "POST") {
+      // the owner's coach login opens the admin center on this device: the same admin session the password gives
+      if (limited(req, "owneradmin", 10, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי ניסיונות, נסו שוב בעוד דקה" });
+      const site = String(req.headers["sec-fetch-site"] || "");
+      if ((site && site !== "same-origin") || !isOwnerCoach(LICENSED ? coachFromReq(req) : null)) return sendJSON(res, 403, { ok: false });
+      alog({ what: "owner-admin" }); console.log("admin: opened from the owner's coach login");
       return sendJSON(res, 200, { ok: true }, adminCookie());
     }
     if (p.startsWith("/api/admin/")) {
@@ -2470,7 +2483,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/config") {
       const coach = LICENSED ? coachFromReq(req) : null, id = identOf(req);
       const a = coach && coach.startsWith("u:") ? ACCTS[coach.slice(2)] : null;
-      return sendJSON(res, 200, { ok: true, licensed: LICENSED, coach: coach ? coachName(coach) : null, isCoach: !LICENSED || !!coach,
+      return sendJSON(res, 200, { ok: true, licensed: LICENSED, coach: coach ? coachName(coach) : null, isCoach: !LICENSED || !!coach, ...(isOwnerCoach(coach) ? { owner: true } : {}),
         accounts: ACCOUNTS_ON, roomCode: a ? a.roomCode || null : null, perms: a ? (a.perms || {}) : null, google: GOOGLE_CLIENT_ID || null, googleOnly: GOOGLE_ONLY, mail: MAIL_ON, video: VIDEO_ON, drive: (await driveCfgGet(), driveConnected()),
         me: id ? { uid: id.uid, kind: id.kind, user: id.user, name: id.name, av: avatarId(id), lab: id.kind === "player" && hasPlan(id.rec) } : null,
         topics: TP.list.map((t) => ({ id: t.id, title: t.title, levels: t.levels.slice(), off: topicHidden(t.id) })) });
