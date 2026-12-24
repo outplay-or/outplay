@@ -843,6 +843,16 @@ const PICK_MS = Math.max(0, (process.env.SUM_PICK_SEC == null || process.env.SUM
 // why a key hand is in the summary: the coach's tab sends one of these codes, and only these texts are shown
 const KEY_WHY = { star: "המאמן סימן את היד הזו לדיון", coach: "המאמן בחר את היד הזו בשבילך", mistake: "יד עם החלטה שכדאי לתקן", inacc: "יד עם החלטה שאפשר לשפר", swing: "אחת הקופות הגדולות שלך באימון" };
 const keyWhy = (h) => (h && typeof h.why === "string" && Object.prototype.hasOwnProperty.call(KEY_WHY, h.why) ? KEY_WHY[h.why] : "");
+// a key hand as the student's page gets it: the student's own cards and the cards shown at showdown; any other seat
+// keeps blank cards, so the page still draws their backs while they are in the hand
+// (the coach's page sends every seat's cards; they stay on the server)
+function keyForPage(key) {
+  return (Array.isArray(key) ? key : []).map((h) => {
+    if (!h || typeof h !== "object" || Array.isArray(h)) return h;
+    const sh = Array.isArray(h.sh) ? h.sh : [];
+    return Object.assign({}, h, { ho: (Array.isArray(h.ho) ? h.ho : []).map((c, i) => (!Array.isArray(c) || i === h.hero || sh[i] ? c : c.map(() => null))) });
+  });
+}
 function keyClean(h) {
   if (!h || typeof h !== "object" || Array.isArray(h)) return null;
   const o = Object.assign({}, h); if (!keyWhy(o)) delete o.why; return o;
@@ -1622,7 +1632,7 @@ function summaryPage(d) {
   const bar = (lab, v, hint) => `<div class="bar"><div class="bl"><span>${lab}</span><b>${f(v)}</b></div><div class="bt"><i style="width:${Math.min(100, v || 0)}%"></i></div><div class="bh">${hint}</div></div>`;
   const net = d.net == null ? null : d.net, nt = net == null ? "-" : (net > 0 ? "+" : "") + net + " BB";
   const date = new Date(d.ts || Date.now()).toLocaleDateString("he-IL");
-  const json = JSON.stringify(d.key || []).replace(/</g, "\\u003c"), B = deepBlocks(d, { mistakes: 6, svg: true });
+  const json = JSON.stringify(keyForPage(d.key)).replace(/</g, "\\u003c"), B = deepBlocks(d, { mistakes: 6, svg: true });
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>סיכום אימון - ${escH(d.name)}</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#060807;color:#F3F6F4;font-family:Heebo,system-ui,Arial,sans-serif;line-height:1.5}.w{max-width:720px;margin:0 auto;padding:18px 14px 50px}
 .hd{background:#101513;border:1px solid #222C28;border-top:4px solid #22D160;color:#F3F6F4;border-radius:18px;padding:22px 20px;margin-bottom:14px}.lg{direction:ltr;text-align:right}.lg i{font-family:Montserrat,Heebo,sans-serif;font-weight:900;font-size:22px;color:#22D160}.lg span{font-weight:800;font-size:13px;letter-spacing:2px}.hd small{color:#7ee0a3;letter-spacing:.2em;font-weight:800;font-size:11px}.hd h1{margin:6px 0 2px;font-size:26px}.hd p{margin:0;color:#A3AFA9;font-size:14px}

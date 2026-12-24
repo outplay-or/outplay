@@ -66,6 +66,13 @@ async function room(code) {
   ok(k1.s === 200 && k1.key && k1.key[0].why === "star" && k1.key[1].why === undefined, "a known reason is kept, an unknown one is dropped " + JSON.stringify(k1.key && k1.key.map((x) => x.why)));
   ok(k1.t.includes("הידיים שהכי כדאי ללמוד מהן מהאימון") && !k1.t.includes("התנודה הגדולה") && !k1.t.includes("נוצר אוטומטית"), "the page says the hands are the ones to learn from, and no 'made automatically' line");
   ok(k1.t.includes("המאמן סימן את היד הזו לדיון") && /function why\(h\)/.test(k1.t), "the page shows each hand's reason");
+  // the page gets only the student's cards and the cards shown at showdown
+  const priv = Object.assign(hand(16, 1), { ho: [["Ah", "Kd"], ["7c", "2d"]], sh: [0, 0] }), shown = Object.assign(hand(17, 2), { ho: [["Qh", "Qd"], ["9c", "9d"]], sh: [1, 1] });
+  ok(((await req("POST", "/api/session/keyhand", coach, { tok: t3, n: 0, hand: priv })).j || {}).ok && ((await req("POST", "/api/session/keyhand", coach, { tok: t3, n: 1, hand: shown })).j || {}).ok, "the coach swaps in a folded hand and a showdown hand");
+  const k3 = await pageKey(t3), raw3 = k3.t.slice(k3.t.indexOf("const KEY="), k3.t.indexOf("const WHY="));
+  ok(k3.key && JSON.stringify(k3.key[0].ho) === JSON.stringify([["Ah", "Kd"], [null, null]]) && JSON.stringify(k3.key[1].ho) === JSON.stringify([["Qh", "Qd"], ["9c", "9d"]]) && !raw3.includes("7c") && !raw3.includes("2d"),
+    "the page has the student's cards and the cards shown at showdown, and not a folded player's cards " + JSON.stringify(k3.key && k3.key.map((x) => x.ho)));
+  ok(((await req("POST", "/api/session/keyhand", coach, { tok: t3, n: 0, hand: hand(15, 1, "inacc") })).j || {}).ok && ((await req("POST", "/api/session/keyhand", coach, { tok: t3, n: 1, hand: hand(32, 6, "swing") })).j || {}).ok, "student 3's hands are back as they were");
 
   // the pick window: both videos are in, and still no mail for a few seconds after the session
   ok((await vid(t1, 0, 12)).j.ok && (await vid(t1, 1, 30)).j.ok, "student 1's two videos are in");
@@ -239,6 +246,16 @@ async function room(code) {
     const tb = sb.j && sb.j.list && sb.j.list[0] ? sb.j.list[0].url.split("/s/")[1] : "";
     ok(!!tb, "the browser's summary is saved");
     const kb = await pageKey(tb);
+    const hidden = G1.frames.reduce((n, f) => n + (f.ho || []).filter((c, i) => c && i !== f.hero && !(f.sh || [])[i]).length, 0);
+    ok(hidden > 0 && kb.key && kb.key.length === 2 && kb.key.every((h) => (h.ho || []).every((c, i) => !c || i === h.hero || (h.sh || [])[i] || c.every((x) => x === null))),
+      "real hands: the coach's page sent the cards of " + hidden + " players who did not show, and the student's page has none of them");
+    // the page still draws every seat's cards at the start of each hand: the student's own, and backs for the others
+    // (in a separate window: the coach's page keeps making the videos and pictures)
+    const vc = await br.newContext(), vp = await vc.newPage(); vp.on("pageerror", (e) => errs.push("summary page: " + e.message));
+    await vp.goto(B + "/s/" + tb); await vp.waitForTimeout(600);
+    const SC = await vp.evaluate(() => [...document.querySelectorAll(".rp")].map((rp) => { const st = [...rp.querySelectorAll(".st")]; return [st.length, st.filter((e) => e.querySelectorAll(".hc > *").length === 2).length, rp.querySelectorAll(".st.me .hc > *").length]; }));
+    ok(SC.length === 2 && SC.every((x) => x[0] >= 2 && x[1] === x[0] && x[2] === 2), "the student's page draws 2 cards for every seat at the start of each hand (the student's own, backs for the others) " + JSON.stringify(SC));
+    await vc.close();
     ok(kb.key && kb.key.map((x) => x.why).join(",") === G1.ks.map((k) => (k === G1.star ? "star" : "mistake")).join(","), "the summary keeps each hand's reason " + JSON.stringify(kb.key && kb.key.map((x) => x.why)));
 
     // the summary window: 2 pickers, each with the student's hands
