@@ -107,9 +107,12 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .seat .bt.ai{background:var(--rd);color:#fff}
 .seat .bt.rz{background:var(--yl);color:#1a1405}
 .seat .dl{position:absolute;top:-8px;left:-6px;width:20px;height:20px;border-radius:50%;background:#f3f6f4;color:#0a0d0c;font-size:11px;font-weight:900;display:grid;place-items:center}
-/* the dealer button on the box's outer corner (away from the middle, where the cards and the bets are) */
+/* the dealer button on the box's outer corner (away from the middle, where the cards and the bets are); at the table's
+   left or right edge it sits flush with the box, so it stays on the screen (tableHTML picks the classes) */
 .seat .dl.r{left:auto;right:-6px}
 .seat .dl.b{top:auto;bottom:-8px}
+.seat .dl.e{left:0}
+.seat .dl.e.r{left:auto;right:0}
 .hero-cards{position:absolute;left:50%;bottom:-1%;transform:translateX(-50%);display:flex;gap:8px;z-index:4}
 /* a short screen squeezes the table: smaller cards keep the bets and the seats next to the player clear */
 @media (max-height:540px){.tbl .hero-cards .cd{width:46px;height:66px}.tbl .hero-cards .cd .r{font-size:22px}.tbl .hero-cards .cd .s{font-size:19px}}
@@ -982,7 +985,7 @@ function tableHTML(T) {
     const x = cx + rx * Math.cos(th), y = cy + ry * Math.sin(th) + (k === 0 ? 3 : 0);
     const bx = k === 0 ? x - 22 : cx + (x - cx) * 0.55, by = k === 0 ? y - 3 : cy + (y - cy) * 0.55;
     const cls = ["seat", s.f ? "fold" : "", k === 0 ? "hero" : "", s.act ? "act" : ""].join(" ");
-    h += `<div class="${cls}" style="left:${x}%;top:${y}%">${names[a] === "BTN" ? `<span class="dl${x < 50 ? "" : " r"}${y > cy ? " b" : ""}">D</span>` : ""}<div class="bx"><div class="ps">${names[a]}${k === 0 ? " · אתה" : ""}</div><div class="st">${s.f && !s.show ? "Fold" : bbTxt(s.st)}</div></div></div>`;
+    h += `<div class="${cls}" style="left:${x}%;top:${y}%">${names[a] === "BTN" ? `<span class="dl${x >= 50 ? " r" : ""}${y > cy ? " b" : ""}${x < 20 || x > 80 ? " e" : ""}">D</span>` : ""}<div class="bx"><div class="ps">${names[a]}${k === 0 ? " · אתה" : ""}</div><div class="st">${s.f && !s.show ? "Fold" : bbTxt(s.st)}</div></div></div>`;
     if (s.bet) h += `<div class="seat chipw" data-k="${k}" data-sx="${x}" data-sy="${y}" style="left:${bx}%;top:${by}%;width:auto"><span class="bt ${s.bk || ""}" style="position:static;transform:none;display:inline-block">${s.bk === "ai" ? "All-in " : ""}${bbTxt(s.bet)}</span></div>`;
   }
   if (T.board) h += `<div class="brd" style="position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) scale(.58);display:flex;gap:6px;z-index:2">${T.board.map(cardHTML).join("")}</div>`;
@@ -992,7 +995,7 @@ function tableHTML(T) {
 // a bet chip that would sit under the player's cards, the board, the pot or a seat moves to the nearest clear spot:
 // along its line from the seat to the middle (the table's centre is 50%/45%, as in tableHTML), a little higher or lower,
 // a little to the side. A chip that is clear stays where tableHTML put it. If no spot is clear, the one that covers the
-// least, where a folded seat counts least. A chip never moves to where it looks like another seat's bet: it stays nearer
+// least, where a folded seat counts least. The dealer button counts as taken too. A chip never moves to where it looks like another seat's bet: it stays nearer
 // its own seat than any other. Each chip is measured once; the spots are tried as numbers, not on the page.
 // Runs after a table is on the page, and again on resize.
 function placeChips(root) {
@@ -1003,7 +1006,7 @@ function placeChips(root) {
     const txt = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
     const hit = (a, b) => a.left < b.right + 2 && a.right > b.left - 2 && a.top < b.bottom + 2 && a.bottom > b.top - 2;
     const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    const taken = [...tb.querySelectorAll(".hero-cards .cd, .brd .cd")].map((e) => [R(e), 3])
+    const taken = [...tb.querySelectorAll(".hero-cards .cd, .brd .cd")].map((e) => [R(e), 3]).concat([...tb.querySelectorAll(".seat .dl")].map((e) => [R(e), 2]))
       .concat([...tb.querySelectorAll(".seat:not(.chipw)")].map((e) => [R(e.querySelector(".bx")), e.classList.contains("fold") ? 0.5 : 2]))
       .concat([...tb.querySelectorAll(".pot b")].map((e) => [txt(e), 2]), [...tb.querySelectorAll(".pot span")].map((e) => [txt(e), 1]));
     const at = (x, y) => [T.left + (T.width * x) / 100, T.top + (T.height * y) / 100];

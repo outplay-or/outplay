@@ -95,9 +95,12 @@ h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .seat .bt.ai{background:var(--rd);color:#fff}
 .seat .bt.rz{background:var(--yl);color:#1a1405}
 .seat .dl{position:absolute;top:-8px;left:-6px;width:20px;height:20px;border-radius:50%;background:#f3f6f4;color:#0a0d0c;font-size:11px;font-weight:900;display:grid;place-items:center}
-/* the dealer button on the box's outer corner (away from the middle, where the cards and the bets are) */
+/* the dealer button on the box's outer corner (away from the middle, where the cards and the bets are); at the table's
+   left or right edge it sits flush with the box, so it stays on the screen (tableHTML picks the classes) */
 .seat .dl.r{left:auto;right:-6px}
 .seat .dl.b{top:auto;bottom:-8px}
+.seat .dl.e{left:0}
+.seat .dl.e.r{left:auto;right:0}
 .hero-cards{position:absolute;left:50%;bottom:-1%;transform:translateX(-50%);display:flex;gap:8px;z-index:4}
 /* a short screen squeezes the table: smaller cards keep the bets and the seats next to the player clear */
 @media (max-height:540px){.tbl .hero-cards .cd{width:46px;height:66px}.tbl .hero-cards .cd .r{font-size:22px}.tbl .hero-cards .cd .s{font-size:19px}}
