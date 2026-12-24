@@ -2,7 +2,9 @@
 // The practice lab as the platform's lab: the daily drill (picked by the server, 5 questions, done once a day),
 // lab answers in the monthly league (right answers only, a spot counted once a month), the coach's view of both,
 // and locking on the server (closed account, a drill above the level). Then the page itself in a browser:
-// the daily drill and the league card on the home page, the drill played through, desktop and phone.
+// the daily drill and the league card on the home page, the drill played through, desktop and phone; and the table on a
+// small phone: the player's label on one line, no bet chip on the player's cards or on another chip, every bet chip
+// nearest its own seat, the dealer button clear of the cards.
 const crypto = require("crypto"), fs = require("fs"), path = require("path"), cp = require("child_process");
 const { chromium } = require("playwright");
 const DIR = path.resolve(process.argv[2] || "."), RUN = fs.mkdtempSync(path.join(require("os").tmpdir(), "oplab-")), PORT = 8196, SECRET = "s3cret", B = "http://127.0.0.1:" + PORT;
@@ -78,6 +80,40 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       ok(await p.evaluate(() => /התרגיל היומי הושלם/.test(document.querySelector(".focus").innerText)), "home shows the daily drill as done");
     }
     await p.screenshot({ path: path.join(RUN, nm + ".png"), fullPage: false }); await ctx.close();
+  }
+  {
+    const ctx = await br.newContext({ viewport: { width: 360, height: 560 } }); await ctx.addCookies([{ name: "op_access", value: ck("g103").split("=")[1], url: B }]);
+    const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push("small phone: " + e.message));
+    await p.goto(B + "/lab"); await p.waitForSelector(".focus", { timeout: 15000 }); await p.waitForTimeout(600);
+    await p.click('button.drill[data-go="call"]'); await p.waitForSelector(".tbl", { timeout: 8000 });
+    const bad = []; let spots = 0, chips = 0;
+    for (let k = 0; k < 12; k++) {
+      await p.waitForTimeout(150);
+      const m = await p.evaluate(() => {
+        const r = (e) => e.getBoundingClientRect(), T = r(document.querySelector(".tbl"));
+        const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        const at = (x, y) => [T.left + (T.width * x) / 100, T.top + (T.height * y) / 100], mid = (b) => [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
+        const ps = document.querySelector(".seat.hero .ps"), cards = [...document.querySelectorAll(".hero-cards .cd")].map(r);
+        const seats = [...document.querySelectorAll(".seat:not(.chipw)")].map((e) => at(parseFloat(e.style.left), parseFloat(e.style.top)));
+        const cw = [...document.querySelectorAll(".chipw")], chips = cw.map((c) => r(c.firstElementChild)), dl = [...document.querySelectorAll(".seat .dl")].map(r), out = [];
+        if (!ps || Math.round(r(ps).height / (parseFloat(getComputedStyle(ps).lineHeight) || 14)) !== 1) out.push("label on 2 lines");
+        chips.forEach((c, i) => {
+          if (cards.some((d) => ov(c, d) > 0)) out.push("chip " + cw[i].innerText + " on the cards");
+          chips.forEach((o, j) => { if (j > i && ov(c, o) > 0) out.push("chips " + cw[i].innerText + " and " + cw[j].innerText + " overlap"); });
+          if (cw[i].dataset.k !== "0") {
+            const [x, y] = mid(c), [mx, my] = at(+cw[i].dataset.sx, +cw[i].dataset.sy), d = Math.hypot(x - mx, y - my);
+            if (seats.some(([qx, qy]) => Math.hypot(qx - mx, qy - my) > 1 && Math.hypot(x - qx, y - qy) <= d)) out.push("chip " + cw[i].innerText + " nearer another seat");
+          }
+        });
+        if (dl.some((d) => cards.some((c) => ov(c, d) > 0))) out.push("dealer button under the cards");
+        return { out, chips: chips.length, label: ps ? ps.textContent : "" };
+      });
+      spots++; chips += m.chips; if (m.out.length) bad.push(m.label + ": " + m.out.join(", "));
+      await p.click(".acts .btn"); await p.waitForSelector("#qn"); await p.waitForTimeout(120); await p.click("#qn"); await p.waitForTimeout(150);
+      if (await p.$(".sum")) { await p.click("#sAgain"); await p.waitForSelector(".tbl"); }
+    }
+    ok(spots === 12 && chips >= 24 && !bad.length, `small phone, ${spots} spots, ${chips} bet chips: label on one line, no chip on the cards or on another chip, each chip nearest its own seat, dealer button clear ` + JSON.stringify(bad.slice(0, 3)));
+    await p.screenshot({ path: path.join(RUN, "small-phone.png"), fullPage: false }); await ctx.close();
   }
   await br.close();
   ok(!errs.length, "no page errors " + JSON.stringify(errs.slice(0, 3)));
