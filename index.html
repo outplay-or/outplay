@@ -6812,6 +6812,7 @@ body.joinonly .hero:not(.seat),body.joinonly #tabbtnArch,body.joinonly:not(.inga
 /* a student's first screen: the name stands in the top bar and covers nothing; on a tablet and a phone the gear stands there too */
 body.student:not(.ingame) .profbtn,body.joinonly:not(.ingame) .profbtn{position:absolute;top:10px;bottom:auto;left:12px;z-index:45;padding:2px 3px 2px 12px}
 body.student:not(.ingame) #topStatus,body.joinonly:not(.ingame) #topStatus{display:none}
+body.student:not(.ingame) .top,body.joinonly:not(.ingame) .top{position:relative}
 @media(max-width:1000px){body.student:not(.ingame) #opsBtn,body.joinonly:not(.ingame) #opsBtn{position:absolute;top:7px;bottom:auto;left:10px;z-index:45;width:36px;height:36px;font-size:17px}body.student:not(.ingame) .profbtn,body.joinonly:not(.ingame) .profbtn{top:7px;left:54px}}
 @media(max-width:700px){body.student:not(.joinonly):not(.ingame) .profbtn{left:auto;right:10px}}
 body.ingame .profbtn{display:none}
