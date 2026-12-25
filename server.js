@@ -1883,6 +1883,9 @@ function handSteps(h) {
   const who = (i) => `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap;font-weight:800;color:${i === hero ? BR.gr : BR.tx}">${escH(pos[i] || "?")}</span>`;
   const by = (c) => { let b = -1, bl = 0; names.forEach((n, i) => { if (n && c.startsWith(n + ": ") && n.length > bl) { b = i; bl = n.length; } }); return b; };
   const amt = (v) => `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${escH(String(v))} BB</span>`;
+  // between two actions: with a right-to-left mark on both sides. Without them an amount and the position after it ("2.2 BB · SB")
+  // melt into one left-to-right run and swap places, and the line gives the raise to the wrong player
+  const dot = `\u200f <span style="color:${BR.mu}">·</span> \u200f`;
   const STREET = { "פלופ": 1, "טרן": 1, "ריבר": 1 }, rows = []; let cur = null, end = null;
   let pf = null;
   for (const f of fr) {
@@ -1904,7 +1907,7 @@ function handSteps(h) {
   }
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;margin:10px 0 0">${rows.map((r) => `<tr><td style="padding:7px 0;border-top:1px solid ${BR.bd}">
 <div style="font-size:12.5px;font-weight:800;color:${BR.gr};margin:0 0 3px">${r.t}${r.b.length ? ` <span dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${r.b.map((x) => cardHtml(x, 20, true)).join("")}</span>` : ""}${r.pot != null ? `<span style="color:${BR.mu};font-weight:700"> · קופה ${amt(r.pot)}</span>` : ""}</div>
-<div style="font-size:13.5px;line-height:1.6;color:${BR.tx}">${r.a.join(` <span style="color:${BR.mu}">·</span> `) || `<span style="color:${BR.mu}">אין פעולות</span>`}</div></td></tr>`).join("")}</table>`;
+<div style="font-size:13.5px;line-height:1.6;color:${BR.tx}">${r.a.join(dot) || `<span style="color:${BR.mu}">אין פעולות</span>`}</div></td></tr>`).join("")}</table>`;
 }
 // the two key hands in the mail: each with its animated picture (inline in the mail), the hand in words, and its video
 // attached to the mail (a video too big to attach opens from a link, with no sign-in)

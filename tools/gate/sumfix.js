@@ -3,6 +3,7 @@
 // then the biggest pots; each hand says why it is there (only known reasons); the coach swaps a hand (the old video is
 // dropped, a stale video is refused, the mail waits for the new one); the mail waits a few minutes after the session so a
 // swap still makes it; a coach's send does not mail twice unless asked; the admin's sample summary mail and page.
+// A hand in words reads in the right order (order.js): no amount and position that swapped places in a Hebrew line.
 // Everything inside the mail: each hand's animated picture inline (the coach's page sends it; bad ones are refused),
 // the videos attached, the hand step by step, the topic's homework questions with the answers at the end.
 // In the browser: the picker in the summary window, a hidden tab pauses the videos, a closed tab is warned and can resume.
@@ -195,6 +196,12 @@ async function room(code) {
 
   // ---------- B. in the browser: the picker, a hidden tab, the warning on close, resume ----------
   const br = await chromium.launch(); const errs = [];
+  // a line of actions gives each action to the right player: an amount and the position after it must not swap places
+  // ("BTN raises to 2.2 BB, SB folds" was read as "BTN raises to SB")
+  { const op = await br.newPage({ viewport: { width: 390, height: 844 } }), look = "(" + require("./order.js").toString() + ")()";
+    for (const [nm, html] of [["sample", ms.html], ["student's", m1b.html], ["third student's", m3.html]]) { await op.setContent(html, { waitUntil: "domcontentloaded" }); const w = await op.evaluate(look); ok(!w.length, `the ${nm} mail reads in the right order from right to left ` + JSON.stringify(w.slice(0, 3))); }
+    await op.setContent('<div dir="rtl">רייז ל-<span dir="ltr" style="unicode-bidi:embed">2.2 BB</span> · <span dir="ltr" style="unicode-bidi:embed">SB</span>: פולד</div>'); ok((await op.evaluate(look)).length === 1, "the check itself sees two words that swapped");
+    await op.close(); }
   try {
     const ctx = await br.newContext(); await ctx.addCookies([{ name: "op_access", value: coachVal, url: B }]);
     const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
