@@ -24,7 +24,7 @@ const SPOTS = [
   // the SB first in at 20BB (Simple GTO, GTO Preflop, BBZ, Brokos)
   { id: "SB first in 20BB", bot: "SB", eff: 20, seq: [], chk: (o) => [inR(o.fold, 11, 17) && inR(o.limp, 50, 62) && inR(o.raise, 14, 21) && inR(o.jam, 9, 16), `fold ${o.fold} limp ${o.limp} raise ${o.raise} all-in ${o.jam} (research 13.2-15.8 / 52.9-58 / 16.9-18 / 11-14.3)`] },
   // the BB after an SB limp (Brokos, BBZ): raises 44-45% at 40BB
-  { id: "BB after an SB limp 40BB", bot: "BB", hero: "SB", eff: 40, seq: [["SB", "call"]], chk: (o) => [inR(o.raise, 40, 48), "raise " + o.raise + "% (research 44-45)"] },
+  { id: "BB after an SB limp 40BB", R: 24, bot: "BB", hero: "SB", eff: 40, seq: [["SB", "call"]], chk: (o) => [inR(o.raise, 40, 48), "raise " + o.raise + "% (research 44-45)"] },
   // the SB after its own limp: a raise or all-in with any two hands must not win by itself
   { id: "SB limps 20BB, BB raises to 3BB", bot: "SB", eff: 20, seq: [["SB", "call"], ["BB", 3]], reach: "sbm:call", chk: (o) => [o.fold <= 43, "folds " + o.fold + "% of its limps (the price allows at most 40%)"] },
   { id: "SB limps 40BB, BB raises to 3.25BB", bot: "SB", eff: 40, seq: [["SB", "call"], ["BB", 3.25]], reach: "sbm:call", chk: (o) => [o.fold <= 46, "folds " + o.fold + "% of its limps (the price allows at most 43%)"] },
