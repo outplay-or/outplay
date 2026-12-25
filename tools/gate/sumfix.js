@@ -296,6 +296,12 @@ async function room(code) {
     const unload2 = await p.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
     ok(!unload2, "with nothing to make, closing the tab does not ask");
 
+    // the coach's own send button: the list says how each mail went, and the mail has the hand pictures inside
+    await p.evaluate(() => { document.querySelector('#dlgBox [data-u="g1"]').checked = true; document.querySelector("#dlgBox .btn.gold").click(); });
+    let cell = ""; for (let i = 0; i < 100; i++) { cell = await p.evaluate(() => (document.querySelector('#dlgBox [data-r="g1"]') || {}).textContent || ""); if (/[✓✗]|עוד לא יצא/.test(cell)) break; await sleep(200); }
+    const mb = mailsTo("p1@x.com").filter((m) => m.html.includes("/s/" + tb)), gb = mb.length ? (mb[0].att || []).filter((a) => a.t === "image/gif").length : -1;
+    ok(/✓ (כבר )?נשלח/.test(cell) && mb.length === 1 && gb === 2, "the coach's send button: one mail, with both hand pictures in it, and the list says it was sent " + JSON.stringify([cell, mb.length, gb]));
+
     // the same hand in both pickers is refused
     const dup = await p.evaluate(() => { const s = document.querySelectorAll("#dlgBox select[data-kh]"); const v1 = s[1].value; s[0].value = v1; s[0].dispatchEvent(new Event("change")); return { a: s[0].value, b: v1 }; });
     ok(dup.a !== dup.b, "the same hand cannot be in the summary twice");

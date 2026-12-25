@@ -3,6 +3,8 @@
 // - in the first month a purchase opens a trial of the bots and the hand report only (not the lab), once per account;
 // - from the card date a 4-pack opens them for 30 days and an 8-pack for 60 (added to what is left); a single opens nothing;
 // - the group link: the first students get one practice session as a gift (no trial), kept by the quiz's finish time;
+// - a purchase the admin takes back whole closes what it opened (the trial, the card's days), and a part of it closes nothing;
+// - the locked boxes, the welcome mail and the lab column in the admin center say only what is true for this student;
 // - the settings screen, the action log, one card per student, notes, the minimum and the validity, the price list.
 // Google sign-in and the mail service are mocked (mock-net.js); synthetic students only.
 const crypto = require("crypto"), fs = require("fs"), path = require("path"), cp = require("child_process");
@@ -35,6 +37,9 @@ const DAY = 86400000, near = (t, days) => Math.abs(t - (Date.now() + days * DAY)
 const cfg = (c, why) => req("POST", "/api/admin/cfg", admin, { cfg: c, why: why || "" });
 const card = async (q) => (await req("GET", "/api/admin/player/card?" + q, admin)).j || {};
 const home = async (c) => (await req("GET", "/api/home", c)).j || {};
+const plain = (h) => String(h || "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+const load = (email, level, n) => req("POST", "/api/book/admin/credit", admin, { email, level, n, note: "בדיקה" });
+const opens = async (c) => (((await req("GET", "/api/content/pro", c)).j || {}).opens || "");
 const userOf = async (email) => ((await req("GET", "/api/admin/players", admin)).j.list || []).find((x) => x.google === email) || {};
 // one student: quiz on the site (optionally with the group mark) -> signup link -> Google sign-in -> player cookie
 async function student(n, email, lv, o = {}) {
@@ -98,6 +103,30 @@ const signinAgain = (n, email, ck) => req("POST", "/api/player/google", ck || ""
   h = await home(W); ok(h.bots && h.botsTrial && !h.lab, "W: paid before the account -> the trial opens at sign-in");
   await wait(400); ok(mailTo("wafa@x.com", /ימי ניסיון במשחק מול הבוטים ובדוח הניתוח/).length >= 1, "W: the welcome mail names the bots and the report");
   ok(mailTo("wafa@x.com", /דוח ניתוח לידיים שלך/).length >= 1, "welcome mail: a line on the hand report");
+  const TRY = "הם נפתחים לבד ל-7 ימי ניסיון עם הקנייה הראשונה של אימון או כרטיסייה.";
+  { const m = plain((mailTo("wafa@x.com", /ברוך הבא/)[0] || {}).html);
+    ok(/משחק מול בוטים שמתאימים/.test(m) && !/חדר כושר|חדר הכושר|ספריית ידיים/.test(m) && /5 ידיים לתרגול חינם במעבדה/.test(m), "W: the welcome mail lists the bots and the report, and no gym or library (the lab is closed)"); }
+
+  /* ---- 2b. sessions loaded by hand and taken back ---- */
+  const T = (await student("tami", "tami@x.com", "advanced")).ck; await wait(300);
+  { const m = plain((mailTo("tami@x.com", /ברוך הבא/)[0] || {}).html);
+    ok(m.includes("יש גם משחק מול בוטים ודוח ניתוח לידיים שלך. " + TRY) && !/משחק מול בוטים שמתאימים|חדר כושר/.test(m), "T: nothing bought: the welcome mail says how the bots and the report open"); }
+  ok((await opens(T)) === TRY, "T: the locked box says the same " + (await opens(T)));
+  r = await load("tami@x.com", 2, 1); h = await home(T); ok(r.j.ok && /7 ימי ניסיון/.test(r.j.msg) && h.bots && h.botsTrial && (await opens(T)) === "", "T: a single loaded by hand opens the trial");
+  const u0 = await userOf("tami@x.com");
+  const sub = await (async () => { const t = (await req("GET", "/admin", admin)).t, a = t.indexOf("function subCell"), b = t.indexOf("const pext", a); return new Function("fd", t.slice(a, b) + "; return subCell")((x) => new Date(x).toLocaleDateString("he-IL")); })();
+  ok(u0.acc.locked && !u0.acc.until && /אין מנוי/.test(sub(u0)) && !/הסתיים/.test(sub(u0)), "T: a trial of the bots is not shown as a lab that ended " + sub(u0));
+  ok(/הסתיים/.test(sub({ subUntil: 1000, acc: { until: 1000 } })) && /ניסיון עד/.test(sub({ subUntil: -1, trialUntil: Date.now() + DAY, acc: { trial: true } })), "the lab column: a lab that ended, and a lab trial, are still shown");
+  r = await load("tami@x.com", 2, -1); h = await home(T);
+  ok(r.j.ok && /הניסיון שנפתח עם הטעינה הזו נסגר/.test(r.j.msg) && !h.bots && !h.report, "T: the single is taken back: the trial it opened closes, and the admin sees it " + r.j.msg);
+  ok(!(await userOf("tami@x.com")).trialWhat && (await opens(T)) === TRY, "T: the trial was not used up");
+  r = await req("GET", "/api/admin/log?what=trial-off", admin); ok(r.j.list.length === 1 && r.j.list[0].email === "tami@x.com" && r.j.list[0].by === "system", "log: the trial that closed");
+  await load("tami@x.com", 2, 4); ok((await home(T)).botsTrial, "T: a real purchase opens the trial again");
+  r = await load("tami@x.com", 2, -3); ok(r.j.ok && !/נסגר/.test(r.j.msg) && (await home(T)).bots, "T: a part taken back closes nothing");
+  await load("tami@x.com", 2, -1); ok(!(await home(T)).bots, "T: the rest taken back too: closed");
+  await load("tova@x.com", 1, 1); await load("tova@x.com", 1, -1);
+  ok(!(await home((await student("tova", "tova@x.com", "basic")).ck)).bots, "loaded and taken back before the account: the first sign-in opens nothing");
+  ok((await opens(F)) === TRY.replace("הראשונה", "הבאה"), "F: bought before, and no trial was opened: the next purchase opens it " + (await opens(F)));
 
   /* ---- 3. the group link and the gift: one session, no trial ---- */
   r = await req("GET", "/api/admin/gift", admin); ok(r.j.ok && !r.j.code && r.j.used === 0 && r.j.max === 25, "gift: no link yet, 0 of 25");
@@ -170,6 +199,12 @@ const signinAgain = (n, email, ck) => req("POST", "/api/player/google", ck || ""
   r = await req("GET", "/api/admin/log?what=cfg", admin); ok(r.j.list.some((x) => x.key === "valid.m4" && x.to === 2), "log: the change of the validity");
   await cfg({ valid: null });
   ok((await req("GET", "/api/admin/cfg", admin)).j.eff.valid[4] === 3, "settings: back to 3 months");
+  // a card taken back: the days it added go, the days of another card stay
+  const Lc = (await student("lior", "lior@x.com", "basic")).ck; const OPEN2 = "הם נפתחים לבד עם הקנייה: 30 יום עם 4 אימונים, 60 יום עם 8 אימונים.";
+  ok((await opens(Lc)) === OPEN2, "February: the locked box says what each card opens " + (await opens(Lc)));
+  await load("lior@x.com", 1, 4); await load("lior@x.com", 1, 8); ok(near((await home(Lc)).botsUntil, 90), "L: a 4-pack and an 8-pack by hand: 90 days");
+  r = await load("lior@x.com", 1, -8); h = await home(Lc); ok(near(h.botsUntil, 30) && /ירדו/.test(r.j.msg), "L: the 8-pack taken back: 30 days stay " + r.j.msg);
+  r = await load("lior@x.com", 1, -4); h = await home(Lc); ok(!h.bots && /נסגרו/.test(r.j.msg) && (await opens(Lc)) === OPEN2, "L: the 4-pack too: closed " + r.j.msg);
   // card access off
   await cfg({ card: { on: false } });
   const Hc = (await student("hila", "hila@x.com", "basic")).ck; await pay({ txn: "T-H1", email: "hila@x.com", level: "basic", sessions: 4 });

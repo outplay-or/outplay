@@ -3,7 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
-const FILES = ["index.html", "lab.html", "src/pro.js", "src/lab/app.js", "src/gym-2.js", "src/gym-3.js", "server.js", "lab.js", "booking.js", "admin-crm.js", "static-send.js", "content/pro-hands.json", "content/hq-hands.json", "content/homework.json"];
+const FILES = ["index.html", "lab.html", "src/pro.js", "src/lab/app.js", "src/gym-2.js", "src/gym-3.js", "server.js", "lab.js", "booking.js", "mailq.js", "admin-crm.js", "static-send.js", "content/pro-hands.json", "content/hq-hands.json", "content/homework.json"];
 // words that the platform doesn't use (Or, 24.12: a stack is "ערימה", never "סטאק" or "הון"): the board is "בורד", a leak "ליק", the live field "לייב" or "הפילד",
 // a pot "פוט", value "ואליו", the donk bet "דונק", the main pot "מיין פוט", an exploit "אקספלויט"
 const BANNED = ["קולים", "קולינג", "קורא", "קרא ל", "מתקפל", "דוחף", "דחף", "פוזיציה", "שתי זוגות", "גניבה", "גונב", "חוסם", "סטאק", "שלישיי", "נזר", "\u2014", "\u2013", "חשוב לציין", "באופן כללי",

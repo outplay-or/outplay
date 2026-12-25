@@ -5646,7 +5646,8 @@ async function refreshMailStatus(L){
  try{const toks=L.list.map(p=>String(p.url||'').split('/s/')[1]).filter(Boolean);if(!toks.length)return;
   const r=await fetch('/api/session/mailstatus',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toks})});const d=await r.json();if(!d||!d.ok)return;
   let bad=0;d.list.forEach(x=>{const p=L.list.find(q=>String(q.url||'').endsWith('/s/'+x.tok));if(!p)return;const el=document.querySelector('#dlgBox [data-r="'+p.user+'"]');if(!el)return;
-   el.textContent=x.state==='sent'?' ✓ המייל נשלח':x.state==='waiting'?' ⏳ המייל ממתין לסרטונים':x.state==='failed'?' ✗ המייל נכשל: '+(x.error||''):x.state==='missing'?' ✗ הסיכום לא נמצא':'';
+   el.textContent=x.state==='sent'?' ✓ המייל נשלח':x.state==='waiting'?' ⏳ המייל ממתין לסרטונים':x.state==='retry'?' ⏳ המייל עוד לא יצא. ננסה שוב לבד, הסיכום שמור':x.state==='failed'?' ✗ המייל נכשל: '+(x.error||''):x.state==='missing'?' ✗ הסיכום לא נמצא':'';
+   el.title=x.state==='retry'?(x.error||''):'';
    if(x.state==='sent'){const b=document.createElement('button');b.type='button';b.className='btn ghost sm';b.style.marginInlineStart='6px';b.textContent='שליחה שוב';b.onclick=()=>resendSum(p.user,b);el.appendChild(b)}
    if(x.state==='failed'||x.state==='missing'){bad++;el.style.color='#ff6b6b'}});
   if(bad)toast(bad+' מיילים לא נשלחו - אפשר לשלוח שוב מכאן',5000);
@@ -5664,11 +5665,15 @@ async function postSummary(F,send){
   try{if(window._lastSum){window._lastSum.topic=F.topic;delete window._lastSum.lesson;localStorage.setItem('op_lastsum',JSON.stringify(window._lastSum))}}catch(e){}
   if(d.hw&&d.hw.n)toast('שיעורי הבית בנושא "'+d.hw.title+'" נשלחו ל-'+d.hw.n+' תלמידים. אפשר לבטל אותם במעבדה',5000);
   if(send){
-   const r2=await fetch('/api/session/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:F.sid,users:F.users})});const d2=await r2.json();
-   if(!d2.ok){toast(d2.error||'השליחה נכשלה');return}
-   d2.results.forEach(x=>{const el=document.querySelector('#dlgBox [data-r="'+x.user+'"]');if(el)el.textContent=x.skipped?' ✓ כבר נשלח':x.ok?' ✓ נשלח':' ✗ '+(x.error||'נכשל')});
-   const okN=d2.results.filter(x=>x.ok&&!x.skipped).length,skN=d2.results.filter(x=>x.skipped).length,bdN=d2.results.length-okN-skN;
-   const msg='נשלחו '+okN+' מיילים'+(skN?'. '+skN+' כבר קיבלו את הסיכום':'')+(bdN?'. '+bdN+' נכשלו':'');toast(msg);if(!$('dlgModal').classList.contains('open'))vidChipSet(msg,true)}
+   // one student at a time: each mail carries the hand pictures and the videos, and the list shows where it stands
+   const all=[],cell=u=>document.querySelector('#dlgBox [data-r="'+u+'"]');
+   for(const u of F.users){const e0=cell(u);if(e0){e0.style.color='';e0.textContent=' שולח...'}
+    const r2=await fetch('/api/session/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid:F.sid,users:[u]})});const d2=await r2.json();
+    if(!d2.ok){if(e0)e0.textContent='';toast(d2.error||'השליחה נכשלה');return}
+    if(!d2.results.length&&e0)e0.textContent='';
+    d2.results.forEach(x=>{all.push(x);const el=cell(x.user);if(el){el.textContent=x.skipped?' ✓ כבר נשלח':x.ok?' ✓ נשלח':x.kept?' ⏳ המייל עוד לא יצא. ננסה שוב לבד, הסיכום שמור':' ✗ '+(x.error||'נכשל');el.title=x.kept?(x.error||''):''}})}
+   const okN=all.filter(x=>x.ok&&!x.skipped).length,skN=all.filter(x=>x.skipped).length,kpN=all.filter(x=>x.kept).length,bdN=all.length-okN-skN-kpN;
+   const msg=(okN===1?'נשלח מייל אחד':'נשלחו '+okN+' מיילים')+(skN?'. '+skN+' כבר קיבלו את הסיכום':'')+(kpN?'. '+(kpN===1?'מייל אחד עוד לא יצא ויישלח לבד':kpN+' מיילים עוד לא יצאו ויישלחו לבד'):'')+(bdN?'. '+bdN+' נכשלו':'');toast(msg);if(!$('dlgModal').classList.contains('open'))vidChipSet(msg,true)}
   else toast('נשמר')
  }catch(e){toast('שגיאת רשת')}
 }
@@ -7028,7 +7033,7 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 #tabLibrary.op-locked > :not(#opLock){display:none!important}
 .op-lock{max-width:520px;margin:40px auto;background:#101513;border:1px solid #222C28;border-top:4px solid #22D160;border-radius:18px;padding:28px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
 .op-lock-ic{font-size:34px}.op-lock b{font-size:20px;font-weight:800;color:#F3F6F4}.op-lock p{margin:0;color:#A3AFA9;font-size:15px;line-height:1.6}.op-lock span{color:#6F7C76;font-size:13px}
-.op-lock .btn{text-decoration:none;padding:12px 26px}
+.op-lock .btn{text-decoration:none;padding:12px 26px}.op-lock-go{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.op-lock span a{color:#22D160;font-weight:700;text-decoration:none}
 .op-hh-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#101513;border:1px solid #222C28;border-inline-start:4px solid #22D160;border-radius:14px;padding:12px 14px;margin:0 0 12px}
 .op-hh-card b{display:block;font-size:15px;color:#F3F6F4}.op-hh-card span{display:block;font-size:13px;color:#A3AFA9;margin-top:2px;line-height:1.5}.op-hh-card .btn{flex:none}
 .gym-plan-bar{background:#2a2410;border:1px solid #6b5420;color:#f3d27a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px}.gym-plan-bar a{color:#22D160;font-weight:700}
@@ -10290,7 +10295,7 @@ OPRO.loadContent = async () => {
     const d = await r.json(); if (!d || !d.ok) return;
     if (d.tier) OPRO.setTier(d.tier);
     GYMX.load(d.tier || 1);
-    OPRO.setAccess(d.access, d.plan, d.site);
+    OPRO.setAccess(d.access, d.plan, d.site, d.opens);
     const have = new Set(PROH.map((h) => h.ctx));
     try { if (window.hqAddServer) window.hqAddServer(d.hq || []); } catch (e) {}
     for (const h of d.hands || []) { const x = Object.assign({}, h, { ctx: hyd(h.ctx), q: hyd(h.q), exp: hyd(h.exp), res: hyd(h.res) }); if (!have.has(x.ctx)) { PROH.push(x); have.add(x.ctx); } }
@@ -10772,22 +10777,25 @@ const canLevel = (l) => l <= ACCESS.tier;
 OPRO.canLevel = canLevel;
 /* the student's plan: trial or subscription state, and the 3 topics from the site quiz. When a trial or a subscription
    has ended (SUBS_ON on the server), the library tab, gym included, shows a lock card instead. */
-const PLAN = { acc: null, plan: null, site: "https://outplaylab.co.il", key: "" };
+const PLAN = { acc: null, plan: null, site: "https://outplaylab.co.il", key: "", opens: "" }; // opens: how the bots and the report open with a purchase (the server's line)
 const dayHe = (t) => new Date(t).toLocaleDateString("he-IL");
+// the practice lab's tab for a student without it: first what is open (the bots and the report), and how it opens when it is not
 function lockHTML(a) {
-  const was = a.until ? "ב-" + dayHe(a.until) : "", bo = !!(a.bots && a.bots.open);
-  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>חדר הכושר והספרייה סגורים כרגע</b>
-  <p>${was ? `הגישה שלך לחדר הכושר הסתיימה ${was}.` : "חדר הכושר והספרייה לא כלולים בגישה שלך כרגע."}${bo ? " המשחק מול הבוטים ודוח הניתוח פתוחים לך." : ""}</p>
-  ${bo ? `<button type="button" class="btn gold" onclick="OPRO.hh.open()">ניתוח ידיים עם המאמן</button>` : `<a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לפרטים באתר</a>`}
-  <span>האימונים עם המאמן נשארים פתוחים.</span></div>`;
+  const b = a.bots || {}, was = a.until > 0 && a.until <= Date.now() ? "ב-" + dayHe(a.until) : "";
+  if (!b.open) return botsLockHTML(b);
+  return `<div class="op-lock"><div class="op-lock-ic">♠</div><b>פתוחים לך המשחק מול הבוטים ודוח הניתוח</b>
+  <p>${b.noEnd || !b.until ? "" : (b.trial ? "ימי הניסיון שלך עד " : "הם פתוחים עד ") + dayHe(b.until) + ". "}משחקים מול הבוטים, או מדביקים ידיים שלך ומקבלים דוח עם הליקים והטעויות.</p>
+  <div class="op-lock-go"><button type="button" class="btn gold" onclick="switchTab('free')">למשחק מול הבוטים</button><button type="button" class="btn ghost" onclick="OPRO.hh.open()">לניתוח ידיים</button></div>
+  <span>${was ? `הגישה שלך למעבדת התרגול הסתיימה ${was}.` : "מעבדת התרגול לא כלולה בגישה שלך כרגע."} <a href="/lab">${was ? "לדף המעבדה" : "5 ידיים לתרגול חינם"}</a></span></div>`;
 }
 // the bots and the hand report open together (with a punch card, a trial from a purchase, or a subscription):
 // without them the "vs bots" mode and the report are closed (playing all seats by hand stays open)
 function botsLockHTML(b) {
-  const was = b && b.until ? "ב-" + dayHe(b.until) : "";
+  const was = b && b.until > 0 && b.until <= Date.now() ? `הגישה שלך הסתיימה ב-${dayHe(b.until)}. ` : "";
   return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>המשחק מול הבוטים ודוח הניתוח סגורים כרגע</b>
-  <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הם נפתחים עם קנייה של כרטיסייה לאימונים עם המאמן."} אחרי הקנייה הגישה נפתחת לבד.</p>
-  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לכרטיסיות באתר</a></div>`;
+  <p>${was}${esc(PLAN.opens || "הפרטים באתר.")}</p>
+  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לאימונים ולכרטיסיות באתר</a>
+  <span>האימונים עם המאמן פתוחים כרגיל.</span></div>`;
 }
 function applyBots(acc) {
   const closed = !!(isStudent() && acc && acc.bots && acc.bots.open === false);
@@ -10803,12 +10811,12 @@ function applyBots(acc) {
     if (!hc) { hc = document.createElement("div"); hc.id = "opHhCard"; hc.className = "op-hh-card"; tf.prepend(hc); }
     hc.innerHTML = `<div><b>דוח ניתוח לידיים שלך</b><span>מדביקים ידיים מ-GGPoker או מ-ClubGG. המאמן בודק כל החלטה ומראה ליקים, סגנון וטעויות לפי עמדה ועומק.</span></div><button type="button" class="btn gold sm" onclick="OPRO.hh.open()">לניתוח</button>`;
   } else if (hc) hc.remove();
-  // a student with only the bots: open on the bots table, not on the closed lab
-  if (!applyBots.moved && isStudent() && acc && acc.locked && acc.bots && acc.bots.open && document.body.classList.contains("student")) { applyBots.moved = 1; try { switchTab("free"); } catch (e) {} }
+  // a student without the lab: open on the bots table, not on the closed lab
+  if (!applyBots.moved && isStudent() && acc && acc.locked && document.body.classList.contains("student")) { applyBots.moved = 1; try { switchTab("free"); } catch (e) {} }
 }
-OPRO.setAccess = (acc, plan, site) => {
+OPRO.setAccess = (acc, plan, site, opens) => {
   if (site) PLAN.site = site;
-  const key = JSON.stringify([acc || null, plan || null]); if (key === PLAN.key) return;
+  const key = JSON.stringify([acc || null, plan || null, opens || ""]); if (key === PLAN.key) return; PLAN.opens = opens || "";
   PLAN.key = key; PLAN.acc = acc || null; PLAN.plan = plan || null;
   try { applyBots(acc); } catch (e) {}
   // first time the server tells the student's level: the gym opens there

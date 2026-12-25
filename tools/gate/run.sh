@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.." || exit 1
 FAIL=0
 step(){ local name="$1"; shift; local out; out=$("$@" 2>&1); local rc=$?; local last; last=$(echo "$out" | tail -1)
   if [ $rc -eq 0 ]; then echo "PASS  $name  ($last)"; else echo "FAIL  $name"; echo "$out" | grep -E "FAIL|ERR|Error" | head -8 | sed 's/^/      /'; FAIL=1; fi; }
-step "syntax" bash -c 'node -c server.js && node -c booking.js && node -c admin-crm.js && node -c topics.js && node -c lab.js && node --check src/pro.js'
+step "syntax" bash -c 'node -c server.js && node -c booking.js && node -c mailq.js && node -c admin-crm.js && node -c topics.js && node -c lab.js && node --check src/pro.js'
 step "build is up to date" bash -c 'node tools/build-index.js >/dev/null && git diff --quiet -- index.html lab.html content/'
 step "Hebrew poker wording" node tools/lang-check.js
 step "every table has a source" node tools/sources.js
@@ -32,6 +32,7 @@ step "data safety: failed Upstash reads never start empty or save over the data"
 step "end of session: summaries, page, mail with the key hands, mail status, retry, mail kept through a restart" timeout 240 node tools/gate/summary.js . 8201
 step "summary hands: most useful first, the coach swaps a hand, the mail waits for it, videos pause on a hidden tab and resume, sample mail, the student home lists past sessions and fresh videos; the mail with everything inside: the hand pictures (made in the page, decoded back), the videos attached, the homework written in" timeout 300 node tools/gate/sumfix.js . 8211
 step "mail through SMTP, as the live site sends it: the hand pictures inside the mail and the videos attached, byte for byte; the admin's test mail" timeout 120 node tools/gate/smtpmime.js . 8085 2527
+step "mails that could not leave: kept through a restart, sent once when the mail works again, a late notice and a refused address, the coach's own send with everything inside, the admin's view and button" timeout 240 node tools/gate/mailback.js . 8231 2531
 step "table video: off without keys, a token only for someone in the room" timeout 90 node tools/gate/video.js .
 step "coach room, the buttons on the top line: the eye (every live hand for the coach alone, closed during a recording), the star, all inside the screen on six sizes; practice: the seat in turn plays at once, no window in between, also after a refresh" timeout 120 node tools/gate/eye.js . 8290
 step "a whole coached session by real clicks: the calendar, booking with the card, the room, hands, the coach's buttons, a refresh in the middle of a hand, the end, the summary mail that waits for its videos, the student's home" timeout 240 node tools/gate/session.js . 8297

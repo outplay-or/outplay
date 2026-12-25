@@ -2213,7 +2213,7 @@ function tabHw() {
     const d = await api("/api/lab/hw", { mod: $("hwMod").value, n: +$("hwN").value, due: dueMs, title: $("hwT").value, note: $("hwNote").value, to, sess: CO.hwSess || "" });
     if (!d.ok) return toast(d.error || "השליחה נכשלה");
     CO.homework.unshift(...(d.hws || [d.hw])); CO.hwSess = null;
-    toast(d.mailed ? `נשלח ל-${to.length} שחקנים, ${d.mailed} קיבלו מייל` : `נשלח ל-${to.length} שחקנים`);
+    toast(d.mailed ? `נשלח ל-${to.length} שחקנים, ${d.mailed === to.length ? "גם במייל" : d.mailed + " מהם גם במייל"}` : `נשלח ל-${to.length} שחקנים`);
     tabHw();
   };
 }

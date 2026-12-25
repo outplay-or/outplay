@@ -3180,7 +3180,7 @@ OPRO.loadContent = async () => {
     const d = await r.json(); if (!d || !d.ok) return;
     if (d.tier) OPRO.setTier(d.tier);
     GYMX.load(d.tier || 1);
-    OPRO.setAccess(d.access, d.plan, d.site);
+    OPRO.setAccess(d.access, d.plan, d.site, d.opens);
     const have = new Set(PROH.map((h) => h.ctx));
     try { if (window.hqAddServer) window.hqAddServer(d.hq || []); } catch (e) {}
     for (const h of d.hands || []) { const x = Object.assign({}, h, { ctx: hyd(h.ctx), q: hyd(h.q), exp: hyd(h.exp), res: hyd(h.res) }); if (!have.has(x.ctx)) { PROH.push(x); have.add(x.ctx); } }
@@ -3662,22 +3662,25 @@ const canLevel = (l) => l <= ACCESS.tier;
 OPRO.canLevel = canLevel;
 /* the student's plan: trial or subscription state, and the 3 topics from the site quiz. When a trial or a subscription
    has ended (SUBS_ON on the server), the library tab, gym included, shows a lock card instead. */
-const PLAN = { acc: null, plan: null, site: "https://outplaylab.co.il", key: "" };
+const PLAN = { acc: null, plan: null, site: "https://outplaylab.co.il", key: "", opens: "" }; // opens: how the bots and the report open with a purchase (the server's line)
 const dayHe = (t) => new Date(t).toLocaleDateString("he-IL");
+// the practice lab's tab for a student without it: first what is open (the bots and the report), and how it opens when it is not
 function lockHTML(a) {
-  const was = a.until ? "ב-" + dayHe(a.until) : "", bo = !!(a.bots && a.bots.open);
-  return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>חדר הכושר והספרייה סגורים כרגע</b>
-  <p>${was ? `הגישה שלך לחדר הכושר הסתיימה ${was}.` : "חדר הכושר והספרייה לא כלולים בגישה שלך כרגע."}${bo ? " המשחק מול הבוטים ודוח הניתוח פתוחים לך." : ""}</p>
-  ${bo ? `<button type="button" class="btn gold" onclick="OPRO.hh.open()">ניתוח ידיים עם המאמן</button>` : `<a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לפרטים באתר</a>`}
-  <span>האימונים עם המאמן נשארים פתוחים.</span></div>`;
+  const b = a.bots || {}, was = a.until > 0 && a.until <= Date.now() ? "ב-" + dayHe(a.until) : "";
+  if (!b.open) return botsLockHTML(b);
+  return `<div class="op-lock"><div class="op-lock-ic">♠</div><b>פתוחים לך המשחק מול הבוטים ודוח הניתוח</b>
+  <p>${b.noEnd || !b.until ? "" : (b.trial ? "ימי הניסיון שלך עד " : "הם פתוחים עד ") + dayHe(b.until) + ". "}משחקים מול הבוטים, או מדביקים ידיים שלך ומקבלים דוח עם הליקים והטעויות.</p>
+  <div class="op-lock-go"><button type="button" class="btn gold" onclick="switchTab('free')">למשחק מול הבוטים</button><button type="button" class="btn ghost" onclick="OPRO.hh.open()">לניתוח ידיים</button></div>
+  <span>${was ? `הגישה שלך למעבדת התרגול הסתיימה ${was}.` : "מעבדת התרגול לא כלולה בגישה שלך כרגע."} <a href="/lab">${was ? "לדף המעבדה" : "5 ידיים לתרגול חינם"}</a></span></div>`;
 }
 // the bots and the hand report open together (with a punch card, a trial from a purchase, or a subscription):
 // without them the "vs bots" mode and the report are closed (playing all seats by hand stays open)
 function botsLockHTML(b) {
-  const was = b && b.until ? "ב-" + dayHe(b.until) : "";
+  const was = b && b.until > 0 && b.until <= Date.now() ? `הגישה שלך הסתיימה ב-${dayHe(b.until)}. ` : "";
   return `<div class="op-lock"><div class="op-lock-ic">🔒</div><b>המשחק מול הבוטים ודוח הניתוח סגורים כרגע</b>
-  <p>${was ? `הגישה שלך הסתיימה ${was}.` : "הם נפתחים עם קנייה של כרטיסייה לאימונים עם המאמן."} אחרי הקנייה הגישה נפתחת לבד.</p>
-  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לכרטיסיות באתר</a></div>`;
+  <p>${was}${esc(PLAN.opens || "הפרטים באתר.")}</p>
+  <a class="btn gold" href="${esc(PLAN.site)}" target="_blank" rel="noopener">לאימונים ולכרטיסיות באתר</a>
+  <span>האימונים עם המאמן פתוחים כרגיל.</span></div>`;
 }
 function applyBots(acc) {
   const closed = !!(isStudent() && acc && acc.bots && acc.bots.open === false);
@@ -3693,12 +3696,12 @@ function applyBots(acc) {
     if (!hc) { hc = document.createElement("div"); hc.id = "opHhCard"; hc.className = "op-hh-card"; tf.prepend(hc); }
     hc.innerHTML = `<div><b>דוח ניתוח לידיים שלך</b><span>מדביקים ידיים מ-GGPoker או מ-ClubGG. המאמן בודק כל החלטה ומראה ליקים, סגנון וטעויות לפי עמדה ועומק.</span></div><button type="button" class="btn gold sm" onclick="OPRO.hh.open()">לניתוח</button>`;
   } else if (hc) hc.remove();
-  // a student with only the bots: open on the bots table, not on the closed lab
-  if (!applyBots.moved && isStudent() && acc && acc.locked && acc.bots && acc.bots.open && document.body.classList.contains("student")) { applyBots.moved = 1; try { switchTab("free"); } catch (e) {} }
+  // a student without the lab: open on the bots table, not on the closed lab
+  if (!applyBots.moved && isStudent() && acc && acc.locked && document.body.classList.contains("student")) { applyBots.moved = 1; try { switchTab("free"); } catch (e) {} }
 }
-OPRO.setAccess = (acc, plan, site) => {
+OPRO.setAccess = (acc, plan, site, opens) => {
   if (site) PLAN.site = site;
-  const key = JSON.stringify([acc || null, plan || null]); if (key === PLAN.key) return;
+  const key = JSON.stringify([acc || null, plan || null, opens || ""]); if (key === PLAN.key) return; PLAN.opens = opens || "";
   PLAN.key = key; PLAN.acc = acc || null; PLAN.plan = plan || null;
   try { applyBots(acc); } catch (e) {}
   // first time the server tells the student's level: the gym opens there

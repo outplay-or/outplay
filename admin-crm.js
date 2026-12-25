@@ -3,6 +3,8 @@
 (function () {
   const H = (s) => esc(s == null ? "" : s);
   const L = (s) => '<span dir="ltr" style="unicode-bidi:isolate">' + H(s) + "</span>";
+  // Hebrew with English words and numbers in it ("3-bet"): each of them keeps its own direction
+  const LR = (s) => String(s == null ? "" : s).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/]*)/).map((x, i) => (i % 2 ? L(x) : H(x))).join("");
   const day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : "");
   const css = document.createElement("style");
   css.textContent = `.crm-ov{position:fixed;inset:0;background:#000b;z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:24px 10px;overflow:auto}
@@ -44,6 +46,10 @@
     if (x.what === "gift-link") return "קישור חדש לקבוצה";
     if (x.what === "trial") return "נפתח ניסיון עם הקנייה" + (t.trial ? " עד " + fd(t.trial) : "") + (t.what === "all" ? " (כולל המעבדה)" : " (בוטים ודוח)");
     if (x.what === "access") return "נפתחו הבוטים והדוח עם הכרטיסייה" + (t.bots ? " עד " + fd(t.bots) : "") + (t.trial ? ", וניסיון עד " + fd(t.trial) : "");
+    if (x.what === "trial-off") return "הניסיון שנפתח עם הקנייה נסגר" + (f.trial ? " (היה עד " + fd(f.trial) + ")" : "");
+    if (x.what === "access-off") return "ירדו ימי הבוטים והדוח שנפתחו עם הכרטיסייה" + (t.bots > 0 ? ", פתוח עד " + fd(t.bots) : "");
+    if (x.what === "mail") return "מייל הפתיחה: " + (t.ok ? "נשלח" : t.kept ? "מחכה ויישלח לבד" : "לא נשלח");
+    if (x.what === "sample") return "סיכום לדוגמה: " + (t.ok ? "נשלח" : "לא נשלח");
     if (x.what === "note") return "הערה: " + H(t.text || "");
     if (x.what === "owner-admin") return "כניסה למרכז הניהול מתוך כניסת המאמן";
     if (x.what === "player") {
@@ -215,11 +221,12 @@ ${ck("g_on", g.on, "פעיל")}<div class="row">${fld("g_max", "כמה מתנו�
 <div>בוטים ודוח הניתוח<b>${accTxt(bo)}</b>${bo && bo.open && SRC[bo.src] ? '<span class="crm-small">מקור: ' + SRC[bo.src] + "</span>" : ""}</div><div>מעבדה<b>${accTxt(lab)}</b></div>
 <div>ניסיון<b>${d.trial ? fd(d.trial.start) + " עד " + fd(d.trial.until) : "לא נפתח"}</b>${d.trial ? '<span class="crm-small">' + (d.trial.what === "bots" ? "בוטים ודוח" : "כולל המעבדה") + "</span>" : ""}</div>
 <div>מתנה מהקבוצה<b>${d.gift ? (d.gift.st === "given" ? "נטענה " + fd(d.gift.given) : d.gift.st === "wait" ? "שמורה" : "הוסרה") : "-"}</b></div>
-<div>כרטיסייה<b>${[1, 2, 3].filter((l) => bk.cards[l]).map((l) => LV[l] + ": " + bk.cards[l]).join(" · ") || "ריקה"}</b></div></div>
-${q ? `<h3>שאלון</h3><div class="sm">${fdt(q.ts)} · רמה ${H(LV[q.level] || "-")}${q.score ? " · ציון " + L(q.score) : ""}${q.parts ? " · " + L(q.parts.a + "/" + q.parts.b + "/" + q.parts.c) : ""}${q.topics.length ? "<br>נושאים: " + q.topics.map(H).join(" · ") : ""}</div>` : ""}
+<div>כרטיסייה<b>${[1, 2, 3].filter((l) => bk.cards[l]).map((l) => LV[l] + ": " + bk.cards[l]).join(" · ") || "ריקה"}</b></div>${d.google && d.mail && d.mail.on ? `<div>מייל הפתיחה<b>${d.mail.welcomed ? "נשלח " + fd(d.mail.welcomed) : d.mail.list.wait.some((x) => x.kind === "welcome") ? "מחכה, יישלח לבד" : "לא נשלח"}</b></div>` : ""}</div>
+${d.mail && (d.mail.list.wait.length || d.mail.list.dead.length) ? `<div class="sm" style="margin-top:8px">${d.mail.list.wait.map((x) => "מחכה ויישלח לבד: " + H(x.subject) + " (" + fdt(x.at) + ")").concat(d.mail.list.dead.map((x) => "לא נשלח: " + H(x.subject) + ". " + H(x.why) + " (" + fdt(x.at) + ")")).join("<br>")}</div>` : ""}
+${q ? `<h3>שאלון</h3><div class="sm">${fdt(q.ts)} · רמה ${H(LV[q.level] || "-")}${q.score ? " · ציון " + L(q.score) : ""}${q.parts ? " · " + L(q.parts.a + "/" + q.parts.b + "/" + q.parts.c) : ""}${q.topics.length ? "<br>נושאים: " + q.topics.map(LR).join(" · ") : ""}</div>` : ""}
 <h3>פעולות</h3><div class="row"><div class="f" style="flex:2">סיבה (נכתבת ביומן)<input id="cw" maxlength="200"></div></div>
 <div class="row" style="margin-top:8px"><div class="f">רמה<select id="cl"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f">אימונים (מינוס = הורדה)<input id="cn" type="number" value="4"></div><div class="f">תוקף בימים (ריק = לפי הכרטיסייה)<input id="cd" type="number" min="0"></div><button class="b g" onclick="CRM.cCredit()" ${d.email ? "" : "disabled"}>טעינה לכרטיסייה</button></div>
-${d.user ? `<div class="row" style="margin-top:8px"><button class="b g" onclick="CRM.cAct('bots/extend',{days:30})">בוטים ודוח: +30 יום</button><button class="b" onclick="CRM.cBotsDate()">בוטים ודוח: תאריך סיום</button><button class="b" onclick="CRM.cTier()">שינוי רמה</button><button class="b ${d.disabled ? "" : "r"}" onclick="CRM.cAct('toggle',{})">${d.disabled ? "שחרור" : "חסימה"}</button>${d.gift ? "" : `<button class="b" onclick="CRM.cGift()">אימון מתנה</button>`}</div>` : `<div class="row" style="margin-top:8px">${d.gift ? "" : `<button class="b" onclick="CRM.cGift()">אימון מתנה (ייטען בכניסה)</button>`}</div>`}
+${d.user ? `<div class="row" style="margin-top:8px"><button class="b g" onclick="CRM.cAct('bots/extend',{days:30})">בוטים ודוח: +30 יום</button><button class="b" onclick="CRM.cBotsDate()">בוטים ודוח: תאריך סיום</button><button class="b" onclick="CRM.cTier()">שינוי רמה</button><button class="b ${d.disabled ? "" : "r"}" onclick="CRM.cAct('toggle',{})">${d.disabled ? "שחרור" : "חסימה"}</button>${d.gift ? "" : `<button class="b" onclick="CRM.cGift()">אימון מתנה</button>`}${d.google && d.mail && d.mail.on ? `<button class="b" onclick="CRM.cWelcome()">${d.mail.welcomed ? "מייל הפתיחה שוב" : "לשלוח את מייל הפתיחה"}</button>` : ""}</div>` : `<div class="row" style="margin-top:8px">${d.gift ? "" : `<button class="b" onclick="CRM.cGift()">אימון מתנה (ייטען בכניסה)</button>`}</div>`}
 <div class="crm-ok" id="cok"></div>
 <h3>אימונים</h3>${bk.sessions.length ? `<table><thead><tr><th>מתי</th><th>אימון</th><th>מאמן</th><th>מצב</th></tr></thead><tbody>${bk.sessions.map((s) => `<tr><td>${H(s.when)}</td><td>${H(s.title)}</td><td>${H(s.coach)}</td><td>${H(MINE[s.mine] || s.mine)}${s.status === "cancelled" ? ' <span class="sm">(האימון בוטל)</span>' : ""}</td></tr>`).join("")}</tbody></table>` : '<div class="sm">עוד לא שריין אימון</div>'}
 ${bk.lots.length ? `<h3>תוקף האימונים בכרטיסייה</h3><div class="sm">${bk.lots.map((x) => x.n + " ברמת " + H(LV[x.lv]) + (x.exp ? " עד " + fd(x.exp) : " בלי תפוגה")).join(" · ")}</div>` : ""}
@@ -240,7 +247,8 @@ ${(d.notes || []).map((n) => `<div class="ln"><span>${H(n.text)}</span><span cla
     const r = await api("/api/book/admin/credit", { email: CUR.email, level: lv, n, days: $("cd").value, note: $("cw").value });
     reopen(r.ok ? r.msg : r.error || "שגיאה", r.ok);
   };
-  CRM.cGift = async () => { const r = await api("/api/admin/gift/add", CUR.user ? { user: CUR.user, why: $("cw").value } : { email: CUR.email, why: $("cw").value }); reopen(r.ok ? (r.given ? "האימון נטען ונשלח מייל" : "נשמר: ייטען בכניסה הראשונה") : r.error || "שגיאה", r.ok); };
+  CRM.cGift = async () => { const r = await api("/api/admin/gift/add", CUR.user ? { user: CUR.user, why: $("cw").value } : { email: CUR.email, why: $("cw").value }); reopen(r.ok ? (r.given ? (r.mail ? "האימון נטען ונשלח מייל" : "האימון נטען. המייל יישלח לבד כשהמיילים יחזרו לעבוד") : "נשמר: ייטען בכניסה הראשונה") : r.error || "שגיאה", r.ok); };
+  CRM.cWelcome = async () => { const r = await api("/api/admin/mail/welcome", { user: CUR.user, why: $("cw").value }); reopen(r.ok ? "מייל הפתיחה נשלח" : r.kept ? "המייל נשמר ויישלח לבד. " + (r.error || "") : r.error || "שגיאה", r.ok); };
   CRM.cNote = async () => { const t = $("cnote").value.trim(); if (!t) return; const r = await api("/api/admin/player/note", CUR.user ? { user: CUR.user, text: t } : { email: CUR.email, text: t }); reopen(r.ok ? "ההערה נשמרה" : r.error || "שגיאה", r.ok); };
 
   CRM.load = () => {

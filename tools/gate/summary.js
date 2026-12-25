@@ -55,12 +55,11 @@ const status = async (toks) => { const r = await req("POST", "/api/session/mails
   ok(/הסיכום שלך מהאימון/.test(m1.subject) && m1.html.includes("/s/" + t1) && m1.html.includes("/v/" + t1 + "/0") && m1.html.includes("/v/" + t1 + "/1"), "the mail has the summary link and both key-hand videos");
   ok((await status([t1]))[t1].state === "sent", "mail status: student 1 sent");
 
-  // 2. the mail service refuses student 2's mail: the coach sees it failed and that it will be tried again; then it goes out
+  // 2. the mail service does not answer: the coach sees that student 2's mail did not leave and will be tried again; then it goes out
   fs.writeFileSync(MAILS + ".fail", "1");
   await vid(t2, 0); await vid(t2, 1);
-  let s2 = null; for (let i = 0; i < 40; i++) { s2 = (await status([t2]))[t2]; if (s2 && s2.state === "failed") break; await sleep(300); }
-  ok(s2 && s2.state === "failed" && /Resend 500/.test(s2.error || ""), "mail status: student 2 failed, with the reason " + JSON.stringify(s2));
-  ok(s2 && /ננסה שוב/.test(s2.error || ""), "the coach sees it will be tried again");
+  let s2 = null; for (let i = 0; i < 120; i++) { s2 = (await status([t2]))[t2]; if (s2 && s2.state === "retry") break; await sleep(100); }
+  ok(s2 && s2.state === "retry" && /חיבור לשירות המייל/.test(s2.error || ""), "mail status: student 2's mail will be tried again, with the reason in words " + JSON.stringify(s2));
   fs.unlinkSync(MAILS + ".fail");
   ok(await waitMail("p2@x.com", 20000), "student 2's mail went out on the next try");
   ok((await status([t2]))[t2].state === "sent", "mail status: student 2 sent");

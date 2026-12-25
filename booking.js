@@ -153,13 +153,48 @@ module.exports = function makeBooking(D) {
       <p style="margin:16px 0 0;font-size:12px;color:#A3AFA9">${esc(foot || "ההודעה נשלחה כי נרשמת לאימון ב-OUTPLAY.")}</p>`;
     return K.doc(K.card(body, { r: 14, pad: "22px", mb: 0 }), { title, w: 520 });
   }
-  async function notify(to, kind, subject, lines, btn, waText, foot) {
+  /* one notice: a mail (kept, and sent once the mail works again, if it cannot leave now: mailq.js) and WhatsApp.
+     o: { sid: its session, ref: what makes it one of a kind, until: later than that it is not sent, base: for the links } */
+  async function notify(to, kind, subject, lines, btn, waText, foot, o) {
     OUTBOX.push(Object.assign({ t: now(), to: to.email, kind, subject }, TEST ? { wa: waText || "" } : {})); if (OUTBOX.length > 300) OUTBOX.shift();
-    const out = { mail: false, wa: false };
-    try { if (D.mailOn()) out.mail = !!(await D.sendMail({ to: to.email, subject, html: mailHTML(subject, lines, btn, foot) })).ok; } catch {}
+    const out = { mail: false, wa: false, kept: false };
+    try { if (D.mailOn()) { const r = await D.postMail(Object.assign({ to: to.email, user: to.user || "", kind, subject, lines, btn: btn || null, foot: foot || null, until: now() + 7 * DAY }, o || {})); out.mail = !!r.ok; out.kept = !!r.kept; } } catch {}
     if (waText) out.wa = await wa(to.email, to.user, kind, waText);
     return out;
   }
+  // the mail of a notice. late: it waited for the mail to work again, so it goes only if it is still true, with the facts of now
+  function mailOf(x, late) {
+    const m = late ? lateMail(x) : x; if (!m) return null;
+    return { to: x.to, subject: m.subject, html: mailHTML(m.subject, m.lines || [], m.btn, x.foot) };
+  }
+  function lateMail(x) {
+    const em = lowMail(x.to), t = now(), s = x.sid ? DB.sessions[x.sid] : null;
+    if (x.kind === "offer") { const w = s && isOpen(s) && s.wl.find((q) => q.email === em && q.status === "offered"); return w && w.until > t ? x : null; }
+    if (x.kind === "booked" || x.kind === "day" || x.kind === "remind" || x.kind === "hour") {
+      const b = s && isOpen(s) && t < s.start && live(s).find((q) => q.email === em); if (!b) return null;
+      if (x.kind === "day" && t >= s.start - HOUR) return null; // the mail of the last hour says the same
+      return x.kind === "booked" ? x : remMail(x.kind, s, b, x.base || "");
+    }
+    if (x.kind === "expiring") { const c = DB.cards[em] ? card(em) : null, l = c && c.lots.find((q) => q.n > 0 && q.lv + ":" + q.exp === x.ref && q.exp > t); return l ? expMail(l, x.base || "") : null; }
+    if (x.kind === "gift") return (DB.cards[em] ? card(em)[x.lv] || 0 : 0) > 0 ? x : null; // booked with it already
+    return x;
+  }
+  // the reminders of a session: the evening before, that morning, and an hour before
+  function remMail(kind, s, b, base) {
+    const at = hm(s.start), T = sessTitle(s);
+    if (kind === "remind") { const dl = hm(deadline(s)), n = live(s).length;
+      return { subject: "תזכורת: אימון מחר", btn: ["האימונים שלי", `${base}/my`], wa: `תזכורת: מחר ${whenTxt(s.start)} ${T}. ביטול עד ${dl}.`,
+        lines: [`מחר ${esc(whenTxt(s.start))}: ${esc(T)}.`, `אפשר לבטל עד ${ISO(dl)} מחר בבוקר. אחרי זה האימון נשאר בכרטיסייה כמנוצל.`, ...(s.status === "open" && n < s.min ? [`כרגע רשומים ${n} מתוך ${s.min} שחקנים לפחות. אם עד ${ISO(dl)} לא יגיעו ל-${s.min}, האימון יבוטל ויחזור לכרטיסייה שלך.`] : [])] }; }
+    const link = roomLink(base, s, b.email);
+    if (kind === "day") return { subject: `תזכורת: היום ב-${at} אימון`, btn: ["הקישור האישי לאימון", link], wa: `לא לשכוח: היום ב-${at} ${T}. הקישור האישי שלך: ${link}`,
+      lines: [`לא לשכוח: היום ב-${ISO(at)} ${esc(T)}.`, "האימון מאושר. הקישור האישי נפתח חצי שעה לפני, ונשלח שוב שעה לפני."] };
+    return { subject: s.start - now() > 45 * MIN ? "האימון מתחיל בעוד שעה" : `האימון שלך מתחיל ב-${at}`, btn: ["כניסה לחדר", link], wa: `${T} מתחיל ב-${at}. הקישור האישי שלך: ${link}`,
+      lines: [`${esc(T)} מתחיל ב-${ISO(at)}.`, "הקישור אישי: הוא נפתח רק לחשבון שלך ורק סביב שעת האימון."] };
+  }
+  const remind = (kind, s, b, base, until) => { const m = remMail(kind, s, b, base); return notify(b, kind, m.subject, m.lines, m.btn, m.wa, null, { sid: s.id, until, base }); };
+  // sessions on the card that are about to run out
+  const expMail = (x, base) => ({ subject: "אימונים בכרטיסייה שעומדים לפוג", btn: ["לאימונים הפתוחים", base + "/my"], wa: `יש לך ${x.n} אימונים ברמת ${LV[x.lv]} בתוקף עד ${dmy(x.exp)}. לשריון: ${base}/my`,
+    lines: [`יש לך ${x.n === 1 ? "אימון אחד" : x.n + " אימונים"} ברמת ${LV[x.lv]} שבתוקף עד ${dmy(x.exp)}.`, "אפשר לשריין עכשיו אימון פתוח באותה רמה."] });
   // the coach's current display name (renamed in admin), falling back to the name saved with the session
   const cName = (s) => { const a = D.accts && D.accts()[s.coach]; return (a && a.name) || s.coachName || ""; };
   const topicOf = (s) => (s && s.topic && TP.get(s.topic) ? TP.get(s.topic) : null);
@@ -206,7 +241,7 @@ module.exports = function makeBooking(D) {
     w.status = "offered"; w.until = Math.min(now() + OFFER_MS, limit); saveSoon();
     const url = `${base}/book/${s.id}`;
     await notify(w, "offer", "התפנה לך מקום באימון", [`התפנה מקום ב<b>${esc(sessTitle(s))}</b>, ${esc(whenTxt(s.start))}.`, `המקום שמור לך עד ${ISO(hm(w.until))}. אחרי זה הוא עובר לבא בתור. האישור מוריד אימון אחד מהכרטיסייה.`], ["לאישור המקום", url],
-      `התפנה לך מקום ב${sessTitle(s)}, ${whenTxt(s.start)}. שמור לך עד ${hm(w.until)}: ${url}`);
+      `התפנה לך מקום ב${sessTitle(s)}, ${whenTxt(s.start)}. שמור לך עד ${hm(w.until)}: ${url}`, null, { sid: s.id, until: w.until });
   }
   function accept(s, who) {
     const w = s.wl.find((x) => x.email === who.email && x.status === "offered");
@@ -226,9 +261,9 @@ module.exports = function makeBooking(D) {
         `${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל${why === "min" ? ` כי עד 09:00 נרשמו פחות מ-${s.min} שחקנים` : " על ידי המאמן"}.`,
         "האימון חזר לכרטיסייה שלך.",
         alt.length ? `אימונים עם מקום פנוי באותה רמה: ${alt.map((x) => esc(whenTxt(x.start))).join(", ")}.` : "כרגע אין אימון אחר פתוח באותה רמה. נעדכן כשייפתח."], ["לבחירת אימון אחר", url],
-        `${sessTitle(s)} ${whenTxt(s.start)} בוטל${why === "min" ? ` (פחות מ-${s.min} שחקנים)` : ""}. האימון חזר לכרטיסייה. לבחירת אימון אחר: ${url}`);
+        `${sessTitle(s)} ${whenTxt(s.start)} בוטל${why === "min" ? ` (פחות מ-${s.min} שחקנים)` : ""}. האימון חזר לכרטיסייה. לבחירת אימון אחר: ${url}`, null, { sid: s.id, until: now() + 3 * DAY });
     }
-    for (const w of waiting(s)) { w.status = "closed"; await notify(w, "cancel", "האימון שחיכית לו בוטל", [`${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל.`], ["לאימונים אחרים", `${base}/my`]); }
+    for (const w of waiting(s)) { w.status = "closed"; await notify(w, "cancel", "האימון שחיכית לו בוטל", [`${esc(sessTitle(s))}, ${esc(whenTxt(s.start))}, בוטל.`], ["לאימונים אחרים", `${base}/my`], null, null, { sid: s.id, until: now() + 3 * DAY }); }
   }
 
   /* ---------- the clock: deadline check, offers that ran out, reminders ---------- */
@@ -247,8 +282,7 @@ module.exports = function makeBooking(D) {
         if (x.exp == null || x.warned || x.n <= 0 || x.exp - t > 7 * DAY) continue;
         x.warned = t; await saveFirst();
         const pl = Object.values(D.players()).find((q) => lowMail(q.google) === email);
-        await notify({ email, user: pl ? pl.user : null }, "expiring", "אימונים בכרטיסייה שעומדים לפוג", [`יש לך ${x.n === 1 ? "אימון אחד" : x.n + " אימונים"} ברמת ${LV[x.lv]} שבתוקף עד ${dmy(x.exp)}.`, "אפשר לשריין עכשיו אימון פתוח באותה רמה."], ["לאימונים הפתוחים", base + "/my"],
-          `יש לך ${x.n} אימונים ברמת ${LV[x.lv]} בתוקף עד ${dmy(x.exp)}. לשריון: ${base}/my`);
+        const m = expMail(x, base); await notify({ email, user: pl ? pl.user : null }, "expiring", m.subject, m.lines, m.btn, m.wa, null, { ref: x.lv + ":" + x.exp, until: x.exp, base });
       }
     }
   }
@@ -271,16 +305,15 @@ module.exports = function makeBooking(D) {
       // A session that starts within 75 minutes of the check gets only the 1-hour reminder.
       if (!s.flags.remDay && s.flags.checked && s.status === "confirmed" && t < s.start - 75 * MIN) {
         s.flags.remDay = t; await saveFirst();
-        for (const b of live(s)) { const link = roomLink(base, s, b.email); await notify(b, "day", `תזכורת: היום ב-${hm(s.start)} אימון`, [`לא לשכוח: היום ב-${ISO(hm(s.start))} ${esc(sessTitle(s))}.`, "האימון מאושר. הקישור האישי נפתח חצי שעה לפני, ונשלח שוב שעה לפני."], ["הקישור האישי לאימון", link], `לא לשכוח: היום ב-${hm(s.start)} ${sessTitle(s)}. הקישור האישי שלך: ${link}`); }
+        for (const b of live(s)) await remind("day", s, b, base, s.start);
       }
       if (!s.flags.remEve && t >= eveningBefore(s) && t < s.start - 2 * HOUR) {
         s.flags.remEve = t; await saveFirst();
-        for (const b of live(s)) await notify(b, "remind", "תזכורת: אימון מחר", [`מחר ${esc(whenTxt(s.start))}: ${esc(sessTitle(s))}.`, `אפשר לבטל עד ${ISO(hm(deadline(s)))} מחר בבוקר. אחרי זה האימון נשאר בכרטיסייה כמנוצל.`, ...(s.status === "open" && live(s).length < s.min ? [`כרגע רשומים ${live(s).length} מתוך ${s.min} שחקנים לפחות. אם עד ${ISO(hm(deadline(s)))} לא יגיעו ל-${s.min}, האימון יבוטל ויחזור לכרטיסייה שלך.`] : [])], ["האימונים שלי", `${base}/my`],
-          `תזכורת: מחר ${whenTxt(s.start)} ${sessTitle(s)}. ביטול עד ${hm(deadline(s))}.`);
+        for (const b of live(s)) await remind("remind", s, b, base, endOfDay(eveningBefore(s)));
       }
       if (!s.flags.remHour && t >= s.start - HOUR && t < s.start) {
         s.flags.remHour = t; await saveFirst();
-        for (const b of live(s)) { const link = roomLink(base, s, b.email); await notify(b, "hour", "האימון מתחיל בעוד שעה", [`${esc(sessTitle(s))} מתחיל ב-${ISO(hm(s.start))}.`, "הקישור אישי: הוא נפתח רק לחשבון שלך ורק סביב שעת האימון."], ["כניסה לחדר", link], `${sessTitle(s)} מתחיל ב-${hm(s.start)}. הקישור האישי שלך: ${link}`); }
+        for (const b of live(s)) await remind("hour", s, b, base, s.start);
       }
       // 30 minutes before: the platform opens the coach's room, so the booked players can sit down before the coach
       if (!s.flags.room && s.status === "confirmed" && t >= s.start - OPEN_BEFORE && t < endOf(s) && live(s).length) {
@@ -301,7 +334,7 @@ module.exports = function makeBooking(D) {
       DB.coachDay[user] = day; await saveFirst(); if (!list.length) continue;
       const lines = list.map((s) => s.status === "cancelled" ? `<b>${esc(hm(s.start))}</b> ${esc(s.title || "אימון " + LV[s.level])}: בוטל (פחות מ-${s.min} שחקנים)` :
         `<b>${esc(hm(s.start))}</b> ${esc(s.title || "אימון " + LV[s.level])} · ${esc(LV[s.level])}${topicOf(s) ? " · נושא: " + esc(topicOf(s).title) : ""} · ${live(s).length}/${s.max}: ${live(s).map((b) => esc(b.name)).join(", ") || "אין רשומים"}${waiting(s).length ? ` (${waiting(s).length} בהמתנה)` : ""}`);
-      await notify({ email: em, user: null }, "coachday", `האימונים שלך היום (${list.filter((s) => s.status !== "cancelled").length})`, [...lines, "החדר נפתח לבד חצי שעה לפני כל אימון, והשחקנים יכולים להיכנס גם לפניך. כשנכנסים לפלטפורמה בכניסת המאמן, החדר מחכה בלשונית משחק מרחוק."], ["לפלטפורמה", base + "/"]);
+      await notify({ email: em, user: null }, "coachday", `האימונים שלך היום (${list.filter((s) => s.status !== "cancelled").length})`, [...lines, "החדר נפתח לבד חצי שעה לפני כל אימון, והשחקנים יכולים להיכנס גם לפניך. כשנכנסים לפלטפורמה בכניסת המאמן, החדר מחכה בלשונית משחק מרחוק."], ["לפלטפורמה", base + "/"], null, null, { ref: day, until: dayEnd });
     }
   }
   let ticking = false; // a slow mail can make one tick longer than a minute: never two at once
@@ -575,7 +608,7 @@ draw();times();info()})();
         const r = await D.grantProduct(email, product, product === "bots" ? 0 : lv, days, until);
         DB.txns[txn] = { t: now(), email, product, lv, days, until: until || null, amount: b.amount || null }; await saveNow();
         const what = product === "lab" ? `המנוי למעבדת התרגול (רמת ${LV[lv]})` : product === "bots" ? "המנוי למשחק מול הבוטים" : `המנוי למעבדת התרגול (רמת ${LV[lv]}) ולמשחק מול הבוטים`;
-        notify({ email, user: r.user || null }, "paid", "המנוי נפתח", [`התשלום התקבל. ${what} פתוח.`, r.pending ? "הכניסה עם חשבון Google של המייל הזה, והמנוי ייכנס לחשבון לבד." : ""].filter(Boolean), ["לכניסה", base + "/"]).catch(() => {});
+        notify({ email, user: r.user || null }, "paid", "המנוי נפתח", [`התשלום התקבל. ${what} פתוח.`, r.pending ? "הכניסה עם חשבון Google של המייל הזה, והמנוי ייכנס לחשבון לבד." : ""].filter(Boolean), ["לכניסה", base + "/"], null, null, { ref: txn }).catch(() => {});
         return send(200, { ok: true, product, pending: !!r.pending });
       }
       if (product !== "sessions") return send(400, { ok: false, error: "product: sessions, lab, bots or both" });
@@ -596,8 +629,8 @@ draw();times();info()})();
       // what this purchase opened: the trial, or the bots and the report with the card (credit() above calls onBuy, which sets it at once)
       const tl = pl && D.buyNote ? D.buyNote(email).map(esc) : [], one = sessions === 1;
       const loaded = `${one ? "נטען <b>אימון אחד</b>" : `נטענו <b>${sessions}</b> אימונים`} לכרטיסייה של רמת ${LV[lv]}`, till = pexp ? ` בתוקף עד ${dmy(pexp)}.` : "";
-      if (bk && bk.booked) notify(who, "paid", "נרשמת לאימון", [`התשלום התקבל והמקום שלך שמור: <b>${esc(sessTitle(ps))}</b>, ${esc(whenTxt(ps.start))}.`, `${loaded}, ${one ? "והוא שימש" : "ואחד מהם שימש"} לשריון הזה.${one || !till ? "" : " שאר האימונים" + till}`, "ביום האימון תקבל תזכורת עם קישור אישי לחדר. הכניסה עם חשבון Google של המייל הזה."].concat(tl), ["האימונים שלי", `${base}/my`]).catch(() => {});
-      else notify(who, "paid", "הכרטיסייה נטענה", [`${loaded}${till ? "," + till : "."}`, bk && bk.waitlist ? `האימון שבחרת התמלא בינתיים, אז נכנסת לרשימת ההמתנה (מקום ${bk.place}). אם יתפנה מקום תקבל הודעה.` : bk ? "האימון שבחרת כבר לא פתוח לשריון. אפשר לבחור אימון אחר." : "אפשר לשריין מקום באימון הקרוב."].concat(tl), ["לשריון אימון", ps && !(bk && bk.waitlist) ? `${base}/sessions/${LVKEY[lv]}` : `${base}/my`]).catch(() => {});
+      if (bk && bk.booked) notify(who, "paid", "נרשמת לאימון", [`התשלום התקבל והמקום שלך שמור: <b>${esc(sessTitle(ps))}</b>, ${esc(whenTxt(ps.start))}.`, `${loaded}, ${one ? "והוא שימש" : "ואחד מהם שימש"} לשריון הזה.${one || !till ? "" : " שאר האימונים" + till}`, "ביום האימון תקבל תזכורת עם קישור אישי לחדר. הכניסה עם חשבון Google של המייל הזה."].concat(tl), ["האימונים שלי", `${base}/my`], null, null, { ref: txn }).catch(() => {});
+      else notify(who, "paid", "הכרטיסייה נטענה", [`${loaded}${till ? "," + till : "."}`, bk && bk.waitlist ? `האימון שבחרת התמלא בינתיים, אז נכנסת לרשימת ההמתנה (מקום ${bk.place}). אם יתפנה מקום תקבל הודעה.` : bk ? "האימון שבחרת כבר לא פתוח לשריון. אפשר לבחור אימון אחר." : "אפשר לשריין מקום באימון הקרוב."].concat(tl), ["לשריון אימון", ps && !(bk && bk.waitlist) ? `${base}/sessions/${LVKEY[lv]}` : `${base}/my`], null, null, { ref: txn }).catch(() => {});
       return send(200, { ok: true, credited: sessions, level: lv, booked: !!(bk && bk.booked), waitlist: !!(bk && bk.waitlist), session: ps ? ps.id : null });
     }
     if (p === "/my") return html(res, myPage(me(req), base)), true;
@@ -641,7 +674,7 @@ draw();times();info()})();
       else { r = await cancel(s, who, base); if (r.ok) r.msg = r.refunded ? "השריון בוטל והאימון חזר לכרטיסייה" : "יצאת מרשימת ההמתנה"; }
       try { await saveNow(); } catch (e) { return send(500, { ok: false, error: "שמירה נכשלה" }); }
       // a seat taken from the card (or from a waitlist offer): the same confirmation mail as a seat booked by payment
-      if (r.ok && (r.booked || p === "/api/book/accept")) notify(who, "booked", "נרשמת לאימון", [`המקום שלך שמור: <b>${esc(sessTitle(s))}</b>, ${esc(whenTxt(s.start))}.`, `אימון אחד ירד מהכרטיסייה של רמת ${LV[s.level]}. אפשר לבטל עד ${ISO(hm(deadline(s)))} ביום האימון, והאימון חוזר לכרטיסייה.`, "ביום האימון תקבל תזכורת עם קישור אישי לחדר."], ["האימונים שלי", `${base}/my`]).catch(() => {});
+      if (r.ok && (r.booked || p === "/api/book/accept")) notify(who, "booked", "נרשמת לאימון", [`המקום שלך שמור: <b>${esc(sessTitle(s))}</b>, ${esc(whenTxt(s.start))}.`, `אימון אחד ירד מהכרטיסייה של רמת ${LV[s.level]}. אפשר לבטל עד ${ISO(hm(deadline(s)))} ביום האימון, והאימון חוזר לכרטיסייה.`, "ביום האימון תקבל תזכורת עם קישור אישי לחדר."], ["האימונים שלי", `${base}/my`], null, null, { sid: s.id, until: s.start }).catch(() => {});
       return send(r.ok ? 200 : 409, r);
     }
     // coach actions
@@ -735,7 +768,7 @@ draw();times();info()})();
       const before = card(email)[lv] || 0;
       credit(email, lv, n, "admin", String(b.note || "").slice(0, 120) || null, aexp);
       if (D.log) D.log({ what: "credit", email, from: { n: before, lv }, to: { n: before + n, lv, add: n, exp: aexp || undefined }, why: String(b.note || "").slice(0, 120) });
-      const opened = n > 0 && D.buyNote ? D.buyNote(email, true).join(" ") : "";
+      const opened = n > 0 ? (D.buyNote ? D.buyNote(email, true).join(" ") : "") : D.onBack ? await D.onBack(email) : ""; // what it opened, or closed
       try { await saveNow(); } catch (e) { return send(500, { ok: false, error: "השמירה נכשלה" }); }
       const c = card(email);
       return send(200, { ok: true, card: { 1: c[1] || 0, 2: c[2] || 0, 3: c[3] || 0 }, exp: aexp, msg: `${n > 0 ? "נטענו" : "הורדו"} ${Math.abs(n)} אימונים ברמת ${LV[lv]}${n > 0 ? (aexp ? `, בתוקף עד ${dmy(aexp)}` : ", בלי תאריך תפוגה") : ""}. יתרה ברמה הזו: ${c[lv] || 0}${opened ? ". " + opened : ""}` });
@@ -800,20 +833,32 @@ draw();times();info()})();
     return Object.values(DB.sessions).filter((s) => (!user || s.coach === user) && s.status !== "cancelled" && endOf(s) > t - 21 * DAY && s.start < t + 14 * DAY).sort((a, b) => b.start - a.start).slice(0, 30)
       .map((s) => ({ id: s.id, title: s.title || "אימון " + LV[s.level], level: s.level, topic: topicOf(s) ? s.topic : 0, when: whenTxt(s.start), start: s.start, past: endOf(s) < t, coach: cName(s), players: live(s).filter((b) => b.user).map((b) => ({ uid: "p:" + b.user, name: b.name })) }));
   }
-  const notifyStudent = (to, subject, lines, btn, waText) => notify(to, "hw", subject, lines, btn, waText, "ההודעה נשלחה כי המאמן שלך ב-OUTPLAY שלח לך תרגול.");
+  const notifyStudent = (to, subject, lines, btn, waText, o) => notify(to, "hw", subject, lines, btn, waText, "ההודעה נשלחה כי המאמן שלך ב-OUTPLAY שלח לך תרגול.", o);
   // the student home on the main screen: the same data as /my (sessions, card, open sessions at the level)
   const homeOf = (req) => { const w = me(req); return w ? mineView(w, D.baseUrl(req)) : null; };
   // bought live sessions at least once (paid through the hook or loaded by hand)
-  const bought = (email) => { const em = lowMail(email); return !!em && (Object.values(DB.txns || {}).some((x) => x.email === em && x.n > 0) || (DB.ledger || []).some((x) => x.email === em && x.n > 0 && (x.why === "pay" || x.why === "admin"))); };
-  // purchases of an e-mail (paid, or loaded by hand): what they open is decided in server.js (applyBuy)
-  const buys = (email) => { const em = lowMail(email); return em ? (DB.ledger || []).filter((x) => x.email === em && x.n > 0 && (x.why === "pay" || x.why === "admin")).map((x) => ({ t: x.t, n: x.n, lv: x.lv, why: x.why })) : []; };
+  const bought = (email) => { const em = lowMail(email), L = loadsOf(em); return !!em && (L.length ? L.some((x) => x.left > 0) : Object.values(DB.txns || {}).some((x) => x.email === em && x.n > 0)); };
+  // purchases of an e-mail (paid, or loaded by hand), and how much of each is left after what the admin took back by hand:
+  // a minus takes the newest loads of its level first
+  function loadsOf(email) {
+    const em = lowMail(email), L = [];
+    if (em) for (const x of DB.ledger || []) {
+      if (x.email !== em) continue;
+      if (x.n > 0 && (x.why === "pay" || x.why === "admin")) L.push({ t: x.t, n: x.n, lv: x.lv, why: x.why, left: x.n });
+      else if (x.n < 0 && x.why === "admin") { let k = -x.n; for (let i = L.length - 1; i >= 0 && k > 0; i--) if (L[i].lv === x.lv) { const q = Math.min(k, L[i].left); L[i].left -= q; k -= q; } }
+    }
+    return L;
+  }
+  // the purchases that stand, and those the admin took back whole: what they open and close is decided in server.js (applyBuy, undoBuys)
+  const buys = (email) => loadsOf(email).filter((x) => x.left > 0).map(({ t, n, lv, why }) => ({ t, n, lv, why }));
+  const buysOut = (email) => loadsOf(email).filter((x) => !x.left).map(({ t, n, lv, why }) => ({ t, n, lv, why }));
   // the gift for the first students from the group link: one practice session (it opens no trial), and a mail on how to book
   async function gift(email, user, name, lv) {
     const em = lowMail(email), exp = packEnd(1), base = D.publicUrl || lastBase || "";
     credit(em, lv, 1, "gift", null, exp); await saveNow();
     notify({ email: em, user }, "gift", "אימון מתנה מחכה לך", [`נטען לכרטיסייה שלך אימון אחד מתנה, ברמת ${LV[lv]}.`,
       "כדי לשריין מקום נכנסים לעמוד האימונים, בוחרים מועד ולוחצים על שריון. המקום נשמר מיד, והאימון יורד מהכרטיסייה.",
-      "ביום האימון תקבל תזכורת עם קישור אישי לחדר. הכניסה עם חשבון Google של המייל הזה."], ["לשריון אימון", `${base}/sessions/${LVKEY[lv]}`], null, "ההודעה נשלחה כי הצטרפת ל-OUTPLAY מהקבוצה.").catch(() => {});
+      "ביום האימון תקבל תזכורת עם קישור אישי לחדר. הכניסה עם חשבון Google של המייל הזה."], ["לשריון אימון", `${base}/sessions/${LVKEY[lv]}`], null, "ההודעה נשלחה כי הצטרפת ל-OUTPLAY מהקבוצה.", { lv }).catch(() => {});
   }
   // the admin took the gift back: the session leaves the card if it was not used yet
   function giftUndo(email, lv) { const c = DB.cards[lowMail(email)]; if (!c || (card(email)[lv] || 0) < 1) return false; credit(email, lv, -1, "gift-undo"); saveSoon(); return true; }
@@ -833,5 +878,5 @@ draw();times();info()})();
   }
   // the minimum changed in the admin center: open sessions that were not checked yet take it
   function applyMin() { const m = minPlayers(); let ch = 0; for (const s of Object.values(DB.sessions)) if (s && s.status === "open" && !(s.flags && s.flags.checked) && s.min !== m) { s.min = m; ch++; } if (ch) saveSoon(); return ch; }
-  return { ready: READY, bought, buys, gift, giftUndo, cardView, applyMin, cardMonths, minPlayers, phone: (e) => DB.phones[lowMail(e)] || "", handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, cardLevel, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
+  return { ready: READY, now, mailOf, bought, buys, buysOut, gift, giftUndo, cardView, applyMin, cardMonths, minPlayers, phone: (e) => DB.phones[lowMail(e)] || "", handle, homeOf, cors, siteOrigins: () => SITE_ORIGINS.slice(), seatGate, signupOk, tick, cardsOf, cardLevel, nextOpen, adminData, coachBooked, coachSessions, notifyStudent, _db: () => DB };
 };

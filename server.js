@@ -250,7 +250,7 @@ function armPending(code, room) {
   if (room.pendT) clearTimeout(room.pendT);
   if (!room.pending || !room.pendMail) { room.pendT = null; return; }
   const due = Math.max(1000, (room.pendMail.at || Date.now()) + 20 * 60 * 1000 - Date.now());
-  room.pendT = setTimeout(() => { const pl = room.pending, pm = room.pendMail || {}; room.pending = null; room.pendT = null; room.pendMail = null; if (pl) { postWebhook(pl).then((ok) => { if (!ok) console.log("webhook failed for", code); }); scheduleMail("pend:" + code, pm.toks || [], pm.base || "", 1000); }
+  room.pendT = setTimeout(() => { const pl = room.pending, pm = room.pendMail || {}; room.pending = null; room.pendT = null; room.pendMail = null; if (pl) { postWebhook(pl).then((ok) => { if (!ok) console.log("webhook failed for", code); }); for (const t of pm.toks || []) scheduleMail("sum:" + t, [t], pm.base || "", 1000); }
     if (room.pendHw) { const hs = room.pendHw; room.pendHw = null; try { lab.sessionHw(hs); } catch (e) { console.error("session homework", e.message); } } }, due);
   if (room.pendT.unref) room.pendT.unref();
 }
@@ -365,7 +365,7 @@ async function handoverCheck() {
 }
 { const until = BOOT_TS + 5 * 60 * 1000; const tick = () => { if (Date.now() > until) return; handoverCheck().then((done) => { if (!done) setTimeout(tick, 1000).unref(); }).catch(() => setTimeout(tick, 1000).unref()); }; setTimeout(tick, 1000).unref(); }
 let snapExiting = false;
-for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { if (snapExiting) return; snapExiting = true; for (const c of rooms.keys()) snapDirty.add(c); const t = setTimeout(() => process.exit(0), 8000); snapFlush().then(() => snapFinal()).catch((e) => console.error("final snapshot failed:", e.message)).finally(() => { clearTimeout(t); process.exit(0); }); });
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { if (snapExiting) return; snapExiting = true; for (const c of rooms.keys()) snapDirty.add(c); const t = setTimeout(() => process.exit(0), 8000); Promise.all([snapFlush().then(() => snapFinal()).catch((e) => console.error("final snapshot failed:", e.message)), MQ.flush()]).finally(() => { clearTimeout(t); process.exit(0); }); });
 
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, "index.html"));
 const ADMIN_CRM_JS = (() => { try { return fs.readFileSync(path.join(__dirname, "admin-crm.js"), "utf8"); } catch (e) { console.error("admin-crm.js not loaded:", e.message); return ""; } })();
@@ -614,7 +614,7 @@ const ADMIN_PAGE = (on) => `<!doctype html><html lang="he" dir="rtl"><head><meta
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#A3AFA9;min-width:120px;flex:1}.f input,.f select{padding:9px 11px;font-size:14px}
 table{width:100%;border-collapse:collapse;min-width:760px}th{font-size:12px;color:#A3AFA9;text-align:start;padding:8px 6px;font-weight:600}td{padding:9px 6px;border-top:1px solid #222C28;vertical-align:middle;font-size:14px}
 .b{padding:6px 10px;border-radius:8px;border:1px solid #2D3A35;background:#151C19;color:#F3F6F4;font-weight:600;font-size:12.5px;margin:2px}.b:hover{border-color:#22D160}.b.r{border-color:#6a2f2a;color:#ffb3a6}.b.g{background:#22D160;color:#03140A;border-color:#22D160}
-.st{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}.st.a{background:#0f3a21;color:#4be584}.st.t{background:#2a2410;color:#f3d27a}.st.x{background:#40201c;color:#ff9a88}.note{color:#A3AFA9;font-size:13px;margin-top:6px}.warn{background:#2a2410;border:1px solid #6b5420;color:#f3d27a;padding:10px 14px;border-radius:12px;margin-top:12px;font-size:14px}
+.st{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}.st.a{background:#0f3a21;color:#4be584}.st.t{background:#2a2410;color:#f3d27a}.st.x{background:#40201c;color:#ff9a88}.warn.mstop{background:#2b1512;border-color:#6a2f2a;color:#ffb3a6;line-height:1.6}.note{color:#A3AFA9;font-size:13px;margin-top:6px}.warn{background:#2a2410;border:1px solid #6b5420;color:#f3d27a;padding:10px 14px;border-radius:12px;margin-top:12px;font-size:14px}
 .code{font-family:Montserrat,monospace;font-weight:900;letter-spacing:.12em;color:#22D160;cursor:pointer}.perm{display:inline-flex;gap:3px;align-items:center;font-size:12px;margin:0 4px;color:#A3AFA9}.perm input{width:auto}
 #login{margin:12vh auto 0!important}
 .top{padding:6px 2px 16px;border-bottom:1px solid #222C28;margin-bottom:4px}
@@ -634,7 +634,7 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div id="main" style="display:none"><div id="warn"></div>
 <div class="stats"><div class="stat"><b id="o1">-</b><span>אימונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o2">-</b><span>שריונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o3">-</b><span>מנויי מעבדה פעילים</span></div><div class="stat"><b id="o4">-</b><span>מנויי בוטים פעילים</span></div><div class="stat"><b id="o5">-</b><span>שאלונים מהאתר (30 יום)</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div></div>
 <div class="tabs"><button id="tb0" class="on" onclick="tab(0)">סקירה</button><button id="tb6" onclick="tab(6)">אימונים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb1" onclick="tab(1)">מאמנים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb5" onclick="tab(5)">ליגה</button><button id="tb7" onclick="tab(7)">הגדרות</button><button id="tb8" onclick="tab(8)">יומן פעולות</button></div>
-<div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div><div id="bakbox" class="sm" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="baktxt"></span><button class="b" type="button" onclick="bakRun()">גיבוי עכשיו</button><a class="b" href="/api/admin/backup" download style="text-decoration:none;display:inline-block">הורדת גיבוי</a></div><details id="errbox" style="margin-top:12px"><summary class="sm" id="errsum" style="cursor:pointer">שגיאות אחרונות</summary><div id="errlist" class="sm" style="margin-top:8px;max-height:320px;overflow:auto"></div></details></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div><div class="sm" style="margin-top:12px">טעינה ידנית (תשלום בהעברה, מתנה, תיקון). מספר שלילי מוריד אימונים.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="pcMail" type="email" placeholder="המייל של התלמיד (Google)" style="flex:2;min-width:180px"><select id="pcLv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select><input id="pcN" type="number" value="5" min="-50" max="50" style="width:70px"><input id="pcDays" type="number" min="0" max="800" placeholder="תוקף בימים" title="ריק: לפי גודל הכרטיסייה (${validTxt()}). 0: בלי תפוגה" style="width:110px"><input id="pcNote" placeholder="הערה" style="flex:1;min-width:100px"><button class="b g" onclick="pcLoad()">טעינה</button></div><div class="sm" id="pcMsg" style="margin-top:6px"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
+<div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div><div id="mailbox"></div><div id="bakbox" class="sm" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="baktxt"></span><button class="b" type="button" onclick="bakRun()">גיבוי עכשיו</button><a class="b" href="/api/admin/backup" download style="text-decoration:none;display:inline-block">הורדת גיבוי</a></div><details id="errbox" style="margin-top:12px"><summary class="sm" id="errsum" style="cursor:pointer">שגיאות אחרונות</summary><div id="errlist" class="sm" style="margin-top:8px;max-height:320px;overflow:auto"></div></details></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div><div class="sm" style="margin-top:12px">טעינה ידנית (תשלום בהעברה, מתנה, תיקון). מספר שלילי מוריד אימונים.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="pcMail" type="email" placeholder="המייל של התלמיד (Google)" style="flex:2;min-width:180px"><select id="pcLv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select><input id="pcN" type="number" value="5" min="-50" max="50" style="width:70px"><input id="pcDays" type="number" min="0" max="800" placeholder="תוקף בימים" title="ריק: לפי גודל הכרטיסייה (${validTxt()}). 0: בלי תפוגה" style="width:110px"><input id="pcNote" placeholder="הערה" style="flex:1;min-width:100px"><button class="b g" onclick="pcLoad()">טעינה</button></div><div class="sm" id="pcMsg" style="margin-top:6px"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
 <div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:1 1 280px;justify-content:flex-end"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button><button class="b" onclick="siteCheck()">מה האתר רואה</button><a class="b" style="text-decoration:none" href="/lab" target="_blank">בית המאמן במעבדה</a></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div id="sitechk" class="sm" style="display:none;margin-top:10px;border:1px solid #222C28;border-radius:10px;padding:10px 12px;line-height:1.7"></div><div class="e" id="sese"></div></div></div>
 <div class="pane" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 </div>
@@ -657,10 +657,21 @@ const fd=t=>t?new Date(t).toLocaleDateString('he-IL'):'-';const fdt=t=>t?new Dat
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const A=u=>esc(u).replace(/'/g,'');
 async function loadAll(){await loadOverview();loadCoaches();loadPlayers();loadRooms();if(window.CRM)CRM.load();if($('pn5').classList.contains('on'))loadLeague()}
+// the mails: a clear line when they do not leave (since when, why, what to do), who waits, and what was not sent in the end
+function mailBox(m,msg){const el=$('mailbox');if(!el)return;if(!m||!m.on){el.innerHTML='';return}
+ const n=m.wait.length,op=[...el.querySelectorAll('details')].map(x=>x.open),row=x=>'<div class="ln"><span>'+esc(x.name||x.to)+' <span class="sm">'+esc(x.subject)+(x.why?' · '+esc(x.why):'')+'</span></span><span class="sm">'+fdt(x.at)+'</span></div>';
+ el.innerHTML=(m.stopped?'<div class="warn mstop"><b>המיילים לא יוצאים מאז '+fdt(m.since)+'</b><br>'+esc(m.whyHe)+'. '+esc(m.fix)+'</div>':'')
+ +(m.stopped||n?'<div class="row" style="align-items:center;margin-top:10px"><span style="font-size:14px">'+(n?(n===1?'מייל אחד מחכה ויישלח לבד':n+' מיילים מחכים ויישלחו לבד')+(m.soon&&!m.stopped?' בדקות הקרובות.':'.'):'אין מיילים שמחכים.')+'</span>'+(m.soon&&!m.stopped?'':'<button class="b g" type="button" onclick="mailRetry(this)">לנסות לשלוח עכשיו</button>')+'<span class="sm" id="mailmsg">'+esc(msg||'')+'</span></div>':msg?'<div class="sm" style="margin-top:10px">'+esc(msg)+'</div>':'')
+ +(n?'<details style="margin-top:8px"><summary class="sm" style="cursor:pointer">מי מחכה למייל</summary><div style="max-height:240px;overflow:auto">'+m.wait.map(row).join('')+'</div></details>':'')
+ +(m.dead.length?'<details style="margin-top:8px"><summary class="sm" style="cursor:pointer">מיילים שלא נשלחו בסוף ('+m.dead.length+')</summary><div style="max-height:240px;overflow:auto">'+m.dead.map(row).join('')+'</div></details>':'');
+ [...el.querySelectorAll('details')].forEach((x,i)=>{if(op[i])x.open=true})}
+async function mailRetry(b){b.disabled=true;$('mailmsg').textContent='מנסה...';const d=await api('/api/admin/mail/retry',{});if(!d.ok){b.disabled=false;$('mailmsg').textContent=d.error||'שגיאה';return}
+ await loadOverview();mailBox(d.mail,d.mail.stopped?'עדיין לא. '+d.mail.whyHe+'.':d.mail.soon?'המיילים עובדים שוב.':d.mail.wait.length?'המיילים יוצאים שוב, אחד אחרי השני.':'המיילים יוצאים.')}
 let OV=null;const SL=(on,t)=>'<span class="pill '+(on?'on':'bad')+'">'+(on?'✓ ':'✕ ')+t+'</span>';
 async function loadOverview(){const d=await aget('/api/admin/overview');if(!d.ok){$('oe').textContent=d.error||'שגיאה';return}OV=d;const t=Date.now(),wk=d.sessions.filter(s=>!s.past&&s.status!=='cancelled'&&s.start-t<7*864e5);
  $('o1').textContent=wk.length;$('o2').textContent=wk.reduce((m,s)=>m+s.booked,0);$('o3').textContent=d.subs.lab[1]+d.subs.lab[2]+d.subs.lab[3];$('o4').textContent=d.subs.bots;$('o5').textContent=d.quiz.filter(q=>t-q.ts<30*864e5).length;$('s2').textContent=d.players;
- const y=d.sys;$('sys').innerHTML=SL(y.persistent,'שמירת נתונים קבועה')+SL(y.subs,'אכיפת מנויים')+SL(y.google,'כניסה עם Google')+SL(y.mail,'מיילים לתלמידים')+SL(y.site,'קליטת שאלונים מהאתר')+(y.pay?SL(1,'סליקה מחוברת'):'<span class="pill wait">סליקה: סגורה עד החיבור</span>')+SL(y.drive,'Google Drive להקלטות')+SL(y.wa,'קבוצת ואטסאפ');
+ const y=d.sys;$('sys').innerHTML=SL(y.persistent,'שמירת נתונים קבועה')+SL(y.subs,'אכיפת מנויים')+SL(y.google,'כניסה עם Google')+SL(y.mail&&!(d.mail&&d.mail.stopped),y.mail&&d.mail&&d.mail.stopped?'מיילים לתלמידים: לא יוצאים':'מיילים לתלמידים')+SL(y.site,'קליטת שאלונים מהאתר')+(y.pay?SL(1,'סליקה מחוברת'):'<span class="pill wait">סליקה: סגורה עד החיבור</span>')+SL(y.drive,'Google Drive להקלטות')+SL(y.wa,'קבוצת ואטסאפ');
+ mailBox(d.mail);
  {const K=d.baks||[],k0=K[0];$('baktxt').innerHTML=d.bakErr?'<span class="pill bad">הגיבוי האחרון נכשל</span> '+esc(d.bakErr):k0?('גיבוי יומי: אחרון '+esc(new Date(k0.ts).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+' · '+k0.students+' תלמידים, '+k0.bookings+' אימונים · נשמרים '+(K.length===1?'יום אחד':K.length+' ימים')):'גיבוי יומי: עוד לא נעשה'}
  {const E=d.errs||[],day=E.filter(x=>Date.now()-x.ts<864e5).reduce((m,x)=>m+(x.n||1),0);$('errsum').textContent=E.length?('שגיאות אחרונות · '+day+' ב-24 השעות האחרונות'):'שגיאות אחרונות · אין';
   $('errlist').innerHTML=E.length?E.map(x=>'<div style="padding:6px 0;border-bottom:1px solid #222C28"><b>'+esc(new Date(x.ts).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</b> · '+esc(String(x.src).replace(/^server$/,'שרת').replace(/^screen table$/,'מסך השולחן').replace(/^screen /,'מסך '))+(x.n>1?' · '+x.n+' פעמים':'')+'<div dir="ltr" style="text-align:left;color:#F3F6F4">'+esc(x.msg)+'</div>'+(x.where?'<div dir="ltr" style="text-align:left">'+esc(x.where)+'</div>':'')+'</div>').join(''):'אין שגיאות שנשמרו.'}
@@ -697,7 +708,7 @@ const LV=['','בסיס','מתקדמים','טופ'];
 function subCell(a){const c=a.acc||{};if(a.subUntil===null)return '<span class="sm">ללא תאריך סיום</span>';
  if(c.sub)return '<span class="st a">'+(a.subUntil===0?'ללא תאריך סיום':'עד '+fd(a.subUntil))+'</span>';
  if(c.trial)return '<span class="st t">ניסיון עד '+fd(a.trialUntil)+'</span>';
- const end=Math.max(a.subUntil>0?a.subUntil:0,a.trialUntil||0);return '<span class="st x">'+(end?'הסתיים '+fd(end):'אין מנוי')+'</span>'}
+ return '<span class="st x">'+(c.until>0&&c.until<=Date.now()?'הסתיים '+fd(c.until):'אין מנוי')+'</span>'}
 const pext=u=>run('/api/admin/player/extend',{user:u,days:30},'pe');
 // bots: its own subscription. "כמו המעבדה" = an account from before the split, whose bots still follow its lab subscription
 function botsCell(a){const b=a.bots||{};const tag=a.botsUntil===null?' <span class="sm">כמו המעבדה</span>':'';
@@ -852,7 +863,7 @@ async function highlightJob(sid, opt) {
     const base = rec.name.replace(/\.(webm|mp4)$/i, ""), f = await driveUploadFile(out, base + " - highlights.mp4", "video/mp4");
     rec.hl = { fileId: f.id, link: f.webViewLink || "", hands: segs.map((x) => x.h), secs: Math.round(segs.reduce((a, x) => a + x.e - x.s, 0)), ts: Date.now() };
     await rSet("outplay_rec:" + sid, JSON.stringify(rec)); jobState[sid] = { st: "done", ts: Date.now(), link: rec.hl.link };
-    if (OUTPLAY_INBOX && typeof sendMail === "function") { try { await sendMail({ to: OUTPLAY_INBOX, subject: "OUTPLAY - סרטון ההיילייטס של הסשן מוכן", html: "<div dir=\"rtl\">הסרטון: <a href=\"" + escH(rec.hl.link) + "\">" + escH(rec.hl.link) + "</a><br>ההקלטה המלאה: <a href=\"" + escH(rec.link) + "\">" + escH(rec.link) + "</a></div>" }); } catch {} }
+    if (OUTPLAY_INBOX) { try { await MQ.post({ to: OUTPLAY_INBOX, kind: "inbox", ref: "hl:" + sid, until: booking.now() + 7 * 86400000, subject: "OUTPLAY - סרטון ההיילייטס של הסשן מוכן", html: "<div dir=\"rtl\">הסרטון: <a href=\"" + escH(rec.hl.link) + "\">" + escH(rec.hl.link) + "</a><br>ההקלטה המלאה: <a href=\"" + escH(rec.link) + "\">" + escH(rec.link) + "</a></div>" }); } catch {} }
   } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} }
 }
 /* ---------- automatic summary e-mail ----------
@@ -885,45 +896,63 @@ function sumVids(tok, d) {
   const pl = playerByTok(tok), r = pl && pl.summaries.find((x) => x.tok === tok); if (!r) return;
   r.need = Array.isArray(d.key) ? d.key.length : 0; r.vids = Array.isArray(d.vid) ? d.vid.filter(Boolean).length : 0; playersSaveSoon();
 }
-async function sendSummaryMails(toks, base, force) {
-  const out = [];
+/* one summary mail, with everything inside (the hand pictures, the videos, the homework): the automatic mail and the coach's
+   button both go through here, one at a time, so a student never gets the same summary twice. held: the mails are stopped for
+   everyone right now, and this one waits (it is not a failure of this mail). */
+let sumChain = Promise.resolve();
+const SUM_SUBJ = "הסיכום שלך מהאימון - OUTPLAY POKER LAB";
+function sendSummaryMails(toks, base, force) { const p = sumChain.then(() => sendSums(toks, base, force)); sumChain = p.catch(() => {}); return p; }
+async function sendSums(toks, base, force) {
+  const out = [], get = async (tok) => { const raw = await rGet("outplay_sum:" + tok); try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
   if (!MAIL_ON) return out;
   for (const tok of toks || []) {
     const pl = playerByTok(tok); if (!pl || !pl.google) { out.push({ tok, ok: false, error: "אין מייל לחשבון" }); continue; }
-    const raw = await rGet("outplay_sum:" + tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
+    const d = await get(tok);
     if (!d) { out.push({ tok, ok: false, error: "הסיכום לא נמצא" }); continue; }
-    if (d.mailed && !force) { out.push({ tok, ok: true, skipped: true }); continue; }
+    if (d.mailed && !force) { out.push({ tok, user: pl.user, name: pl.name, ok: true, skipped: true }); continue; }
+    if (!MQ.open()) { out.push({ tok, user: pl.user, name: pl.name, ok: false, held: true, error: MQ.whyHe() }); continue; }
     let nx = ""; try { nx = await nextBlock(pl); } catch (e) { console.error("next session block", e.message); }
     let P = { x: {}, att: [] }; try { P = await mailParts(tok, d, pl); } catch (e) { console.error("mail parts", e.message); }
-    const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, base + "/s/" + tok, nx, P.x), att: P.att });
-    if (r.ok) { d.mailed = Date.now(); delete d.mailErr; await rSet("outplay_sum:" + tok, JSON.stringify(d)); }
-    else { console.error("summary mail failed", pl.user, r.error); d.mailErr = { ts: Date.now(), error: String(r.error || "שגיאה").slice(0, 200) }; try { await rSet("outplay_sum:" + tok, JSON.stringify(d)); } catch {} }
-    out.push({ tok, user: pl.user, name: pl.name, ok: r.ok, error: r.error || null });
+    let r = await sendMail({ to: pl.google, subject: SUM_SUBJ, html: summaryEmail(d, base + "/s/" + tok, nx, P.x), att: P.att });
+    // refused with the pictures and the videos in it: once more without them (the mail links to them on the summary page)
+    if (!r.ok && r.why === "to" && P.att.length) r = await sendMail({ to: pl.google, subject: SUM_SUBJ, html: summaryEmail(d, base + "/s/" + tok, nx, { hw: P.x.hw }) });
+    // the mail can take a while: only its result is written, over what the summary holds by now
+    const now = (await get(tok)) || d;
+    if (r.ok) { now.mailed = Date.now(); delete now.mailErr; } else { console.error("summary mail failed", pl.user, r.error); now.mailErr = { ts: Date.now(), why: r.why, error: MQ.whyHe(r.why) }; }
+    try { await rSet("outplay_sum:" + tok, JSON.stringify(now)); } catch (e) { console.error("summary save failed", e.message); }
+    out.push({ tok, user: pl.user, name: pl.name, ok: r.ok, why: r.why, held: !r.ok && MQ.isAll(r.why) ? true : undefined, error: r.ok ? null : MQ.whyHe(r.why) });
   }
   return out;
 }
-/* a student's summary mail that waits for its videos is also kept in KV (outplay_mailq: tok -> { base, due, tries }),
+/* a student's summary mail that waits for its videos is also kept in KV (outplay_mailq: tok -> { base, due, tries, at }),
    so a restart or a deploy during the wait does not lose it. A mail that failed on the way is tried again
-   (MAIL_RETRY_MIN minutes apart, 3 tries in all); "no address" or "no summary" is not tried again. */
+   (MAIL_RETRY_MIN minutes apart, 3 tries in all). While the mails are stopped for everyone (mailq.js: a refused login, a limit,
+   no connection) it waits without using up its tries, for a week at most (held), and goes out as soon as they work again.
+   "no address" or "no summary" is not tried again. */
 const MAILQ_KEY = "outplay_mailq", MAIL_RETRY_MS = Math.max(1000, (+process.env.MAIL_RETRY_MIN || 10) * 60000);
 let MAILQ = {}, mailqOn = false;
 function mailqSave() { if (mailqOn) rSet(MAILQ_KEY, JSON.stringify(MAILQ)).catch((e) => console.error("mail queue save failed:", e.message)); }
-function scheduleMail(key, toks, base, ms, tries = 0) {
+const SUM_KEEP = 7 * 86400000;
+function scheduleMail(key, toks, base, ms, tries = 0, held = false, at = Date.now()) {
   if (!AUTO_MAIL || !MAIL_ON || !toks || !toks.length) return;
   if (mailTimers[key]) clearTimeout(mailTimers[key]);
   const one = toks.length === 1 && key === "sum:" + toks[0] ? toks[0] : null;
-  if (one) { MAILQ[one] = { base, due: Date.now() + ms, tries }; mailqSave(); }
+  if (one) { MAILQ[one] = { base, due: Date.now() + ms, tries, at }; if (held) MAILQ[one].held = true; mailqSave(); }
   mailTimers[key] = setTimeout(() => {
     delete mailTimers[key];
     sendSummaryMails(toks, base).then((r) => {
       console.log("auto summary mail", key, r.filter((x) => x.ok && !x.skipped).length + "/" + r.length);
       if (!one) return;
       const x = r[0];
-      if (x && !x.ok && x.user && tries < 2) return scheduleMail(key, toks, base, MAIL_RETRY_MS, tries + 1);
+      if (x && x.held && Date.now() - at < SUM_KEEP) return scheduleMail(key, toks, base, MQ.waitMs(), tries, true, at);
+      if (x && !x.ok && x.user && !x.held && x.why !== "to" && tries < 2) return scheduleMail(key, toks, base, MAIL_RETRY_MS, tries + 1, false, at);
       delete MAILQ[one]; mailqSave();
+      if (x && !x.ok && x.user) { const pl = PLAYERS[x.user]; MQ.lost({ to: (pl && pl.google) || "", user: x.user, kind: "sum", subject: SUM_SUBJ }, x.held ? "late" : x.why || "once"); }
     }).catch((e) => console.error("auto mail", e.message));
   }, ms);
 }
+// the mails work again: the summaries that waited for that go out now, one after the other
+function sumsFree() { for (const [tok, e] of Object.entries(MAILQ)) if (e.held) scheduleMail("sum:" + tok, [tok], e.base, 300, +e.tries || 0, false, +e.at || Date.now()); }
 // after the start: the mails that were waiting go out again, a minute late at least
 // (in a deploy the server from before may still send it first; this one then finds it sent and skips it)
 function mailqRestore() {
@@ -931,9 +960,9 @@ function mailqRestore() {
   loadUntilOk("mail queue", async () => {
     const v = await rGetStrict(MAILQ_KEY); let q = {}; try { q = v ? JSON.parse(v) || {} : {}; } catch {}
     const now = Date.now();
-    for (const [tok, e] of Object.entries(q)) if (/^[a-f0-9]{24}$/.test(tok) && e && e.base && !MAILQ[tok] && now - (+e.due || 0) < 12 * 3600000) MAILQ[tok] = e;
+    for (const [tok, e] of Object.entries(q)) if (/^[a-f0-9]{24}$/.test(tok) && e && e.base && !MAILQ[tok] && now - (+e.due || 0) < SUM_KEEP) MAILQ[tok] = e;
     mailqOn = true;
-    let n = 0; for (const [tok, e] of Object.entries(MAILQ)) if (!mailTimers["sum:" + tok]) { n++; scheduleMail("sum:" + tok, [tok], e.base, Math.max(60000, (+e.due || 0) - now), +e.tries || 0); }
+    let n = 0; for (const [tok, e] of Object.entries(MAILQ)) if (!mailTimers["sum:" + tok]) { n++; scheduleMail("sum:" + tok, [tok], e.base, Math.max(60000, (+e.due || 0) - now), +e.tries || 0, !!e.held, +e.at || now); }
     mailqSave(); if (n) console.log("mail queue: " + n + " summary mails waiting again");
   }).catch(() => {});
 }
@@ -1082,21 +1111,51 @@ function cardAccessOnBuy(a, buy) {
   splitBots(a); if (a.botsUntil === 0) return 0; // open with no end date already
   a.botsUntil = Math.max(a.botsUntil > 0 ? a.botsUntil : 0, Date.now()) + Math.round(days) * 86400000; a.botsSrc = "card"; return a.botsUntil;
 }
+const buyKey = (b) => (b && b.t ? `${b.t}:${b.lv || 0}:${b.n}:${b.why || ""}` : "");
 function applyBuy(a, buy) {
   if (!a || !buy) return null;
   a.lastGrant = null; // what this purchase opened, for its mail (nothing, until shown otherwise)
   a.buys = Array.isArray(a.buys) ? a.buys : [];
-  const key = buy.t ? `${buy.t}:${buy.lv || 0}:${buy.n}:${buy.why || ""}` : "";
+  const key = buyKey(buy), had = a.botsUntil === undefined ? (a.subUntil == null ? 0 : a.subUntil) : a.botsUntil;
   if (key && a.buys.includes(key)) return null;
   if (key) { a.buys.push(key); if (a.buys.length > 80) a.buys.splice(0, a.buys.length - 80); }
   const got = { t: Date.now() };
   if (trialOnBuy(a, buy.t)) got.trial = a.trialUntil;
   const cu = cardAccessOnBuy(a, buy); if (cu) got.card = cu;
+  if (cu && key) { const o = {}; for (const [k, v] of Object.entries(a.buyDays || {})) if (a.buys.includes(k)) o[k] = v; o[key] = { d: Math.round(cardDaysOf(buy.n)), was: had }; a.buyDays = o; }
   if (got.trial || got.card) {
     a.lastGrant = got;
     alog({ by: "system", what: got.card ? "access" : "trial", user: a.user, name: a.name, email: a.google || "", to: { trial: got.trial || undefined, bots: got.card || undefined, what: a.trialWhat || undefined }, why: `קנייה של ${buy.n} אימונים` });
   }
   return got;
+}
+/* a purchase the admin took back whole (a minus by hand) closes what it opened: the trial, once no purchase is left (a real one
+   can open it again), and the days of the bots and the report that came with that card. A part taken back closes nothing. */
+function undoBuys(a, email) {
+  const g = {}, out = a ? booking.buysOut(email) : [], now = Date.now(); if (!out.length) return g;
+  if (a.trialStart && a.trialWhat && a.trialUntil > now && !booking.buys(email).length) { g.trial = a.trialUntil; delete a.trialStart; delete a.trialUntil; delete a.trialWhat; }
+  for (const b of out) {
+    const k = buyKey(b), x = a.buyDays && a.buyDays[k]; if (!x) continue; delete a.buyDays[k];
+    if (a.botsSrc !== "card" || !(a.botsUntil > now)) continue; // changed by hand since, or over already
+    const v = a.botsUntil - x.d * 86400000; a.botsUntil = v > now ? v : x.was > 0 && x.was <= now ? x.was : -1; g.card = a.botsUntil;
+  }
+  if (g.trial || g.card !== undefined) { a.lastGrant = null; alog({ by: "system", what: g.trial ? "trial-off" : "access-off", user: a.user, name: a.name, email: a.google || "", from: { trial: g.trial || undefined }, to: { bots: g.card }, why: "כל האימונים של הטעינה הורדו" }); }
+  return g;
+}
+// the line the admin gets after a minus by hand: what closed with it
+const backNote = (g) => [g.trial ? "הניסיון שנפתח עם הטעינה הזו נסגר." : "", g.card === undefined ? "" : g.card > Date.now() ? `הימים שהטעינה הזו הוסיפה לבוטים ולדוח ירדו. הם פתוחים עד ${heDay(g.card)}.` : "הבוטים והדוח שנפתחו עם הטעינה הזו נסגרו."].filter(Boolean).join(" ");
+// at the start: purchases taken back whole before this rule existed
+function buysFix() {
+  let n = 0; for (const a of Object.values(PLAYERS)) if (a.google && (a.trialWhat || a.buyDays)) { const g = undoBuys(a, a.google); if (g.trial || g.card !== undefined) n++; }
+  if (n) { console.log("access closed for " + n + " purchase(s) that were taken back"); playersSaveSoon(); }
+}
+// how the bots and the report open for this student with a purchase made now: one line, for the locked boxes and the welcome mail
+function buyOpensHe(a) {
+  const t = booking.now(), T = CFG.trial, C = CFG.card, one = (n) => (n === 1 ? "אימון בודד" : n + " אימונים");
+  if (T.on && +T.days > 0 && !(a && a.trialStart) && !(+T.max > 0 && trialsUsed() >= +T.max) && !(T.until && t > dayEnd(T.until)))
+    return `${T.lab ? "הם ומעבדת התרגול נפתחים" : "הם נפתחים"} לבד ל-${Math.round(+T.days)} ימי ניסיון עם הקנייה ${a && a.google && booking.buys(a.google).length ? "הבאה" : "הראשונה"} של אימון או כרטיסייה.`;
+  const L = [[1, +C.d1 || 0], [4, +C.d4 || 0], [8, +C.d8 || 0]].filter((x) => x[1] > 0);
+  return C.on && L.length ? `${C.from && t < dayStart(C.from) ? `מ-${heDay(dayStart(C.from))} הם` : "הם"} נפתחים לבד עם הקנייה: ${L.map(([n, d]) => `${Math.round(d)} יום עם ${one(n)}`).join(", ")}.` : "";
 }
 // purchases made before the account existed: counted at sign-in
 function applyBuys(a, email) { let any = false; for (const b of booking.buys(email)) { const g = applyBuy(a, b); if (g && (g.trial || g.card)) any = true; } return any; }
@@ -1718,7 +1777,8 @@ function mimeBody(html, att) {
   if (files.length) { const m = bnd(); body = [`Content-Type: multipart/mixed; boundary="${m}"`, "", "--" + m, body, ...files.flatMap((a) => ["--" + m, part(a)]), "--" + m + "--"].join("\r\n"); }
   return body;
 }
-function smtpSend({ to, subject, html, att }) {
+// check: only the login, no mail (does the mail work?)
+function smtpSend({ to, subject, html, att, check }) {
   return new Promise((resolve) => {
     const host = process.env.SMTP_HOST, port = +process.env.SMTP_PORT || 465, user = process.env.SMTP_USER, pass = process.env.SMTP_PASS, from = MAIL_FROM;
     let sock, buf = "", waiter = null, done = false, step = 0;
@@ -1727,12 +1787,13 @@ function smtpSend({ to, subject, html, att }) {
     const read = () => new Promise((r) => { waiter = r; });
     const send = async (line, expect) => { sock.write(line + "\r\n"); const r = await read(); const code = r[r.length - 1].slice(0, 3); if (expect && !expect.includes(code)) throw new Error("SMTP " + r.join(" ").slice(0, 120)); return r; };
     const b64 = (s) => Buffer.from(s, "utf8").toString("base64");
-    const msg = ["From: " + encWords(MAIL_NAME) + " <" + MAIL_ADDR + ">", "Reply-To: " + MAIL_REPLY, "To: " + to, "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomBytes(12).toString("hex") + "@" + (MAIL_ADDR.split("@")[1] || "outplay") + ">", "Subject: " + encWords(subject), "MIME-Version: 1.0", mimeBody(html, att)].join("\r\n");
+    const msg = check ? "" : ["From: " + encWords(MAIL_NAME) + " <" + MAIL_ADDR + ">", "Reply-To: " + MAIL_REPLY, "To: " + to, "Date: " + new Date().toUTCString(), "Message-ID: <" + crypto.randomBytes(12).toString("hex") + "@" + (MAIL_ADDR.split("@")[1] || "outplay") + ">", "Subject: " + encWords(subject), "MIME-Version: 1.0", mimeBody(html, att)].join("\r\n");
     const run = async () => {
       let r = await read(); if (!r[r.length - 1].startsWith("220")) throw new Error("SMTP greeting");
       let ehlo = await send("EHLO outplay", ["250"]);
       if (port !== 465 && ehlo.some((l) => /STARTTLS/i.test(l))) { await send("STARTTLS", ["220"]); sock.removeListener("data", onData); sock = tlsMod.connect({ socket: sock, servername: host }); sock.on("data", onData); sock.on("error", (e) => finish(false, e.message)); await new Promise((ok) => sock.once("secureConnect", ok)); ehlo = await send("EHLO outplay", ["250"]); }
       await send("AUTH LOGIN", ["334"]); await send(b64(user), ["334"]); await send(b64(pass), ["235"]);
+      if (check) { try { sock.write("QUIT\r\n"); } catch {} return finish(true); }
       const addr = MAIL_ADDR;
       await send("MAIL FROM:<" + addr + ">", ["250"]); await send("RCPT TO:<" + to + ">", ["250", "251"]); await send("DATA", ["354"]);
       await send(msg + "\r\n.", ["250"]); try { sock.write("QUIT\r\n"); } catch {}
@@ -1750,7 +1811,7 @@ function smtpSend({ to, subject, html, att }) {
 }
 async function sendMail({ to, subject, html, att }) {
   if (!MAIL_ON) return { ok: false, error: "שליחה במייל לא זמינה כרגע" };
-  const r = await sendMailRaw({ to, subject, html, att });
+  const r = await MQ.after(await sendMailRaw({ to, subject, html, att })); // r.why: the reason, one of a few words (mailq.js)
   // logged without the address (an SMTP refusal can quote it)
   if (!r.ok) { const why = String(r.error || "send failed").replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, "<address>"), what = String(subject || "").slice(0, 60); console.error("mail failed:", why, "|", what); try { logErr("mail", why, what); } catch {} }
   return r;
@@ -1765,6 +1826,37 @@ async function sendMailRaw({ to, subject, html, att }) {
     return await smtpSend({ to, subject, html, att });
   } catch (e) { return { ok: false, error: e.message }; }
 }
+/* mails that could not leave are kept and go out by themselves once the mail works again (mailq.js): the welcome mail, every
+   notice of booking.js (session, card, gift, homework) and the internal notices. The summary mails wait on the same stop. */
+const WELCOME_SUBJ = "ברוך הבא ל-OUTPLAY POKER LAB";
+const MQ = require("./mailq.js")({
+  on: () => MAIL_ON, retryMs: MAIL_RETRY_MS, get: rGetStrict, set: rSet, loadUntilOk, now: () => booking.now(),
+  send: sendMail, check: process.env.RESEND_API_KEY ? null : () => smtpSend({ check: true }),
+  // the mail of a kept notice, written now. late: it waited, so first: is it still true?
+  build: (x, late) => {
+    if (x.kind === "welcome") { const a = PLAYERS[x.user]; return a && a.google && !a.welcomed ? { to: a.google, subject: WELCOME_SUBJ, html: welcomeEmail(a, x.base || PUBLIC_URL) } : null; }
+    if (x.html) return { to: x.to, subject: x.subject, html: x.html };
+    if (late && x.kind === "hw" && x.ref && !lab.hwOpen(x.user).some((h) => h.id === x.ref)) return null; // taken back by the coach, or its time is over
+    return booking.mailOf(x, late);
+  },
+  sent: (x) => { const a = x.kind === "welcome" && PLAYERS[x.user]; if (a) { a.welcomed = Date.now(); playersSaveSoon(); } },
+  free: () => sumsFree(),
+});
+// welcome mails lost by the version before the queue: accounts of the last 3 days that never got one (one opened around the
+// start of this server is left alone: the server from before may have just sent it)
+async function lostWelcomes() {
+  const lost = new Set(MQ.view().dead.filter((x) => x.kind === "welcome").map((x) => x.user));
+  for (const a of Object.values(PLAYERS)) if (a.google && !a.welcomed && !a.disabled && !lost.has(a.user) && a.created < BOOT_TS - 120000 && Date.now() - a.created < 3 * 86400000) await sendWelcome(a, PUBLIC_URL);
+}
+// what the admin center shows: do the mails leave, since when not and why, and who waits for what
+function mailView() {
+  const v = MQ.view(), nm = (x) => Object.assign(x, { name: (PLAYERS[x.user] || playerByMail(x.to) || {}).name || "" });
+  v.wait.forEach(nm); v.dead.forEach(nm);
+  for (const [tok, e] of Object.entries(MAILQ)) if (e.held) { const pl = playerByTok(tok); if (pl) v.wait.push({ id: tok, to: pl.google || "", user: pl.user, name: pl.name, kind: "sum", subject: SUM_SUBJ, at: +e.at || 0, end: 0, why: "" }); }
+  return v;
+}
+// why a mail that was asked for now did not leave, for the admin (with what to do about it) or the coach
+const mailWhy = (r, fix) => { const v = MQ.view(); return MQ.whyHe(r && r.why) + (fix && v.stopped && v.fix ? ". " + v.fix : ""); };
 // keep Latin/number runs (4-bet, AK, 3x) readable inside Hebrew text in mail clients
 // (split first, escape after: escaping first turned the apostrophe in צ'ק into &#39; and then wrapped the 39)
 const ltrRuns = (t) => String(t == null ? "" : t).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/]*(?: [A-Za-z0-9][A-Za-z0-9+\-.%/]*)*)/).map((x, i) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed">${escH(x)}</span>` : escH(x))).join("");
@@ -1955,20 +2047,22 @@ function welcomeEmail(a, base) {
   const li = (t) => `<tr><td style="width:22px;vertical-align:top;padding:5px 0;color:${BR.gr};font-weight:900">✓</td><td style="padding:5px 0;font-size:14.5px;color:${BR.tx};line-height:1.5">${t}</td></tr>`;
   const card = (inner, edge) => mCard(inner, { edge: edge ? `border-right:4px solid ${edge};` : "", pad: "16px 18px" });
   const trial = a.trialUntil && a.trialUntil > Date.now() && !(a.subUntil === 0 || a.subUntil > Date.now());
+  const inLab = !acc.locked, bots = !acc.bots || acc.bots.open, how = bots ? "" : buyOpensHe(a); // what is open now, and how the rest opens
   return mDoc(`${mCard(`<div style="direction:ltr;text-align:right"><span style="font-family:Montserrat,${FONT};font-style:italic;font-weight:900;font-size:22px;color:${BR.gr}">OUTPLAY</span> <span style="font-weight:800;font-size:13px;letter-spacing:2px;color:${BR.tx}">POKER LAB</span></div>
 <div style="font-size:24px;font-weight:800;margin:10px 0 4px;color:${BR.tx}">היי ${escH(a.name)}, ברוך הבא <span style="white-space:nowrap">ל-OUTPLAY</span></div>
 <div style="font-size:14.5px;color:${BR.mu};line-height:1.6">נרשמת לקבוצת <b style="color:${BR.gr}">${LEVEL_HE[lv]}</b>.${trial ? ` יש לך ${Math.max(1, Math.round((a.trialUntil - (a.trialStart || a.trialUntil)) / 86400000)) || CFG.trial.days} ימי ניסיון ${a.trialWhat === "bots" ? "במשחק מול הבוטים ובדוח הניתוח" : "במעבדה ובמשחק מול הבוטים"}, עד ${escH(new Date(a.trialUntil).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" }))}.` : ""}</div>`, { edge: `border-top:4px solid ${BR.gr};`, pad: "20px" })}
-${plan && plan.topics.length ? card(`<div style="font-size:17px;font-weight:800;margin:0 0 4px">3 הנושאים שלך מהשאלון</div><div style="font-size:13px;color:${BR.mu};margin:0 0 8px">מכאן מתחילים. בפלטפורמה מחכה לך אתגר בחדר הכושר שמתאים בדיוק להם.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${plan.topics.map((t) => li(ltrRuns(t.he))).join("")}</table>`, BR.am) : ""}
+${plan && plan.topics.length ? card(`<div style="font-size:17px;font-weight:800;margin:0 0 4px">3 הנושאים שלך מהשאלון</div><div style="font-size:13px;color:${BR.mu};margin:0 0 8px">${inLab ? "מכאן מתחילים. בפלטפורמה מחכה לך אתגר בחדר הכושר שמתאים בדיוק להם." : "מכאן מתחילים, באימונים עם המאמן."}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${plan.topics.map((t) => li(ltrRuns(t.he))).join("")}</table>`, BR.am) : ""}
 ${card(`<div style="font-size:17px;font-weight:800;margin:0 0 8px">מה מחכה לך בפלטפורמה</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">
-${li(`חדר כושר ברמת ${LEVEL_HE[lv]}: אימון יומי של ${ltrRuns("15")} תרגילים, עם הסבר על כל החלטה`)}${li("ספריית ידיים וספוטים")}${li("משחק מול בוטים שמתאימים את עצמם אליך, ודוח ליקים אחרי כל משחק")}${li(ltrRuns("דוח ניתוח לידיים שלך: מדביקים ידיים מ-GGPoker או מ-ClubGG, והמאמן בודק כל החלטה"))}${li("סיכום אישי אחרי כל סשן עם המאמן: הידיים המרכזיות שלך ושיעורי בית")}</table>`)}
+${li(`אימונים חיים עם מאמן ברמת ${LEVEL_HE[lv]}: בוחרים מועד ומשריינים מקום`)}${li("סיכום אישי אחרי כל אימון עם המאמן: הידיים המרכזיות שלך ושיעורי בית")}${inLab ? li(`חדר כושר ברמת ${LEVEL_HE[lv]}: אימון יומי של ${ltrRuns("15")} תרגילים, עם הסבר על כל החלטה`) + li("ספריית ידיים וספוטים") : li(`${ltrRuns("5")} ידיים לתרגול חינם במעבדה, עם הסבר על כל החלטה`)}${bots ? li("משחק מול בוטים שמתאימים את עצמם אליך, ודוח ליקים אחרי כל משחק") + li(ltrRuns("דוח ניתוח לידיים שלך: מדביקים ידיים מ-GGPoker או מ-ClubGG, והמאמן בודק כל החלטה")) : ""}</table>${how ? `<div style="font-size:13.5px;color:${BR.mu};line-height:1.6;margin:8px 0 0">יש גם משחק מול בוטים ודוח ניתוח לידיים שלך. ${ltrRuns(how)}</div>` : ""}`)}
 ${mBtn(base, "כניסה לפלטפורמה", { center: true, m: "20px auto 10px", pad: "13px 30px", fs: 16 })}
 ${WHATSAPP_URL ? mBtn(WHATSAPP_URL, "להצטרפות לקהילת הוואטסאפ", { center: true, m: "0 auto 10px", bg: BR.sf2, fg: BR.tx, bd: BR.bd, fw: 700 }) : ""}
 <div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB · אפשר להשיב למייל הזה עם כל שאלה.</div>`, { title: "ברוך הבא ל-OUTPLAY POKER LAB" });
 }
 async function sendWelcome(a, base) {
-  if (!MAIL_ON || !a.google || a.welcomed) return;
-  const r = await sendMail({ to: a.google, subject: "ברוך הבא ל-OUTPLAY POKER LAB", html: welcomeEmail(a, base) });
-  if (r.ok) { a.welcomed = Date.now(); playersSaveSoon(); } else console.error("welcome mail failed", a.user, r.error);
+  if (!MAIL_ON || !a.google || a.welcomed) return { ok: false };
+  const r = await MQ.post({ to: a.google, user: a.user, kind: "welcome", subject: WELCOME_SUBJ, base: base || "", until: booking.now() + 7 * 86400000 });
+  if (!r.ok) console.error("welcome mail not sent yet", a.user, r.why || "");
+  return r;
 }
 
 /* the platform opens a coach's permanent room for a booked session (30 minutes before), with the room settings' defaults:
@@ -2012,7 +2106,7 @@ async function statusNow() {
   statusCache = { at: Date.now(), parts: [
     { he: "האתר והשולחנות החיים", ok: !recentCrash },
     { he: "שמירת נתונים", ok: store },
-    { he: "מיילים ותזכורות", ok: !!MAIL_ON },
+    { he: "מיילים ותזכורות", ok: MAIL_ON && !MQ.stopped() },
   ] };
   return statusCache;
 }
@@ -2055,7 +2149,7 @@ setInterval(() => { if (ACCOUNTS_ON) backupNow(false).catch(() => {}); }, 360000
 const booking = require("./booking.js")({ upGet, loadUntilOk,
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, publicUrl: PUBLIC_URL, googleClientId: GOOGLE_CLIENT_ID,
   accts: () => ACCTS, players: () => PLAYERS, identOf, coachFromReq, isAdmin, sign, verify, tokEq, sendJSON, jsonBody, limited, baseUrl,
-  sendMail, mailOn: () => MAIL_ON, mailKit: { doc: mDoc, card: mCard, btn: mBtn }, baseCss: BASE_CSS, logo: LOGO_SVG, openBookedRoom, bookedRoomLive, bookedRoomOver, whatsappUrl: WHATSAPP_URL,
+  postMail: (x) => MQ.post(x), mailOn: () => MAIL_ON, mailKit: { doc: mDoc, card: mCard, btn: mBtn }, baseCss: BASE_CSS, logo: LOGO_SVG, openBookedRoom, bookedRoomLive, bookedRoomOver, whatsappUrl: WHATSAPP_URL,
   // a monthly product paid through the clearing hook: the account by e-mail, or kept until that e-mail signs in
   // a punch card was bought (paid, or loaded by hand in the admin center): the trial once, and from the card date the bots
   // and the report, if the account exists (else at its first sign-in)
@@ -2066,6 +2160,8 @@ const booking = require("./booking.js")({ upGet, loadUntilOk,
     return 0;
   },
   buyNote: (email, forAdmin) => buyNote(playerByMail(email), forAdmin),
+  // sessions taken back by hand in the admin center: what their purchase opened closes with it. Returns the line for the admin
+  onBack: async (email) => { const pl = playerByMail(email), g = pl ? undoBuys(pl, email) : {}, he = backNote(g); if (he) await playersSaveNow(); return he; },
   cfg: () => CFG, cfgReady: CFG_READY, log: alog,
   grantProduct: async (email, product, lv, days, until) => {
     const pl = Object.values(PLAYERS).find((x) => String(x.google || "").toLowerCase() === email);
@@ -2094,8 +2190,8 @@ const lab = require("./lab.js")({ upGet,
     for (const u of users) { const pl = PLAYERS[u]; if (!pl || !pl.google) continue;
       const r = await booking.notifyStudent({ email: String(pl.google).toLowerCase(), user: pl.user }, "שיעורי בית מהמאמן - OUTPLAY",
         [`${escH(H.byName || "המאמן")} שלח לך תרגול: <b>${escH(H.title || "שיעורי בית")}</b>.`, `${H.n} ${tq ? "שאלות על הנושא" : "החלטות"}, להגיש עד ${escH(due)}.${H.note ? " " + escH(H.note) : ""}`], ["לתרגול", link],
-        `${H.byName || "המאמן"} שלח לך שיעורי בית ב-OUTPLAY: ${H.title || ""} (${H.n} ${tq ? "שאלות" : "החלטות"}, עד ${due}). ${link}`);
-      if (r && r.mail) n++; }
+        `${H.byName || "המאמן"} שלח לך שיעורי בית ב-OUTPLAY: ${H.title || ""} (${H.n} ${tq ? "שאלות" : "החלטות"}, עד ${due}). ${link}`, { ref: H.id, until: Math.min(+H.due || Infinity, booking.now() + 7 * 86400000) });
+      if (r && (r.mail || r.kept)) n++; }
     return n;
   },
 });
@@ -2231,7 +2327,7 @@ const server = http.createServer(async (req, res) => {
         await driveCfgGet();
         if (!ERRLOG.loaded) { ERRLOG.loaded = true; try { const r = await rGet(ERRLOG_KEY), old = r ? JSON.parse(r) : []; if (Array.isArray(old)) ERRLOG.unshift(...old.filter((x) => x && x.ts && !ERRLOG.some((y) => y.ts === x.ts)).slice(-200)); ERRLOG.sort((a, b2) => a.ts - b2.ts); if (ERRLOG.length > 200) ERRLOG.splice(0, ERRLOG.length - 200); } catch {} }
         const errs = ERRLOG.slice(-40).reverse(), baks = await bakIndex();
-        return sendJSON(res, 200, { ok: true, errs, baks, bakErr: bakState.ok === false ? bakState.err : "", sessions: bd.sessions, cards: bd.cards, cardTotals: bd.cardTotals, pay: bd.pay, subs, quiz, coaches, players: Object.keys(PLAYERS).length,
+        return sendJSON(res, 200, { ok: true, mail: mailView(), errs, baks, bakErr: bakState.ok === false ? bakState.err : "", sessions: bd.sessions, cards: bd.cards, cardTotals: bd.cardTotals, pay: bd.pay, subs, quiz, coaches, players: Object.keys(PLAYERS).length,
           sys: { persistent: !!UP_URL, mail: MAIL_ON, wa: !!WHATSAPP_URL, site: !!SITE_SECRET, drive: driveConnected(), subs: SUBS_ON, google: !!GOOGLE_CLIENT_ID, pay: bd.pay.on } });
       }
       if (p === "/api/admin/backup" && req.method === "GET") { // download everything now as one file (for a copy outside the server)
@@ -2240,6 +2336,7 @@ const server = http.createServer(async (req, res) => {
         res.end(body); return;
       }
       if (p === "/api/admin/backup/run" && req.method === "POST") { const st = await backupNow(true); return sendJSON(res, st.ok ? 200 : 500, { ok: !!st.ok, bak: st, list: await bakIndex(), error: st.err || undefined }); }
+      if (p === "/api/admin/mail/retry" && req.method === "POST") { if (limited(req, "mailretry", 6, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי בקשות, נסו שוב בעוד דקה" }); await MQ.retry(); return sendJSON(res, 200, { ok: true, mail: mailView() }); }
       if (p === "/api/admin/sitecheck" && req.method === "GET") return sendJSON(res, 200, { ok: true, origins: booking.siteOrigins(), secret: !!SITE_SECRET, ranges: qrOk(await qrGet()) });
       if (p === "/api/admin/qranges" && req.method === "GET") return sendJSON(res, 200, { ok: true, ranges: await qrGet(), out: qrOut(await qrGet()) });
       if (p === "/api/admin/qranges" && req.method === "POST") {
@@ -2281,6 +2378,7 @@ const server = http.createServer(async (req, res) => {
           bots: bo ? { open: !!bo.open, trial: !!bo.trial, until: bo.until || 0, noEnd: !!bo.noEnd, src } : null,
           trial: a && a.trialStart ? { start: a.trialStart, until: a.trialUntil || 0, what: a.trialWhat || "all" } : null,
           gift: gr ? { st: gr.st, ts: gr.ts, given: gr.given || 0, lv: gr.lv || 0, src: gr.src || "" } : null,
+          mail: { on: MAIL_ON, welcomed: (a && a.welcomed) || 0, list: (() => { const v = mailView(), me = (x) => (a && x.user === a.user) || (email && String(x.to).toLowerCase() === email); return { wait: v.wait.filter(me), dead: v.dead.filter(me) }; })() },
           book: bk, notes: NOTES[key] || [], log: ALOG.filter((x) => (a && x.user === a.user) || (email && x.email === email)).slice(-120).reverse(), bg: a ? await bgList(a.user) : [] });
       }
       if (p === "/api/admin/sched" && req.method === "GET") { const now = Date.now(); return sendJSON(res, 200, { ok: true, list: (await schedGet()).filter((x) => x.ts > now - 86400000).sort((x, y) => x.ts - y.ts) }); }
@@ -2359,12 +2457,13 @@ const server = http.createServer(async (req, res) => {
         row.why = why;
         if (a) await giftGive(a, row, "admin"); else alog({ what: "gift", email, name: row.name, to: { st: "wait" }, why });
         try { await giftSave(); if (a) await playersSaveNow(); } catch (e) { return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
-        return sendJSON(res, 200, { ok: true, given: !!a, used: giftUsed() });
+        return sendJSON(res, 200, { ok: true, given: !!a, mail: MAIL_ON && !MQ.stopped(), used: giftUsed() });
       }
       if (p === "/api/admin/gift/remove") {
         const row = GIFT.list.find((x) => x.id === String(b.id || "")); if (!row) return sendJSON(res, 404, { ok: false, error: "לא נמצא ברשימה" });
         const was = row.st; row.st = "out"; row.out = Date.now();
         let back = false; if (was === "given" && row.email && row.lv) back = booking.giftUndo(row.email, row.lv);
+        if (back) MQ.drop((x) => x.kind === "gift" && String(x.to).toLowerCase() === String(row.email).toLowerCase()); // its mail, if it still waits
         const ga = row.user && PLAYERS[row.user]; if (ga && ga.gift) { delete ga.gift; playersSaveSoon(); }
         try { await giftSave(); } catch (e) { row.st = was; return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
         alog({ what: "gift-out", user: row.user || "", email: row.email || "", name: row.name || "", from: { st: was }, to: { st: "out", back }, why: String(b.why || "").slice(0, 200) });
@@ -2381,7 +2480,14 @@ const server = http.createServer(async (req, res) => {
         if (/^[a-f0-9]{24}$/.test(old)) { try { await rDel("outplay_sum:" + old); } catch {} }
         const P = sampleParts(d), r = await sendMail({ to, subject: "דוגמה: הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, url, "", P.x), att: P.att });
         alog({ what: "sample", email: to, to: { ok: !!r.ok } });
-        return sendJSON(res, 200, { ok: !!r.ok, error: r.ok ? null : String(r.error || "השליחה נכשלה"), url, to });
+        return sendJSON(res, 200, { ok: !!r.ok, error: r.ok ? null : mailWhy(r, true), url, to });
+      }
+      if (p === "/api/admin/mail/welcome") { // the welcome mail, for a student who did not get it (or asks for it again)
+        const a = PLAYERS[normUser(b.user || "")]; if (!a || !a.google) return sendJSON(res, 404, { ok: false, error: "תלמיד לא נמצא, או שאין לו מייל" });
+        if (!MAIL_ON) return sendJSON(res, 200, { ok: false, error: "שליחה במייל לא זמינה כרגע" });
+        const was = a.welcomed; delete a.welcomed; const r = await sendWelcome(a, PUBLIC_URL || baseUrl(req)); if (!r.ok && !r.kept && was) a.welcomed = was;
+        alog({ what: "mail", act: "welcome", user: a.user, name: a.name, email: a.google, to: { ok: !!r.ok, kept: !!r.kept }, why: String(b.why || "").slice(0, 200) });
+        return sendJSON(res, 200, { ok: !!r.ok, kept: !!r.kept, error: r.ok ? null : mailWhy(r, true) });
       }
       if (p === "/api/admin/player/note") {
         const u = normUser(b.user || ""), a = u ? PLAYERS[u] || null : playerByMail(b.email), email = String((a && a.google) || b.email || "").trim().toLowerCase();
@@ -2649,7 +2755,7 @@ const server = http.createServer(async (req, res) => {
       const id = identOf(req), tier = tierOfReq(req);
       res.setHeader("Cache-Control", "private, no-store");
       const acc = accessOf(id);
-      return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, access: acc, plan: id && id.kind === "player" ? planOut(id.rec) : null, site: SITE_URL, trialDays: TRIAL_DAYS, hands: acc && acc.locked ? [] : PRO_HANDS.filter((h) => h.lv <= tier), hq: HQ_EXTRA.filter((h) => h.lvl <= tier) });
+      return sendJSON(res, 200, { ok: true, tier, subs: SUBS_ON, access: acc, plan: id && id.kind === "player" ? planOut(id.rec) : null, site: SITE_URL, opens: id && id.kind === "player" && acc.bots && !acc.bots.open ? buyOpensHe(id.rec) : "", trialDays: TRIAL_DAYS, hands: acc && acc.locked ? [] : PRO_HANDS.filter((h) => h.lv <= tier), hq: HQ_EXTRA.filter((h) => h.lvl <= tier) });
     }
     if (p.startsWith("/api/me")) {
       const id = identOf(req); if (!id) return sendJSON(res, 401, { ok: false, error: "לא מחובר" });
@@ -2839,7 +2945,7 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { ok: true, partial: true, players: players.length });
       }
       if (players.length) postWebhook(payload).then((ok) => { if (!ok) console.log("webhook failed for", code); });
-      if (players.length && OUTPLAY_INBOX && MAIL_ON) { const rows = players.map((x) => `<li><b>${escH(x.name)}</b> - ${x.hands} ידיים, ${x.netBB == null ? "-" : (x.netBB > 0 ? "+" : "") + x.netBB + " BB"} - <a href="${escH(x.url)}">${escH(x.url)}</a></li>`).join(""); sendMail({ to: OUTPLAY_INBOX, subject: `סשן חדש - ${payload.coach || code} - ${new Date(ts).toLocaleDateString("he-IL")}`, html: `<div dir="rtl" style="font-family:Arial,sans-serif"><h2>סשן הסתיים</h2><p>מאמן: ${escH(payload.coach || "-")} · חדר ${escH(code)} · ${hands} ידיים · ${payload.durationMin} דקות</p><ul>${rows}</ul><p style="color:#666">סרטוני הידיים מתווספים לעמודי הסיכום אחרי שהמאמן מפיק אותם.</p></div>` }).catch(() => {}); }
+      if (players.length && OUTPLAY_INBOX && MAIL_ON) { const rows = players.map((x) => `<li><b>${escH(x.name)}</b> - ${x.hands} ידיים, ${x.netBB == null ? "-" : (x.netBB > 0 ? "+" : "") + x.netBB + " BB"} - <a href="${escH(x.url)}">${escH(x.url)}</a></li>`).join(""); MQ.post({ to: OUTPLAY_INBOX, kind: "inbox", ref: "s:" + String(b.sid), until: booking.now() + 7 * 86400000, subject: `סשן חדש - ${payload.coach || code} - ${new Date(ts).toLocaleDateString("he-IL")}`, html: `<div dir="rtl" style="font-family:Arial,sans-serif"><h2>סשן הסתיים</h2><p>מאמן: ${escH(payload.coach || "-")} · חדר ${escH(code)} · ${hands} ידיים · ${payload.durationMin} דקות</p><ul>${rows}</ul><p style="color:#666">סרטוני הידיים מתווספים לעמודי הסיכום אחרי שהמאמן מפיק אותם.</p></div>` }).catch(() => {}); }
       room.sumRes = { ok: true, players: players.length, failed, hw: sessHw && sessHw.length ? { topic, title: LESSONS[topic] ? LESSONS[topic].t : "", n: sessHw.reduce((a, x) => a + x.to, 0) } : null, list: players.map((x) => ({ user: x.user, name: x.name, email: x.email, url: x.url })), webhook: !!SUMMARY_WEBHOOK_URL, mail: MAIL_ON };
       return sendJSON(res, 200, room.sumRes);
     }
@@ -2851,7 +2957,9 @@ const server = http.createServer(async (req, res) => {
         const tok = String(t || ""); if (!/^[a-f0-9]{24}$/.test(tok)) continue;
         let d = null; try { const x = await rGet("outplay_sum:" + tok); d = x ? JSON.parse(x) : null; } catch {}
         if (!d) { out.push({ tok, state: "missing" }); continue; }
-        out.push({ tok, state: d.mailed ? "sent" : d.mailErr ? "failed" : mailTimers["sum:" + tok] ? "waiting" : "none", at: d.mailed || (d.mailErr && d.mailErr.ts) || null, error: d.mailErr ? d.mailErr.error + (mailTimers["sum:" + tok] ? " (ננסה שוב אוטומטית בעוד כמה דקות)" : "") : null });
+        // retry: it did not leave yet and will be tried again by itself; failed: it is not tried any more
+        const again = !!mailTimers["sum:" + tok], hold = again && MAILQ[tok] && MAILQ[tok].held;
+        out.push({ tok, state: d.mailed ? "sent" : again && (d.mailErr || hold) ? "retry" : again ? "waiting" : d.mailErr ? "failed" : "none", at: d.mailed || (d.mailErr && d.mailErr.ts) || null, error: d.mailed ? null : hold ? MQ.whyHe() : d.mailErr ? d.mailErr.error : null });
       }
       return sendJSON(res, 200, { ok: true, mail: MAIL_ON, auto: !!AUTO_MAIL, list: out });
     }
@@ -3010,7 +3118,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/session/email" && req.method === "POST") {
       const owner = LICENSED ? coachFromReq(req) : "_open";
       if (!owner) return sendJSON(res, 403, { ok: false, error: "coach only" });
-      if (limited(req, "sumemail", 20, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי בקשות, נסו שוב בעוד דקה" });
+      if (limited(req, "sumemail", 40, 60000)) return sendJSON(res, 429, { ok: false, error: "יותר מדי בקשות, נסו שוב בעוד דקה" });
       const b = await jsonBody(req, res, 20000); if (!b) return;
       if (!MAIL_ON) return sendJSON(res, 200, { ok: false, error: "שליחה במייל לא זמינה כרגע" });
       const sid = String(b.sid || "").slice(0, 40), want = Array.isArray(b.users) ? b.users.map(String) : null, results = [];
@@ -3019,13 +3127,11 @@ const server = http.createServer(async (req, res) => {
         const rec = (pl.summaries || []).find((x) => x.id === sid + ":" + pl.user); if (!rec) continue;
         if (LICENSED && rec.ck && rec.ck !== owner) continue;
         if (!pl.google) { results.push({ user: pl.user, ok: false, error: "אין מייל לחשבון" }); continue; }
-        const raw = await rGet("outplay_sum:" + rec.tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {}
-        if (!d) { results.push({ user: pl.user, ok: false, error: "הסיכום לא נמצא" }); continue; }
-        if (d.mailed && !b.force) { results.push({ user: pl.user, name: pl.name, ok: true, skipped: true }); continue; }
-        let nx = ""; try { nx = await nextBlock(pl); } catch (e) { console.error("next session block", e.message); }
-        const r = await sendMail({ to: pl.google, subject: "הסיכום שלך מהאימון - OUTPLAY POKER LAB", html: summaryEmail(d, baseUrl(req) + "/s/" + rec.tok, nx) });
-        if (r.ok) { d.mailed = Date.now(); delete d.mailErr; await rSet("outplay_sum:" + rec.tok, JSON.stringify(d)); }
-        results.push({ user: pl.user, name: pl.name, ok: r.ok, error: r.error || null });
+        const base = baseUrl(req), key = "sum:" + rec.tok, r = (await sendSummaryMails([rec.tok], base, !!b.force))[0] || { ok: false, error: "הסיכום לא נמצא" };
+        // it could not leave now: it goes out by itself (a summary the student already has is only sent again by hand)
+        let kept = false;
+        if (!r.ok && r.user && r.why !== "to") { const raw = await rGet("outplay_sum:" + rec.tok); let d = null; try { d = raw ? JSON.parse(raw) : null; } catch {} if (d && !d.mailed) { scheduleMail(key, [rec.tok], base, r.held ? MQ.waitMs() : MAIL_RETRY_MS, 0, !!r.held); kept = !!mailTimers[key]; } }
+        results.push({ user: pl.user, name: pl.name, ok: !!r.ok, skipped: r.skipped || undefined, kept: kept || undefined, error: r.ok ? null : r.error || null });
       }
       return sendJSON(res, 200, { ok: true, results });
     }
@@ -3307,4 +3413,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-Promise.all([READY, CFG_READY, booking.ready, lab.ready().catch(() => {})]).then(() => snapRestore()).finally(() => server.listen(PORT, () => { mailqRestore(); console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)")); }));
+Promise.all([READY, CFG_READY, booking.ready, lab.ready().catch(() => {})]).then(() => snapRestore()).finally(() => server.listen(PORT, () => { mailqRestore(); MQ.start(lostWelcomes).catch((e) => console.error("mail queue", e.message)); buysFix(); console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)")); }));
