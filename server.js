@@ -1866,15 +1866,15 @@ function mailView() {
 // why a mail that was asked for now did not leave, for the admin (with what to do about it) or the coach
 const mailWhy = (r, fix) => { const v = MQ.view(); return MQ.whyHe(r && r.why) + (fix && v.stopped && v.fix ? ". " + v.fix : ""); };
 // keep Latin/number runs (4-bet, AK, 3x) readable inside Hebrew text in mail clients
-// (a sentence's own period stays outside the run; a comma, a period or a dot alone between two runs gets a right-to-left
+// (a sentence's own period stays outside the run, the sign of "-0.5BB" and a card's suit inside it; a comma, a period or a dot alone between two runs gets a right-to-left
 // mark, or the two would melt into one run and swap places; split first, escape after: escaping first turned the apostrophe in צ'ק into &#39; and then wrapped the 39)
-const ltrRuns = (t) => String(t == null ? "" : t).split(/([A-Za-z0-9](?:[A-Za-z0-9+\-.%/]*[A-Za-z0-9+%])?(?: [A-Za-z0-9](?:[A-Za-z0-9+\-.%/]*[A-Za-z0-9+%])?)*)/).map((x, i, A) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed">${escH(x)}</span>` : escH(x) + (i && i < A.length - 1 && /^[,.;:·|()!?\s]+$/.test(x) ? "\u200f" : ""))).join("");
+const ltrRuns = (t) => String(t == null ? "" : t).split(/((?:(?<![^\s(])[+\-](?=\d))?[A-Za-z0-9](?:[A-Za-z0-9+\-.%/♠♥♦♣]*[A-Za-z0-9+%♠♥♦♣])?(?: [A-Za-z0-9](?:[A-Za-z0-9+\-.%/♠♥♦♣]*[A-Za-z0-9+%♠♥♦♣])?)*)/).map((x, i, A) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed">${escH(x)}</span>` : escH(x) + (i && i < A.length - 1 && /^[,.;:·|()!?\s]+$/.test(x) ? "\u200f" : ""))).join("");
 // homework texts mark their math ("37.8 / 5.9 = 6.4") with LRI/PDI: keep it left to right and on one line, and let a
 // long one break only before "=" (the marks stay inside, for an app that drops dir)
 const hwText = (t) => String(t == null ? "" : t).split(/\u2066([^\u2069]*)\u2069/).map((x, i) => {
   if (!(i % 2)) return ltrRuns(x);
   const parts = x.length > 30 ? x.split(/ (?==)/) : [x];
-  return `<span dir="ltr" style="unicode-bidi:embed">\u2066${parts.map((p) => `<span style="white-space:nowrap">${escH(p)}</span>`).join(" ")}\u2069</span>`;
+  return `\u200f<span dir="ltr" style="unicode-bidi:embed">\u2066${parts.map((p) => `<span style="white-space:nowrap">${escH(p)}</span>`).join(" ")}\u2069</span>\u200f`;
 }).join("");
 // one key hand in words, street by street: positions (the student's in green), the board, the pot, every action,
 // who won, and only the cards shown at showdown
@@ -2957,7 +2957,7 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { ok: true, partial: true, players: players.length });
       }
       if (players.length) postWebhook(payload).then((ok) => { if (!ok) console.log("webhook failed for", code); });
-      if (players.length && OUTPLAY_INBOX && MAIL_ON) { const rows = players.map((x) => `<li><b>${escH(x.name)}</b> - ${x.hands} ידיים, ${x.netBB == null ? "-" : (x.netBB > 0 ? "+" : "") + x.netBB + " BB"} - <a href="${escH(x.url)}">${escH(x.url)}</a></li>`).join(""); MQ.post({ to: OUTPLAY_INBOX, kind: "inbox", ref: "s:" + String(b.sid), until: booking.now() + 7 * 86400000, subject: `סשן חדש - ${payload.coach || code} - ${new Date(ts).toLocaleDateString("he-IL")}`, html: `<div dir="rtl" style="font-family:Arial,sans-serif"><h2>סשן הסתיים</h2><p>מאמן: ${escH(payload.coach || "-")} · חדר ${escH(code)} · ${hands} ידיים · ${payload.durationMin} דקות</p><ul>${rows}</ul><p style="color:#666">סרטוני הידיים מתווספים לעמודי הסיכום אחרי שהמאמן מפיק אותם.</p></div>` }).catch(() => {}); }
+      if (players.length && OUTPLAY_INBOX && MAIL_ON) { const rows = players.map((x) => `<li><b>${escH(x.name)}</b> - ${x.hands} ידיים, ${x.netBB == null ? "-" : LTR((x.netBB > 0 ? "+" : "") + x.netBB + " BB")} \u200f- <a href="${escH(x.url)}">${escH(x.url)}</a></li>`).join(""); MQ.post({ to: OUTPLAY_INBOX, kind: "inbox", ref: "s:" + String(b.sid), until: booking.now() + 7 * 86400000, subject: `סשן חדש - ${payload.coach || code} - ${new Date(ts).toLocaleDateString("he-IL")}`, html: `<div dir="rtl" style="font-family:Arial,sans-serif"><h2>סשן הסתיים</h2><p>מאמן: ${escH(payload.coach || "-")} · ${hands} ידיים · ${payload.durationMin} דקות · חדר ${escH(code)}</p><ul>${rows}</ul><p style="color:#666">סרטוני הידיים מתווספים לעמודי הסיכום אחרי שהמאמן מפיק אותם.</p></div>` }).catch(() => {}); }
       room.sumRes = { ok: true, players: players.length, failed, hw: sessHw && sessHw.length ? { topic, title: LESSONS[topic] ? LESSONS[topic].t : "", n: sessHw.reduce((a, x) => a + x.to, 0) } : null, list: players.map((x) => ({ user: x.user, name: x.name, email: x.email, url: x.url })), webhook: !!SUMMARY_WEBHOOK_URL, mail: MAIL_ON };
       return sendJSON(res, 200, room.sumRes);
     }

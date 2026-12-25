@@ -956,25 +956,25 @@ function buildQuestions(spot,A,B,board){
 }
 /* ================= spots ================= */
 const PRESETS=[
- {id:'s1',name:'CO נגד BB',sub:'K♠ 7♥ 4♦ · SRP',A:'CO',B:'BB',board:'Ks 7h 4d',pot:'5.5',stack:'97.5',
+ {id:'s1',name:'CO נגד BB',sub:'⁦K♠ 7♥ 4♦⁩ · SRP',A:'CO',B:'BB',board:'Ks 7h 4d',pot:'5.5',stack:'97.5',
   hist:[['UTG','Fold'],['LJ','Fold'],['HJ','Fold'],['CO','Open 2.5'],['BTN','Fold'],['SB','Fold'],['BB','Call']],
   rA:'22+,A2s+,K6s+,Q8s+,J8s+,T8s+,97s+,87s,76s,65s,54s,A8o+,KTo+,QTo+,JTo',
   rB:'22-TT,A2s-AJs,K4s-KJs,Q6s-QJs,J7s+,T7s+,96s+,86s+,75s+,65s,54s,43s,A8o-AJo,KTo-KJo,QTo+,JTo,T9o,98o,87o',
-  x:{q:'ה-CO מהמר חצי פוט (33%) על K♠7♥4♦ והמשחק מגיע אליך ב-BB עם 7♠6♠. מה הקו הנדיר שהסולבר משלב?',
+  x:{q:'ה-CO מהמר חצי פוט (33%) על ⁦K♠7♥4♦⁩ והמשחק מגיע אליך ב-BB עם ⁦7♠6♠⁩. מה הקו הנדיר שהסולבר משלב?',
      opts:[['משלם',62,55],['פולד',26,42],['צ׳ק-רייז',12,3]],rare:2,
-     why:'הסולבר עושה צ׳ק-רייז בתדירות נמוכה עם ידיים שיש להן גם ואליו וגם דרואו, כמו 7♠6♠. הפילד כמעט לא עושה כאן רייז, אז הקו הזה מפתיע ומרוויח.'}},
- {id:'s2',name:'BTN נגד BB',sub:'A♠ 9♦ 3♣ · SRP',A:'BTN',B:'BB',board:'As 9d 3c',pot:'5.5',stack:'97.5',
+     why:'הסולבר עושה צ׳ק-רייז בתדירות נמוכה עם ידיים שיש להן גם ואליו וגם דרואו, כמו ⁦7♠6♠⁩. הפילד כמעט לא עושה כאן רייז, אז הקו הזה מפתיע ומרוויח.'}},
+ {id:'s2',name:'BTN נגד BB',sub:'⁦A♠ 9♦ 3♣⁩ · SRP',A:'BTN',B:'BB',board:'As 9d 3c',pot:'5.5',stack:'97.5',
   hist:[['UTG','Fold'],['LJ','Fold'],['HJ','Fold'],['CO','Fold'],['BTN','Open 2.5'],['SB','Fold'],['BB','Call']],
   rA:'22+,A2s+,K2s+,Q4s+,J6s+,T6s+,96s+,85s+,74s+,64s+,53s+,43s,A2o+,K8o+,Q9o+,J9o+,T9o,98o,87o',
   rB:'22-JJ,A2s-AJs,K2s-KJs,Q4s+,J6s+,T6s+,95s+,85s+,74s+,64s+,53s+,43s,A2o-AJo,K8o-KJo,Q9o+,J9o+,T9o,98o,87o,76o',
-  x:{q:'ה-BTN מהמר רבע פוט על A♠9♦3♣ ואתה ב-BB עם K♣Q♣. מה הקו הנדיר שהסולבר משלב?',
+  x:{q:'ה-BTN מהמר רבע פוט על ⁦A♠9♦3♣⁩ ואתה ב-BB עם ⁦K♣Q♣⁩. מה הקו הנדיר שהסולבר משלב?',
      opts:[['משלם',58,52],['פולד',37,45],['רייז',5,3]],rare:2,
      why:'פה ושם רייז-בלוף עם ידיים בלי ואליו, כדי שהרייז שלך לא יהיה רק ידיים חזקות. כמעט אף אחד בפילד לא עושה את זה, אז אין צורך להתגונן מזה הרבה.'}},
- {id:'s3',name:'UTG נגד BB',sub:'9♠ 8♠ 4♦ · בורד רטוב',A:'UTG',B:'BB',board:'9s 8s 4d',pot:'5.5',stack:'97.5',
+ {id:'s3',name:'UTG נגד BB',sub:'⁦9♠ 8♠ 4♦⁩ · בורד רטוב',A:'UTG',B:'BB',board:'9s 8s 4d',pot:'5.5',stack:'97.5',
   hist:[['UTG','Open 2.5'],['LJ','Fold'],['HJ','Fold'],['CO','Fold'],['BTN','Fold'],['SB','Fold'],['BB','Call']],
   rA:'55+,A9s+,KTs+,QTs+,JTs,T9s,98s,87s,76s,ATo+,KJo+,QJo',
   rB:'22-TT,A2s-AJs,K8s-KQs,Q9s+,J9s+,T8s+,97s+,86s+,75s+,65s,54s,AJo-AQo,KQo,QJo,JTo',
-  x:{q:'ה-UTG מהמר פוט קטן על 9♠8♠4♦ ואתה ב-BB עם A♠5♠ (פלאש דרואו בלי זוג). מה הקו הנדיר שהסולבר משלב?',
+  x:{q:'ה-UTG מהמר פוט קטן על ⁦9♠8♠4♦⁩ ואתה ב-BB עם ⁦A♠5♠⁩ (פלאש דרואו בלי זוג). מה הקו הנדיר שהסולבר משלב?',
      opts:[['משלם',55,60],['רייז',30,18],['פולד',15,22]],rare:0,
      why:'כאן הקו הנדיר הוא דווקא תשלום. הסולבר עושה רייז עם חלק מהדרואים ומשלם עם החלק השני. חלק מהפילד עושה כאן רייז יותר מדי, וחלק מקפל יותר מדי.'}},
 ];
@@ -1123,7 +1123,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.reset!==undefined){delete st.ans[sp.id];delete st.xans[sp.id];st.sel=null}
   else if(t.dataset.apply!==undefined){
     const b=document.getElementById('eBoard').value,A=document.getElementById('eA').value,B=document.getElementById('eB').value;
-    try{parseBoard(b);parseRange(A);parseRange(B);sp.board=b;sp.rA=A;sp.rB=B;sp.sub=b.split(/\s+/).map(x=>x[0].toUpperCase()+(SYM[x[1].toLowerCase()]||'')).join(' ')+' · מותאם';delete st.ans[sp.id];st.sel=null;st.err='';st.cache={}}
+    try{parseBoard(b);parseRange(A);parseRange(B);sp.board=b;sp.rA=A;sp.rB=B;sp.sub='\u2066'+b.split(/\s+/).map(x=>x[0].toUpperCase()+(SYM[x[1].toLowerCase()]||'')).join(' ')+'\u2069 · מותאם';delete st.ans[sp.id];st.sel=null;st.err='';st.cache={}}
     catch(err){st.err=err.message}
   }
   render();
@@ -2675,7 +2675,7 @@ function hqList(){
  <div class="libfilters">${Object.keys(HQ_CATS).map(k=>`<button type="button" class="chip-filter ${HQ.cat===k?'active':''}" onclick="HQ.cat='${k}';hqRender()">${HQ_CATS[k]}</button>`).join('')}</div>
  <div class="hq-grid">${hands.map(h=>{const p=prog[h.id];return `<button type="button" class="hq-card" onclick="hqStart('${h.id}')">
    <div class="hq-cards">${h.hero.map(hqCard).join('')}</div>
-   <div class="hq-ct">${h.t}</div>
+   <div class="hq-ct">${(window.opRd||String)(h.t)}</div>
    <div class="hq-meta">${h.pos} · ${h.stack} · ${HQ_LV[h.lvl]||''}</div>
    <div class="hq-best">${p?`שיא ${p.best}% · ${p.tries} ניסיונות`:'עוד לא שוחקה'}</div></button>`}).join('')}</div>
  <div class="toolbar" style="margin-top:14px"><label class="btn ghost sm">ייבוא ידיים (JSON)<input type="file" accept="application/json" style="display:none" onchange="hqImport(event)"></label>
@@ -2689,13 +2689,13 @@ function hqPlay(){
  const board=s.board||[];
  const opts=(window.actSort||(a=>a))(s.opts.map((o,i)=>[i,o[0]])).map(([i])=>{
   const o=s.opts[i];let cls='hq-opt';if(HQ.answered){const best=Math.max(...s.opts.map(x=>x[1]));cls+=(o[1]===best?' best':o[1]>0?' ok':' bad');if(HQ.picks[HQ.step]===i)cls+=' mine'}
-  return `<button type="button" class="${cls}" ${HQ.answered?'disabled':''} onclick="hqPick(${i})"><span class="hq-ol">${(window.actEn||String)(o[0])}</span>${HQ.answered?`<span class="hq-why">${o[2]}</span>`:''}</button>`}).join('');
+  return `<button type="button" class="${cls}" ${HQ.answered?'disabled':''} onclick="hqPick(${i})"><span class="hq-ol">${(window.opRd||String)((window.actEn||String)(o[0]))}</span>${HQ.answered?`<span class="hq-why">${(window.opRd||String)(o[2])}</span>`:''}</button>`}).join('');
  return `<div class="hq-top"><button type="button" class="btn ghost sm" onclick="HQ.view='list';hqRender()">חזרה</button><div class="hq-prog">שאלה ${HQ.step+1} מתוך ${n}</div></div>
- <div class="hq-table"><div class="hq-ptitle">${h.t}</div><div class="hq-meta">${h.pos} מול ${h.vs} · ${h.stack}</div>
+ <div class="hq-table"><div class="hq-ptitle">${(window.opRd||String)(h.t)}</div><div class="hq-meta">${h.pos} מול ${h.vs} · ${h.stack}</div>
   <div class="hq-board">${[0,1,2,3,4].map(i=>board[i]?hqCard(board[i]):'<span class="hqc ghost"></span>').join('')}</div>
   <div class="hq-hero"><span class="hq-lbl">היד שלך</span>${h.hero.map(hqCard).join('')}</div>
   <div class="hq-pot">קופה: ${s.pot||''}</div></div>
- <p class="hq-setup">${HQ.step===0?h.setup:''}</p><div class="hq-q">${s.q}</div><div class="hq-opts">${opts}</div>
+ <p class="hq-setup">${HQ.step===0?(window.opRd||String)(h.setup):''}</p><div class="hq-q">${(window.opRd||String)(s.q)}</div><div class="hq-opts">${opts}</div>
  ${HQ.answered?`<button type="button" class="btn gold" onclick="hqNext()">${HQ.step+1<n?'השאלה הבאה':'לסיכום'}</button>`:''}`;
 }
 function hqPick(i){if(HQ.answered)return;HQ.picks[HQ.step]=i;HQ.answered=true;hqRender()}
@@ -2705,8 +2705,8 @@ function hqEnd(){
  const h=HQ.cur,r=hqScore(),stars=r.pct>=100?3:r.pct>=70?2:r.pct>=40?1:0;
  return `<div class="hq-end"><div class="hq-stars">${'★'.repeat(stars)}<span>${'★'.repeat(3-stars)}</span></div><div class="hq-pct">${r.pct}%</div>
  <div class="hq-sub">${r.pts} נקודות · ${r.pct>=100?'מושלם':r.pct>=70?'עבודה טובה':'שווה לחזור על זה'}</div>
- <div class="hq-lesson"><b>הבסיס (GTO):</b> ${h.lesson}</div>${h.live?`<div class="hq-lesson hq-live"><b>בלייב:</b> ${h.live}</div>`:''}${h.src?`<div class="hq-src">מקור היד: ${h.src}. הניתוח שלנו.</div>`:''}
- <div class="hq-rev">${h.steps.map((s,i)=>{const o=s.opts[HQ.picks[i]],best=s.opts.reduce((a,b)=>b[1]>a[1]?b:a);return `<div class="hq-ri ${o[1]===best[1]?'good':o[1]>0?'mid':'low'}"><div>${s.q}</div><div>בחרת: <b>${o[0]}</b>${o[1]!==best[1]?` · הכי טוב: <b>${best[0]}</b>`:''}</div></div>`}).join('')}</div>
+ <div class="hq-lesson"><b>הבסיס (GTO):</b> ${(window.opRd||String)(h.lesson)}</div>${h.live?`<div class="hq-lesson hq-live"><b>בלייב:</b> ${(window.opRd||String)(h.live)}</div>`:''}${h.src?`<div class="hq-src">מקור היד: ${h.src}. הניתוח שלנו.</div>`:''}
+ <div class="hq-rev">${h.steps.map((s,i)=>{const o=s.opts[HQ.picks[i]],best=s.opts.reduce((a,b)=>b[1]>a[1]?b:a);return `<div class="hq-ri ${o[1]===best[1]?'good':o[1]>0?'mid':'low'}"><div>${(window.opRd||String)(s.q)}</div><div>בחרת: <b>${(window.opRd||String)(o[0])}</b>${o[1]!==best[1]?` · הכי טוב: <b>${(window.opRd||String)(best[0])}</b>`:''}</div></div>`}).join('')}</div>
  <div class="toolbar"><button type="button" class="btn gold" onclick="hqStart('${h.id}')">שחק שוב</button><button type="button" class="btn ghost" onclick="HQ.view='list';hqRender()">לרשימה</button>
  ${hqMissed(h).length?`<button type="button" class="btn gold" onclick="hqRetry()">חזרה על הטעויות (${hqMissed(h).length})</button>`:''}
  <button type="button" class="btn ghost" onclick="hqShare()">שתף ציון</button></div></div>`;
@@ -7012,6 +7012,9 @@ const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
 const ISO = (t) => "\u2066" + t + "\u2069"; // keep "-0.31BB" readable inside Hebrew text
+// a Hebrew text as people write it: a card keeps its suit next to its own rank, "QQ+" its plus, "-2" its sign, and two English pieces in a row their order
+const rdTxt = (t) => String(t).replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069").replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +)(?=[A-Za-z0-9\u2066(])/g, (m, a, b) => (/[\u0590-\u05ff]/.test(t) ? a + b + "\u200f" : m));
+try { if (typeof window !== "undefined" && window) window.opRd = rdTxt; } catch (e) {}
 const bbf = (x) => ISO((x >= 0 ? "+" : "") + x.toFixed(2) + "BB");
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -7701,7 +7704,7 @@ function grade(d, hero, q, c, bb, type, target) {
         d.text = out || oc
           ? `${who} בטבלת נאש, שסופרת רק משלם אחד, היד הזו בטווח הפוש (EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד). ${out ? "עם הרבה שחקנים אחריך יש גם סיכוי לשני משלמים, ולכן היד הזו מחוץ לטווח: מקפלים." : S.OC_TXT}`
           : `${who} ${(right === "jam") === (thr >= st - 1e-9) && !uneven ? `לפי נאש: ${thr ? `עושים פוש עם היד הזו עד ${thr}BB` : "היד הזו לא בטווח הפוש בשום עומק"}. ` : `לפי החישוב: ${Math.abs(diff) < 0.05 ? "אול-אין ופולד כמעט שווים" : right === "jam" ? "אול-אין עדיף" : "פולד עדיף"}. `}` +
-            `EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד (משלמים לך ב-${pct(r.pCall)} מהפעמים, ועם תשלום יש לך ${pct(r.eqCalled)}).` +
+            `ה-EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד (משלמים לך ב-${pct(r.pCall)} מהפעמים, ועם תשלום יש לך ${pct(r.eqCalled)}).` +
             (uneven ? " החישוב לפי הערימה של כל שחקן שאחריך: מה שבסיכון מול כל אחד הוא הערימה הקטנה מבין השתיים." : "") +
             (tiny ? " עם ערימה קצרה כזו ההפרש קטן, והוא תלוי במי משלם ובבליינדים ביד הבאה, אז גם פוש וגם פולד נחשבים סבירים." : "");
         if (type === "raise") d.text += " ההימור שלך גדול מחצי מהערימה, אז נחשב אותו כמו אול-אין.";
@@ -7821,7 +7824,7 @@ function grade(d, hero, q, c, bb, type, target) {
             return;
           }
           d.text = `אול-אין מ-${seatName(sh)}${depth > st + 0.05 ? ` עם ${depth.toFixed(1)}BB (בסיכון בשבילך ${st.toFixed(1)}BB)` : ` של ${st.toFixed(1)}BB`}. אם הוא עושה פוש לפי נאש, הטווח שלו הוא ${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
-            `צריך ${pct(r.need)} כדי לשלם. EV של תשלום ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.` + (wide ? " הערימה שלו עמוקה מ-25BB, אז הטווח שלו כאן הוא הערכה." : "");
+            `צריך ${pct(r.need)} כדי לשלם. ה-EV של תשלום ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.` + (wide ? " הערימה שלו עמוקה מ-25BB, אז הטווח שלו כאן הוא הערכה." : "");
           return;
         }
       }
@@ -10494,7 +10497,7 @@ function build(sp) {
         return {
           ok: choice === right || close, close: close && choice !== right, loss: choice === right || close ? 0 : Math.abs(r.ev - r.fold), src: "chip",
           html: `${close ? "<p><b>שתי הפעולות כמעט שוות</b>, אז שתיהן נחשבות נכונות.</p>" : ""}<p>הטווח של ${pos} ב-${p.st}BB לפי נאש: <b>${pct(r.rangePct)}</b> מהידיים. ל-${key} יש מולו <b>${pct(r.eq)}</b>.</p>
-                 <p>מחיר הקופה דורש <b>${pct(r.need)}</b>. EV של תשלום ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.</p>
+                 <p>מחיר הקופה דורש <b>${pct(r.need)}</b>. ה-EV של תשלום ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.</p>
                  <div class="opr-grid"><div class="opc-t">טווח הפוש של היריב</div>${gridHTML((i) => ({ cls: (S.inPush(p.ante, p.behind, i, p.st) ? "in" : "") + (i === p.i ? " me" : "") }))}</div>`,
         };
       },
@@ -10562,7 +10565,7 @@ function build(sp) {
         const mine = x.w[choice] || 0, ok = mine >= 0.25 || choice === right;
         const mix = Object.keys(x.w).filter((a) => x.w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(x.w[a] * 100)}%`).join(" · ") || "פולד 100%";
         let why = "";
-        if (x.model === "nash") { const e = x.extra; why = `<p>ב-${x.eff}BB משחקים פוש/פולד לפי נאש. EV של אול-אין <b>${bbf(e.ev.ev)}</b> מול <b>${bbf(e.ev.fold)}</b> בפולד (משלמים לך ב-${pct(e.ev.pCall)} מהפעמים).</p>`; }
+        if (x.model === "nash") { const e = x.extra; why = `<p>ב-${x.eff}BB משחקים פוש/פולד לפי נאש. ה-EV של אול-אין <b>${bbf(e.ev.ev)}</b> מול <b>${bbf(e.ev.fold)}</b> בפולד (משלמים לך ב-${pct(e.ev.pCall)} מהפעמים).</p>`; }
         else if (x.model === "mid") why = `<p>בטווח 15-25BB פותחים במינימום עם הידיים החזקות ובידיים שמשחקות טוב, ועושים פוש עם ידיים שלא אוהבות לקבל 3-bet (זוגות בינוניים, אסים חלשים).</p>`;
         else if (x.model === "deep") why = `<p>לפי טבלת הפתיחה מ-${x.pos}${x.an ? " עם אנטה (קופה גדולה יותר, פותחים רחב יותר)" : ""}. בטורנירים פותחים לרוב ל-2BB עד עומק 60BB.</p>`;
         else if (x.model === "sbm") { const Z = SBM.mix(x.eff), f = Z.f; why = `<p>מה-SB עם אנטה ב-${Math.round(x.eff)}BB הסולבר משחק: לימפ ${Math.round(f.limp)}%, רייז ל-${Z.size}BB ${Math.round(f.raise)}%${f.jam >= 0.5 ? `, אול-אין ${Math.round(f.jam)}%` : ""}, פולד ${Math.round(f.fold)}% מהידיים (8-max, אנטה 12.5%). החלוקה לידיים היא קירוב.</p>`; }

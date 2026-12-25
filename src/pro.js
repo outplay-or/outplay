@@ -32,6 +32,9 @@ const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
 const ISO = (t) => "\u2066" + t + "\u2069"; // keep "-0.31BB" readable inside Hebrew text
+// a Hebrew text as people write it: a card keeps its suit next to its own rank, "QQ+" its plus, "-2" its sign, and two English pieces in a row their order
+const rdTxt = (t) => String(t).replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069").replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +)(?=[A-Za-z0-9\u2066(])/g, (m, a, b) => (/[\u0590-\u05ff]/.test(t) ? a + b + "\u200f" : m));
+try { if (typeof window !== "undefined" && window) window.opRd = rdTxt; } catch (e) {}
 const bbf = (x) => ISO((x >= 0 ? "+" : "") + x.toFixed(2) + "BB");
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -721,7 +724,7 @@ function grade(d, hero, q, c, bb, type, target) {
         d.text = out || oc
           ? `${who} בטבלת נאש, שסופרת רק משלם אחד, היד הזו בטווח הפוש (EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד). ${out ? "עם הרבה שחקנים אחריך יש גם סיכוי לשני משלמים, ולכן היד הזו מחוץ לטווח: מקפלים." : S.OC_TXT}`
           : `${who} ${(right === "jam") === (thr >= st - 1e-9) && !uneven ? `לפי נאש: ${thr ? `עושים פוש עם היד הזו עד ${thr}BB` : "היד הזו לא בטווח הפוש בשום עומק"}. ` : `לפי החישוב: ${Math.abs(diff) < 0.05 ? "אול-אין ופולד כמעט שווים" : right === "jam" ? "אול-אין עדיף" : "פולד עדיף"}. `}` +
-            `EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד (משלמים לך ב-${pct(r.pCall)} מהפעמים, ועם תשלום יש לך ${pct(r.eqCalled)}).` +
+            `ה-EV של אול-אין ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד (משלמים לך ב-${pct(r.pCall)} מהפעמים, ועם תשלום יש לך ${pct(r.eqCalled)}).` +
             (uneven ? " החישוב לפי הערימה של כל שחקן שאחריך: מה שבסיכון מול כל אחד הוא הערימה הקטנה מבין השתיים." : "") +
             (tiny ? " עם ערימה קצרה כזו ההפרש קטן, והוא תלוי במי משלם ובבליינדים ביד הבאה, אז גם פוש וגם פולד נחשבים סבירים." : "");
         if (type === "raise") d.text += " ההימור שלך גדול מחצי מהערימה, אז נחשב אותו כמו אול-אין.";
@@ -841,7 +844,7 @@ function grade(d, hero, q, c, bb, type, target) {
             return;
           }
           d.text = `אול-אין מ-${seatName(sh)}${depth > st + 0.05 ? ` עם ${depth.toFixed(1)}BB (בסיכון בשבילך ${st.toFixed(1)}BB)` : ` של ${st.toFixed(1)}BB`}. אם הוא עושה פוש לפי נאש, הטווח שלו הוא ${pct(r.rangePct)} מהידיים, ול-${d.key} יש ${pct(r.eq)} מולו. ` +
-            `צריך ${pct(r.need)} כדי לשלם. EV של תשלום ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.` + (wide ? " הערימה שלו עמוקה מ-25BB, אז הטווח שלו כאן הוא הערכה." : "");
+            `צריך ${pct(r.need)} כדי לשלם. ה-EV של תשלום ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.` + (wide ? " הערימה שלו עמוקה מ-25BB, אז הטווח שלו כאן הוא הערכה." : "");
           return;
         }
       }
@@ -3514,7 +3517,7 @@ function build(sp) {
         return {
           ok: choice === right || close, close: close && choice !== right, loss: choice === right || close ? 0 : Math.abs(r.ev - r.fold), src: "chip",
           html: `${close ? "<p><b>שתי הפעולות כמעט שוות</b>, אז שתיהן נחשבות נכונות.</p>" : ""}<p>הטווח של ${pos} ב-${p.st}BB לפי נאש: <b>${pct(r.rangePct)}</b> מהידיים. ל-${key} יש מולו <b>${pct(r.eq)}</b>.</p>
-                 <p>מחיר הקופה דורש <b>${pct(r.need)}</b>. EV של תשלום ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.</p>
+                 <p>מחיר הקופה דורש <b>${pct(r.need)}</b>. ה-EV של תשלום ${bbf(r.ev)} לעומת ${bbf(r.fold)} בפולד.</p>
                  <div class="opr-grid"><div class="opc-t">טווח הפוש של היריב</div>${gridHTML((i) => ({ cls: (S.inPush(p.ante, p.behind, i, p.st) ? "in" : "") + (i === p.i ? " me" : "") }))}</div>`,
         };
       },
@@ -3582,7 +3585,7 @@ function build(sp) {
         const mine = x.w[choice] || 0, ok = mine >= 0.25 || choice === right;
         const mix = Object.keys(x.w).filter((a) => x.w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(x.w[a] * 100)}%`).join(" · ") || "פולד 100%";
         let why = "";
-        if (x.model === "nash") { const e = x.extra; why = `<p>ב-${x.eff}BB משחקים פוש/פולד לפי נאש. EV של אול-אין <b>${bbf(e.ev.ev)}</b> מול <b>${bbf(e.ev.fold)}</b> בפולד (משלמים לך ב-${pct(e.ev.pCall)} מהפעמים).</p>`; }
+        if (x.model === "nash") { const e = x.extra; why = `<p>ב-${x.eff}BB משחקים פוש/פולד לפי נאש. ה-EV של אול-אין <b>${bbf(e.ev.ev)}</b> מול <b>${bbf(e.ev.fold)}</b> בפולד (משלמים לך ב-${pct(e.ev.pCall)} מהפעמים).</p>`; }
         else if (x.model === "mid") why = `<p>בטווח 15-25BB פותחים במינימום עם הידיים החזקות ובידיים שמשחקות טוב, ועושים פוש עם ידיים שלא אוהבות לקבל 3-bet (זוגות בינוניים, אסים חלשים).</p>`;
         else if (x.model === "deep") why = `<p>לפי טבלת הפתיחה מ-${x.pos}${x.an ? " עם אנטה (קופה גדולה יותר, פותחים רחב יותר)" : ""}. בטורנירים פותחים לרוב ל-2BB עד עומק 60BB.</p>`;
         else if (x.model === "sbm") { const Z = SBM.mix(x.eff), f = Z.f; why = `<p>מה-SB עם אנטה ב-${Math.round(x.eff)}BB הסולבר משחק: לימפ ${Math.round(f.limp)}%, רייז ל-${Z.size}BB ${Math.round(f.raise)}%${f.jam >= 0.5 ? `, אול-אין ${Math.round(f.jam)}%` : ""}, פולד ${Math.round(f.fold)}% מהידיים (8-max, אנטה 12.5%). החלוקה לידיים היא קירוב.</p>`; }
