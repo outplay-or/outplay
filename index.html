@@ -255,7 +255,7 @@ body.student #remoteToggleCreate,body.student #remoteCreatePane,body.student #ta
 .rp-ev .t{min-width:0;flex:1}
 .rp-ev .t span{display:block;font-size:10.5px;color:#9fb0bf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bub{display:inline-block;font-size:11.5px;font-weight:900;padding:3px 9px;border-radius:9px 9px 9px 2px;white-space:nowrap}
-.bub.fold{background:#e9e6da;color:#6b6a63}.bub.check,.bub.call{background:#f4f1e6;color:#1f1d17}.bub.bet,.bub.raise{background:#f6c740;color:#04120a}.bub.allin{background:#d9363d;color:#fff}.bub.post{background:#223344;color:#9fc3e0}
+.bub.fold,.bub.post{background:#18211D;color:#A3AFA9}.bub.check,.bub.call{background:#25302B;color:#F3F6F4}.bub.bet,.bub.raise{background:rgba(34,209,96,.16);color:#22D160}.bub.allin{background:#8c2327;color:#fff}
 .bub-pct{font-style:normal;font-size:10.5px;font-weight:800;color:#A3AFA9;margin-inline-start:6px;direction:ltr;unicode-bidi:isolate}
 .rp-boardrow{display:flex;gap:3px;padding:2px 0 6px}
 .rp-boardrow .card{--cw:30px}
@@ -3481,7 +3481,7 @@ function normalizeHand(h){
  H.collect=H.pay.map((v,i)=>h.imported?(v||0):Math.max(0,(v||0)-(H.uncalled&&H.uncalled.i===i?H.uncalled.v:0)));
  H.pots=computePots(H);
  // ordered replay events
- let ev=[];H.posts.forEach(p=>ev.push({k:'post',i:p.i,t:p.t,v:p.v,st:'PREFLOP'}));
+ let ev=[];H.posts.forEach(p=>{if(p.v>0)ev.push({k:'post',i:p.i,t:p.t,v:p.v,st:'PREFLOP'})});
  let need={FLOP:3,TURN:4,RIVER:5};
  for(const st of['PREFLOP','FLOP','TURN','RIVER']){
   if(st!=='PREFLOP'){if(H.board.length>=need[st])ev.push({k:'board',st,cards:H.board.slice(0,need[st])});else break}
@@ -4814,7 +4814,7 @@ function renderLogPanel(){
  let at=0,pot=0,html=head(ST[0][1]);
  // a street opens when its cards are on the table; chips nobody called go back before the pot is counted
  const upTo=ix=>{while(at<ix&&at<3&&bd.length>=ST[at+1][3]){at++;const v=live.slice().sort((a,b)=>b-a);html+=head(ST[at][1],bd.slice(ST[at][2],ST[at][3]),pot-Math.max(0,v[0]-(v[1]||0)))}};
- hs.posts.forEach(p=>{pot+=p.v;if(p.t!=='ante')live[p.i]+=p.v;html+=row(p.i,'post',(p.t==='ante'?'Ante ':p.t==='sb'?'SB ':'BB ')+amtText(p.v))});
+ hs.posts.forEach(p=>{if(!(p.v>0))return;pot+=p.v;if(p.t!=='ante')live[p.i]+=p.v;html+=row(p.i,'post',(p.t==='ante'?'Ante ':p.t==='sb'?'SB ':'BB ')+amtText(p.v))});
  hs.acts.forEach(a=>{
   upTo(ST.findIndex(s=>s[0]===a.st));
   html+=row(a.i,a.ai?'allin':a.t,a.t==='fold'?'Fold':a.t==='check'?'Check':a.ai?'All-in '+amtText(a.to):a.t==='call'?'Call '+amtText(a.d):(a.t==='bet'?'Bet ':'Raise ')+amtText(a.to));
