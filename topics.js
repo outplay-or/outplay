@@ -36,6 +36,8 @@ function depth(tid, lv) {
   const L = t.levels.slice().sort((a, b) => a - b), l = Math.max(1, Math.min(3, Math.round(+lv) || 1));
   return L.includes(l) ? l : l < L[0] ? L[0] : L[L.length - 1];
 }
+// the depths a student practises in an open topic, their own first: a top student has the advanced questions of the topic too
+function depths(tid, lv) { const t = get(tid), d = depth(tid, lv); return !d ? [] : d === 3 && +lv === 3 && t.levels.includes(2) ? [3, 2] : [d]; }
 const spotsOf = (tid, lv) => T.spots.filter((s) => s.topic === +tid && s.lv === +lv);
 // the topics a level opens (every topic taught at that level)
 const forLevel = (lv) => T.topics.filter((t) => t.levels.includes(+lv)).map((t) => t.id);
@@ -45,4 +47,4 @@ const teaserOf = (lv) => { const t = get(T.teaser[String(lv)]); return t ? t.id 
 const spotOut = (s) => ({ id: s.id, q: s.q, opts: s.opts.slice(), ans: s.ans, why: s.why, cards: s.cards || null, board: s.board || null });
 const topicOut = (t) => ({ id: t.id, title: t.title, sub: t.sub || "", task: t.task || "", kpi: t.kpi || "", ask: t.ask || "", levels: t.levels.slice().sort((a, b) => a - b) });
 
-module.exports = { list: T.topics, spots: T.spots, get, spot: (id) => spotById.get(String(id)) || null, depth, spotsOf, count: (tid, lv) => spotsOf(tid, lv).length, forLevel, teaserOf, spotOut, topicOut };
+module.exports = { list: T.topics, spots: T.spots, get, spot: (id) => spotById.get(String(id)) || null, depth, depths, spotsOf, count: (tid, lv) => spotsOf(tid, lv).length, forLevel, teaserOf, spotOut, topicOut };

@@ -144,8 +144,9 @@ module.exports = function makeLab(D) {
       .map((h) => { const d = h.done[uid] || null; return { id: h.id, title: h.title, mod: h.mod, n: h.n, seed: h.seed, due: h.due, by: h.byName || "", note: h.note || "", k: d ? d.k : 0, fin: !!(d && d.fin), score: d && d.k ? Math.round(d.pts / d.k) : null }; });
   }
   /* ---------- topic homework: who opens which topic, at which depth ----------
-     - a valid punch card at level X (sessions left on it, or a session at that level booked from 7 days ago on):
-       every topic taught at X, at depth X. Cards at more than one level: the highest.
+     - a valid punch card at level X (sessions left on it, or a session booked with it from 7 days ago on):
+       every topic taught at X, at depth X. Cards at more than one level: the highest. At top, the advanced questions of
+       each topic are open too, next to the top ones (the homework itself stays at the student's own depth).
      - homework from a coach or from a live session: that topic, at the depth it was sent at, card or not
      - signed up with the quiz only: one topic to try (the teaser), at the quiz level; the rest locked, with the way to buy
      - with the locks off (no subscriptions on the server): the student's level, like the rest of the lab
@@ -161,13 +162,13 @@ module.exports = function makeLab(D) {
     if (cl) return { mode: "card", lv: cl, open: TP.forLevel(cl) };
     return { mode: "teaser", lv: lvP, open: [TP.teaserOf(lvP)].filter(Boolean) };
   }
-  // one topic for one student: the depth it opens at (lv 0 = closed, and why)
+  // one topic for one student: the depth it opens at (lv 0 = closed, and why), and every depth that is open to them (lvs)
   function topicFor(id, tid, A) {
-    const T = TP.get(tid); if (!T || tqHidden(tid)) return { lv: 0, why: "hidden" };
-    const H = tqHwOf(id.uid, tid); if (H) return { lv: H.lv || TP.depth(tid, (A || topicAcc(id)).lv), hw: H };
-    const a = A || topicAcc(id);
-    if (a.open.includes(tid)) return { lv: TP.depth(tid, a.lv) };
-    return { lv: 0, why: a.mode !== "teaser" && !T.levels.includes(a.lv) ? "level" : "buy" };
+    const T = TP.get(tid); if (!T || tqHidden(tid)) return { lv: 0, lvs: [], why: "hidden" };
+    const a = A || topicAcc(id), own = !a.open.includes(tid) ? [] : a.mode === "teaser" ? [TP.depth(tid, a.lv)] : TP.depths(tid, a.lv);
+    const H = tqHwOf(id.uid, tid); if (H) { const l = H.lv || TP.depth(tid, a.lv); return { lv: l, lvs: [l].concat(own.filter((x) => x !== l)), hw: H }; }
+    if (own.length) return { lv: own[0], lvs: own };
+    return { lv: 0, lvs: [], why: a.mode !== "teaser" && !T.levels.includes(a.lv) ? "level" : "buy" };
   }
   const lvOfUid = (u) => { const rec = D.players()[String(u).slice(2)]; return rec ? topicAcc({ uid: u, kind: "player", user: rec.user, rec }).lv : 1; };
   function tqProg(uid, tid, lv) {
@@ -180,7 +181,7 @@ module.exports = function makeLab(D) {
     const A = topicAcc(id);
     return { mode: A.mode, lv: A.lv, buy: D.siteUrl || "", topics: TP.list.filter((t) => !tqHidden(t.id)).map((t) => {
       const f = topicFor(id, t.id, A), lv = f.lv || TP.depth(t.id, A.lv);
-      return Object.assign(TP.topicOut(t), { open: !!f.lv, why: f.lv ? null : f.why, lv, prog: f.lv ? tqProg(id.uid, t.id, lv) : { n: TP.count(t.id, lv), done: 0, right: 0 }, hw: f.hw ? tqHwOut(f.hw, id.uid) : null });
+      return Object.assign(TP.topicOut(t), { open: !!f.lv, why: f.lv ? null : f.why, lv, more: f.lvs.slice(1).map((l) => Object.assign({ lv: l }, tqProg(id.uid, t.id, l))), prog: f.lv ? tqProg(id.uid, t.id, lv) : { n: TP.count(t.id, lv), done: 0, right: 0 }, hw: f.hw ? tqHwOut(f.hw, id.uid) : null });
     }) };
   }
   const topicsCoach = () => TP.list.map((t) => Object.assign(TP.topicOut(t), { hidden: tqHidden(t.id), n: { 1: TP.count(t.id, 1), 2: TP.count(t.id, 2), 3: TP.count(t.id, 3) } }));
@@ -216,7 +217,7 @@ module.exports = function makeLab(D) {
   function answerTopic(res, id, b, tid) {
     const S = TP.spot(b.spot && b.spot.id); if (!S || S.topic !== tid) return D.sendJSON(res, 400, { ok: false });
     const hwx = /^[a-f0-9]{8,16}$/.test(String(b.hw || "")) ? DB.hw[b.hw] : null, viaHw = !!(hwx && !hwx.off && hwx.mod === "tq" + tid && hwx.to.includes(id.uid) && (hwx.lv || S.lv) === S.lv);
-    if (!viaHw && topicFor(id, tid).lv !== S.lv) return D.sendJSON(res, 403, { ok: false, error: "הנושא הזה לא פתוח בחשבון שלך" });
+    if (!viaHw && !topicFor(id, tid).lvs.includes(S.lv)) return D.sendJSON(res, 403, { ok: false, error: "הנושא הזה לא פתוח בחשבון שלך" });
     const right = Math.round(+b.choice) === S.ans, g = right ? "best" : "mistake", m = "tq" + tid;
     const pr = progOf(id.uid), now = Date.now(), dk = dayKey(now);
     pr.days[dk] = (pr.days[dk] || 0) + 1;
@@ -474,11 +475,11 @@ module.exports = function makeLab(D) {
       const tid = +tm[1], T = TP.get(tid); if (!T) return D.sendJSON(res, 404, { ok: false, error: "הנושא לא נמצא" }), true;
       if (asCo) { const lv = TP.depth(tid, +url.searchParams.get("lv") || T.levels[0]); return D.sendJSON(res, 200, { ok: true, coach: true, topic: TP.topicOut(T), hidden: tqHidden(tid), lv, spots: TP.spotsOf(tid, lv).map(TP.spotOut) }), true; }
       if (!id) return D.sendJSON(res, 401, { ok: false, error: "צריך להיכנס עם Google" }), true;
-      const f = topicFor(id, tid);
+      const f = topicFor(id, tid), lv = f.lvs.includes(+url.searchParams.get("lv")) ? +url.searchParams.get("lv") : f.lv; // ?lv=: another depth that is open to them
       if (!f.lv) return D.sendJSON(res, 403, { ok: false, locked: f.why, topic: f.why === "hidden" ? null : TP.topicOut(T), buy: D.siteUrl || "",
         error: f.why === "hidden" ? "הנושא הזה לא זמין כרגע" : f.why === "level" ? "הנושא הזה נלמד ברמה אחרת" : "הנושא הזה נפתח עם כרטיסיית אימונים" }), true;
-      const pr = DB.prog[id.uid], S = TP.spotsOf(tid, f.lv), mine = {}; for (const s of S) { const x = pr && pr.tq && pr.tq[s.id]; if (x) mine[s.id] = x[0]; }
-      return D.sendJSON(res, 200, { ok: true, topic: TP.topicOut(T), lv: f.lv, spots: S.map(TP.spotOut), mine, hw: f.hw ? tqHwOut(f.hw, id.uid) : null }), true;
+      const pr = DB.prog[id.uid], S = TP.spotsOf(tid, lv), mine = {}; for (const s of S) { const x = pr && pr.tq && pr.tq[s.id]; if (x) mine[s.id] = x[0]; }
+      return D.sendJSON(res, 200, { ok: true, topic: TP.topicOut(T), lv, lvs: f.lvs, spots: S.map(TP.spotOut), mine, hw: f.hw && lv === f.lv ? tqHwOut(f.hw, id.uid) : null }), true;
     }
     if (!id) return D.sendJSON(res, 401, { ok: false, error: "צריך להיכנס עם Google" }), true;
     // one answered question: progress, streak, the review queue
@@ -558,7 +559,7 @@ module.exports = function makeLab(D) {
     }
     if (p === "/api/lab/review" && req.method === "GET") {
       const pr = progOf(id.uid), now = Date.now(), acc = access(id);
-      const tqOk = (r) => { const tid = TQ(r.m), S = tid && r.p ? TP.spot(r.p.id) : null; return !!S && topicFor(id, tid).lv === S.lv; };
+      const tqOk = (r) => { const tid = TQ(r.m), S = tid && r.p ? TP.spot(r.p.id) : null; return !!S && topicFor(id, tid).lvs.includes(S.lv); };
       const list = pr.review.filter((r) => r.due <= now && (TQ(r.m) ? tqOk(r) : acc.products[DRILLS[r.m]])).sort((a, b) => a.due - b.due).slice(0, 15)
         .map((r) => Object.assign({ id: r.id, mod: r.m, p: r.p }, TQ(r.m) ? { x: TP.spotOut(TP.spot(r.p.id)) } : {}));
       return D.sendJSON(res, 200, { ok: true, list }), true;

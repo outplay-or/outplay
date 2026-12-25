@@ -3892,13 +3892,13 @@ function renderStuHome(h){const el=$('stuHome');if(!el)return;
   else if(nx.mine==='offered')nxt+=`<div class="sh-mut">התפנה לך מקום${nx.offerUntil?', שמור עד '+esc(nx.offerUntil):''}</div><a class="sh-btn" href="${esc(nx.url)}">אישור המקום</a>`;
   else nxt+=`<div class="sh-mut">ברשימת ההמתנה, מקום ${+nx.place||1}</div><a class="sh-btn off" style="cursor:pointer" href="${esc(nx.url)}">לפרטי האימון</a>`;
   if((h.next||[]).length>1)nxt+=`<div class="sh-mut" style="margin-top:8px">ועוד ${h.next.length-1} <a href="/my" style="color:#22D160">באימונים שלי</a></div>`}
- else nxt=`<div class="sh-big">אין לך אימון קרוב</div><div class="sh-mut">${(h.open||[]).length?'אפשר לשריין מקום באחד האימונים של הרמה שלך.':'אימונים חדשים יופיעו כאן.'}</div>`;
- const card=h.google?`<div class="sh-num">${+h.cards||0}</div><div class="sh-mut">אימונים פנויים בכרטיסייה של רמת ${esc(h.levelHe)}</div>${h.cardExp?`<div class="sh-mut">${+h.cardExp.n===+h.cards?'':(+h.cardExp.n===1?'אחד מהם ':+h.cardExp.n+' מהם ')}בתוקף עד ${esc(h.cardExp.until)}</div>`:''}${h.gift?'<div class="sh-mut">קיבלת אימון תרגול מתנה מהקבוצה</div>':''}`:`<div class="sh-mut">הכרטיסייה נטענת לחשבון Google. התחברו עם Google כדי לשריין אימונים.</div>`;
- const open=(h.open||[]).map(s=>`<div class="sh-row"><span>${esc(s.when)} · ${esc(s.coach||'')} <span class="sh-mut">· ${s.seats.left?s.seats.left+' מקומות':'מלא'}</span></span><a href="${esc(s.url)}">${s.seats.left?'שריון':'המתנה'}</a></div>`).join('');
+ else nxt=`<div class="sh-big">אין לך אימון קרוב</div><div class="sh-mut">${(h.open||[]).length?(h.openMix?'אפשר לשריין מקום באחד האימונים הפתוחים.':'אפשר לשריין מקום באחד האימונים של הרמה שלך.'):'אימונים חדשים יופיעו כאן.'}</div>`;
+ const card=h.google?`<div class="sh-num">${+h.cards||0}</div><div class="sh-mut">אימונים פנויים בכרטיסייה של רמת ${esc(h.levelHe)}</div>${h.cardExp?`<div class="sh-mut">${+h.cardExp.n===+h.cards?'':(+h.cardExp.n===1?'אחד מהם ':+h.cardExp.n+' מהם ')}בתוקף עד ${esc(h.cardExp.until)}</div>`:''}${(h.cardsMore||[]).map(c=>`<div class="sh-mut">ועוד ${+c.n===1?'אימון אחד':+c.n+' אימונים'} ברמת ${esc(c.he)}</div>`).join('')}${h.gift?'<div class="sh-mut">קיבלת אימון תרגול מתנה מהקבוצה</div>':''}`:`<div class="sh-mut">הכרטיסייה נטענת לחשבון Google. התחברו עם Google כדי לשריין אימונים.</div>`;
+ const open=(h.open||[]).map(s=>`<div class="sh-row"><span>${esc(s.when)} · ${esc(s.coach||'')}${h.openMix?' · '+esc(s.levelHe):''} <span class="sh-mut">· ${s.seats.left?s.seats.left+' מקומות':'מלא'}</span></span><a href="${esc(s.url)}">${s.seats.left?'שריון':'המתנה'}</a></div>`).join('');
  const hw=(h.hw||[]).map(x=>`<div class="sh-row"><span>${esc(x.title||'שיעורי בית')} <span class="sh-mut">· ${+x.k||0}/${+x.n} · עד ${dt(x.due)}</span></span><a href="/lab">לתרגול</a></div>`).join('');
  el.innerHTML=`<div class="sh-top"><h2>שלום ${esc(h.name||'')}</h2><span class="sh-lv">רמת ${esc(h.levelHe)}</span></div>`
   +`<div class="sh-grid"><div class="sh-box"><h3>האימון הבא</h3>${nxt}</div><div class="sh-box"><h3>הכרטיסייה</h3>${card}</div></div>`
-  +(open?`<div class="sh-box" style="margin-top:10px"><h3>אימונים לשריון ברמת ${esc(h.levelHe)}</h3>${open}<div class="sh-row"><span></span><a href="/my">כל האימונים שלי</a></div></div>`:'')
+  +(open?`<div class="sh-box" style="margin-top:10px"><h3>אימונים לשריון ${esc(h.openTxt||'ברמת '+h.levelHe)}</h3>${open}<div class="sh-row"><span></span><a href="/my">כל האימונים שלי</a></div></div>`:'')
   +(hw?`<div class="sh-box" style="margin-top:10px"><h3>שיעורי בית מהמאמן</h3>${hw}</div>`:'')
   +`<div class="sh-box" id="shPast" style="margin-top:10px"><h3>האימונים והסרטונים שלי</h3>${(h.past||[]).map(pastRow).join('')||'<div class="sh-mut">אחרי כל אימון עם מאמן יופיעו כאן הסיכום ושני סרטוני ידיים שלך.</div>'}${(+h.pastN||0)>(h.past||[]).length?`<div class="sh-row"><span></span><button type="button" class="sh-more" onclick="stuPastAll()">כל הסיכומים (${+h.pastN})</button></div>`:''}</div>`
   +`<div class="ch-go"><a href="/lab"><b>המעבדה</b><span>${h.lab?'תרגול, ספרייה ואתגרים':'5 ידיים לתרגול חינם'}</span></a>`
@@ -5509,8 +5509,8 @@ function showEmailSummary(){
  if(!L||!L.list||!L.list.length){toast('אין סיכום אחרון');return}
  window._lastSum=L;
  const rows=L.list.map((p,i)=>`<div class="sumrow"><label class="sumck"><input type="checkbox" data-u="${esc(p.user)}" ${p.email?'checked':'disabled'}> <b>${esc(p.name)}</b>${p.email?'':' <small class="muted">(אין מייל)</small>'}</label>
-  <select data-lv="${esc(p.user)}"><option value="">רמה</option><option value="basic">בסיס</option><option value="adv">מתקדמים</option></select>
-  <input type="number" min="0" max="34" placeholder="שאלון" data-qz="${esc(p.user)}" style="width:74px">
+  ${HQ_LV[p.lv||9]?`<small class="muted">רמת ${HQ_LV[p.lv]}</small>`:`<select data-lv="${esc(p.user)}"><option value="">רמה</option><option value="basic">בסיס</option><option value="adv">מתקדמים</option></select>
+  <input type="number" min="0" max="34" placeholder="שאלון" data-qz="${esc(p.user)}" style="width:74px">`}
   <button type="button" class="btn ghost sm" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(p.url)}');toast('הקישור הועתק')">קישור</button><span class="sumres" data-r="${esc(p.user)}"></span>${keyPickHTML(p)}</div>`).join('');
  $('dlgBox').innerHTML=`<div class="mhead"><h2>סיכום האימון נשמר</h2><button type="button" class="iconbtn" onclick="closeModal('dlgModal')">✕</button></div>
   
