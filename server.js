@@ -756,6 +756,12 @@ const tlsMod = require("tls"), netMod = require("net");
 const PUBLIC_URL = String(process.env.PUBLIC_URL || "").replace(/\/$/, "");
 const baseUrl = (req) => PUBLIC_URL || (String(req.headers["x-forwarded-proto"] || "https").split(",")[0] + "://" + req.headers.host);
 const MAIL_FROM = String(process.env.MAIL_FROM || process.env.SMTP_USER || "").trim();
+// the mail service's login, as it was pasted: Google shows an app password (16 letters) in four groups, and the spaces between
+// them come along when it is copied. They are not part of it, and with them Gmail can refuse the login
+const SMTP_LOGIN = (() => {
+  const gaps = /[\s\u200b-\u200f\u2060\ufeff]+/g, raw = String(process.env.SMTP_PASS || ""), bare = raw.replace(gaps, "");
+  return { host: String(process.env.SMTP_HOST || "").trim(), user: String(process.env.SMTP_USER || "").replace(gaps, ""), pass: /^[a-z]{16}$/i.test(bare) ? bare : raw.trim() };
+})();
 const OUTPLAY_INBOX = String(process.env.OUTPLAY_INBOX || "").trim();
 // every mail leaves from the OUTPLAY address (MAIL_FROM) under the name "OUTPLAY Poker Lab"; replies go to OUTPLAY (MAIL_REPLY_TO, else OUTPLAY_INBOX, else MAIL_FROM)
 const MAIL_ADDR = (MAIL_FROM.match(/<([^>]+)>/) || [null, MAIL_FROM])[1].trim();
@@ -1448,7 +1454,7 @@ async function lgMe(a) {
 // display names: no markup characters, no control characters
 const cleanName = (x) => String(x == null ? "" : x).replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
 const safeName = (x) => String(x || "").replace(/[^\w.\-\u0590-\u05FF ]+/g, "_").slice(0, 120) || "file";
-const MAIL_ON = !!(MAIL_FROM && (process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)));
+const MAIL_ON = !!(MAIL_FROM && (process.env.RESEND_API_KEY || (SMTP_LOGIN.host && SMTP_LOGIN.user && SMTP_LOGIN.pass)));
 /* the coaching topics (content/homework.json, through topics.js): the topic of a live session, the task after it, the goal
    for the next session and the question for each key hand. The stats shown with each topic: TOPIC_ST. */
 const TOPIC_ST = { 1: ["cb", "pfr"], 2: ["vpip", "f3"], 3: ["cb", "wtsd"], 4: ["b3", "f3"], 5: ["wtsd", "wsd"], 6: ["cb", "pfr"], 7: ["wtsd", "wsd"], 8: ["vpip", "pfr"] };
@@ -1780,7 +1786,7 @@ function mimeBody(html, att) {
 // check: only the login, no mail (does the mail work?)
 function smtpSend({ to, subject, html, att, check }) {
   return new Promise((resolve) => {
-    const host = process.env.SMTP_HOST, port = +process.env.SMTP_PORT || 465, user = process.env.SMTP_USER, pass = process.env.SMTP_PASS, from = MAIL_FROM;
+    const { host, user, pass } = SMTP_LOGIN, port = +process.env.SMTP_PORT || 465;
     let sock, buf = "", waiter = null, done = false, step = 0;
     const finish = (ok, err) => { if (done) return; done = true; try { sock && sock.destroy(); } catch {} resolve({ ok, error: err }); };
     const onData = (d) => { buf += d.toString("utf8"); for (;;) { const lines = buf.split("\r\n"); if (lines.length < 2) break; const idx = lines.findIndex((l) => /^\d{3} /.test(l)); if (idx < 0) break; const resp = lines.slice(0, idx + 1); buf = lines.slice(idx + 1).join("\r\n"); if (waiter) { const w = waiter; waiter = null; w(resp); } } };
@@ -1832,6 +1838,8 @@ const WELCOME_SUBJ = "ברוך הבא ל-OUTPLAY POKER LAB";
 const MQ = require("./mailq.js")({
   on: () => MAIL_ON, retryMs: MAIL_RETRY_MS, get: rGetStrict, set: rSet, loadUntilOk, now: () => booking.now(),
   send: sendMail, check: process.env.RESEND_API_KEY ? null : () => smtpSend({ check: true }),
+  // a refused login with another address in the settings than the one the mails leave from: said next to what to do
+  hint: process.env.RESEND_API_KEY || SMTP_LOGIN.user.toLowerCase() === MAIL_ADDR.toLowerCase() ? "" : `צריך לבדוק גם את השדה SMTP_USER: כתובה שם כתובת אחרת, לא ${MAIL_ADDR}.`,
   // the mail of a kept notice, written now. late: it waited, so first: is it still true?
   build: (x, late) => {
     if (x.kind === "welcome") { const a = PLAYERS[x.user]; return a && a.google && !a.welcomed ? { to: a.google, subject: WELCOME_SUBJ, html: welcomeEmail(a, x.base || PUBLIC_URL) } : null; }

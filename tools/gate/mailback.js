@@ -17,7 +17,9 @@ const ck = (kind, val, name = "op_access") => `${name}=${encodeURIComponent(sign
 const admin = ck("admin", "1", "op_admin"), coach = ck("coach", "u:coach1");
 
 /* ---------- the fake mail server ---------- */
-let PASS = "new-password", DOWN = false; const got = [], S = { conn: 0, login: 0, bad: 0, big: 0, rcpt: {} };
+// the new password as the mail service knows it, and as it is copied from Google's page: in four groups
+const NEW = "abcdefghijklmnop", PASTED = "abcd\u00a0efgh ijkl\u00a0mnop ";
+let PASS = NEW, DOWN = false; const got = [], S = { conn: 0, login: 0, bad: 0, big: 0, rcpt: {} };
 const smtp = net.createServer((c) => {
   c.on("error", () => {}); S.conn++; if (DOWN) return c.destroy();
   let buf = "", mode = "cmd", to = ""; const say = (l) => c.write(l + "\r\n");
@@ -59,7 +61,7 @@ fs.writeFileSync(path.join(RUN, "players.json"), JSON.stringify({ g1: pl("g1", "
 let log = "", srv = null; const procs = []; process.on("exit", () => { for (const x of procs) try { x.kill("SIGKILL"); } catch {} });
 async function start(pass) {
   const env = Object.assign({}, process.env, { PORT: String(PORT), SECRET, DATA_FILE: path.join(RUN, "acc.json"), ADMIN_PASSWORD: "adminpw", PUBLIC_URL: B, GOOGLE_CLIENT_ID: "test-client", SUBS_ON: "1", BOOK_TEST: "1", SITE_SECRET: SS, MIN_PLAYERS: "2",
-    SMTP_HOST: "127.0.0.1", SMTP_PORT: String(SPORT), SMTP_USER: "lab@example.com", SMTP_PASS: pass, MAIL_FROM: "OUTPLAY <lab@example.com>", MAIL_RETRY_MIN: "0.1", SUM_PICK_SEC: "0", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "" });
+    SMTP_HOST: "127.0.0.1", SMTP_PORT: String(SPORT), SMTP_USER: pass === PASTED ? " lab@example.com" : "other@example.com", SMTP_PASS: pass, MAIL_FROM: "OUTPLAY <lab@example.com>", MAIL_RETRY_MIN: "0.1", SUM_PICK_SEC: "0", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "" });
   delete env.RESEND_API_KEY; delete env.OUTPLAY_INBOX;
   srv = cp.spawn("node", ["-r", path.join(__dirname, "mock-net.js"), "server.js"], { cwd: DIR, env }); procs.push(srv);
   srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d));
@@ -90,6 +92,7 @@ const whole = (m, k) => !!m && m.gifs === 2 && m.vids.join() === "video-" + k + 
   await until(async () => (await mailState()).stopped, 6000);
   let M = await mailState();
   ok(M.stopped && M.why === "login" && M.since > 0 && /סיסמה/.test(M.whyHe) && /SMTP_PASS/.test(M.fix), "the admin center says at the start that the mails do not leave, and why " + JSON.stringify([M.whyHe]));
+  ok(/SMTP_USER/.test(M.fix) && M.fix.includes("lab@example.com") && !M.fix.includes("other@"), "and that the login's address is not the one the mails leave from");
   ok((await req("GET", "/status", "")).t.includes("יש תקלה בחלק מהמערכת"), "the status page does not say that everything works");
   const code = (await req("POST", "/api/admin/gift/link", admin, {})).j.code;
   const A = await student("גל", "gal@x.com", { group: code }); ok(A.ok, "a new student signs up, with a gift session");
@@ -123,7 +126,7 @@ const whole = (m, k) => !!m && m.gifs === 2 && m.vids.join() === "video-" + k + 
 
   /* ---- 2. the new password: everything that waited goes out, once ---- */
   srv.kill("SIGTERM"); await sleep(900); const off = IL(d2, 20) + 10 * 60000 - Date.now();
-  ok(await start("new-password"), "the server starts again with the new password");
+  ok(await start(PASTED), "the server starts again with the new password, pasted with the spaces that Google shows");
   await req("POST", "/api/booktest/clock", admin, { set: Date.now() + off }); // 10 minutes into the first session
   await until(async () => to("g1@x.com", /הסיכום/).length && to("g2@x.com", /הסיכום/).length && to("gal@x.com", /ברוך הבא/).length && to("lost@x.com").length && !(await mailState()).wait.length, 90000);
   await sleep(1500);
@@ -151,9 +154,9 @@ const whole = (m, k) => !!m && m.gifs === 2 && m.vids.join() === "video-" + k + 
   ok(C.ok && M.stopped && M.why === "net" && has(M.wait, "chen@x.com") === 1, "no connection: the mail waits " + JSON.stringify([M.whyHe, M.wait.length]));
   DOWN = false; ok(await until(() => to("chen@x.com").length === 1, 15000), "the connection is back: it went out by itself");
   PASS = "other"; await student("טל", "tal@x.com"); await until(async () => (await mailState()).stopped, 5000); const n0 = S.login; await student("רון", "ron@x.com"); await sleep(500);
-  M = await mailState(); ok(M.stopped && M.why === "login" && M.wait.length === 2 && S.login === n0, "refused again: two mails wait, and the second one did not try the login");
+  M = await mailState(); ok(M.stopped && M.why === "login" && !/SMTP_USER/.test(M.fix) && M.wait.length === 2 && S.login === n0, "refused again: two mails wait, and the second one did not try the login");
   const r0 = (await req("POST", "/api/admin/mail/retry", admin, {})).j.mail; ok(r0.stopped && r0.wait.length === 2, "the admin's button while it is still refused: they stay");
-  PASS = "new-password"; const r1 = (await req("POST", "/api/admin/mail/retry", admin, {})).j.mail;
+  PASS = NEW; const r1 = (await req("POST", "/api/admin/mail/retry", admin, {})).j.mail;
   ok(!r1.stopped && await until(() => to("tal@x.com").length === 1 && to("ron@x.com").length === 1, 4000), "the admin's button once it works: both went out");
   const w = (await req("GET", "/api/admin/players", admin)).j.list.find((x) => x.google === "old@x.com"), w1 = (await req("POST", "/api/admin/mail/welcome", admin, { user: w.user })).j; ok(w1.ok && to("old@x.com", /ברוך הבא/).length === 1, "the admin can send a student the welcome mail");
   ok(!/@x\.com/.test(log), "no address in the server's log"); ok(!/TypeError|ReferenceError|unhandledRejection/.test(log), "server log clean");
