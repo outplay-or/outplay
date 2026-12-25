@@ -4361,21 +4361,24 @@ function openRoomPanel(keep){
  $('dlgModal').classList.add('open');
 }
 let actionPending=false;
-let preActionType=null; // null | 'checkfold' | 'check' | 'callany' - marked while waiting for the turn
+let preActionType=null; // null | 'checkfold' | 'check' | 'callnow' | 'callany' - marked while waiting for the turn
+let preActionAmt=0,waitCall=0; // the price a marked Call agreed to, and what the waiting player has to pay right now
 let wasMyTurn=false;
 let lastPreActionHand=null;
 function setPreAction(type){
  preActionType=(preActionType===type)?null:type; // click again to cancel
+ preActionAmt=waitCall;
  render();
 }
 // an action marked before the turn is sent once the turn arrives (after the draw, so the panel never shows an old state)
 function firePreActionIfDue(mine){
  if(mine&&!wasMyTurn&&preActionType){
-  const type=preActionType,h=G.hand,st=G.street,i=G.current;preActionType=null;
+  const type=preActionType,amt=preActionAmt,h=G.hand,st=G.street,i=G.current;preActionType=null;
   const still=()=>G&&!G.paused&&!G.ended&&G.hand===h&&G.street===st&&G.current===i;
   setTimeout(()=>{
    if(!still())return;const c=callAmt(i);
    if(type==='check'){if(c===0)submitAction('call')} // someone bet: the mark goes off and the player decides
+   else if(type==='callnow'){if(c===amt)submitAction('call')} // the same with a Call whose price has changed
    else if(type==='callany')submitAction('call');
    else submitAction(c>0?'fold':'call'); // check when it is free, fold to a bet
   },40);
@@ -4875,7 +4878,7 @@ function doRaise(){
 }
 // the action panel: top line (time bank, status), sizes or the early actions, and the buttons. Its height stays the same in every state, so the table never jumps
 function dockHTML(x){
- const {mine,i,q,c,min,max,canR,showPre}=x;
+ const {mine,i,q,c,min,max,canR,showPre,wq,wc}=x;
  const OP=window.OPS||{},nums=(v,d)=>(v||d).split(',').map(t=>t.trim()).filter(t=>t&&!isNaN(t));
  const ql=G.street==='PREFLOP'?['min'].concat(nums(OP.pre,'2.2,2.5,3')):nums(OP.post,'33,50,75').concat('pot');
  const lab=k=>k==='min'?'Min':k==='pot'?'Pot':G.street==='PREFLOP'?k+'x':k+'%';
@@ -4885,13 +4888,13 @@ function dockHTML(x){
  const wait=!mine&&!G.ended&&!G.paused&&G.current!=null&&G.p[G.current];
  const link=linkText(),st=G.ended?'הסשן הסתיים':link?`<b class="linkbad">${link}</b>`:G.paused?'המשחק מושהה':G.street==='SHOWDOWN'?(G.pendingReveal?'All-in'+(small&&pb?` · <span class="dk-pots">${esc(pb)}</span>`:''):'היד הסתיימה'):mine?(c?`לתשלום <b>${amtHTML(Math.min(c,q.stack))}</b>`:'<b>תורך</b>'):wait?`ממתין ל-<b><bdi>${esc(wait.name)}</bdi></b>`:'';
  const tbk=mine&&G.decision&&G.timeBankChips&&G.timeBankChips[i]>0?`<button type="button" class="tb" title="בנק זמן" onclick="useTimeBank()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span class="tbw">בנק זמן</span> <bdi dir="ltr">+30s</bdi> (${G.timeBankChips[i]})</button>`:'';
- const pa=(k,l)=>`<button type="button" class="preaction-chip ${preActionType===k?'active':''}" aria-pressed="${preActionType===k}" onclick="setPreAction('${k}')"><span class="preaction-box"></span>${l}</button>`;
+ const pa=(k,l)=>`<button type="button" class="preaction-chip ${preActionType===k?'active':''}" aria-pressed="${preActionType===k}" onclick="setPreAction('${k}')"><span class="preaction-box"></span><span>${l}</span></button>`;
  const rv=raiseCurrentVal!=null?Math.max(min||0,Math.min(max||0,raiseCurrentVal)):min;
  const dv=mine?unitFmt(rv||0):'',dmin=unitFmt(min||0),dmax=unitFmt(max||0),step=sizeUnit==='CH'?String(Math.max(1,G.sb||1)):'0.5';
- const callLbl=!mine||!q?'Check':(c?(c>=q.stack?'Call All-in':'Call'):'Check'),callSub=mine&&q&&c?amtHTML(Math.min(c,q.stack)):'';
+ const bq=mine?q:wq,bc=mine?c:wc,callLbl=bq&&bc?(bc>=bq.stack?'Call All-in':'Call'):'Check',callSub=bq&&bc?amtHTML(Math.min(bc,bq.stack)):'';
  // between hands, when the game waits for a click: one button in the place of the actions
  const next=G.street==='SHOWDOWN'&&!G.auto&&!G.ended&&!G.pendingReveal&&(!remoteMode||isHost);
- const mid=res||(showPre?`<div class="preaction-row">${pa('checkfold','Check/Fold')}${pa('check','Check')}${pa('callany','Call any')}</div>`:`<div class="sizing" ${can0?'':'inert'}>
+ const mid=res||(showPre?`<div class="preaction-row">${pa('checkfold',wc?'Fold':'Check/Fold')}${wc?pa('callnow','Call<small>'+callSub+'</small>'):pa('check','Check')}${pa('callany','Call any')}</div>`:`<div class="sizing" ${can0?'':'inert'}>
    <div class="presets">${ql.map(k=>`<button type="button" data-k="${k}" class="${lastPresetClicked===k?'active':''}" ${sd} onclick="preset('${k}')">${lab(k)}</button>`).join('')}<button type="button" data-k="allin" class="${lastPresetClicked==='allin'?'active':''}" ${sd} onclick="preset('allin')">All-in</button></div>
    <div class="sizerow" onwheel="wheelAdjustRaise(event)"><button type="button" class="stepbtn" ${sd} onclick="stepRaise(-1)" aria-label="הורדת הסכום">-</button><input id="raiseRange" type="range" min="${dmin}" max="${dmax}" step="${step}" value="${dv}" ${sd} oninput="onRaiseInput(this)" aria-label="גודל ההימור"><button type="button" class="stepbtn" ${sd} onclick="stepRaise(1)" aria-label="העלאת הסכום">+</button><input id="raiseTo" type="number" inputmode="decimal" min="${dmin}" max="${dmax}" step="${step}" value="${dv}" ${sd} oninput="onRaiseInput(this)" onkeydown="if(event.key==='Enter')this.blur()" onblur="updateSizingUI()" aria-label="${sizeUnit==='CH'?'סכום בצ\'יפים':'סכום ב-BB'}"></div>
   </div>`);
@@ -4969,13 +4972,16 @@ function _renderImpl(){
  const c=q?callAmt(i):0,max=q?q.bet+q.stack:0,min=q?Math.min(minRaiseTo(),max):0,canR=q?canRaise(i):false;
  // actions marked before the turn: for a seat in a room, and for the one player against the bots
  const preOn=ops.preact!=='0',myS=remoteMode?mySeat:G.botSeats&&G.botSeats.length===n-1?hero:null,myQ=myS!=null?G.p[myS]:null;
- if(!preOn||lastPreActionHand!==G.hand){preActionType=null;lastPreActionHand=G.hand}
+ // what the waiting player has to pay: their early actions and their grey buttons say it. A mark is for this street only, and for this price only
+ const wq=myQ&&!myQ.fold&&!myQ.busted&&!myQ.allin&&G.street!=='SHOWDOWN'?myQ:null,wc=waitCall=wq?callAmt(myS):0,preKey=G.hand+'|'+G.street;
+ if(!preOn||lastPreActionHand!==preKey){preActionType=null;lastPreActionHand=preKey}
+ if((preActionType==='check'&&wc)||(preActionType==='callnow'&&wc!==preActionAmt))preActionType=null;
  if(myS!=null)firePreActionIfDue(mine);
  const decisionKey=i+'_'+G.street+'_'+G.hand;
  if(decisionKey!==raiseDecisionKey){raiseDecisionKey=decisionKey;raiseCurrentVal=null;lastPresetClicked=null}
  const showPre=!!(preOn&&myQ&&!mine&&i!=null&&i!==myS&&!myQ.fold&&!myQ.busted&&!myQ.allin&&myQ.hole&&myQ.hole.length===2&&G.street!=='SHOWDOWN'&&!G.ended&&!G.paused&&!G.pendingReveal);
- const key=[mine,i,G.street,G.hand,c,min,max,canR,actionPending,preActionType,showPre,G.paused,G.ended,G.auto,!!G.pendingReveal,!!G.handResult,kind,liveShowBB,i!=null&&G.timeBankChips?G.timeBankChips[i]:0,G.log.length,G.current==null,sizeUnit,linkBad].join('|');
- if(key!==lastDockKey){lastDockKey=key;$('actionbar').innerHTML=dockHTML({mine,i,q,c,min,max,canR,showPre});if(mine)updateSizingUI()}
+ const key=[mine,i,G.street,G.hand,c,min,max,canR,actionPending,preActionType,showPre,G.paused,G.ended,G.auto,!!G.pendingReveal,!!G.handResult,kind,liveShowBB,i!=null&&G.timeBankChips?G.timeBankChips[i]:0,G.log.length,G.current==null,sizeUnit,linkBad,wc].join('|');
+ if(key!==lastDockKey){lastDockKey=key;$('actionbar').innerHTML=dockHTML({mine,i,q,c,min,max,canR,showPre,wq,wc});if(mine)updateSizingUI()}
  layoutStage();
  const L=LAY;if(!L)return;
  // ---- table ----
@@ -11532,6 +11538,8 @@ body:not([data-kind=desk]) .dk-hs:not(:empty){display:block;flex:none;max-width:
 .preaction-row{display:flex;align-items:center;gap:8px;height:86px;direction:ltr}
 .preaction-chip{flex:1 1 0;min-width:0;height:52px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 6px;border-radius:12px;background:#0C110F;border:1px solid #222C28;color:#C9D2CD;font:700 15px Heebo,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
 .preaction-chip:hover{border-color:#2E3A35}
+.preaction-chip>span+span{line-height:1.2}
+.preaction-chip small{display:block;font-size:13px;color:#A3AFA9}.preaction-chip small small{display:inline;font-size:.8em;margin-inline-start:2px}
 .preaction-chip.active{border-color:#22D160;color:#F3F6F4}
 .preaction-box{flex:none;display:grid;place-items:center;width:16px;height:16px;border:2px solid #4A5852;border-radius:4px}
 .preaction-chip.active .preaction-box{background:#22D160;border-color:#22D160}
