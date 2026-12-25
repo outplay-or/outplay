@@ -1,0 +1,52 @@
+// usage: node tools/gate/eye.js <repo> [port]
+// The coach's eye in a room, in real browsers: the coach has the button on the screen (on a computer and on a phone), one click
+// shows every live hand to the coach alone, a second click hides them, a recording keeps them hidden, and a player has no
+// button and never holds a hand that is not the player's own.
+const cp = require("child_process"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+const { chromium } = require("playwright");
+const DIR = path.resolve(process.argv[2] || "."), PORT = +(process.argv[3] || 8290), B = "http://127.0.0.1:" + PORT;
+const RUN = fs.mkdtempSync(path.join(require("os").tmpdir(), "opteye-")); fs.writeFileSync(path.join(RUN, "acc.json"), "{}");
+const sign = (x) => x + "." + crypto.createHmac("sha256", "s3cret").update(x).digest("base64url");
+fs.writeFileSync(path.join(RUN, "players.json"), JSON.stringify({ dana: { user: "dana", name: "dana", avV: 0, created: 1, stats: { base: {}, sessions: {} } } }));
+const srv = cp.spawn("node", ["server.js"], { cwd: DIR, env: Object.assign({}, process.env, { PORT, SECRET: "s3cret", DATA_FILE: path.join(RUN, "acc.json"), ADMIN_PASSWORD: "adminpw", COACH_CODES: "TCOACH:Test Coach" }), stdio: "ignore" });
+process.on("exit", () => { try { srv.kill("SIGKILL"); } catch {} });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let fails = 0; const ok = (c, m) => { if (!c) fails++; console.log((c ? "ok   " : "FAIL ") + m); return c; };
+(async () => {
+  for (let i = 0; i < 80; i++) { try { await fetch(B + "/api/config"); break; } catch { await wait(150); } }
+  const r = await fetch(B + "/api/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: "TCOACH" }) });
+  const ck = r.headers.getSetCookie()[0].split(";")[0], e = ck.indexOf("="), br = await chromium.launch(), errs = [];
+  async function page(name, coach, w, h) {
+    const ctx = await br.newContext({ viewport: { width: w, height: h } }); await ctx.addCookies([coach ? { name: ck.slice(0, e), value: ck.slice(e + 1), url: B } : { name: "op_access", value: encodeURIComponent(sign(`pl|${name}|${Date.now() + 86400000}`)), url: B }]);
+    const p = await ctx.newPage(); p.on("pageerror", (x) => errs.push(name + ": " + x.message)); await p.goto(B + "/"); await p.waitForTimeout(700); return p;
+  }
+  // the button as a person finds it: on the top line, or inside the "more" menu
+  async function eye(p) {
+    const vis = async (s) => { const b = await p.$(s); return b && (await b.isVisible()) ? b : null; };
+    let b = await vis("#btnPeek"); if (!b) { const m = await vis("#btnMore"); if (m) { await m.click(); await wait(150); b = await vis("#btnPeek"); if (!b) await m.click(); } } return b;
+  }
+  const look = (p) => p.evaluate(() => {
+    const open = [...document.querySelectorAll("#table .seat")].filter((x) => x.querySelectorAll(".card:not(.back):not(.ghostc)").length === 2);
+    return { others: open.filter((x) => !x.classList.contains("me")).length, live: G.p.filter((q, i) => i !== mySeat && !q.fold && q.hole.length === 2).length, on: $("btnPeek").classList.contains("on"),
+      // on a player's screen a hidden hand is not only covered, it is not there
+      known: G.p.filter((q, i) => i !== mySeat && q.hole.length === 2 && q.hole.every((c) => /^[2-9TJQKA][shdc]$/.test(String(c)))).length, hand: G.hand, street: G.street };
+  });
+  const host = await page("coach", true, 1440, 900);
+  await host.evaluate(() => { switchTab("remote"); const o = $("rNum"); if (![...o.options].some((x) => +x.value === 3)) { const x = document.createElement("option"); x.textContent = 3; x.value = 3; o.appendChild(x); } o.value = "3"; $("rMode").value = "d50"; $("rClock").value = "60"; if ($("rBots")) $("rBots").value = "1"; window.botThinkMs = botThinkMs = () => 1e9; return createRoom(); });
+  await wait(600); const code = await host.evaluate(() => myRoom), pl = await page("dana", false, 390, 844);
+  await pl.evaluate((c) => { switchTab("remote"); $("jCode").value = c; }, code); await pl.evaluate(() => { $("jName").value = "dana"; return joinRoom(); }); await wait(300);
+  await host.evaluate(() => hostStartRoom());
+  for (let k = 0; k < 60; k++) { await wait(150); const a = await pl.evaluate(() => !!(G && G.street === "PREFLOP" && mySeat != null && G.p[mySeat].hole.length === 2)); if (a) break; }
+  const a = await look(host); ok(a.street === "PREFLOP" && a.live === 2 && a.others === 0, `a hand is dealt: ${a.live} other hands, ${a.others} of them open on the coach's screen`);
+  let b = await eye(host); if (ok(!!b, "the coach has the button on a computer")) { await b.click(); await wait(250); const x = await look(host); ok(x.others === x.live && x.live === 2 && x.on, `after a click the coach sees ${x.others} of ${x.live} hands, and the button is marked`); }
+  await wait(900); const y = await look(pl); ok(y.others === 0 && y.known === 0 && y.live === 2, `the player's screen: ${y.others} other hands open, ${y.known} known to the page`);
+  ok(!(await eye(pl)), "the player has no such button");
+  // a phone held upright: the coach can reach the button there too, and the top line stays inside the screen
+  await host.setViewportSize({ width: 390, height: 844 }); await wait(400); await host.evaluate(() => render()); await wait(200);
+  b = await eye(host); if (ok(!!b, "the coach has the button on a phone")) { const box = await b.boundingBox(), sx = await host.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(box.x >= 0 && box.x + box.width <= 390.5 && sx <= 1, `it is inside the screen (${Math.round(box.x)}-${Math.round(box.x + box.width)} of 390, sideways scroll ${Math.max(0, sx)})`); await b.click(); await wait(250); const x = await look(host); ok(x.others === 0 && !x.on, "a second click hides the hands"); }
+  await host.setViewportSize({ width: 1440, height: 900 }); await wait(300);
+  // during a recording the hands stay hidden, so they never get into the video
+  await host.evaluate(() => { screenRec.rec = true; }); b = await eye(host); if (b) { await b.click(); await wait(200); const x = await look(host); ok(x.others === 0 && !x.on, "while the screen is recorded the button does not open the hands"); } else ok(false, "no button"); await host.evaluate(() => { screenRec.rec = null; });
+  ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
+  await br.close(); console.log(fails ? fails + " FAILED" : "ALL OK"); process.exit(fails ? 1 : 0);
+})().catch((x) => { console.log("ERR", x.message); process.exit(1); });

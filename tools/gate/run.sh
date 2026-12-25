@@ -33,6 +33,7 @@ step "end of session: summaries, page, mail with the key hands, mail status, ret
 step "summary hands: most useful first, the coach swaps a hand, the mail waits for it, videos pause on a hidden tab and resume, sample mail, the student home lists past sessions and fresh videos; the mail with everything inside: the hand pictures (made in the page, decoded back), the videos attached, the homework written in" timeout 300 node tools/gate/sumfix.js . 8211
 step "mail through SMTP, as the live site sends it: the hand pictures inside the mail and the videos attached, byte for byte; the admin's test mail" timeout 120 node tools/gate/smtpmime.js . 8085 2527
 step "table video: off without keys, a token only for someone in the room" timeout 90 node tools/gate/video.js .
+step "coach room, the eye button: on the screen on a computer and a phone, every live hand for the coach alone, closed during a recording" timeout 90 node tools/gate/eye.js . 8290
 step "error log, daily backup and status page; admin stays signed in" timeout 90 node tools/gate/errlog.js . 8248 "$(mktemp -d)/errlog.png"
 step "admin center from the owner's coach login: only his username, checked on the server, nothing for other coaches" timeout 90 node tools/gate/owner.js . 8283
 step "sign-in page drawn in its final look, branded 404 for unknown addresses" timeout 90 node tools/gate/signin.js . "$(mktemp -d)/signin.png"
