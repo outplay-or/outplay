@@ -120,11 +120,12 @@ function placeChips(root) {
     });
   });
 }
-// a preflop table: everyone `st`, blinds posted, the given actions
-function preTable(n, hero, st, ante, acts, cards) {
+// a preflop table: everyone `st`, blinds posted, the given actions. The BB pays the ante; `after` = st is the stack after
+// the ante, as the push and call tables count it (the ante is dead money there)
+function preTable(n, hero, st, ante, acts, cards, after) {
   const seats = []; for (let a = 0; a < n; a++) seats.push({ st, f: false, bet: 0 });
   const sb = n - 2, bb = n - 1;
-  seats[sb].bet = 0.5; seats[sb].st = st - 0.5; seats[bb].bet = 1; seats[bb].st = st - 1 - (ante ? 1 : 0);
+  seats[sb].bet = 0.5; seats[sb].st = st - 0.5; seats[bb].bet = 1; seats[bb].st = st - 1 - (ante && !after ? 1 : 0);
   let pot = 1.5 + (ante ? 1 : 0);
   for (const [a, t, amt] of acts) {
     if (t === "f") { seats[a].f = true; continue; }
@@ -163,7 +164,7 @@ const DRILLS = {
     },
     build(p) {
       const n = p.b >= 5 ? 9 : 6, hero = n - 1 - p.b, k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
-      const T = preTable(n, hero, p.st, p.ante, foldsUpTo(0, hero), cards);
+      const T = preTable(n, hero, p.st, p.ante, foldsUpTo(0, hero), cards, true);
       if (hero === n - 2) T.seats[hero].st = p.st - 0.5;
       return {
         T, tags: [p.ante ? "טורניר עם אנטה" : "טורניר בלי אנטה", `ערימה ${p.st}BB`],
@@ -196,7 +197,7 @@ const DRILLS = {
     build(p) {
       const n = p.b >= 5 ? 9 : 6, sh = n - 1 - p.b, hero = p.cb === 1 ? n - 1 : n - 2, k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
       const acts = foldsUpTo(0, sh).concat([[sh, "j", p.st]]).concat(foldsUpTo(sh + 1, hero));
-      const T = preTable(n, hero, p.st, p.ante, acts, cards);
+      const T = preTable(n, hero, p.st, p.ante, acts, cards, true);
       const toCall = p.st - p.cb;
       return {
         T, tags: [p.ante ? "טורניר עם אנטה" : "טורניר בלי אנטה", `ערימה ${p.st}BB`],
@@ -324,7 +325,8 @@ const DRILLS = {
       const wrong1 = p.m ? Math.round((100 * p.bet) / (p.pot + 2 * p.bet)) : Math.round((100 * p.bet) / (p.pot + p.bet));
       const set = [right]; for (const v of [wrong1, right + 9, right - 8, right + 15, right - 14]) if (v > 2 && v < 98 && set.every((x) => Math.abs(x - v) >= 4) && set.length < 4) set.push(v);
       const opts = set.sort((a, b) => a - b).map((v) => ["v" + v, L(v + "%")]);
-      const T = { n: 2, hero: 0, seats: [{ st: 40, bet: 0 }, { st: 40 - p.bet, bet: p.bet, bk: "rz", act: true }], pot: p.pot, potSub: "בקופה לפני ההימור", cards, board };
+      const deep = Math.max(40, Math.ceil((p.bet + 10) / 10) * 10); // both players have more than the bet
+      const T = { n: 2, hero: 0, seats: [{ st: deep, bet: 0 }, { st: deep - p.bet, bet: p.bet, bk: "rz", act: true }], pot: p.pot, potSub: "בקופה לפני ההימור", cards, board };
       return {
         T, tags: ["ריבר", "הדס-אפ"], opts,
         q: p.m ? "באיזו תדירות צריך להמשיך?" : "כמה אקוויטי צריך כדי לשלם?", sub: `היריב מהמר ${p.bet}BB לקופה של ${p.pot}BB`,
@@ -635,7 +637,7 @@ Object.assign(DRILLS, {
     },
     build(p) {
       const n = p.b >= 5 ? 9 : 6, sh = n - 1 - p.b, hero = n - 1, k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
-      const T = preTable(n, hero, p.st, 1, foldsUpTo(0, sh).concat([[sh, "j", p.st]]).concat(foldsUpTo(sh + 1, hero)), cards);
+      const T = preTable(n, hero, p.st, 1, foldsUpTo(0, sh).concat([[sh, "j", p.st]]).concat(foldsUpTo(sh + 1, hero)), cards, true);
       const e = S.evCall(p.i, p.b, p.st, 1, 1), right = Math.round(e.eq * 100);
       const opts = numOpts(right, [right + 10, right - 10, right + 18, right - 18, right + 25, right - 25], 3, 97, 7).map((v) => ["v" + v, L(v + "%")]);
       return {
