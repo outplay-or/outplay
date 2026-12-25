@@ -202,7 +202,6 @@ main{flex:1;min-width:0;position:relative}
 
 body.joinonly #tabbtnFree,body.joinonly #tabbtnLib,body.joinonly #tabbtnRemote,body.joinonly #remoteToggleCreate,body.joinonly #remoteToggleJoin,body.joinonly #remoteCreatePane,body.joinonly #storageDiag{display:none!important}
 body.joinonly #tabbtnRemote{display:none!important}
-body.student .profbtn{top:auto;bottom:14px;left:64px}
 body.student #remoteToggleCreate,body.student #remoteCreatePane,body.student #tabbtnArch,body.student #storageDiag{display:none!important}
 .unitbtn{border-color:var(--gold)!important;color:var(--gold)!important;min-width:44px!important}
 
@@ -515,7 +514,7 @@ h2{font-weight:800;letter-spacing:-.01em}
     <div>
       <svg class="herologo"><use href="#op-logo"/></svg>
       <h1>מעבדת אימון פוקר</h1>
-      <p>שולחן אמיתי, נתוני שחקנים בזמן אמת, ויד היסטורית שאפשר להוריד ולנתח. מתרגלים, מבינים כל יד, ומשפרים את המשחק.</p>
+      <p>שולחן אמיתי, נתוני שחקנים בזמן אמת, והיסטוריית ידיים שאפשר להוריד ולנתח. מתרגלים, מבינים כל יד, ומשפרים את המשחק.</p>
     </div>
     <div class="hero-art" id="heroArt"></div>
   </div>
@@ -6631,7 +6630,7 @@ h1,h2,h3,.logo{font-family:var(--font)!important}
 .btn.primary,.btn.gold,.btn.go{color:#03140A!important}
 </style>
 <style id="v54css">
-.profbtn{position:fixed;top:10px;left:10px;z-index:900;display:flex;align-items:center;gap:8px;background:#101513;border:1px solid #222C28;color:#F3F6F4;border-radius:999px;padding:4px 12px 4px 4px;cursor:pointer;font-family:Heebo,sans-serif}
+.profbtn{position:fixed;top:10px;left:10px;z-index:900;display:flex;align-items:center;gap:8px;background:#101513;border:1px solid #222C28;color:#F3F6F4;border-radius:999px;padding:4px 4px 4px 12px;cursor:pointer;font-family:Heebo,sans-serif}
 .profbtn img,.profbtn span{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#22D160;color:#03140A;display:grid;place-items:center;font-weight:800}
 .profbtn em{font-style:normal;font-size:13px}
 .profmodal{position:fixed;inset:0;background:#000a;z-index:1000;display:grid;place-items:center;padding:12px}
@@ -6650,7 +6649,11 @@ h1,h2,h3,.logo{font-family:var(--font)!important}
 .modal .btn.ghost,#dlgBox .btn.ghost,#historyBox .btn.ghost{background:#1a221e!important;color:#F3F6F4!important;border:1px solid #3a4a43!important}
 body.joinonly .startbar .btn.gold{background:#22D160!important;color:#03140A!important;border-color:#22D160!important}
 body.joinonly .hero:not(.seat),body.joinonly #tabbtnArch,body.joinonly:not(.ingame) #btnOps,body.joinonly #btnPause{display:none!important}
-body.joinonly .profbtn{top:auto;bottom:14px;left:14px}
+/* a student's first screen: the name stands in the top bar and covers nothing; on a tablet and a phone the gear stands there too */
+body.student:not(.ingame) .profbtn,body.joinonly:not(.ingame) .profbtn{position:absolute;top:10px;bottom:auto;left:12px;z-index:45;padding:2px 3px 2px 12px}
+body.student:not(.ingame) #topStatus,body.joinonly:not(.ingame) #topStatus{display:none}
+@media(max-width:1000px){body.student:not(.ingame) #opsBtn,body.joinonly:not(.ingame) #opsBtn{position:absolute;top:7px;bottom:auto;left:10px;z-index:45;width:36px;height:36px;font-size:17px}body.student:not(.ingame) .profbtn,body.joinonly:not(.ingame) .profbtn{top:7px;left:54px}}
+@media(max-width:700px){body.student:not(.joinonly):not(.ingame) .profbtn{left:auto;right:10px}}
 body.ingame .profbtn{display:none}
 /* phone: at the end of the hand the shown cards stand on the player's circle, so the rest of the table keeps its place and size */
 #historyBox .mhead{flex-wrap:wrap}
