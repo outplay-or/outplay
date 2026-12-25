@@ -778,7 +778,13 @@ function grade(d, hero, q, c, bb, type, target) {
         d.grade = fit === "לימפ" ? "good" : "inaccuracy"; d.estimate = true; d.best = fit === "לימפ" ? "" : fit;
         d.text = `מה-SB עם אנטה, לימפ זה מהלך רגיל. היד הזו מתאימה ל${fit} לפי הטבלה (קירוב).`; return;
       }
-      if (type === "call" && c > 0) { d.grade = "warn"; d.best = "רייז או פולד"; d.text = "לימפ ראשון לקופה הוא בדרך כלל קו חלש מהעמדה הזו. ברוב המקרים עדיף לפתוח ברייז או לקפל."; return; }
+      // a first limp: the better action is the one for this hand, by the same opening tables that grade a raise and a fold here
+      if (type === "call" && c > 0) {
+        const L = ante && effBB >= 15 ? LIVE.open(behind, effBB) : null, w = L ? L.m[d.key] || 0 : p < open - 0.04 ? 1 : p > open + 0.1 ? 0 : 0.5;
+        d.grade = "warn"; d.best = w >= 0.75 ? "רייז" : w > 0.05 ? "רייז או פולד" : "פולד";
+        d.text = "לימפ ראשון לקופה הוא בדרך כלל קו חלש מהעמדה הזו. " + (w >= 0.75 ? `${d.key} בתוך טווח הפתיחה של ${d.posName || d.pos}, אז עדיף לפתוח ברייז.` : w > 0.05 ? `${d.key} בקצה טווח הפתיחה של ${d.posName || d.pos}: עדיף לפתוח ברייז או לקפל.` : `${d.key} מחוץ לטווח הפתיחה של ${d.posName || d.pos}, אז עדיף פולד.`);
+        return;
+      }
       d.grade = "good"; d.text = `${d.key} מ-${d.posName || d.pos}: ההחלטה מתאימה לטווח הפתיחה (בערך ${pct(open)}).`; return;
     }
     // ---- facing a single first-in shove, nobody called yet

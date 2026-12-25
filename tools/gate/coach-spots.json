@@ -1129,5 +1129,8 @@
   "wantLvl": [
    "best"
   ]
- }
+ },
+ {"id": "a first limp from UTG with trash: the answer is a fold", "n": 9, "seat": "UTG", "eff": 20, "hole": ["7s", "2h"], "act": "call", "want": ["warn"], "text": "72o מחוץ לטווח הפתיחה של UTG, אז עדיף פולד"},
+ {"id": "a first limp from UTG with AQo: the answer is a raise", "n": 9, "seat": "UTG", "eff": 20, "hole": ["As", "Qd"], "act": "call", "want": ["warn"], "text": "AQo בתוך טווח הפתיחה של UTG, אז עדיף לפתוח ברייז"},
+ {"id": "a first limp from the HJ with 13BB and trash: the answer is a fold", "n": 9, "seat": "HJ", "eff": 13, "hole": ["9s", "5h"], "act": "call", "want": ["warn"], "text": "95o מחוץ לטווח הפתיחה של HJ, אז עדיף פולד"}
 ]
