@@ -201,6 +201,7 @@ async function room(code) {
   { const op = await br.newPage({ viewport: { width: 390, height: 844 } }), look = "(" + require("./order.js").toString() + ")()";
     for (const [nm, html] of [["sample", ms.html], ["student's", m1b.html], ["third student's", m3.html]]) { await op.setContent(html, { waitUntil: "domcontentloaded" }); const w = await op.evaluate(look); ok(!w.length, `the ${nm} mail reads in the right order from right to left ` + JSON.stringify(w.slice(0, 3))); }
     await op.setContent('<div dir="rtl">רייז ל-<span dir="ltr" style="unicode-bidi:embed">2.2 BB</span> · <span dir="ltr" style="unicode-bidi:embed">SB</span>: פולד</div>'); ok((await op.evaluate(look)).length === 1, "the check itself sees two words that swapped");
+    await op.setContent('<div dir="rtl">עם אנטה <span dir="ltr">1BB.</span> פתחת</div>'); ok((await op.evaluate(look)).length === 1, "and a period on the wrong side of a number");
     await op.close(); }
   try {
     const ctx = await br.newContext(); await ctx.addCookies([{ name: "op_access", value: coachVal, url: B }]);

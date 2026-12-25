@@ -1614,7 +1614,7 @@ function cleanExt(x) {
 }
 const sg = (v, d = 1) => (v == null ? "-" : (v > 0 ? "+" : "") + (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)));
 const LTR = (t) => `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${t}</span>`;
-const LTRmix = (t) => (/[\u0590-\u05FF]/.test(t) ? String(t).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/$]*)/).map((x, i) => (i % 2 ? LTR(escH(x)) : escH(x))).join("") : LTR(t));
+const LTRmix = (t) => (/[\u0590-\u05FF]/.test(t) ? String(t).split(/([A-Za-z0-9](?:[A-Za-z0-9+\-.%/$]*[A-Za-z0-9+%])?)/).map((x, i) => (i % 2 ? LTR(escH(x)) : escH(x))).join("") : LTR(t));
 const POS_ORDER = ["UTG", "EP", "MP", "LJ", "HJ", "CO", "BTN", "SB", "BB"];
 function statRows(d) {
   const S = (d.style && d.style.S) || {}, st = d.st || {};
@@ -1866,8 +1866,9 @@ function mailView() {
 // why a mail that was asked for now did not leave, for the admin (with what to do about it) or the coach
 const mailWhy = (r, fix) => { const v = MQ.view(); return MQ.whyHe(r && r.why) + (fix && v.stopped && v.fix ? ". " + v.fix : ""); };
 // keep Latin/number runs (4-bet, AK, 3x) readable inside Hebrew text in mail clients
-// (split first, escape after: escaping first turned the apostrophe in צ'ק into &#39; and then wrapped the 39)
-const ltrRuns = (t) => String(t == null ? "" : t).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/]*(?: [A-Za-z0-9][A-Za-z0-9+\-.%/]*)*)/).map((x, i) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed">${escH(x)}</span>` : escH(x))).join("");
+// (a sentence's own period stays outside the run; a comma, a period or a dot alone between two runs gets a right-to-left
+// mark, or the two would melt into one run and swap places; split first, escape after: escaping first turned the apostrophe in צ'ק into &#39; and then wrapped the 39)
+const ltrRuns = (t) => String(t == null ? "" : t).split(/([A-Za-z0-9](?:[A-Za-z0-9+\-.%/]*[A-Za-z0-9+%])?(?: [A-Za-z0-9](?:[A-Za-z0-9+\-.%/]*[A-Za-z0-9+%])?)*)/).map((x, i, A) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed">${escH(x)}</span>` : escH(x) + (i && i < A.length - 1 && /^[,.;:·|()!?\s]+$/.test(x) ? "\u200f" : ""))).join("");
 // homework texts mark their math ("37.8 / 5.9 = 6.4") with LRI/PDI: keep it left to right and on one line, and let a
 // long one break only before "=" (the marks stay inside, for an app that drops dir)
 const hwText = (t) => String(t == null ? "" : t).split(/\u2066([^\u2069]*)\u2069/).map((x, i) => {
