@@ -4137,13 +4137,14 @@ setInterval(() => {
    ===================================================================== */
 const REC = (OPRO.rec = { stars: new Set(), warned: false });
 function recOn() { try { return typeof screenRec !== "undefined" && screenRec && screenRec.rec; } catch (e) { return false; } }
-OPRO.star = () => {
+OPRO.star = (quiet) => {
   if (!recOn() || !G) return;
   REC.stars.add(G.hand);
   // recording started in the middle of this hand: open a mark for it so the star is not lost
   try { if (screenRec.cur == null && G.street !== "SHOWDOWN") screenRec.cur = Math.max(0, (Date.now() - screenRec.t0) / 1000 - 15); } catch (e) {}
   // hand already finished: patch its mark directly
   try { const m = (screenRec.marks || []).find((x) => x.h === G.hand); if (m) m.star = true; } catch (e) {}
+  if (quiet === true) return; // the star on the top line, which says its own line
   say(`יד #${G.hand} סומנה לסרטון ההיילייטס`);
   const b = document.getElementById("opStar"); if (b) { b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 900); }
 };

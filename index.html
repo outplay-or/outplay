@@ -475,6 +475,10 @@ body.student #remoteToggleCreate,body.student #remoteCreatePane,body.student #ta
   .iconbtn{width:35px;height:35px;border-radius:10px}
   #topTools{gap:4px!important}
 }
+/* many buttons (the coach's, with the cameras on): a second row instead of buttons outside the screen */
+@media(max-width:700px){#topTools{flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}body.ingame #coachBadge{display:none}} /* on a phone the password and sign-out buttons wait outside the game, and the table keeps its height */
+@media(min-width:701px) and (max-width:1000px){.top{flex-wrap:wrap;row-gap:6px}}
+@media(max-width:380px){#topTools{gap:3px!important}#topTools .iconbtn{width:33px}}
 
 /* phone landscape: one compact row, table gets the height */
 body[data-kind="land"] .top{min-height:40px;padding:3px 10px}
@@ -721,7 +725,7 @@ h2{font-weight:800;letter-spacing:-.01em}
     
     <button type="button" class="iconbtn" id="btnPeek" style="display:none" onclick="coachPeekToggle()" title="הקלפים של כולם (רק אצלך)"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></button><button type="button" class="iconbtn" id="btnRoom" onclick="openRoomPanel()" title="ניהול החדר" style="display:none"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/></svg></button><button type="button" class="iconbtn" id="btnVid" onclick="vidToggle()" title="וידאו בשולחן" style="display:none"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/></svg></button><button type="button" class="iconbtn" id="btnMic" onclick="vidMic()" title="מיקרופון" style="display:none"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="off" d="M4 4l16 16"/></svg></button><button type="button" class="iconbtn" id="btnCam" onclick="vidCam()" title="מצלמה" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/><path class="off" d="M4 4l16 16"/></svg></button><button type="button" class="iconbtn" id="btnReport" onclick="openReport()" title="דוח משחק"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></button><button type="button" class="iconbtn" id="btnLog" onclick="toggleLogPanel()" title="מהלך היד"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
     <button type="button" class="iconbtn" id="btnRec" onclick="toggleScreenRec()" title="הקלטת מסך"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/><circle cx="12" cy="12" r="10"/></svg></button>
-    <button type="button" class="iconbtn" id="btnHist" onclick="openHistory()" title="ידיים והיסטוריה"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span class="cnt hidden" id="histCnt"></span></button>
+    <button type="button" class="iconbtn" id="btnStar" style="display:none" onclick="toggleCurMark()" title="סימון היד לדיון"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg></button><button type="button" class="iconbtn" id="btnHist" onclick="openHistory()" title="ידיים והיסטוריה"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span class="cnt hidden" id="histCnt"></span></button>
     <button type="button" class="iconbtn" id="btnPause" onclick="togglePause()" title="השהה"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
     <button type="button" id="exitBtn" class="iconbtn" onclick="confirmBackToLobby()" title="יציאה"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
   </div>
@@ -1773,7 +1777,8 @@ function startSession(){if(document.body.classList.contains('nobots')&&$('soloBo
  soundOn=+($('sound')?.value||0)===1;try{localStorage.setItem('op_sound',soundOn?'1':'0')}catch(e){}wasShown={};try{if(soundOn)ensureAudio();}catch(e){}
  if($('soloBots')&&$('soloBots').value==='1'){let humanSeat=+($('soloSeat')?.value||0);G.botSeats=Array.from({length:n},(_,i)=>i).filter(i=>i!==humanSeat)}else{G.botSeats=[]}
  botScheduledFor=null;clearTimeout(botTimer);
- if(G.botSeats&&G.botSeats.length&&G.botSeats.includes(G.current)){$('privacy').classList.remove('open');revealSeat=null;render()} // first actor is a bot: newHand ran before botSeats existed
+ // newHand ran before botSeats existed: close the "pass the device" cover it opened, also when the player acts first
+ if(G.botSeats&&G.botSeats.length){if(G.botSeats.includes(G.current)){$('privacy').classList.remove('open');revealSeat=null;render()}else privacy()}
  playerStats={};statsProcessedHands=0;
  G.bountyOn=$('tourneyFormat')&&$('tourneyFormat').value==='1';
  if(G.bountyOn){
@@ -4312,7 +4317,7 @@ function sanitizeHistory(k){
  });
 }
 function stateForSeat(k){
- const pub={...G};delete pub.deck;pub.acted=Array.from(G.acted);if(!G.rabbitShown)delete pub.rabbit;
+ const pub={...G};delete pub.deck;delete pub.mark;pub.acted=Array.from(G.acted);if(!G.rabbitShown)delete pub.rabbit;
  const sd=G.street==='SHOWDOWN';
  pub.p=G.p.map((q,j)=>(j===k||(sd&&G.realSD&&!q.fold&&q.hole&&q.hole.length===2))?q:Object.assign({},q,{hole:(q.hole&&q.hole.length)?q.hole.map((c,ix)=>(q.shown&&(q.shown&(1<<ix)))?c:'Xx'):[]}));
  pub.histN=history.length;
@@ -5036,7 +5041,7 @@ function _renderImpl(){
  $('hudmini').classList.remove('hidden');$('topStatus').classList.add('hidden');
  // toolbar state
  $('hudmini').innerHTML=topbarHTML();renderStatsPanel();
- $('btnBB').classList.toggle('on',liveShowBB);$('btnHist').style.display=can('review')?'':'none';$('btnReport').style.display=can('report')?'':'none';$('btnRoom').style.display=$('btnPeek').style.display=(remoteMode&&isHost)?'':'none';$('btnPeek').classList.toggle('on',!!window.COACH_PEEK);vidBar();renderReentryBar();$('btnLog').classList.toggle('on',showLog);$('btnPause').classList.toggle('on',!!G.paused);
+ $('btnBB').classList.toggle('on',liveShowBB);$('btnHist').style.display=can('review')?'':'none';$('btnReport').style.display=can('report')?'':'none';$('btnRoom').style.display=$('btnPeek').style.display=(remoteMode&&isHost)?'':'none';$('btnPeek').classList.toggle('on',!!window.COACH_PEEK);starBtn();vidBar();renderReentryBar();$('btnLog').classList.toggle('on',showLog);$('btnPause').classList.toggle('on',!!G.paused);
  const hc=$('histCnt');hc.textContent=history.length||'';hc.classList.toggle('hidden',!history.length);
  // ---- dock state ----
  const i=G.current,q=i!=null?G.p[i]:null;
@@ -5612,7 +5617,12 @@ async function saveSummaryMeta(send){
  await postSummary(F,send);
 }
 function toggleMark(k){if(!history[k])return;history[k].mark=!history[k].mark;renderHistoryList()}
-function toggleCurMark(){if(!G)return;if(G.street==='SHOWDOWN'&&history.length){const h=history[history.length-1];h.mark=!h.mark;toast(h.mark?'היד סומנה לדיון ★':'הסימון הוסר')}else{G.mark=!G.mark;toast(G.mark?'היד תסומן לדיון ★':'הסימון הוסר')}render()}
+// the star on the top line: marks the hand on the table for the talk after the game (marked hands come first in the summary)
+function starBtn(){
+ const cv=coachView()&&!G.isSpot,b=$('btnStar'),last=history[history.length-1];
+ b.style.display=cv?'':'none';b.classList.toggle('on',cv&&!!(G.street==='SHOWDOWN'?last&&last.mark:G.mark));
+}
+function toggleCurMark(){if(!G)return;const done=G.street==='SHOWDOWN'&&history.length,h=done?history[history.length-1]:G;h.mark=!h.mark;toast(!h.mark?'הסימון הוסר':done?'היד סומנה לדיון ★':'היד תסומן לדיון ★');if(h.mark&&window.OPRO&&OPRO.star)OPRO.star(true);render()} // while recording, the hand also goes into the highlights
 function toggleReplayUnit(){replayShowBB=!replayShowBB;if(rp.H)renderReplay();else renderHistoryList()}
 function exportSessionHistory(){
  if(!history.length){toast('אין ידיים לייצוא');return}
@@ -11145,13 +11155,14 @@ setInterval(() => {
    ===================================================================== */
 const REC = (OPRO.rec = { stars: new Set(), warned: false });
 function recOn() { try { return typeof screenRec !== "undefined" && screenRec && screenRec.rec; } catch (e) { return false; } }
-OPRO.star = () => {
+OPRO.star = (quiet) => {
   if (!recOn() || !G) return;
   REC.stars.add(G.hand);
   // recording started in the middle of this hand: open a mark for it so the star is not lost
   try { if (screenRec.cur == null && G.street !== "SHOWDOWN") screenRec.cur = Math.max(0, (Date.now() - screenRec.t0) / 1000 - 15); } catch (e) {}
   // hand already finished: patch its mark directly
   try { const m = (screenRec.marks || []).find((x) => x.h === G.hand); if (m) m.star = true; } catch (e) {}
+  if (quiet === true) return; // the star on the top line, which says its own line
   say(`יד #${G.hand} סומנה לסרטון ההיילייטס`);
   const b = document.getElementById("opStar"); if (b) { b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 900); }
 };
