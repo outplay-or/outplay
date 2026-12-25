@@ -26,9 +26,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0; const o
   await host.evaluate(() => hostStartRoom()); await wait(1500);
   for (const p of all) p.seat = await p.evaluate(() => mySeat);
   const H = () => host.evaluate(() => ({ hand: G.hand, st: G.street, cur: G.current, bb: G.bb, left: G.turnLeft, max: G.maxBet, tb: G.timeBankChips, pot: G.pot, p: G.p.map((q) => ({ bet: q.bet, stack: q.stack, fold: q.fold, allin: q.allin })) }));
-  const press = async (p, sel) => { const e = await p.$(sel); if (!e || !(await e.isVisible()) || !(await e.isEnabled())) return false; p.touch ? await e.tap({ timeout: 2500 }) : await e.click({ timeout: 2500 }); return true; };
+  // (by locator: the panel may be drawn again between finding a button and pressing it)
+  const press = async (p, sel) => { const e = p.locator(sel).first(); if (!(await e.count()) || !(await e.isVisible()) || !(await e.isEnabled().catch(() => false))) return false; p.touch ? await e.tap({ timeout: 2500 }) : await e.click({ timeout: 2500 }); return true; };
   // the page of whoever has to act, once their own screen shows the buttons
-  async function turn() { for (let k = 0; k < 90; k++) { const h = await H(), p = all.find((x) => x.seat === h.cur); if (p && h.st !== "SHOWDOWN" && (await p.evaluate(() => { const b = document.querySelector("#actionbar .abtn.call:not(:disabled)"); return !!b && G.current === mySeat; }))) return { p, h }; await wait(100); } return null; }
+  async function turn() { for (let k = 0; k < 90; k++) { const h = await H(), p = all.find((x) => x.seat === h.cur); if (p && h.st !== "SHOWDOWN" && (await p.evaluate(() => { const b = document.querySelector("#actionbar .abtn.call:not(:disabled)"); return !!b && G.current === mySeat; }))) return { p, h }; if (k % 40 === 39) await host.evaluate(() => { const b = document.querySelector("#actionbar .abtn.next"); if (b) b.click(); }); await wait(100); } return null; }
   const moved = async (h) => { for (let k = 0; k < 60; k++) { const x = await H(); if (x.cur !== h.cur || x.st !== h.st || x.hand !== h.hand) return x; await wait(80); } return null; };
   const label = (p) => p.evaluate(() => { const b = document.getElementById("raiseBtn"), c = document.querySelector("#actionbar .abtn.call"); const t = (e) => (e ? e.innerText.replace(/\s+/g, " ").trim() : ""); return { raise: t(b), call: t(c), to: +$("raiseTo").value }; });
   // a bet: what the button says is what the coach's table got
@@ -40,7 +41,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0; const o
   }
   async function call(name, key) { const t = await turn(); if (!t) return ok(false, name + ": nobody has the buttons"); const L = await label(t.p), seat = t.h.cur; if (key && !t.p.touch) await t.p.keyboard.press(key); else await press(t.p, "#actionbar .abtn.call"); const x = await moved(t.h); return ok(!!x && !x.p[seat].fold, `${name} (${t.p.nm}${key && !t.p.touch ? ", key " + key : ""}): "${L.call}" arrived`) && { L, x, seat }; }
   async function fold(name, key) { const t = await turn(); if (!t) return ok(false, name); const seat = t.h.cur; if (key && !t.p.touch) await t.p.keyboard.press(key); else await press(t.p, "#actionbar .abtn.fold"); const x = await moved(t.h); return ok(!!x && (x.p[seat].fold || x.hand !== t.h.hand), `${name} (${t.p.nm}${key && !t.p.touch ? ", key " + key : ""}): arrived`); }
-  const type = (v) => async (p) => { const e = await p.$("#raiseTo"); p.touch ? await e.tap() : await e.click(); await e.fill(String(v)); await e.press("Enter"); };
+  const type = (v) => async (p) => { const e = p.locator("#raiseTo"); p.touch ? await e.tap() : await e.click(); await e.fill(String(v)); await e.press("Enter"); };
 
   // hand 1: every person uses the time bank on their own turn, then typed amounts, sizes, steps, a full all-in and a call of it
   const banked = {};
@@ -61,15 +62,22 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0; const o
   const ca = await call("call of an all-in", "c"); if (ca) ok(/All-in|Call/.test(ca.L.call), "its label: " + ca.L.call);
   const h1 = (await H()).hand; for (let k = 0; k < 220; k++) { const x = await H(); if (x.hand > h1 && x.st === "PREFLOP") break; await wait(100); if (k === 80) await host.evaluate(() => { const b = document.querySelector("#actionbar .abtn.next"); if (b) b.click(); }); }
   // hand 2: an action marked before the turn, keys for a raise, chips instead of BB
-  const t2 = await turn();
+  // whoever lost the all-in may have a blind or less: they can only call, and the next player raises
+  const canTo = (p, v) => p.evaluate((v) => { const b = sizingBounds(); return canRaise(G.current) && b.min <= v * G.bb && b.max >= v * G.bb; }, v);
+  let t2 = null; for (let k = 0; k < 6 && !t2; k++) { const t = await turn(); if (!t) break; if (await canTo(t.p, 2.5)) t2 = t; else await call("a stack too short to raise", "c"); }
   if (ok(!!t2, "a second hand is dealt")) {
-    const other = all.find((p) => p !== t2.p && t2.h.p[p.seat].stack > 0 && !t2.h.p[p.seat].fold), oh = other.seat;
-    const marked = await other.evaluate(() => { const b = [...document.querySelectorAll("#actionbar .preaction-chip")].find((x) => /Check\/Fold/.test(x.innerText)); return !!b; });
-    if (marked) { const e = (await other.$$("#actionbar .preaction-chip"))[0]; other.touch ? await e.tap() : await e.click(); }
-    ok(marked, `an early action is offered to whoever waits (${other.nm})`);
+    const other = all.find((p) => p !== t2.p && t2.h.p[p.seat].stack > 0 && !t2.h.p[p.seat].fold && !t2.h.p[p.seat].allin), oh = other.seat;
+    // the offer shows once their own screen has the new hand; a press can meet a panel that is being redrawn, so it is pressed until its box is marked
+    const chip = (o) => { const b = [...document.querySelectorAll("#actionbar .preaction-chip")].find((x) => /Check\/Fold/.test(x.innerText)); return b ? (o ? b.getAttribute("aria-pressed") === "true" : true) : false; };
+    let offered = false, marked = false; for (let k = 0; k < 40 && !offered; k++) { offered = await other.evaluate(chip, 0); if (!offered) await wait(100); }
+    ok(offered, `an early action is offered to whoever waits (${other.nm})`);
+    for (let k = 0; k < 5 && offered && !marked; k++) { try { const e = await other.$("#actionbar .preaction-chip"); if (e && !(await other.evaluate(chip, 1))) other.touch ? await e.tap({ timeout: 1500 }) : await e.click({ timeout: 1500 }); } catch {} await wait(150); marked = await other.evaluate(chip, 1); }
+    ok(marked, `it stays marked once pressed (${other.nm})`);
     if (t2.p.touch) await bet(type(2.5), "raise"); else { await type(2.5)(t2.p); await t2.p.keyboard.press("r"); const x = await moved(t2.h); ok(!!x && Math.abs(x.p[t2.h.cur].bet / x.bb - 2.5) < 0.051, `raise by the key R (${t2.p.nm}): ${x ? x.p[t2.h.cur].bet / x.bb : "?"}BB`); }
-    for (let k = 0; k < 40; k++) { const x = await H(); if (x.p[oh].fold || x.st !== "PREFLOP" || x.hand !== t2.h.hand) break; const t = await H(); const p = all.find((q) => q.seat === t.cur); if (p && p !== other && k > 12) break; await wait(120); }
-    const x = await H(); ok(x.p[oh].fold || x.hand !== t2.h.hand || x.st === "SHOWDOWN", `the early Check/Fold (${other.nm}) played by itself when the turn came`);
+    // whoever sits between the raiser and them calls, so that the turn does come
+    const over = (x) => x.p[oh].fold || x.hand !== t2.h.hand || x.st !== "PREFLOP"; let x = await H(), helped = 0;
+    for (let k = 0; k < 90 && !over(x); k++) { const p = all.find((q) => q.seat === x.cur); if (p && p !== other && !helped) { helped = 1; await call("call between the raise and the early action", "c"); } else await wait(100); x = await H(); }
+    ok(x.p[oh].fold || x.hand !== t2.h.hand || x.st === "SHOWDOWN", `the early Check/Fold (${other.nm}) played by itself when the turn came${helped ? ", after another player" : ""}`);
   }
   if (errs.length) { bad++; console.log("page errors:", [...new Set(errs)].slice(0, 5)); }
   await br.close(); console.log(bad ? bad + " FAILED" : "ALL OK"); process.exit(bad ? 1 : 0);

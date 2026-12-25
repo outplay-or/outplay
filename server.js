@@ -756,6 +756,12 @@ const tlsMod = require("tls"), netMod = require("net");
 const PUBLIC_URL = String(process.env.PUBLIC_URL || "").replace(/\/$/, "");
 const baseUrl = (req) => PUBLIC_URL || (String(req.headers["x-forwarded-proto"] || "https").split(",")[0] + "://" + req.headers.host);
 const MAIL_FROM = String(process.env.MAIL_FROM || process.env.SMTP_USER || "").trim();
+// the mail service's login, as it was pasted: Google shows an app password (16 letters) in four groups, and the spaces between
+// them come along when it is copied. They are not part of it, and with them Gmail can refuse the login
+const SMTP_LOGIN = (() => {
+  const gaps = /[\s\u200b-\u200f\u2060\ufeff]+/g, raw = String(process.env.SMTP_PASS || ""), bare = raw.replace(gaps, "");
+  return { host: String(process.env.SMTP_HOST || "").trim(), user: String(process.env.SMTP_USER || "").replace(gaps, ""), pass: /^[a-z]{16}$/i.test(bare) ? bare : raw.trim() };
+})();
 const OUTPLAY_INBOX = String(process.env.OUTPLAY_INBOX || "").trim();
 // every mail leaves from the OUTPLAY address (MAIL_FROM) under the name "OUTPLAY Poker Lab"; replies go to OUTPLAY (MAIL_REPLY_TO, else OUTPLAY_INBOX, else MAIL_FROM)
 const MAIL_ADDR = (MAIL_FROM.match(/<([^>]+)>/) || [null, MAIL_FROM])[1].trim();
@@ -1448,7 +1454,7 @@ async function lgMe(a) {
 // display names: no markup characters, no control characters
 const cleanName = (x) => String(x == null ? "" : x).replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
 const safeName = (x) => String(x || "").replace(/[^\w.\-\u0590-\u05FF ]+/g, "_").slice(0, 120) || "file";
-const MAIL_ON = !!(MAIL_FROM && (process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)));
+const MAIL_ON = !!(MAIL_FROM && (process.env.RESEND_API_KEY || (SMTP_LOGIN.host && SMTP_LOGIN.user && SMTP_LOGIN.pass)));
 /* the coaching topics (content/homework.json, through topics.js): the topic of a live session, the task after it, the goal
    for the next session and the question for each key hand. The stats shown with each topic: TOPIC_ST. */
 const TOPIC_ST = { 1: ["cb", "pfr"], 2: ["vpip", "f3"], 3: ["cb", "wtsd"], 4: ["b3", "f3"], 5: ["wtsd", "wsd"], 6: ["cb", "pfr"], 7: ["wtsd", "wsd"], 8: ["vpip", "pfr"] };
@@ -1608,7 +1614,7 @@ function cleanExt(x) {
 }
 const sg = (v, d = 1) => (v == null ? "-" : (v > 0 ? "+" : "") + (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)));
 const LTR = (t) => `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${t}</span>`;
-const LTRmix = (t) => (/[\u0590-\u05FF]/.test(t) ? String(t).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/$]*)/).map((x, i) => (i % 2 ? LTR(escH(x)) : escH(x))).join("") : LTR(t));
+const LTRmix = (t) => (/[\u0590-\u05FF]/.test(t) ? String(t).split(/([A-Za-z0-9](?:[A-Za-z0-9+\-.%/$]*[A-Za-z0-9+%])?)/).map((x, i) => (i % 2 ? LTR(escH(x)) : escH(x))).join("") : LTR(t));
 const POS_ORDER = ["UTG", "EP", "MP", "LJ", "HJ", "CO", "BTN", "SB", "BB"];
 function statRows(d) {
   const S = (d.style && d.style.S) || {}, st = d.st || {};
@@ -1780,7 +1786,7 @@ function mimeBody(html, att) {
 // check: only the login, no mail (does the mail work?)
 function smtpSend({ to, subject, html, att, check }) {
   return new Promise((resolve) => {
-    const host = process.env.SMTP_HOST, port = +process.env.SMTP_PORT || 465, user = process.env.SMTP_USER, pass = process.env.SMTP_PASS, from = MAIL_FROM;
+    const { host, user, pass } = SMTP_LOGIN, port = +process.env.SMTP_PORT || 465;
     let sock, buf = "", waiter = null, done = false, step = 0;
     const finish = (ok, err) => { if (done) return; done = true; try { sock && sock.destroy(); } catch {} resolve({ ok, error: err }); };
     const onData = (d) => { buf += d.toString("utf8"); for (;;) { const lines = buf.split("\r\n"); if (lines.length < 2) break; const idx = lines.findIndex((l) => /^\d{3} /.test(l)); if (idx < 0) break; const resp = lines.slice(0, idx + 1); buf = lines.slice(idx + 1).join("\r\n"); if (waiter) { const w = waiter; waiter = null; w(resp); } } };
@@ -1832,6 +1838,8 @@ const WELCOME_SUBJ = "ברוך הבא ל-OUTPLAY POKER LAB";
 const MQ = require("./mailq.js")({
   on: () => MAIL_ON, retryMs: MAIL_RETRY_MS, get: rGetStrict, set: rSet, loadUntilOk, now: () => booking.now(),
   send: sendMail, check: process.env.RESEND_API_KEY ? null : () => smtpSend({ check: true }),
+  // a refused login with another address in the settings than the one the mails leave from: said next to what to do
+  hint: process.env.RESEND_API_KEY || SMTP_LOGIN.user.toLowerCase() === MAIL_ADDR.toLowerCase() ? "" : `צריך לבדוק גם את השדה SMTP_USER: כתובה שם כתובת אחרת, לא ${MAIL_ADDR}.`,
   // the mail of a kept notice, written now. late: it waited, so first: is it still true?
   build: (x, late) => {
     if (x.kind === "welcome") { const a = PLAYERS[x.user]; return a && a.google && !a.welcomed ? { to: a.google, subject: WELCOME_SUBJ, html: welcomeEmail(a, x.base || PUBLIC_URL) } : null; }
@@ -1858,8 +1866,9 @@ function mailView() {
 // why a mail that was asked for now did not leave, for the admin (with what to do about it) or the coach
 const mailWhy = (r, fix) => { const v = MQ.view(); return MQ.whyHe(r && r.why) + (fix && v.stopped && v.fix ? ". " + v.fix : ""); };
 // keep Latin/number runs (4-bet, AK, 3x) readable inside Hebrew text in mail clients
-// (split first, escape after: escaping first turned the apostrophe in צ'ק into &#39; and then wrapped the 39)
-const ltrRuns = (t) => String(t == null ? "" : t).split(/([A-Za-z0-9][A-Za-z0-9+\-.%/]*(?: [A-Za-z0-9][A-Za-z0-9+\-.%/]*)*)/).map((x, i) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed">${escH(x)}</span>` : escH(x))).join("");
+// (a sentence's own period stays outside the run; a comma, a period or a dot alone between two runs gets a right-to-left
+// mark, or the two would melt into one run and swap places; split first, escape after: escaping first turned the apostrophe in צ'ק into &#39; and then wrapped the 39)
+const ltrRuns = (t) => String(t == null ? "" : t).split(/([A-Za-z0-9](?:[A-Za-z0-9+\-.%/]*[A-Za-z0-9+%])?(?: [A-Za-z0-9](?:[A-Za-z0-9+\-.%/]*[A-Za-z0-9+%])?)*)/).map((x, i, A) => (i % 2 ? `<span dir="ltr" style="unicode-bidi:embed">${escH(x)}</span>` : escH(x) + (i && i < A.length - 1 && /^[,.;:·|()!?\s]+$/.test(x) ? "\u200f" : ""))).join("");
 // homework texts mark their math ("37.8 / 5.9 = 6.4") with LRI/PDI: keep it left to right and on one line, and let a
 // long one break only before "=" (the marks stay inside, for an app that drops dir)
 const hwText = (t) => String(t == null ? "" : t).split(/\u2066([^\u2069]*)\u2069/).map((x, i) => {
@@ -1875,6 +1884,9 @@ function handSteps(h) {
   const who = (i) => `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap;font-weight:800;color:${i === hero ? BR.gr : BR.tx}">${escH(pos[i] || "?")}</span>`;
   const by = (c) => { let b = -1, bl = 0; names.forEach((n, i) => { if (n && c.startsWith(n + ": ") && n.length > bl) { b = i; bl = n.length; } }); return b; };
   const amt = (v) => `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">${escH(String(v))} BB</span>`;
+  // between two actions: with a right-to-left mark on both sides. Without them an amount and the position after it ("2.2 BB · SB")
+  // melt into one left-to-right run and swap places, and the line gives the raise to the wrong player
+  const dot = `\u200f <span style="color:${BR.mu}">·</span> \u200f`;
   const STREET = { "פלופ": 1, "טרן": 1, "ריבר": 1 }, rows = []; let cur = null, end = null;
   let pf = null;
   for (const f of fr) {
@@ -1896,7 +1908,7 @@ function handSteps(h) {
   }
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;margin:10px 0 0">${rows.map((r) => `<tr><td style="padding:7px 0;border-top:1px solid ${BR.bd}">
 <div style="font-size:12.5px;font-weight:800;color:${BR.gr};margin:0 0 3px">${r.t}${r.b.length ? ` <span dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${r.b.map((x) => cardHtml(x, 20, true)).join("")}</span>` : ""}${r.pot != null ? `<span style="color:${BR.mu};font-weight:700"> · קופה ${amt(r.pot)}</span>` : ""}</div>
-<div style="font-size:13.5px;line-height:1.6;color:${BR.tx}">${r.a.join(` <span style="color:${BR.mu}">·</span> `) || `<span style="color:${BR.mu}">אין פעולות</span>`}</div></td></tr>`).join("")}</table>`;
+<div style="font-size:13.5px;line-height:1.6;color:${BR.tx}">${r.a.join(dot) || `<span style="color:${BR.mu}">אין פעולות</span>`}</div></td></tr>`).join("")}</table>`;
 }
 // the two key hands in the mail: each with its animated picture (inline in the mail), the hand in words, and its video
 // attached to the mail (a video too big to attach opens from a link, with no sign-in)

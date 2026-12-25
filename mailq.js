@@ -176,7 +176,7 @@ module.exports = function makeMailQ(D) {
 
   function view() {
     const out = (x) => ({ id: x.id, to: x.to, user: x.user || "", kind: x.kind, subject: x.subject || "", at: x.at || 0, end: x.end || 0, why: x.why ? WHY[x.why] || "" : "" });
-    return { on: !!D.on(), stopped: stopped(), since: ST.since, why: ST.why, whyHe: WHY[ST.why] || "", fix: FIX[ST.why] || "", next: ST.since ? ST.probe : 0, lastOk: ST.ok, soon: !own, wait: Q.map(out), dead: DEAD.slice().reverse().map(out) };
+    return { on: !!D.on(), stopped: stopped(), since: ST.since, why: ST.why, whyHe: WHY[ST.why] || "", fix: (FIX[ST.why] || "") + (ST.why === "login" && D.hint ? " " + D.hint : ""), next: ST.since ? ST.probe : 0, lastOk: ST.ok, soon: !own, wait: Q.map(out), dead: DEAD.slice().reverse().map(out) };
   }
   // a mail kept elsewhere (a summary) that is given up: listed in the admin center like the others
   function lost(x, why) { dead(Object.assign({ id: crypto.randomBytes(6).toString("hex"), at: Date.now() }, x), why); save(); }
