@@ -2,7 +2,7 @@
 // keeps its own order inside, but two such pieces with nothing Hebrew between them can melt into one run and swap places:
 // "BTN: raises to 2.2 BB, SB: folds" was read as "BTN: raises to SB, 2.2 BB: folds". And a sentence that ends with a number
 // has its period to the left of the number, not between the number and the word before it. A card's suit stays next to its
-// own rank. Runs inside a page (page.evaluate).
+// own rank, and the BB of an amount to the right of the number. Runs inside a page (page.evaluate).
 // Returns the problems: [text before, text after, the line].
 module.exports = function wrongOrder(root) {
   const R = root || document.body, out = [], W = document.createTreeWalker(R, NodeFilter.SHOW_TEXT), toks = [], rtl = (e) => getComputedStyle(e).direction === "rtl", seen = new Set();
@@ -17,8 +17,8 @@ module.exports = function wrongOrder(root) {
     if (L && !seen.has(L)) { seen.add(L); const t = L.textContent.replace(/[\u2066-\u2069\u200e\u200f]/g, "").trim(); if (/^inline/.test(getComputedStyle(L).display) && t.length < 40 && /[A-Za-z0-9%+][.,;:!?]$/.test(t) && /[\u0590-\u05ff]/.test(B.textContent) && L.getBoundingClientRect().width) out.push([t, "(its last sign)", line(B)]); }
     // signs that belong to the piece next to them: a suit stands to the right of its own rank ("A♠J♥" was read as the heart, A, the
     // spade, J), the plus of "QQ+" to the right of the hand, and the sign of "-0.5BB" to the left of the number
-    for (const [re, what] of [[/([2-9TJQKA]|10)([♠♥♦♣])/g, "(its suit)"], [/([A-Za-z0-9])(\+)(?![A-Za-z0-9.])/g, "(its plus)"], [/(?<![^\s(\u2066\u200f])([+\-])(\d)/g, "(its sign)"]]) for (const m of n.nodeValue.matchAll(re)) {
-      const box = (x, y) => { const r = document.createRange(); r.setStart(n, x); r.setEnd(n, y); return r.getBoundingClientRect(); }, k = m.index + m[1].length, a = box(k - 1, k), c = box(k, k + 1);
+    for (const [re, what] of [[/([2-9TJQKA]|10)([♠♥♦♣])/g, "(its suit)"], [/([A-Za-z0-9])(\+)(?![A-Za-z0-9.])/g, "(its plus)"], [/(?<![^\s(\u2066\u200f])([+\-])(\d)/g, "(its sign)"], [/(\d[ \u00a0])(BB|bb|EV|OUTS)(?![A-Za-z])/g, "(its unit)"]]) for (const m of n.nodeValue.matchAll(re)) {
+      const box = (x, y) => { const r = document.createRange(); r.setStart(n, x); r.setEnd(n, y); return r.getBoundingClientRect(); }, k = m.index + m[1].length, a = box(m.index, m.index + 1), c = box(k, k + 1);
       if (a.width && c.width && Math.abs(a.top - c.top) < 6 && c.left < a.right - 1) out.push([m[0], what, line(B)]);
     }
     let at = 0;

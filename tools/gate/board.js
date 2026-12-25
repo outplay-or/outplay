@@ -2,8 +2,9 @@
 // The table on phones, 2-9 players: a seat never covers the board, the pot, the result line or your own cards - on your turn, on
 // another player's turn, at the end of the hand and at every step of the hand replay; the board does not move and the seats keep
 // one size through the hand; the table has one height whatever stands over the buttons; the number of players and the average
-// stack stay right through all-ins and the run-out. (Before: the first and last board cards were covered by up to 93%.)
-const fs = require("fs"), path = require("path"), cp = require("child_process"), os = require("os"); const { chromium } = require("playwright");
+// stack stay right through all-ins and the run-out, and every word of the table stands in the order of reading (order.js), with
+// Hebrew and English names, side pots and split pots. (Before: the first and last board cards were covered by up to 93%.)
+const fs = require("fs"), path = require("path"), cp = require("child_process"), os = require("os"); const { chromium } = require("playwright"), ORDER = require("./order.js").toString();
 const DIR = path.resolve(process.argv[2] || "."), PORT = +(process.argv[3] || 8298), OUT = process.argv[4] && path.resolve(process.argv[4]), SEED = +(process.env.SEED || 1), B = "http://127.0.0.1:" + PORT;
 const SZ = (process.env.SIZES || "360x640,390x844,412x915").split(",").map((x) => x.split("x").map(Number)), NS = (process.env.NS || "2,3,4,5,6,7,8,9").split(",").map(Number), MAX = 5; // percent
 const RUN = fs.mkdtempSync(path.join(os.tmpdir(), "opbrd-")); if (OUT) fs.mkdirSync(OUT, { recursive: true });
@@ -30,7 +31,7 @@ const LIB = () => {
 (async () => {
   for (let i = 0; i < 80; i++) { try { if ((await fetch(B + "/api/config")).ok) break; } catch {} await wait(150); }
   const br = await chromium.launch(), errs = [];
-  const open = async (w, h, phone) => { const ctx = await br.newContext({ viewport: { width: w, height: h }, isMobile: !!phone, hasTouch: !!phone, deviceScaleFactor: 1 }); await ctx.route((u) => u.hostname !== "127.0.0.1", (r) => r.abort()); const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message)); await p.goto(B + "/"); await wait(600); await p.evaluate(LIB); return p; };
+  const open = async (w, h, phone) => { const ctx = await br.newContext({ viewport: { width: w, height: h }, isMobile: !!phone, hasTouch: !!phone, deviceScaleFactor: 1 }); await ctx.route((u) => u.hostname !== "127.0.0.1", (r) => r.abort()); const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message)); await p.goto(B + "/"); await wait(600); await p.evaluate(LIB); await p.evaluate("window.brdOrder=" + ORDER); return p; };
   const name = (hit) => Object.entries(hit).filter(([, v]) => v[0] > MAX).map(([k, v]) => `${k} ${v[0]}% (${v[1]})`).join(", ");
   // 1. one hand per number of players and per phone: the river on your turn and on another's turn, the end, and the replay of it
   const board = async ([w, h]) => {
@@ -64,16 +65,17 @@ const LIB = () => {
     ok(!bad.length, `${z}, ${NS[0]}-${NS[NS.length - 1]} players: the coach button stands beside the table (${looks} looks)${bad.length ? ": " + bad.slice(0, 5).join("; ") : ""}`); await p.context().close();
   };
   // 2. the number of players and the average stack, in 13 hands with all-ins and side pots
-  const count = async () => {
-    const p = await open(1366, 768); const o = await p.evaluate(async () => { const st0 = window.setTimeout; window.setTimeout = (f, ms, ...a) => st0(f, ms > 100 ? ms / 15 : ms, ...a); const zz = (ms) => new Promise((z) => st0(z, ms)), bad = []; let checks = 0, hands = 0, outs = 0;
-      for (const n of [2, 6, 9]) { brdStart(n, n); const chips = G.p.reduce((a, q) => a + q.stack + (q.total || 0), 0);
+  const count = async ([w, h], phone) => {
+    const p = await open(w, h, phone); const o = await p.evaluate(async (phone) => { const st0 = window.setTimeout; window.setTimeout = (f, ms, ...a) => st0(f, ms > 100 ? ms / 15 : ms, ...a); const zz = (ms) => new Promise((z) => st0(z, ms)), bad = [], words = new Set(); let checks = 0, hands = 0, outs = 0, sides = 0;
+      for (const n of [2, 6, 9]) { brdStart(n, n); G.p.forEach((q, i) => (q.name = ["דנה", "Noam", "יוני", "Maya"][i % 4] + (i > 3 ? " " + i : ""))); const chips = G.p.reduce((a, q) => a + q.stack + (q.total || 0), 0);
         for (let h = 0; h < 6 && !G.ended; h++) { hands++; const now0 = G.p.filter((q) => q.stack + (q.total || 0) > 0).length;
-          const see = (k) => { render(); checks++; const c = +(document.querySelector(".pk-pl b") || {}).textContent, av = ((document.querySelector("#statspanel") || {}).textContent || "").match(/ממוצע([\d.]+)/), left = k === "the end" ? G.p.filter((q) => q.stack > 0).length : now0, want = (chips / left / G.bb).toFixed(1); if (c !== left) bad.push(`${n} players, hand ${h}, ${k}: count ${c}, should be ${left}`); if (!av || av[1] !== want) bad.push(`${n} players, hand ${h}, ${k}: average ${av && av[1]}, should be ${want}`); };
+          const see = (k) => { render(); checks++; for (const e of [$("table"), $("actionbar"), $("logbody")]) if (e) brdOrder(e).forEach((x) => words.add(`${n} players, ${k}: ${x.join(" | ")}`)); if (/סייד פוט/.test($("table").textContent + $("actionbar").textContent)) sides++; if (phone) return; const c = +(document.querySelector(".pk-pl b") || {}).textContent, av = ((document.querySelector("#statspanel") || {}).textContent || "").match(/ממוצע([\d.]+)/), left = k === "the end" ? G.p.filter((q) => q.stack > 0).length : now0, want = (chips / left / G.bb).toFixed(1); if (c !== left) bad.push(`${n} players, hand ${h}, ${k}: count ${c}, should be ${left}`); if (!av || av[1] !== want) bad.push(`${n} players, hand ${h}, ${k}: average ${av && av[1]}, should be ${want}`); };
           for (let g = 0; g < 90 && G.current != null && G.street !== "SHOWDOWN"; g++) { see(G.street); const i = G.current, q = G.p[i]; revealSeat = i; const r = Math.random(); if (r < 0.12 && canRaise(i)) act("raise", q.bet + q.stack); else if (r < 0.3 && callAmt(i) > 0) act("fold"); else act("call"); }
           for (let w = 0; w < 300 && G.street === "SHOWDOWN" && (G.pendingReveal || G.preStacks); w++) { if (w % 6 === 0) { see("the run-out"); outs++; } await zz(20); } clearTimeout(nextTimer); see("the end"); if (G.p.filter((q) => q.stack > 0).length < 2) break; nextManual(); }
-        try { backToLobby(); } catch (e) {} } return { hands, checks, outs, bad }; });
-    ok(!o.bad.length && o.outs > 5, `the number of players and the average stack are right in ${o.hands} hands (${o.checks} looks, ${o.outs} of them in a run-out)${o.bad.length ? ": " + o.bad.length + " faults: " + o.bad.slice(0, 3).join("; ") : ""}`); await p.context().close();
+        try { backToLobby(); } catch (e) {} } return { hands, checks, outs, sides, bad, words: [...words] }; }, !!phone);
+    ok(!o.words.length && o.sides > 1, `${w}x${h}: every word of the table stands in the order of reading (${o.checks} looks, ${o.sides} of them with side pots)${o.words.length ? ": " + o.words.length + " faults: " + o.words.slice(0, 4).join("; ") : ""}`);
+    if (!phone) ok(!o.bad.length && o.outs > 5, `the number of players and the average stack are right in ${o.hands} hands (${o.checks} looks, ${o.outs} of them in a run-out)${o.bad.length ? ": " + o.bad.length + " faults: " + o.bad.slice(0, 3).join("; ") : ""}`); await p.context().close();
   };
-  await Promise.all(SZ.map(board).concat(count())); await Promise.all(SZ.concat([[844, 390], [1366, 650], [1440, 900]]).map(pill)); ok(!errs.length, "no page errors " + errs.slice(0, 3).join(" | "));
+  await Promise.all(SZ.map(board).concat([count([1366, 768]), count([390, 844], true)])); await Promise.all(SZ.concat([[844, 390], [1366, 650], [1440, 900]]).map(pill)); ok(!errs.length, "no page errors " + errs.slice(0, 3).join(" | "));
   await br.close(); console.log(fails ? fails + " FAILED" : "ALL OK"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("ERR", e.message); process.exit(1); });
