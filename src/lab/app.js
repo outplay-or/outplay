@@ -529,14 +529,14 @@ function topicView(tid) {
   const d = TQS[tid], T = d.topic, co = !!d.coach, mine = d.mine || {}, hw = d.hw, ids = d.spots.map((x) => x.id);
   const done = co ? 0 : ids.filter((x) => x in mine).length, right = co ? 0 : ids.filter((x) => mine[x] === 1).length;
   const hwOpen = !co && hw && !hw.fin, pend = co ? ids : hwOpen ? ids.filter((x) => !hw.ids.includes(x)) : ids.filter((x) => !(x in mine));
-  const started = hwOpen ? hw.k > 0 : done > 0, coTop = ME.coach && !practiceOn();
+  const started = hwOpen ? hw.k > 0 : done > 0, coTop = ME.coach && !practiceOn(), lvs = !co && d.lvs && d.lvs.length > 1 ? d.lvs : null;
   APP.innerHTML = (coTop ? coachTop() : topBar()) + `<div class="wrap"><div class="card tqp">
     <div class="tqtags"><span class="tag g">נושא ${T.id}</span><span class="tag">${co ? "רמת " : ""}${LV_HE[d.lv] || ""}</span>${co && d.hidden ? '<span class="tag y">מוסתר מהתלמידים</span>' : ""}</div>
     <h1>${esc(T.title)}</h1><p class="mu">${esc(T.sub)}</p>
     <div class="tqk"><b>המשימה אחרי האימון</b>${esc(T.task)}</div>
     <div class="tqk"><b>היעד לאימון הבא</b>${esc(T.kpi)}</div>
     ${co ? `<div class="chips" style="margin-top:14px">${T.levels.map((l) => `<button class="chip ${l === d.lv ? "on" : ""}" data-lv="${l}">${LV_HE[l]}</button>`).join("")}</div><p class="mu sm">תצוגה מקדימה: ${ids.length} שאלות ברמה הזאת, כמו שהתלמידים רואים אותן. התשובות לא נשמרות.</p>`
-      : `<div class="tqst">${hw ? `<div><b>${hw.fin ? "הוגש" : L(hw.k + "/" + hw.n)}</b><span>שיעורי בית${hw.by ? " מאת " + esc(hw.by) : ""}${hw.fin ? "" : " · להגיש עד " + dateTxt(hw.due)}</span></div>` : ""}<div><b>${L(done + "/" + ids.length)}</b><span>שאלות שענית</span></div><div><b>${right}</b><span>תשובות נכונות</span></div></div>`}
+      : `${lvs ? `<div class="chips" style="margin-top:14px">${lvs.map((l) => `<button class="chip ${l === d.lv ? "on" : ""}" data-lv="${l}">שאלות ${LV_HE[l]}</button>`).join("")}</div>` : ""}<div class="tqst">${hw ? `<div><b>${hw.fin ? "הוגש" : L(hw.k + "/" + hw.n)}</b><span>שיעורי בית${hw.by ? " מאת " + esc(hw.by) : ""}${hw.fin ? "" : " · להגיש עד " + dateTxt(hw.due)}</span></div>` : ""}<div><b>${L(done + "/" + ids.length)}</b><span>שאלות שענית</span></div><div><b>${right}</b><span>תשובות נכונות</span></div></div>`}
     <div style="display:grid;gap:10px;margin-top:16px"><button class="btn pri full" id="tqGo">${co ? "לתצוגה מקדימה" : pend.length ? (started ? "להמשיך" : "להתחיל") : "לתרגל שוב"}</button><button class="btn full" id="tqHome">${coTop ? "לבית המאמן" : "לדף הבית"}</button></div>
   </div></div>`;
   if (coTop) bindTop(); else bindOut();
@@ -571,7 +571,7 @@ async function tqSummary() {
     ${bad.length ? `<div class="card tqr"><h2>מה לחזור עליו</h2>${bad.map((S) => `<div class="tqri"><div>${esc(S.q)}</div><div class="mu sm">התשובה הנכונה: <b>${esc(S.opts[S.ans])}</b></div></div>`).join("")}${!o.preview && ME && ME.signedIn ? `<p class="mu sm" style="margin:8px 0 0">השאלות האלה נכנסו לחזרה על טעויות. הן יחזרו בעוד 10 דקות, ואחר כך במרווחים הולכים וגדלים.</p>` : ""}</div>` : ""}
     ${T.task ? `<div class="card tqr"><h2>המשימה אחרי האימון</h2><div>${esc(T.task)}</div>${T.kpi ? `<div class="mu sm" style="margin-top:6px">היעד לאימון הבא: ${esc(T.kpi)}</div>` : ""}</div>` : ""}
     <div style="display:grid;gap:10px;margin-top:18px"><button class="btn pri full" id="sTopic">חזרה לנושא</button><button class="btn full" id="sHome">${ME && ME.coach && !practiceOn() ? "לבית המאמן" : "לדף הבית"}</button></div></div>`;
-  $("sTopic").onclick = () => { RUN = null; openTopic(tid, o.preview ? d.lv : 0); };
+  $("sTopic").onclick = () => { RUN = null; openTopic(tid, o.preview || (d.lvs && d.lvs.length > 1) ? d.lv : 0); };
   $("sHome").onclick = () => { RUN = null; history.pushState({}, "", "/lab"); route(); };
 }
 // the topics on the student's home: open ones with progress, the rest locked (with the way to open them)
@@ -583,7 +583,9 @@ async function loadTopics() {
     const open = co || t.open, pg = t.prog || { n: 0, done: 0, right: 0 }, hwo = t.hw && !t.hw.fin;
     const st = co ? "ברמות " + lvList(t.levels) : !open ? (t.why === "level" ? `נלמד ${t.levels.length > 1 ? "ברמות" : "ברמת"} ${lvList(t.levels)}` : "נפתח עם כרטיסיית אימונים")
       : hwo ? `שיעורי בית: ${L(t.hw.k + "/" + t.hw.n)} · להגיש עד ${dateTxt(t.hw.due)}` : pg.done ? `${L(pg.done + "/" + pg.n)} שאלות · ${pg.right} נכונות` : `${pg.n} שאלות`;
-    return `<div class="card tqc ${open ? "" : "locked"}"><div><div class="t"><span class="tqn">${t.id}</span><span>${esc(t.title)}</span></div><div class="s">${st}</div></div>${open ? `<button class="btn ${hwo ? "pri" : ""}" data-tp="${t.id}">${hwo ? (t.hw.k ? "להמשיך" : "להתחיל") : pg.done ? "לנושא" : "להתחיל"}</button>` : `<span class="tag">נעול</span>`}</div>`;
+    // a top student: the advanced questions of the topic too
+    const mr = !co && open ? (t.more || []).map((m) => ` · ${m.done ? L(m.done + "/" + m.n) + " שאלות" : "ועוד " + m.n + " שאלות"} של ${LV_HE[m.lv]}`).join("") : "";
+    return `<div class="card tqc ${open ? "" : "locked"}"><div><div class="t"><span class="tqn">${t.id}</span><span>${esc(t.title)}</span></div><div class="s">${st}${mr}</div></div>${open ? `<button class="btn ${hwo ? "pri" : ""}" data-tp="${t.id}">${hwo ? (t.hw.k ? "להמשיך" : "להתחיל") : pg.done ? "לנושא" : "להתחיל"}</button>` : `<span class="tag">נעול</span>`}</div>`;
   }).join("") + (d.mode === "teaser" && d.topics.some((t) => !t.open && t.why === "buy") ? `<div class="card tqbuy"><div><b>כל הנושאים נפתחים עם כרטיסיית אימונים</b><div class="mu sm">אחרי כל אימון חי מקבלים את השאלות של הנושא, וכל הנושאים של הרמה שלך פתוחים לתרגול.</div></div><a class="btn pri" style="text-decoration:none" href="${esc(d.buy || CFG.site || "#")}">לרכישת כרטיסייה</a></div>` : "");
   el.querySelectorAll("[data-tp]").forEach((b) => (b.onclick = () => openTopic(+b.dataset.tp)));
 }

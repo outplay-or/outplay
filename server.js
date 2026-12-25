@@ -698,7 +698,7 @@ async function loadCoaches(){const d=await aget('/api/admin/list');if(!d.ok){$('
 async function loadQR(){const d=await aget('/api/admin/qranges');if(!d.ok)return;const R=d.ranges||{};$('qadv').value=R.adv;$('qnear').value=R.near;$('qtbc').value=R.topBC;$('qtc').value=R.topC;$('qrnow').innerHTML=d.out.levels.map(l=>'<b>'+esc(l.he)+'</b>: '+esc(l.text)).join('<br>')+'<br><b>מסלול בסיס</b> (פחות מ-2 תשובות מלאות בשאלות 3-5): תמיד בסיס, ציון מתוך '+d.out.basicTrackMax}
 async function saveQR(){$('qre').textContent='';const d=await api('/api/admin/qranges',{adv:$('qadv').value,near:$('qnear').value,topBC:$('qtbc').value,topC:$('qtc').value});if(!d.ok){$('qre').textContent=d.error||'שגיאה';return}loadQR()}
 async function siteCheck(){const box=$('sitechk');box.style.display='block';box.innerHTML='בודק...';const c=await aget('/api/admin/sitecheck');const L=await aget('/api/public/sessions');if(!c.ok||!L.ok){box.textContent='הבדיקה נכשלה';return}
- const n=[1,2,3].map(v=>L.sessions.filter(s=>s.level===v).length);box.innerHTML='<b>מה האתר רואה עכשיו</b><br>אימונים פתוחים לשריון: בסיס '+n[0]+' · מתקדמים '+n[1]+' · טופ '+n[2]+(L.sessions[0]?'<br>הקרוב: '+esc(L.sessions[0].when)+' · '+esc(L.sessions[0].levelHe):'')
+ const n=['basic','advanced','top'].map(v=>L.sessions.filter(s=>s.openTo.includes(v)).length),nt=L.sessions.filter(s=>s.level===3).length;box.innerHTML='<b>מה האתר רואה עכשיו</b><br>אימונים פתוחים לשריון: בסיס '+n[0]+' · מתקדמים '+n[1]+' · טופ '+n[2]+(n[2]>nt?' (מהם '+(n[2]-nt)+' של מתקדמים, שפתוחים גם לטופ)':'')+(L.sessions[0]?'<br>הקרוב: '+esc(L.sessions[0].when)+' · '+esc(L.sessions[0].levelHe):'')
  +'<br>כתובות האתר שמורשות לקרוא את הרשימה: '+(c.origins.length?c.origins.map(esc).join(', ')+' (עם www ובלי)':'כל כתובת')+'<br><span class="sm">אימון שמתחיל בעוד פחות מ-15 דקות, מבוטל או מלא בלי רשימת המתנה לא יוצג כפתוח לשריון. שינוי מופיע באתר תוך דקה.</span>'}
 async function loadPlayers(){loadQR();const d=await aget('/api/admin/players');if(!d.ok)return;$('pcount').textContent='('+d.list.length+')';$('s2').textContent=d.list.length;
  $('plinks').innerHTML='<h2>קישורי הרשמה לפי רמה</h2>'+(d.links.length?d.links.map(l=>'<div class="ln"><b>'+esc(l.he)+'</b><span class="ex" style="flex:1;margin:0 10px">'+esc(l.url)+'</span><button class="b" onclick="cp(\\''+A(l.url)+'\\')">העתקה</button></div>').join(''):'<div class="sm">ההרשמה דרך קישורי רמה סגורה</div>')
@@ -1005,14 +1005,18 @@ function accessOf(id) {
   if (!SUBS_ON) return { subs: false, locked: false, tier: 3, bots: { open: true } };
   if (!id) return { subs: true, locked: false, tier: 1, guest: true, bots: { open: true } };
   if (id.kind === "coach") return { subs: true, locked: false, tier: 3, coach: true, bots: { open: true } };
-  const a = id.rec, lv = Math.max(1, Math.min(3, +a.tier || 1)), now = Date.now(), bots = botsOf(a);
-  if (a.subUntil === undefined || a.subUntil === null) return { subs: true, locked: false, tier: lv, level: lv, sub: true, noEnd: true, bots };
+  const a = id.rec, now = Date.now(), bots = botsOf(a);
+  if (a.subUntil === undefined || a.subUntil === null) { const l0 = Math.max(1, Math.min(3, +a.tier || 1)); return { subs: true, locked: false, tier: l0, level: l0, sub: true, noEnd: true, bots }; }
+  const lv = levelFirst(a); // no level set on it yet (signed up from a session's page): the quiz says
   // a trial opens the lab too only when it was given that way (trialWhat "all", or a trial from before 23.12 with no trialWhat)
   const lt = a.trialWhat === "bots" ? 0 : a.trialUntil || 0;
   const sub = a.subUntil === 0 || a.subUntil > now, trial = !sub && lt > now;
   return { subs: true, locked: !(sub || trial), tier: sub || trial ? lv : 1, level: lv, sub, trial, noEnd: a.subUntil === 0,
     until: sub ? a.subUntil : trial ? lt : Math.max(a.subUntil > 0 ? a.subUntil : 0, lt), bots };
 }
+// the level of an account that has none set on it (it came from a session's page, not through a level link): the quiz, else the
+// level of what was bought (lv), else basics
+const levelFirst = (a, lv) => Math.max(1, Math.min(3, +a.tier || (a.intake && +a.intake.level) || +lv || 1));
 // a new student who came through a level link: the level, no subscription yet, and the trial (while trials are left)
 function startPlan(a, lv) {
   delete a.labLinkOnly; // a level link opens the full lab of that level
@@ -1048,7 +1052,7 @@ function splitBots(a) { if (a && a.botsUntil === undefined) a.botsUntil = a.subU
 function grantSub(a, product, lv, days, untilIn) {
   const now = Date.now(), set = (cur) => (untilIn > now ? untilIn : Math.max(cur > 0 ? cur : 0, now) + days * 86400000);
   splitBots(a);
-  if (product === "lab" || product === "both") { if (lv) a.tier = lv; else if (!a.tier) a.tier = 1; a.subUntil = set(a.subUntil); delete a.labLinkOnly; }
+  if (product === "lab" || product === "both") { a.tier = lv || levelFirst(a); a.subUntil = set(a.subUntil); delete a.labLinkOnly; }
   if (product === "bots" || product === "both") a.botsUntil = set(a.botsUntil);
   a.disabled = false;
 }
@@ -1099,14 +1103,14 @@ const playerByMail = (email) => { const em = String(email || "").trim().toLowerC
 
 // a purchase (paid, or loaded by hand in the admin center): the trial once, and from the card date the bots and the report.
 // Runs before any await, so the payment mail can say what opened. Each purchase counts once (a.buys keeps its time).
-function trialOnBuy(a, at) {
+function trialOnBuy(a, at, lv) {
   const T = CFG.trial;
   if (!a || !T.on || !(+T.days > 0) || a.trialStart) return false;
   if (+T.max > 0 && trialsUsed() >= +T.max) return false;
   if (T.until && (at || Date.now()) > dayEnd(T.until)) return false;
   const b = botsOf(a); if (b.open && (b.sub || b.noEnd) && !T.lab) return false; // the bots are already open: nothing to try
   if (T.lab && (a.subUntil === 0 || a.subUntil > Date.now()) && b.open && (b.sub || b.noEnd)) return false;
-  if (!a.tier) a.tier = 1;
+  a.tier = levelFirst(a, lv);
   a.trialStart = Date.now(); a.trialUntil = Date.now() + Math.round(+T.days) * 86400000; a.trialWhat = T.lab ? "all" : "bots"; return true;
 }
 function cardDaysOf(n) { const C = CFG.card; return n >= 8 ? +C.d8 || 0 : n >= 4 ? +C.d4 || 0 : +C.d1 || 0; }
@@ -1126,7 +1130,7 @@ function applyBuy(a, buy) {
   if (key && a.buys.includes(key)) return null;
   if (key) { a.buys.push(key); if (a.buys.length > 80) a.buys.splice(0, a.buys.length - 80); }
   const got = { t: Date.now() };
-  if (trialOnBuy(a, buy.t)) got.trial = a.trialUntil;
+  if (trialOnBuy(a, buy.t, buy.lv)) got.trial = a.trialUntil;
   const cu = cardAccessOnBuy(a, buy); if (cu) got.card = cu;
   if (cu && key) { const o = {}; for (const [k, v] of Object.entries(a.buyDays || {})) if (a.buys.includes(k)) o[k] = v; o[key] = { d: Math.round(cardDaysOf(buy.n)), was: had }; a.buyDays = o; }
   if (got.trial || got.card) {
@@ -1154,6 +1158,18 @@ const backNote = (g) => [g.trial ? "הניסיון שנפתח עם הטעינה 
 function buysFix() {
   let n = 0; for (const a of Object.values(PLAYERS)) if (a.google && (a.trialWhat || a.buyDays)) { const g = undoBuys(a, a.google); if (g.trial || g.card !== undefined) n++; }
   if (n) { console.log("access closed for " + n + " purchase(s) that were taken back"); playersSaveSoon(); }
+}
+// at the start: a level that the first purchase set to basics by default, before it followed the quiz (or what was bought).
+// Never where a level link, a lab subscription or the admin set it
+function levelsFix() {
+  const byAdmin = new Set(ALOG.filter((e) => e.what === "player" && e.act === "tier").map((e) => e.user)); let n = 0;
+  for (const a of Object.values(PLAYERS)) {
+    if (a.tier !== 1 || !a.trialStart || LEVEL_KEY.includes(a.viaLink) || a.subUntil === 0 || a.subUntil > 0 || byAdmin.has(a.user)) continue;
+    const quiz = (a.intake && +a.intake.level) || 0, lv = quiz || (a.google ? Math.max(0, ...booking.buys(a.google).map((b) => +b.lv || 0)) : 0);
+    if (!(lv > 1 && lv <= 3)) continue;
+    a.tier = lv; n++; alog({ by: "system", what: "player", act: "tier", user: a.user, name: a.name, email: a.google || "", from: { tier: 1 }, to: { tier: lv }, why: quiz ? "הרמה מהשאלון" : "הרמה של הכרטיסייה" });
+  }
+  if (n) { console.log("level set from the quiz or the punch card for " + n + " account(s)"); playersSaveSoon(); }
 }
 // how the bots and the report open for this student with a purchase made now: one line, for the locked boxes and the welcome mail
 function buyOpensHe(a) {
@@ -1338,7 +1354,7 @@ async function subPending(a, email) {
   const em = String(email || "").toLowerCase(); if (!em) return false;
   const r = await rGet("outplay_subpend:" + em); if (!r) return false;
   let x = null; try { x = JSON.parse(r); } catch {} if (!x) return false;
-  if (x.lab || x.bots) { splitBots(a); if (x.lab) { if (x.lab.level) a.tier = x.lab.level; else if (!a.tier) a.tier = 1; a.subUntil = x.lab.until; } if (x.bots) a.botsUntil = x.bots.until; if (x.lab && !x.bots && a.botsUntil === undefined) a.botsUntil = -1; if (x.bots && !x.lab && (a.subUntil === undefined || a.subUntil === null)) a.subUntil = -1; }
+  if (x.lab || x.bots) { splitBots(a); if (x.lab) { a.tier = x.lab.level || levelFirst(a); a.subUntil = x.lab.until; } if (x.bots) a.botsUntil = x.bots.until; if (x.lab && !x.bots && a.botsUntil === undefined) a.botsUntil = -1; if (x.bots && !x.lab && (a.subUntil === undefined || a.subUntil === null)) a.subUntil = -1; }
   else { if (x.level) a.tier = x.level; a.subUntil = x.until; } // from before the split: one subscription for both
   await rDel("outplay_subpend:" + em); return true;
 }
@@ -1357,7 +1373,7 @@ let SCHED = null;
 async function schedGet() { if (SCHED) return SCHED; let r; try { r = await rGetStrict("outplay_sched"); } catch (e) { console.error("schedule read failed:", e.message); return []; } try { SCHED = r ? JSON.parse(r) : []; } catch { SCHED = []; } if (!Array.isArray(SCHED)) SCHED = []; return SCHED; }
 async function schedSave() { if (!Array.isArray(SCHED)) throw new Error("schedule not loaded"); await rSet("outplay_sched", JSON.stringify(SCHED)); }
 const levelOfPlayer = (a) => +a.tier || (a.intake && +a.intake.level) || (a.level === "adv" ? 2 : 1);
-async function nextSession(lv) { const now = Date.now(); return (await schedGet()).filter((s) => s.ts > now && (!s.lv || s.lv === lv)).sort((x, y) => x.ts - y.ts)[0] || null; }
+async function nextSession(lv) { const now = Date.now(); return (await schedGet()).filter((s) => s.ts > now && (!s.lv || booking.sitsIn(lv).includes(s.lv))).sort((x, y) => x.ts - y.ts)[0] || null; }
 const whenHe = (ts) => { try { return new Date(ts).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", weekday: "long", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return new Date(ts).toISOString().slice(0, 16).replace("T", " "); } };
 /* ---------- league v1: a monthly league per level, with gold / silver / bronze divisions ----------
    Points only for right answers: 10 x difficulty (1-3) x streak bonus (+5% a day in a row, up to +50%), capped per day.
@@ -2047,12 +2063,13 @@ function sampleSummary(tok) {
     curve: [0, -1, -1.5, 0.5, 2, 1.5, 4, 3, 6.5, 6, 8.2, 7.6, 4.2], ev: { a: 4.2, e: 3.1 }, best: { h: 17, net: 8.3 }, worst: { h: 31, net: -6.2 } });
   return { v: 1, sample: true, tok, ck: "", name: me, coach: "OUTPLAY", ts: Date.now(), room: "SAMPLE", hands: 46, net: 4.2, st, style: styleOf(Object.assign({ hands: 46 }, st)), key: [h1, h2], x, prev: null, topic: 1, level: "basic", quiz: null, sessions: 1, mailed: Date.now() };
 }
-// the block at the end of the mail after a session: the next session at the student's level and a sign-up button
+// the block at the end of the mail after a session: the next session the student's level sits in, and a sign-up button
 async function nextBlock(pl) {
   const lv = levelOfPlayer(pl), s = booking.nextOpen(lv) || await nextSession(lv), url = (s && s.url) || SITE_URL;
+  const sl = (s && s.lv) || lv, up = sl !== lv ? `<div style="font-size:13px;color:${BR.mu};margin:-6px 0 12px">האימון פתוח גם לשחקני ${LEVEL_HE[lv]}, עם אותה כרטיסייה.</div>` : "";
   const btn = mBtn(url, s ? "להרשמה לסשן" : "לסשנים הקרובים", { m: "0" });
-  return mCard(`<div style="font-size:17px;font-weight:800;margin:0 0 4px;color:${BR.tx}">הסשן הבא ברמת ${LEVEL_HE[lv]}</div>
-<div style="font-size:14px;color:${BR.mu};margin:0 0 12px">${s ? `<b style="color:${BR.tx}">${escH(s.title || "סשן אימון")}</b> · ${escH(whenHe(s.ts))}` : "המועדים הבאים מתפרסמים באתר. כדאי לשריין מקום, הקבוצות קטנות."}</div>${btn}`, { edge: `border-right:4px solid ${BR.gr};` });
+  return mCard(`<div style="font-size:17px;font-weight:800;margin:0 0 4px;color:${BR.tx}">הסשן הבא ברמת ${LEVEL_HE[sl]}</div>
+<div style="font-size:14px;color:${BR.mu};margin:0 0 12px">${s ? `<b style="color:${BR.tx}">${escH(s.title || "סשן אימון")}</b> · ${escH(whenHe(s.ts))}` : "המועדים הבאים מתפרסמים באתר. כדאי לשריין מקום, הקבוצות קטנות."}</div>${up}${btn}`, { edge: `border-right:4px solid ${BR.gr};` });
 }
 function welcomeEmail(a, base) {
   const acc = accessOf({ kind: "player", rec: a }), lv = Math.max(1, Math.min(3, +a.tier || (a.intake && a.intake.level) || 1)), plan = planOut(a);
@@ -2065,7 +2082,7 @@ function welcomeEmail(a, base) {
 <div style="font-size:14.5px;color:${BR.mu};line-height:1.6">נרשמת לקבוצת <b style="color:${BR.gr}">${LEVEL_HE[lv]}</b>.${trial ? ` יש לך ${Math.max(1, Math.round((a.trialUntil - (a.trialStart || a.trialUntil)) / 86400000)) || CFG.trial.days} ימי ניסיון ${a.trialWhat === "bots" ? "במשחק מול הבוטים ובדוח הניתוח" : "במעבדה ובמשחק מול הבוטים"}, עד ${escH(new Date(a.trialUntil).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" }))}.` : ""}</div>`, { edge: `border-top:4px solid ${BR.gr};`, pad: "20px" })}
 ${plan && plan.topics.length ? card(`<div style="font-size:17px;font-weight:800;margin:0 0 4px">3 הנושאים שלך מהשאלון</div><div style="font-size:13px;color:${BR.mu};margin:0 0 8px">${inLab ? "מכאן מתחילים. בפלטפורמה מחכה לך אתגר בחדר הכושר שמתאים בדיוק להם." : "מכאן מתחילים, באימונים עם המאמן."}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${plan.topics.map((t) => li(ltrRuns(t.he))).join("")}</table>`, BR.am) : ""}
 ${card(`<div style="font-size:17px;font-weight:800;margin:0 0 8px">מה מחכה לך בפלטפורמה</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">
-${li(`אימונים חיים עם מאמן ברמת ${LEVEL_HE[lv]}: בוחרים מועד ומשריינים מקום`)}${li("סיכום אישי אחרי כל אימון עם המאמן: הידיים המרכזיות שלך ושיעורי בית")}${inLab ? li(`חדר כושר ברמת ${LEVEL_HE[lv]}: אימון יומי של ${ltrRuns("15")} תרגילים, עם הסבר על כל החלטה`) + li("ספריית ידיים וספוטים") : li(`${ltrRuns("5")} ידיים לתרגול חינם במעבדה, עם הסבר על כל החלטה`)}${bots ? li("משחק מול בוטים שמתאימים את עצמם אליך, ודוח ליקים אחרי כל משחק") + li(ltrRuns("דוח ניתוח לידיים שלך: מדביקים ידיים מ-GGPoker או מ-ClubGG, והמאמן בודק כל החלטה")) : ""}</table>${how ? `<div style="font-size:13.5px;color:${BR.mu};line-height:1.6;margin:8px 0 0">יש גם משחק מול בוטים ודוח ניתוח לידיים שלך. ${ltrRuns(how)}</div>` : ""}`)}
+${li(`אימונים חיים עם מאמן ${booking.inLevels(booking.sitsIn(lv))}: בוחרים מועד ומשריינים מקום`)}${li("סיכום אישי אחרי כל אימון עם המאמן: הידיים המרכזיות שלך ושיעורי בית")}${inLab ? li(`חדר כושר ברמת ${LEVEL_HE[lv]}: אימון יומי של ${ltrRuns("15")} תרגילים, עם הסבר על כל החלטה`) + li("ספריית ידיים וספוטים") : li(`${ltrRuns("5")} ידיים לתרגול חינם במעבדה, עם הסבר על כל החלטה`)}${bots ? li("משחק מול בוטים שמתאימים את עצמם אליך, ודוח ליקים אחרי כל משחק") + li(ltrRuns("דוח ניתוח לידיים שלך: מדביקים ידיים מ-GGPoker או מ-ClubGG, והמאמן בודק כל החלטה")) : ""}</table>${how ? `<div style="font-size:13.5px;color:${BR.mu};line-height:1.6;margin:8px 0 0">יש גם משחק מול בוטים ודוח ניתוח לידיים שלך. ${ltrRuns(how)}</div>` : ""}`)}
 ${mBtn(base, "כניסה לפלטפורמה", { center: true, m: "20px auto 10px", pad: "13px 30px", fs: 16 })}
 ${WHATSAPP_URL ? mBtn(WHATSAPP_URL, "להצטרפות לקהילת הוואטסאפ", { center: true, m: "0 auto 10px", bg: BR.sf2, fg: BR.tx, bd: BR.bd, fw: 700 }) : ""}
 <div style="text-align:center;font-size:12px;color:${BR.mu};margin-top:14px">OUTPLAY POKER LAB · אפשר להשיב למייל הזה עם כל שאלה.</div>`, { title: "ברוך הבא ל-OUTPLAY POKER LAB" });
@@ -2286,7 +2303,7 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, 200, { ok: true, list, persistent: !!UP_URL, players: Object.keys(PLAYERS).length, google: !!GOOGLE_CLIENT_ID });
       }
       if (p === "/api/admin/players") {
-        const list = Object.values(PLAYERS).map((a) => ({ user: a.user, name: a.name, google: a.google || "", disabled: !!a.disabled, created: a.created || 0, last: a.last || 0, hasAv: !!a.avV, tier: a.tier || 1, acc: accessOf({ kind: "player", rec: a }), bots: botsOf(a), botsUntil: a.botsUntil === undefined ? null : a.botsUntil, cards: a.google ? booking.cardsOf(a.google) : null, subUntil: a.subUntil === undefined ? null : a.subUntil, trialUntil: a.trialUntil || 0, via: a.viaLink || "", quiz: a.intake ? { topics: (planOut(a) || { topics: [] }).topics.map((t) => t.he), phone: a.intake.phone || "", level: a.intake.level, score: a.intake.scoreText || (a.intake.score == null ? "" : String(a.intake.score)), parts: a.intake.parts || null, track: a.intake.track || "", near: !!a.intake.near, topPending: !!a.intake.topPending } : null, hands: (statsPersonal(a).h || statsPersonal(a).hands || 0) }));
+        const list = Object.values(PLAYERS).map((a) => ({ user: a.user, name: a.name, google: a.google || "", disabled: !!a.disabled, created: a.created || 0, last: a.last || 0, hasAv: !!a.avV, tier: levelFirst(a), acc: accessOf({ kind: "player", rec: a }), bots: botsOf(a), botsUntil: a.botsUntil === undefined ? null : a.botsUntil, cards: a.google ? booking.cardsOf(a.google) : null, subUntil: a.subUntil === undefined ? null : a.subUntil, trialUntil: a.trialUntil || 0, via: a.viaLink || "", quiz: a.intake ? { topics: (planOut(a) || { topics: [] }).topics.map((t) => t.he), phone: a.intake.phone || "", level: a.intake.level, score: a.intake.scoreText || (a.intake.score == null ? "" : String(a.intake.score)), parts: a.intake.parts || null, track: a.intake.track || "", near: !!a.intake.near, topPending: !!a.intake.topPending } : null, hands: (statsPersonal(a).h || statsPersonal(a).hands || 0) }));
         list.sort((x, y) => (y.last || 0) - (x.last || 0));
         for (const x of list) { const a = PLAYERS[x.user]; x.phone = (a.intake && a.intake.phone) || (a.google ? booking.phone(a.google) : "") || ""; x.trialWhat = a.trialStart ? a.trialWhat || "all" : ""; x.gift = !!a.gift; }
         const mails = new Set(Object.values(PLAYERS).map((a) => String(a.google || "").toLowerCase()).filter(Boolean));
@@ -2518,7 +2535,7 @@ const server = http.createServer(async (req, res) => {
         else if (p === "/api/admin/player/password") { const pw = String(b.password || ""); if (pw.length < 6) return sendJSON(res, 400, { ok: false, error: "סיסמה: לפחות 6 תווים" }); a.salt = crypto.randomBytes(12).toString("base64url"); a.hash = await hashPw(pw, a.salt); }
         else if (p === "/api/admin/player/bots/extend") { splitBots(a); a.botsUntil = Math.max(a.botsUntil > 0 ? a.botsUntil : 0, Date.now()) + Math.max(1, Math.min(800, Math.round(+b.days || 30))) * 86400000; a.disabled = false; }
         else if (p === "/api/admin/player/bots/setexpiry") { const v = String(b.date == null ? "" : b.date).trim(); if (v === "0") a.botsUntil = 0; else if (v === "" || v === "-") a.botsUntil = -1; else { const t = new Date(v.slice(0, 10) + "T23:59:59+02:00").getTime(); if (!isFinite(t)) return sendJSON(res, 400, { ok: false, error: "תאריך לא תקין (YYYY-MM-DD)" }); a.botsUntil = t; } }
-        else if (p === "/api/admin/player/extend") { splitBots(a); const base = Math.max(a.subUntil > 0 ? a.subUntil : 0, Date.now()); a.subUntil = base + Math.max(1, Math.min(800, Math.round(+b.days || 30))) * 86400000; if (!a.tier) a.tier = 1; a.disabled = false; }
+        else if (p === "/api/admin/player/extend") { splitBots(a); const base = Math.max(a.subUntil > 0 ? a.subUntil : 0, Date.now()); a.subUntil = base + Math.max(1, Math.min(800, Math.round(+b.days || 30))) * 86400000; a.tier = levelFirst(a); a.disabled = false; }
         else if (p === "/api/admin/player/setexpiry") { splitBots(a); const v = String(b.date == null ? "" : b.date).trim(); if (v === "0") a.subUntil = 0; else if (v === "" || v === "-") a.subUntil = -1; else { const t = new Date(v.slice(0, 10) + "T23:59:59+02:00").getTime(); if (!isFinite(t)) return sendJSON(res, 400, { ok: false, error: "תאריך לא תקין (YYYY-MM-DD)" }); a.subUntil = t; } if (!a.tier) a.tier = 1; }
         else if (p === "/api/admin/player/tier") { const t = Math.round(+b.tier); if (!(t >= 1 && t <= 3)) return sendJSON(res, 400, { ok: false, error: "מנוי: 1, 2 או 3" }); a.tier = t; }
         else if (p === "/api/admin/player/rename") a.name = cleanName(b.name || a.name).slice(0, 30) || a.name;
@@ -2601,12 +2618,15 @@ const server = http.createServer(async (req, res) => {
       const a = id.rec, acc = accessOf(id), bk = booking.homeOf(req), t = Date.now();
       const lv = (bk && bk.level) || Math.max(1, Math.min(3, +a.tier || (a.intake && a.intake.level) || 1));
       const mine = bk ? bk.mine.filter((m) => (m.status === "open" || m.status === "confirmed") && !m.over && Date.parse(m.end) > t && (m.mine === "booked" || m.mine === "offered" || m.mine === "waiting")) : [];
+      // the sessions to book: at the levels the student sits in (a top student: the advanced sessions too)
+      const fits = bk && bk.fits.length ? bk.fits : [lv];
       const sess = (m) => ({ id: m.id, title: m.title, when: m.when, coach: m.coach, start: m.start, levelHe: m.levelHe, seats: m.seats, url: "/book/" + m.id });
       const hw = lab.hwFor(id.uid).filter((h) => !h.fin).slice(0, 4).map((h) => ({ title: h.title, n: h.n, k: h.k, due: h.due, by: h.by }));
       return sendJSON(res, 200, { ok: true, name: id.name, google: !!a.google, level: lv, levelHe: LEVEL_HE[lv],
         cards: bk ? bk.cards[lv] || 0 : null, cardsAll: bk ? bk.cards : null, cardExp: (bk && bk.exp[lv]) || null,
+        cardsMore: bk ? [3, 2, 1].filter((l) => l !== lv && bk.cards[l] > 0).map((l) => ({ lv: l, he: LEVEL_HE[l], n: bk.cards[l], exp: bk.exp[l] || null })) : [],
         next: mine.slice(0, 3).map((m) => Object.assign(sess(m), { mine: m.mine, place: m.place || 0, offerUntil: m.offerUntil || null, room: m.mine === "booked" ? m.link : null, roomOpen: m.mine === "booked" && !!m.linkOpen })),
-        open: bk ? bk.open.filter((s) => s.level === lv).slice(0, 4).map(sess) : [],
+        open: bk ? bk.open.filter((s) => fits.includes(s.level)).slice(0, 4).map(sess) : [], openTxt: booking.inLevels(fits), openMix: fits.length > 1,
         hw, lab: hasPlan(a) && !acc.locked, labTrial: !!acc.trial, bots: hasPlan(a) && !!(acc.bots && acc.bots.open), report: hasPlan(a) && !!(acc.bots && acc.bots.open),
         botsUntil: acc.bots && acc.bots.open && !acc.bots.noEnd ? acc.bots.until || 0 : 0, botsTrial: !!(acc.bots && acc.bots.trial), gift: a.gift ? { lv: a.gift.lv } : null,
         past: (a.summaries || []).slice(-4).reverse().map((r) => ({ ts: r.ts, topicT: r.topic && LESSONS[r.topic] ? LESSONS[r.topic].t : "", coach: r.coach || "", hands: r.hands || 0, net: r.netBB == null ? null : r.netBB, url: "/s/" + r.tok, need: r.need == null ? null : r.need, vids: r.vids || 0 })),
@@ -2958,7 +2978,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (players.length) postWebhook(payload).then((ok) => { if (!ok) console.log("webhook failed for", code); });
       if (players.length && OUTPLAY_INBOX && MAIL_ON) { const rows = players.map((x) => `<li><b>${escH(x.name)}</b> - ${x.hands} ידיים, ${x.netBB == null ? "-" : LTR((x.netBB > 0 ? "+" : "") + x.netBB + " BB")} \u200f- <a href="${escH(x.url)}">${escH(x.url)}</a></li>`).join(""); MQ.post({ to: OUTPLAY_INBOX, kind: "inbox", ref: "s:" + String(b.sid), until: booking.now() + 7 * 86400000, subject: `סשן חדש - ${payload.coach || code} - ${new Date(ts).toLocaleDateString("he-IL")}`, html: `<div dir="rtl" style="font-family:Arial,sans-serif"><h2>סשן הסתיים</h2><p>מאמן: ${escH(payload.coach || "-")} · ${hands} ידיים · ${payload.durationMin} דקות · חדר ${escH(code)}</p><ul>${rows}</ul><p style="color:#666">סרטוני הידיים מתווספים לעמודי הסיכום אחרי שהמאמן מפיק אותם.</p></div>` }).catch(() => {}); }
-      room.sumRes = { ok: true, players: players.length, failed, hw: sessHw && sessHw.length ? { topic, title: LESSONS[topic] ? LESSONS[topic].t : "", n: sessHw.reduce((a, x) => a + x.to, 0) } : null, list: players.map((x) => ({ user: x.user, name: x.name, email: x.email, url: x.url })), webhook: !!SUMMARY_WEBHOOK_URL, mail: MAIL_ON };
+      room.sumRes = { ok: true, players: players.length, failed, hw: sessHw && sessHw.length ? { topic, title: LESSONS[topic] ? LESSONS[topic].t : "", n: sessHw.reduce((a, x) => a + x.to, 0) } : null, list: players.map((x) => { const a = PLAYERS[x.user] || {}; return { user: x.user, name: x.name, email: x.email, url: x.url, lv: +a.tier || (a.intake && +a.intake.level) || 0 }; }), webhook: !!SUMMARY_WEBHOOK_URL, mail: MAIL_ON };
       return sendJSON(res, 200, room.sumRes);
     }
     /* ---- summary mail status: the coach sees per student whether the mail left, is waiting, or failed (auth: the summary tokens the coach got) ---- */
@@ -3425,4 +3445,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-Promise.all([READY, CFG_READY, booking.ready, lab.ready().catch(() => {})]).then(() => snapRestore()).finally(() => server.listen(PORT, () => { mailqRestore(); MQ.start(lostWelcomes).catch((e) => console.error("mail queue", e.message)); buysFix(); console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)")); }));
+Promise.all([READY, CFG_READY, booking.ready, lab.ready().catch(() => {})]).then(() => snapRestore()).finally(() => server.listen(PORT, () => { mailqRestore(); MQ.start(lostWelcomes).catch((e) => console.error("mail queue", e.message)); buysFix(); levelsFix(); console.log((MAIL_ON ? "mail: sending as " + MAIL_NAME + " <" + MAIL_ADDR + ">, replies to " + MAIL_REPLY + "\n" : "mail: not configured\n") + "OUTPLAY server listening on " + PORT + (LICENSED ? " (licensed mode, " + COACHES.size + " coach codes" + (ACCOUNTS_ON ? ", accounts " + (UP_URL ? "upstash" : "file") : "") + ")" : " (open mode)")); }));

@@ -1,5 +1,5 @@
-// One whole coached session, by real clicks only: the coach signs in and opens a session on the calendar, two students book a place
-// with their card, the room opens half an hour before, they play some hands, the coach uses the buttons on the table, a student
+// One whole coached session, by real clicks only: the coach signs in and opens a session on the calendar, an advanced student books a place with
+// the card and a top student with a gift session, the room opens half an hour before, they play some hands, the coach uses the buttons on the table, a student
 // refreshes in the middle of a hand, the coach ends the session, and each student gets the summary.
 // usage: node tools/gate/session.js <repo> [port] [shots dir]   (about a minute and a half)
 const fs = require("fs"), path = require("path"), cp = require("child_process"), os = require("os"), crypto = require("crypto");
@@ -7,7 +7,7 @@ const { chromium } = require("playwright");
 const DIR = path.resolve(process.argv[2] || "."), PORT = +(process.argv[3] || 8297), OUT = process.argv[4] && path.resolve(process.argv[4]), B = "http://127.0.0.1:" + PORT;
 const RUN = fs.mkdtempSync(path.join(os.tmpdir(), "opses-")), MAILS = path.join(RUN, "mails.jsonl"), CLK = path.join(RUN, "clock"); fs.writeFileSync(MAILS, ""); fs.writeFileSync(CLK, "0"); fs.writeFileSync(path.join(RUN, "acc.json"), "{}");
 const SECRET = "s3cret", sign = (x) => x + "." + crypto.createHmac("sha256", SECRET).update(x).digest("base64url");
-const P = {}; for (const [u, n] of [["dana", "דנה"], ["yoni", "יוני"]]) P[u] = { user: u, name: n, google: u + "@x.com", avV: 0, created: 1, stats: { base: {}, sessions: {} } };
+const P = {}; for (const [u, n, lv] of [["dana", "דנה", 2], ["yoni", "יוני", 3]]) P[u] = { user: u, name: n, google: u + "@x.com", avV: 0, created: 1, stats: { base: {}, sessions: {} }, intake: { level: lv }, subUntil: -1, botsUntil: -1 };
 fs.writeFileSync(path.join(RUN, "players.json"), JSON.stringify(P));
 const srv = cp.spawn("node", ["-r", path.join(__dirname, "clock.js"), "-r", path.join(DIR, "tools/gate/mock-net.js"), "server.js"], { cwd: DIR, env: Object.assign({}, process.env, { PORT, SECRET, DATA_FILE: path.join(RUN, "acc.json"), ADMIN_PASSWORD: "adminpw", GOOGLE_CLIENT_ID: "test-client", RESEND_API_KEY: "test", MAIL_FROM: "OUTPLAY <lab@example.com>", MOCK_MAIL_LOG: MAILS, PUBLIC_URL: B, CLOCK_FILE: CLK, MIN_PLAYERS: "2", MAIL_RETRY_MIN: "0.1" }), stdio: ["ignore", "pipe", "pipe"] });
 let log = ""; srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d)); process.on("exit", () => { try { srv.kill("SIGKILL"); } catch {} });
@@ -27,7 +27,7 @@ const seen = async (p, sel, ms = 8000) => { try { await p.locator(sel).first().w
   const post = async (u, body, ck) => { const r = await fetch(B + u, { method: "POST", headers: { "Content-Type": "application/json", Cookie: ck || "" }, body: JSON.stringify(body) }); return { j: await r.json().catch(() => null), ck: (r.headers.getSetCookie() || []).map((c) => c.split(";")[0]).join("; ") }; };
   const adm = (await post("/api/admin/login", { password: "adminpw" })).ck;
   ok(((await post("/api/admin/create", { user: "coach1", name: "המאמן שלי", password: "secret12", days: 0 }, adm)).j || {}).ok, "the admin made a coach account");
-  for (const u of ["dana", "yoni"]) ok(((await post("/api/book/admin/credit", { email: u + "@x.com", level: 1, n: 4 }, adm)).j || {}).ok, u + " got a card of 4");
+  ok(((await post("/api/book/admin/credit", { email: "dana@x.com", level: 2, n: 4 }, adm)).j || {}).ok, "dana got an advanced card of 4"); ok(((await post("/api/admin/gift/add", { user: "yoni", why: "gate" }, adm)).j || {}).given, "yoni, a top player, got the gift session");
   const br = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
   const page = async (nm, o, cookie) => { const ctx = await br.newContext(Object.assign({ locale: "he-IL", timezoneId: "Asia/Jerusalem" }, o)); if (cookie) await ctx.addCookies([{ name: "op_access", value: encodeURIComponent(sign(`pl|${cookie}|${Date.now() + 4e9}`)), url: B }]); await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: B }).catch(() => {}); await ctx.route((u) => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname), (r) => r.abort()); ctx.setDefaultTimeout(8000); const p = await ctx.newPage(); p.nm = nm; p.dlg = []; PG.push(p); p.on("pageerror", (e) => errs.push(nm + ": " + e.message)); p.on("dialog", (d) => { p.dlg.push(d.message()); d.accept(); }); return p; };
   const coach = await page("coach", { viewport: { width: 1366, height: 768 } }), dana = await page("dana", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, "dana"), yoni = await page("yoni", { viewport: { width: 1280, height: 720 } }, "yoni");
@@ -42,17 +42,17 @@ const seen = async (p, sel, ms = 8000) => { try { await p.locator(sel).first().w
   await click(coach, coach.locator("#coachHome a", { hasText: "לוח האימונים" }), "the calendar"); await seen(coach, "#cal .cal-d");
   const days = coach.locator("#cal .cal-d:not([disabled])"), tm = new Date(Date.now() + 864e5), key = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(tm);
   const day = coach.locator(`#cal .cal-d[data-k="${key}"]`); if (await day.count()) await click(coach, day, "tomorrow on the calendar"); else { await click(coach, "#calN", "next month"); await click(coach, coach.locator(`#cal .cal-d[data-k="${key}"]`), "tomorrow on the calendar"); }
-  await coach.selectOption("#tm", "18:00"); await coach.selectOption("#lv", "1"); await coach.selectOption("#tp", { index: 1 }); await shot(coach, "calendar");
+  await coach.selectOption("#tm", "18:00"); await coach.selectOption("#lv", "2"); await coach.selectOption("#tp", { index: 1 }); await shot(coach, "calendar");
   await click(coach, coach.locator("button.go", { hasText: "יצירה" }), "the create button"); await wait(900); ok(/נוצר/.test(await coach.locator("body").innerText()), "the session is on the calendar"); await shot(coach, "calendar-made");
   // 3. the students book a place with the card
   for (const s of [dana, yoni]) {
     await s.goto(B + "/"); await wait(700); await shot(s, "home"); await s.goto(B + "/my"); await wait(300);
-    if (await click(s, btn(s, "לשריון"), "book")) { await wait(500); await click(s, btn(s, "שריון מקום"), "book a place"); await wait(900); ok(/המקום שלך שמור/.test(await s.locator("body").innerText()), s.nm + " has a place"); await shot(s, "booked"); }
+    if (await click(s, btn(s, "לשריון"), "book")) { await wait(500); ok((await btn(s, "שריון מקום").innerText().catch(() => "")).includes(s === yoni ? "מהכרטיסייה של טופ" : "אימון אחד מהכרטיסייה)"), s.nm + ": the button says which card is used"); await click(s, btn(s, "שריון מקום"), "book a place"); await wait(900); ok(/המקום שלך שמור/.test(await s.locator("body").innerText()), s.nm + " has a place"); await shot(s, "booked"); }
   }
   // 4. tomorrow, 17:40: the room is open
   const target = new Date(`${key}T17:40:00+02:00`).getTime(); fs.writeFileSync(CLK, String(target - Date.now())); await wait(400);
   for (let i = 0; i < 40; i++) { const h = await (await fetch(B + "/api/home", { headers: { Cookie: "op_access=" + encodeURIComponent(sign(`pl|dana|${Date.now() + 4e9}`)) } })).json().catch(() => null); if (h && h.next && h.next[0] && h.next[0].roomOpen && h.next[0].room) break; if (i === 39) ok(false, "the room did not open: " + JSON.stringify(h && h.next)); await wait(500); }
-  await wait(1800); await coach.goto(B + "/"); await wait(900); await shot(coach, "home-ready"); await click(coach, coach.locator("#coachHome button", { hasText: "חדר" }), "the room button on the coach's home"); await wait(400);
+  await wait(1800); await coach.goto(B + "/"); await wait(900); await shot(coach, "home-ready"); await click(coach, coach.locator("#coachHome button", { hasText: "חדר" }), "the room button on the coach's home"); await wait(400); ok(/דנה · יוני \(טופ\)/.test(await coach.locator("#bkToday").innerText().catch(() => "")), "the coach sees who is booked, and that one is a top player");
   if (await coach.locator("#bkToday button:visible", { hasText: "כניסה לחדר המוכן" }).count()) { await coach.selectOption("#rBots", "1").catch(() => {}); await click(coach, coach.locator("#bkToday button", { hasText: "כניסה לחדר המוכן" }), "into the prepared room"); } else { ok(false, "no button into the prepared room"); await shot(coach, "no-room"); await click(coach, coach.locator("#remoteCreatePane .startbar button"), "create a room"); }
   await must(await seen(coach, "#remoteWaitingRoom"), "the coach is in the waiting room"); await shot(coach, "waiting");
   for (const s of [dana, yoni]) {
@@ -86,7 +86,7 @@ const seen = async (p, sel, ms = 8000) => { try { await p.locator(sel).first().w
   ok(await play(async () => ((await st(coach)) || {}).hist >= 4, 60000), "four hands were played " + JSON.stringify(acts)); await shot(yoni, "table");
   // 8. the end: the coach leaves the table, picks the topic and sends the summaries
   await tool(coach, "#exitBtn", "the exit button"); await wait(300); await shot(coach, "exit"); const xw = (await coach.locator("#dlgBox").innerText()).replace(/\s+/g, " "); ok(/סיום האימון/.test(xw) && /החדר ייסגר לכל השחקנים/.test(xw) && /נושא/.test(xw), "the exit window says what happens: " + xw); await click(coach, coach.locator("#dlgBox button.red:visible").first(), "end");
-  ok(await seen(coach, "#sumLesson", 15000), "the summary window is open"); await wait(400); await shot(coach, "summary"); console.log("     summary window: " + (await coach.locator("#dlgBox").innerText()).replace(/\s+/g, " ").slice(0, 420));
+  ok(await seen(coach, "#sumLesson", 15000), "the summary window is open"); await wait(400); await shot(coach, "summary"); { const w = (await coach.locator("#dlgBox").innerText()).replace(/\s+/g, " "); ok(/דנה רמת מתקדמים/.test(w) && /יוני רמת טופ/.test(w), "the summary window shows each student's level"); } console.log("     summary window: " + (await coach.locator("#dlgBox").innerText()).replace(/\s+/g, " ").slice(0, 420));
   await coach.evaluate(() => { const o = vidSteps; vidSteps = (H) => o(H).map((s) => Object.assign({}, s, { hold: s.hold * 0.2 })); });
   // the students are told, and the button brings them to their own home, where the summary waits
   for (const s of [dana, yoni]) { const w = await seen(s, "#dlgBox h2:has-text('האימון הסתיים')", 9000), tx = w ? (await s.locator("#dlgBox").innerText()).replace(/\s+/g, " ") : ""; ok(w && /הסיכום שלך נשמר/.test(tx), s.nm + " is told that the session is over: " + tx); await shot(s, "over"); }
