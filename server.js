@@ -254,7 +254,7 @@ function armPending(code, room) {
     if (room.pendHw) { const hs = room.pendHw; room.pendHw = null; try { lab.sessionHw(hs); } catch (e) { console.error("session homework", e.message); } } }, due);
   if (room.pendT.unref) room.pendT.unref();
 }
-const roomJSON = (r) => JSON.parse(JSON.stringify(r, (k, v) => (k === "pendT" ? undefined : v)));
+const roomJSON = (r) => JSON.parse(JSON.stringify(r, (k, v) => (k === "pendT" || k === "hostAt" ? undefined : v)));
 function roomSnap(code) {
   const r = rooms.get(code); if (!r) return null;
   const pre = `room_${code}_`, kv = {};
@@ -433,6 +433,11 @@ function roomEnd(code, seat) {
   return { sum: !!s, mail: !!(s && s.email && r.sumRes.mail) };
 }
 const hostAway = (r) => !!r && Date.now() - (r.hostAt || (r.hostAt = Date.now())) > HOST_AWAY_MS;
+// the coach's page is heard. If the students were told that it is away, every table gets an answer now, also one that is just between two requests
+function hostSeen(code, r) {
+  const back = hostAway(r); r.hostAt = Date.now(); if (!back) return;
+  for (let i = 0; i < 10; i++) { const k = `room_${code}_state_s${i}`, mine = kvLocal.has(k); if (store.has(k) || kvWait.has(k)) { kvBump(k); if (!mine) kvLocal.delete(k); } } // nothing was written here
+}
 const hits = new Map();
 function limited(req, bucket, max, windowMs) {
   const k = bucket + "|" + clientIp(req), now = Date.now();
@@ -3099,7 +3104,7 @@ const server = http.createServer(async (req, res) => {
       }
       // names shown at the table: the host's own seat and any name in the room state go through the same cleaning as a claimed seat
       if (m) { try { const mo = JSON.parse(outVal); if (Array.isArray(mo.seats)) { mo.seats = mo.seats.map((x) => (typeof x === "string" ? cleanName(x).slice(0, 40) : x === null ? null : null)); outVal = JSON.stringify(mo); } } catch {} }
-      { const rm = m ? rooms.get(m[1]) : (/^room_([A-Z0-9]{4,8})_/.exec(key) || [])[1] && rooms.get(/^room_([A-Z0-9]{4,8})_/.exec(key)[1]); if (rm) rm.touched = Date.now(); }
+      { const c = (/^room_([A-Z0-9]{4,8})_/.exec(key) || [])[1], rm = c && rooms.get(c); if (rm) { rm.touched = Date.now(); hostSeen(c, rm); } } // only the coach's page writes here
       store.set(key, outVal); createdAt.set(key, Date.now()); kvBump(key);
       if (m) { try { const mo = JSON.parse(outVal); if (mo.ended) for (let k = 0; k < (mo.n || 0); k++) if (kvWait.has(`room_${m[1]}_state_s${k}`)) kvBump(`room_${m[1]}_state_s${k}`); } catch {} } // the room was closed: its players are told now
       return sendJSON(res, 200, { ok: true });
@@ -3132,7 +3137,7 @@ const server = http.createServer(async (req, res) => {
       if (!key || typeof key !== "string" || !/_queue$/.test(key)) return sendJSON(res, 400, { ok: false, error: "bad key" });
       const deny = keyPolicy("DRAIN", key, req); if (deny) return sendJSON(res, deny[0], { ok: false, error: deny[1] });
       let arr = []; try { arr = JSON.parse(store.get(key) || "[]"); } catch {}
-      const dw = Math.min(5000, +body.wait || 0), hc = (/^room_([A-Z0-9]{4,8})_/.exec(key) || [])[1], hr = rooms.get(hc); if (hr) { const back = hostAway(hr); hr.hostAt = Date.now(); if (back) for (let k = 0; k < 10; k++) if (kvWait.has(`room_${hc}_state_s${k}`)) kvBump(`room_${hc}_state_s${k}`); }
+      const dw = Math.min(5000, +body.wait || 0), hc = (/^room_([A-Z0-9]{4,8})_/.exec(key) || [])[1], hr = rooms.get(hc); if (hr) hostSeen(hc, hr);
       if (!arr.length && dw > 0) { await kvWaitFor(key, dw); try { arr = JSON.parse(store.get(key) || "[]"); } catch {} }
       store.set(key, "[]"); snapMark(key); kvLocal.add(key); if (Array.isArray(arr)) arr.forEach(seenId);
       return sendJSON(res, 200, { ok: true, items: Array.isArray(arr) ? arr : [] });

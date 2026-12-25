@@ -25,7 +25,7 @@ const stop = (s) => new Promise((r) => { s.on("exit", r); s.kill("SIGTERM"); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
 // every page plays by itself: when it is its turn, call or check (sometimes fold); never two clicks for one turn
-const AUTO = () => { window.__auto = setInterval(() => { try { if (typeof G === "undefined" || !G || G.ended || !remoteMode || G.current !== mySeat || G.street === "SHOWDOWN" || G.street === "WAITING" || actionPending) return; const k = G.hand + "|" + G.street + "|" + G.maxBet; if (window.__last === k) return; window.__last = k; submitAction(Math.random() < 0.15 ? "fold" : "call"); } catch (e) {} }, 250); };
+const AUTO = () => { window.__auto = setInterval(() => { try { if (linkBad === "host") window.__away = true; if (typeof G === "undefined" || !G || G.ended || !remoteMode || G.current !== mySeat || G.street === "SHOWDOWN" || G.street === "WAITING" || actionPending) return; const k = G.hand + "|" + G.street + "|" + G.maxBet; if (window.__last === k) return; window.__last = k; submitAction(Math.random() < 0.15 ? "fold" : "call"); } catch (e) {} }, 250); };
 (async () => {
   let srv = start(PORTS[0]); target = PORTS[0]; await up(PORTS[0]);
   const r = await fetch(B + "/api/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: "TCOACH" }) });
@@ -69,6 +69,7 @@ const AUTO = () => { window.__auto = setInterval(() => { try { if (typeof G === 
   for (const p of [...pl, late]) { const s = await seated(p); ok(s.room === code && s.seat > 0 && s.hand >= (await hand()) - 1, p.nm + " still at the table " + JSON.stringify(s)); }
   ok(await until(async () => (await host.evaluate(() => G.p.filter((q) => q.name === "noa" && !q.busted).length)) === 1 && (await late.evaluate(() => G && G.p[mySeat] && G.p[mySeat].hole && G.p[mySeat].hole.length === 2)), 30000), "noa was dealt in on the new server");
   ok(!kicked.length, "nobody was sent out of the room " + JSON.stringify(kicked));
+  for (const p of [...pl, late]) ok(!(await p.evaluate(() => window.__away)), p.nm + " was never told that the coach is away");
   const nowTotal = await chips(), noaIn = await host.evaluate(() => G.p.some((q) => q.name === "noa"));
   ok(nowTotal === total + (noaIn ? total / 3 : 0), "no chips lost or made through two restarts (" + total + " -> " + nowTotal + ", noa added " + (noaIn ? total / 3 : 0) + ")");
   ok(!errs.length, "no page errors " + JSON.stringify(errs.slice(0, 4)));
