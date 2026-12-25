@@ -18,7 +18,16 @@ function actEn(l) {
   for (const [re, en] of ACT_EN) if (re.test(l)) { const r = l.replace(re, ""); return size(r) ? en + r.replace(/^\s*ל-/, " ") : l; }
   return l.replace(/^(\S*[34]-bet\S*)\s+ל-/, "$1 ");
 }
-try { if (typeof window !== "undefined" && window) window.actEn = actEn; } catch (e) {}
+// answers stand in the order of a table: fold, check, call, bets by size, raises, all-in. Only the order on the screen: every key stays with its answer.
+// A set with an answer that is not an action, a size or a number keeps its own order
+const ACT_RANK = [[/^פולד/, 0], [/^צ['׳]ק-רייז/, 5], [/^צ['׳]ק-פולד/, 1.5], [/^צ['׳]ק/, 1], [/^(משלם|לימפ)/, 2], [/^(הימור|בלוף|אוברבט)/, 3], [/^(מין-)?רייז/, 5], [/^\u2066?[345]-bet/, 6], [/^אול-אין/, 9], [/^\d+(\.\d+)?%?$/, 3]];
+function actSort(opts, of) {
+  const say = of || ((o) => o[1]);
+  const rank = (l) => { const t = String(l).trim(), e = ACT_RANK.find(([re]) => re.test(t)), n = parseFloat((t.match(/\d+(\.\d+)?(?=%)/) || t.match(/^\d+(\.\d+)?$/) || [])[0]); return !e ? NaN : e[1] === 3 ? 3 + Math.min(1.9, (n || (/קטן/.test(t) ? 30 : /גדול/.test(t) ? 80 : 50)) / 100) : e[1]; };
+  const a = opts.map((o, i) => [o, rank(say(o)), i]);
+  return a.some((x) => x[1] !== x[1]) ? opts : a.sort((x, y) => x[1] - y[1] || x[2] - y[2]).map((x) => x[0]);
+}
+try { if (typeof window !== "undefined" && window) { window.actEn = actEn; window.actSort = actSort; } } catch (e) {}
 const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
@@ -3818,7 +3827,7 @@ GYM.start = function (what, seed) {
 function show() {
   const root = document.getElementById("gymRoot"); if (!root) return;
   if (RUN.k >= RUN.list.length) return finish();
-  const sp = RUN.list[RUN.k], Q = build(sp); RUN.cur = Q; RUN.answered = false;
+  const sp = RUN.list[RUN.k], Q = build(sp); if (Q.opts) Q.opts = actSort(Q.opts); RUN.cur = Q; RUN.answered = false;
   const prog = `<div class="gym-prog"><div style="width:${(RUN.k / RUN.list.length) * 100}%"></div></div>`;
   if (Q.range) { return showRange(root, Q, prog); }
   root.innerHTML = `${prog}<div class="gym-q">

@@ -893,6 +893,7 @@ function startRun(o) {
 }
 function showQ() {
   const it = RUN.list[RUN.k], D = DRILLS[it.mod], Q = D.build(it.p);
+  if (!TQM(it.mod)) Q.opts = actSort(Q.opts); // a homework question comes with its own mixed order
   RUN.q = Q; RUN.done = false;
   const title = RUN.o.review ? "חזרה על טעויות" : RUN.o.ch ? RUN.o.ch.title || "אתגר ספוט" : RUN.o.title || D.he;
   APP.innerHTML = `<div class="drillv">
