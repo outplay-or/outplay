@@ -33,7 +33,7 @@
 .opc-more{color:#22D160;font-weight:700;font-size:12px;margin-top:7px}
 .opc-tg{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#A3AFA9;cursor:pointer}
 .opc-tg input{accent-color:#22D160}
-@media (max-width:760px){#opCoach{top:118px;bottom:auto;left:8px;border-radius:99px}#opCoach .opc-h{padding:6px 10px}#opCoach .opb{display:none}}
+@media (max-width:760px){#opCoach{top:118px;bottom:auto;left:8px;border-radius:99px}body[data-kind=port].ingame #opCoach{top:auto;bottom:calc(var(--dock-h,170px) + 10px)}#opCoach .opc-h{padding:6px 10px}#opCoach .opb{display:none}}
 .opc-sheet>*{margin-bottom:10px}
 
 /* modal */

@@ -424,6 +424,15 @@ function kvWaitFor(key, ms) {
     let w = kvWait.get(key); if (!w) kvWait.set(key, (w = new Set())); w.add(f);
   });
 }
+// what a student's table is told with its state: the room was closed (and whether this student has a summary, and gets it by mail), or the coach's page stopped answering
+const HOST_AWAY_MS = 12000;
+function roomEnd(code, seat) {
+  let m = null; try { m = JSON.parse(store.get(`room_${code}_meta`) || "null"); } catch {}
+  if (!m || !m.ended) return null;
+  const r = rooms.get(code), u = /^p:(.+)$/.exec(String((m.uids || [])[seat] || "")), s = r && r.sumRes && u ? (r.sumRes.list || []).find((x) => x.user === u[1]) : null;
+  return { sum: !!s, mail: !!(s && s.email && r.sumRes.mail) };
+}
+const hostAway = (r) => !!r && Date.now() - (r.hostAt || (r.hostAt = Date.now())) > HOST_AWAY_MS;
 const hits = new Map();
 function limited(req, bucket, max, windowMs) {
   const k = bucket + "|" + clientIp(req), now = Date.now();
@@ -1977,6 +1986,12 @@ function bookedRoomLive(code, hostToken) {
   try { return !JSON.parse(store.get(`room_${code}_meta`) || "{}").ended; } catch { return false; }
 }
 
+// the coach already closed the room of a session (a room made since the given time): the student is not sent into it again
+function bookedRoomOver(user, since) {
+  const a = ACCTS[user]; if (!a || !a.roomCode) return false;
+  try { const m = JSON.parse(store.get(`room_${a.roomCode}_meta`) || "{}"); return !!m.ended && (+m.createdAt || 0) >= since; } catch { return false; }
+}
+
 /* ---------- booking for remote coached sessions (booking.js) ---------- */
 /* ---------- status page: is the platform working (no numbers, no names) ---------- */
 let statusCache = null;
@@ -2031,7 +2046,7 @@ setInterval(() => { if (ACCOUNTS_ON) backupNow(false).catch(() => {}); }, 360000
 const booking = require("./booking.js")({ upGet, loadUntilOk,
   dataDir: path.dirname(DATA_FILE), upUrl: UP_URL, upTok: UP_TOK, publicUrl: PUBLIC_URL, googleClientId: GOOGLE_CLIENT_ID,
   accts: () => ACCTS, players: () => PLAYERS, identOf, coachFromReq, isAdmin, sign, verify, tokEq, sendJSON, jsonBody, limited, baseUrl,
-  sendMail, mailOn: () => MAIL_ON, mailKit: { doc: mDoc, card: mCard, btn: mBtn }, baseCss: BASE_CSS, logo: LOGO_SVG, openBookedRoom, bookedRoomLive, whatsappUrl: WHATSAPP_URL,
+  sendMail, mailOn: () => MAIL_ON, mailKit: { doc: mDoc, card: mCard, btn: mBtn }, baseCss: BASE_CSS, logo: LOGO_SVG, openBookedRoom, bookedRoomLive, bookedRoomOver, whatsappUrl: WHATSAPP_URL,
   // a monthly product paid through the clearing hook: the account by e-mail, or kept until that e-mail signs in
   // a punch card was bought (paid, or loaded by hand in the admin center): the trial once, and from the card date the bots
   // and the report, if the account exists (else at its first sign-in)
@@ -2456,7 +2471,7 @@ const server = http.createServer(async (req, res) => {
       const id = identOf(req); if (!id || id.kind !== "player") return sendJSON(res, 401, { ok: false });
       const a = id.rec, acc = accessOf(id), bk = booking.homeOf(req), t = Date.now();
       const lv = (bk && bk.level) || Math.max(1, Math.min(3, +a.tier || (a.intake && a.intake.level) || 1));
-      const mine = bk ? bk.mine.filter((m) => (m.status === "open" || m.status === "confirmed") && Date.parse(m.end) > t && (m.mine === "booked" || m.mine === "offered" || m.mine === "waiting")) : [];
+      const mine = bk ? bk.mine.filter((m) => (m.status === "open" || m.status === "confirmed") && !m.over && Date.parse(m.end) > t && (m.mine === "booked" || m.mine === "offered" || m.mine === "waiting")) : [];
       const sess = (m) => ({ id: m.id, title: m.title, when: m.when, coach: m.coach, start: m.start, levelHe: m.levelHe, seats: m.seats, url: "/book/" + m.id });
       const hw = lab.hwFor(id.uid).filter((h) => !h.fin).slice(0, 4).map((h) => ({ title: h.title, n: h.n, k: h.k, due: h.due, by: h.by }));
       return sendJSON(res, 200, { ok: true, name: id.name, google: !!a.google, level: lv, levelHe: LEVEL_HE[lv],
@@ -3038,8 +3053,11 @@ const server = http.createServer(async (req, res) => {
       if (!key || key.length > 200) return sendJSON(res, 400, { ok: false, error: "bad key" });
       const deny = keyPolicy("GET", key, req); if (deny) return sendJSON(res, deny[0], { ok: false, error: deny[1] });
       const since = url.searchParams.get("since"), wait = Math.min(25000, +url.searchParams.get("wait") || 0);
-      if (since !== null && wait > 0 && String(kvVer.get(key) || 0) === since) await kvWaitFor(key, wait);
-      return sendJSON(res, 200, { ok: true, value: store.has(key) ? store.get(key) : null, ver: kvVer.get(key) || 0 });
+      const sm = url.searchParams.get("live") ? /^room_([A-Z0-9]{4,8})_state_s(\d{1,2})$/.exec(key) : null, still = () => String(kvVer.get(key) || 0) === since;
+      if (!sm) { if (since !== null && wait > 0 && still()) await kvWaitFor(key, wait); return sendJSON(res, 200, { ok: true, value: store.has(key) ? store.get(key) : null, ver: kvVer.get(key) || 0 }); }
+      let end = roomEnd(sm[1], +sm[2]);
+      for (let left = since !== null ? wait : 0; left > 0 && !end && still(); left -= 5000) { await kvWaitFor(key, Math.min(left, 5000)); end = roomEnd(sm[1], +sm[2]); if (still() && hostAway(rooms.get(sm[1]))) break; }
+      return sendJSON(res, 200, Object.assign({ ok: true, value: store.has(key) ? store.get(key) : null, ver: kvVer.get(key) || 0 }, end ? { end } : hostAway(rooms.get(sm[1])) ? { away: true } : {}));
     }
 
     if (p === "/api/kv/set" && req.method === "POST") {
@@ -3083,6 +3101,7 @@ const server = http.createServer(async (req, res) => {
       if (m) { try { const mo = JSON.parse(outVal); if (Array.isArray(mo.seats)) { mo.seats = mo.seats.map((x) => (typeof x === "string" ? cleanName(x).slice(0, 40) : x === null ? null : null)); outVal = JSON.stringify(mo); } } catch {} }
       { const rm = m ? rooms.get(m[1]) : (/^room_([A-Z0-9]{4,8})_/.exec(key) || [])[1] && rooms.get(/^room_([A-Z0-9]{4,8})_/.exec(key)[1]); if (rm) rm.touched = Date.now(); }
       store.set(key, outVal); createdAt.set(key, Date.now()); kvBump(key);
+      if (m) { try { const mo = JSON.parse(outVal); if (mo.ended) for (let k = 0; k < (mo.n || 0); k++) if (kvWait.has(`room_${m[1]}_state_s${k}`)) kvBump(`room_${m[1]}_state_s${k}`); } catch {} } // the room was closed: its players are told now
       return sendJSON(res, 200, { ok: true });
     }
 
@@ -3113,7 +3132,7 @@ const server = http.createServer(async (req, res) => {
       if (!key || typeof key !== "string" || !/_queue$/.test(key)) return sendJSON(res, 400, { ok: false, error: "bad key" });
       const deny = keyPolicy("DRAIN", key, req); if (deny) return sendJSON(res, deny[0], { ok: false, error: deny[1] });
       let arr = []; try { arr = JSON.parse(store.get(key) || "[]"); } catch {}
-      const dw = Math.min(5000, +body.wait || 0);
+      const dw = Math.min(5000, +body.wait || 0), hc = (/^room_([A-Z0-9]{4,8})_/.exec(key) || [])[1], hr = rooms.get(hc); if (hr) { const back = hostAway(hr); hr.hostAt = Date.now(); if (back) for (let k = 0; k < 10; k++) if (kvWait.has(`room_${hc}_state_s${k}`)) kvBump(`room_${hc}_state_s${k}`); }
       if (!arr.length && dw > 0) { await kvWaitFor(key, dw); try { arr = JSON.parse(store.get(key) || "[]"); } catch {} }
       store.set(key, "[]"); snapMark(key); kvLocal.add(key); if (Array.isArray(arr)) arr.forEach(seenId);
       return sendJSON(res, 200, { ok: true, items: Array.isArray(arr) ? arr : [] });
