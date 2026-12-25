@@ -43,11 +43,11 @@ const seen = async (p, sel, ms = 8000) => { try { await p.locator(sel).first().w
   const days = coach.locator("#cal .cal-d:not([disabled])"), tm = new Date(Date.now() + 864e5), key = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(tm);
   const day = coach.locator(`#cal .cal-d[data-k="${key}"]`); if (await day.count()) await click(coach, day, "tomorrow on the calendar"); else { await click(coach, "#calN", "next month"); await click(coach, coach.locator(`#cal .cal-d[data-k="${key}"]`), "tomorrow on the calendar"); }
   await coach.selectOption("#tm", "18:00"); await coach.selectOption("#lv", "1"); await coach.selectOption("#tp", { index: 1 }); await shot(coach, "calendar");
-  await click(coach, coach.locator("button.go", { hasText: "יצירה" }), "the create button"); await wait(900); ok(/נוצר/.test(await coach.locator("body").innerText()), "the session is on the calendar"); await shot(coach, "calendar-made");
+  await click(coach, coach.locator("button.go", { hasText: "יצירה" }), "the create button"); await coach.getByText("נוצר").first().waitFor({ timeout: 9000 }).catch(() => {}); ok(/נוצר/.test(await coach.locator("body").innerText()), "the session is on the calendar"); await shot(coach, "calendar-made");
   // 3. the students book a place with the card
   for (const s of [dana, yoni]) {
     await s.goto(B + "/"); await wait(700); await shot(s, "home"); await s.goto(B + "/my"); await wait(300);
-    if (await click(s, btn(s, "לשריון"), "book")) { await wait(500); await click(s, btn(s, "שריון מקום"), "book a place"); await wait(900); ok(/המקום שלך שמור/.test(await s.locator("body").innerText()), s.nm + " has a place"); await shot(s, "booked"); }
+    if (await click(s, btn(s, "לשריון"), "book")) { await wait(500); await click(s, btn(s, "שריון מקום"), "book a place"); await s.getByText("המקום שלך שמור").first().waitFor({ timeout: 9000 }).catch(() => {}); ok(/המקום שלך שמור/.test(await s.locator("body").innerText()), s.nm + " has a place"); await shot(s, "booked"); }
   }
   // 4. tomorrow, 17:40: the room is open
   const target = new Date(`${key}T17:40:00+02:00`).getTime(); fs.writeFileSync(CLK, String(target - Date.now())); await wait(400);

@@ -1323,7 +1323,7 @@ function renderCoach() {
   el.innerHTML = `<div class="opc-h" onclick="OPRO.toggleCoach()"><span class="opc-dot ${dot}"></span><b>המאמן</b>${lvl}<span class="opc-x">${C.cfg.open ? "▾" : "▸"}</span></div>${body}`;
 }
 OPRO.toggleCoach = () => {
-  if (window.innerWidth < 760) { // phones: the panel would cover the table, so open it as a sheet
+  if (window.innerWidth < 760 || window.innerHeight <= 500) { // phones: the panel would cover the table, so open it as a sheet
     C.cfg.open = true; renderCoach();
     const el = document.getElementById("opCoach"); const body = el ? el.innerHTML : "";
     C.cfg.open = false; renderCoach();
@@ -1331,16 +1331,38 @@ OPRO.toggleCoach = () => {
     return;
   }
   C.cfg.open = !C.cfg.open; C.save(); renderCoach();
+  if (G) render(); // on a wide screen the table makes room for the open panel
 };
 
-function decisionBlock(d) {
+// the coach's words as separate lines, one for every sentence. A bracket is never cut, and a very short sentence stays with the one before it
+function whyLines(t) {
+  const out = []; let cur = "";
+  for (const s of String(t || "").trim().replace(/([.!?])\s+/g, "$1\n").split("\n")) {
+    cur = cur ? cur + " " + s : s;
+    if (cur.split("(").length > cur.split(")").length) continue;
+    if (out.length && cur.length < 24) out[out.length - 1] += " " + cur; else if (cur) out.push(cur);
+    cur = "";
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+const stHe = (s) => ({ PREFLOP: "פריפלופ", FLOP: "פלופ", TURN: "טרן" }[s] || "ריבר");
+// which decision of a hand stands open in its review: the one that cost the most, the first of equals
+function keyDecision(ds) {
+  const pts = (d) => (d.lvl ? LV[d.lvl].s : d.grade === "mistake" ? 30 : d.grade === "warn" || d.grade === "inaccuracy" ? 65 : 101);
+  return ds.reduce((k, d, i) => (pts(d) < pts(ds[k]) ? i : k), 0);
+}
+const decisionList = (ds) => { const k = keyDecision(ds); return ds.map((d, i) => decisionBlock(d, i === k)).join(""); };
+function decisionBlock(d, open) {
   const bbv = d.bbv || (G && G.bb) || 1, off = d.lvl && d.lvl !== "best" && d.lvl !== "good";
   const cost = d.src === "icm" ? (d.lossPct ? ISO("-" + d.lossPct.toFixed(2) + "%") : "") : off && d.loss ? ISO("-" + d.loss.toFixed(2) + "BB") : "";
-  let h = `<div class="opr-d ${d.grade} ${d.lvl || ""}"><div class="opr-dh">${lvlBadge(d)} <b>${d.street === "PREFLOP" ? "פריפלופ" : d.street === "FLOP" ? "פלופ" : d.street === "TURN" ? "טרן" : "ריבר"}</b> <span>${esc(d.pos)} · ${esc(d.label)}${d.c && d.type === "fold" ? ` (${(d.c / bbv).toFixed(1)}BB לתשלום)` : ""}</span>${cost ? `<em>${cost}</em>` : ""}</div>`;
+  const say = d.exploit ? "אקספלויט נכון" : d.lvl === "best" ? "זה הקו החזק" : "", box = (a, b, c) => `<div><span>${a}</span><b class="${c || ""}">${b}</b></div>`;
+  let h = `<details class="opr-d ${d.grade} ${d.lvl || ""}"${open ? " open" : ""}><summary class="opr-dh">${lvlBadge(d)}<span class="opr-dt"><b>${esc(d.label)}${d.c && d.type === "fold" ? ` (${ISO((d.c / bbv).toFixed(1) + "BB")} לתשלום)` : ""}</b><span>${stHe(d.street)} · ${esc(d.posName || d.pos)}${say ? " · " + say : ""}</span></span>${cost ? `<em>${cost}</em>` : ""}</summary><div class="opr-db">`;
   if (d.board && d.board.length) h += `<div class="opr-board ltr">${d.board.map(cardHTML).join("")}</div>`;
-  if (d.lvl) h += `<p class="opr-best">מה עשית: <b class="me">${esc(d.label)}</b>${d.exploit ? " · אקספלויט נכון" : d.best && d.lvl !== "best" ? ` · הקו החזק: <b>${esc(d.best)}</b>` : d.lvl === "best" ? " · זה הקו החזק" : ""}</p>`;
-  h += `<p>${d.exploit ? "<b>לפי האסטרטגיה הבסיסית: </b>" : d.lvl ? "<b>למה: </b>" : ""}${esc(d.text || "")}</p>`;
-  if (!d.lvl && d.best && d.grade !== "good") h += `<p class="opr-best">הפעולה הטובה יותר: <b>${esc(d.best)}</b></p>`;
+  if (d.best && !d.exploit && (d.lvl ? d.lvl !== "best" : d.grade !== "good")) h += `<div class="opr-figs">${box("מה עשית", esc(d.label), "w")}${box(d.lvl ? "הקו החזק" : "הפעולה הטובה יותר", esc(d.best), "w g")}</div>`;
+  if (d.need != null && d.eq != null) h += `<div class="opr-figs">${box("אקוויטי נדרש", pct(d.need))}${box("האקוויטי שלך" + (d.estimate ? " (הערכה)" : ""), pct(d.eq), d.eq >= d.need ? "g" : "r")}</div>`;
+  const why = whyLines(d.text);
+  if (why.length) h += `${d.exploit ? '<div class="opc-t">לפי האסטרטגיה הבסיסית</div>' : ""}<ul class="opr-why">${why.map((x) => { const nt = /^\(([^()]*(?:\([^()]*\)[^()]*)*)\)\.?$/.exec(x); return nt ? `<li class="nt">${esc(nt[1])}</li>` : `<li>${esc(x)}</li>`; }).join("")}</ul>`;
   if (off) h += `<p class="opr-note"><b>העלות: </b>${d.src === "icm" && !d.soft ? `${ISO((d.lossPct || 0).toFixed(2) + "%")} מקופת הפרסים` : d.src === "chip" && !d.soft ? `${ISO((d.loss || 0).toFixed(2) + "BB")} לפי נאש` : d.loss ? `בערך ${ISO(d.loss.toFixed(2) + "BB")} (הערכה)` : "בלי מספר מדויק: המצב נבדק לפי טבלה או כלל, ולכן הציון רך יותר"}.</p>`;
   if (d.exploit) h += `<p class="opr-expl"><span class="opb best">אקספלויט נכון</span> ${esc(d.exploit)}${d.gtoBest ? ` הקו של האסטרטגיה הבסיסית: <b>${esc(d.gtoBest)}</b>.` : ""}</p>`;
   if (d.trivial) h += '<p class="opr-note">פולד קל: ההחלטה מוצגת, אבל לא נכנסת לציון.</p>';
@@ -1354,7 +1376,7 @@ function decisionBlock(d) {
     const inR = (i) => sp.kind === "push" ? S.inPush(sp.ante, sp.behind, i, sp.st) : S.inCall(sp.ante, sp.behind, sp.cb, i, sp.st);
     h += `<div class="opr-grid"><div class="opc-t">${sp.kind === "push" ? `טווח הפוש לפי נאש ב-${sp.st.toFixed(1)}BB` : `טווח התשלום לפי נאש ב-${sp.st.toFixed(1)}BB`}</div>${gridHTML((i) => ({ cls: (inR(i) ? "in" : "") + (i === sp.i ? " me" : "") }))}</div>`;
   }
-  return h + "</div>";
+  return h + "</div></details>";
 }
 function exploitBlock(tags) {
   if (!tags || !tags.length) return "";
@@ -1365,14 +1387,21 @@ function exploitBlock(tags) {
 function openReview(rec, back) {
   rec = rec || C.last; if (!rec) return;
   const ss = sess(), leaks = ss ? OPRO.leaks(ss.prof) : [];
+  let again = false; try { again = history.some((x) => x.hand === rec.hand); } catch (e) {} // the hand is still in the table's list, so it can be played again
+  // the hand is over and the table waits for a press: the green button deals the next one, as on the table itself
+  const deal = !back && G && rec.hand === G.hand && G.street === "SHOWDOWN" && !G.auto && !G.ended && !G.paused && !G.pendingReveal && (typeof remoteMode === "undefined" || !remoteMode || isHost);
+  const main = (t, f) => `<button type="button" class="btn gold" onclick="OPRO.closeModal()${f}">${t}</button>`;
   const html = `<div class="opm-h"><h3>ניתוח יד #${rec.hand}</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
    <div class="opr-top"><div><span>היד שלך</span><div class="ltr">${(rec.hole || []).map(cardHTML).join("")}</div></div>${(rec.board || []).length ? `<div><span>בורד</span><div class="ltr">${rec.board.map(cardHTML).join("")}</div></div>` : ""}</div>
-   ${rec.decisions.length ? rec.decisions.map(decisionBlock).join("") : '<p class="opc-empty">לא קיבלת החלטות ביד הזו.</p>'}
+   ${rec.decisions.length ? decisionList(rec.decisions) : '<p class="opc-empty">לא קיבלת החלטות ביד הזו.</p>'}
    ${exploitBlock(rec.exploits)}
    ${leaks.length ? `<div class="opr-x"><div class="opc-t">מה לתקן</div>${leaks.map((l) => `<div class="opc-leak"><b>${esc(l.he)}</b> (${pct(l.rate)} מ-${l.n} פעמים). ${esc(l.fix)}</div>`).join("")}</div>` : ""}
-   <div class="opm-f">${G && G.paused ? '<button type="button" class="btn gold" onclick="OPRO.closeModal();togglePause()">המשך לשחק</button>' : '<button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button>'}${back ? '<button type="button" class="btn" onclick="OPRO.sessionReview()">חזרה לסיכום</button>' : ""}${rec.decisions.some((d) => d.spot) ? '<span class="opr-note">הטעויות המחושבות נשמרו לחזרה במעבדת התרגול.</span>' : ""}</div>`;
-  modal(html, "wide");
+   ${rec.decisions.some((d) => d.spot && (d.spot.kind === "push" || d.spot.kind === "call") && d.grade === "mistake") ? '<p class="opr-note">הטעות נשמרה לחזרה במעבדת התרגול.</p>' : ""}
+   <div class="opm-f">${again ? `<button type="button" class="btn" onclick="OPRO.replayHand(${rec.hand})">צפייה חוזרת</button>` : ""}${back ? '<button type="button" class="btn" onclick="OPRO.sessionReview(true)">חזרה לסיכום</button>' : ""}${G && G.paused ? main("המשך לשחק", ";togglePause()") : deal ? main(G.isSpot ? "סיכום התרגיל" : "היד הבאה", ";nextManual()") : main("סגור", "")}</div>`;
+  modal(html, "wide"); showOpen();
 }
+// the hand on the table again, from its review and back to it
+OPRO.replayHand = (h) => { try { showHand(h); rp.back = "review"; rp.rhand = h; renderReplay(); OPRO.closeModal(); } catch (e) { console.warn(e); } };
 OPRO.openReview = () => openReview();
 /* ---- the session review: score, levels, the biggest leaks by spot, coach feedback, every hand ---- */
 const bidi = (t) => esc(t).replace(/\b(c-bet|\d-bet|ICM|chip EV|SB|BB|BTN|CO)\b/g, "\u2066$1\u2069");
@@ -1398,7 +1427,7 @@ function leaksOf(A) {
       return { id: k, he: S0.he, n: p.n, bad: p.bad, score: Math.round(p.ss / p.sw), bb: p.bb, pct: p.pct, lost: p.lost, tip: S0[dir] || S0.tight || S0.loose, dir }; })
     .sort((x, y) => y.lost - x.lost).slice(0, 3);
 }
-function sessionReview() {
+function sessionReview(back) {
   const ss = C.session; if (!ss) return;
   const A = ss.agg, sc = aggScore(A), leaks = leaksOf(A), by = HH.partsRows(ss.by || HH.partsNew()), words = coachWords(A, sc, leaks).concat(HH.whereWords(A, by));
   const bar = ["best", "good", "inacc", "mistake", "blunder"].map((k) => A.n && A.lv[k] ? `<i class="${LV[k].cls}" style="flex:${A.lv[k]}" title="${LV[k].he}"></i>` : "").join("");
@@ -1420,7 +1449,7 @@ function sessionReview() {
   ${hands ? `<div class="opc-t">יד אחרי יד (לחיצה לניתוח המלא)</div><div class="opv-hands">${hands}</div>` : '<p class="opc-empty">עוד אין החלטות שנבדקו בסשן הזה.</p>'}
   <p class="opr-note">הציון הוא ממוצע של כל ההחלטות שיש להן תשובה: "הכי טוב" 100, "טוב" 90, "אי-דיוק" 65, "טעות" 30, "טעות חמורה" 0. החלטות שנבדקו לפי קירוב (טבלאות טווחים, כללי בורד, הערכת אקוויטי) נשקלות פחות ומקבלות ציון רך יותר: אי-דיוק 75, טעות 50, ובלי "טעות חמורה". פולדים קלים עם ידיים רחוקות מהטווח לא נכנסים לציון. סטייה מהקו הבסיסי שמנצלת ליק של הבוט (לפי הנתונים שלו בסשן) נחשבת "טוב".${isStudent() ? " כל 10 החלטות שנבדקו נכנסות לליגה לפי הציון שלהן ולפי הקושי של המצבים: מצבים צמודים שווים יותר, ומצבים ברורים פחות. בלי נקודות מתחת לציון 50, ועד חצי מהתקרה היומית." : ""}</p>
   <div class="opm-f">${A.n ? '<button type="button" class="btn" onclick="OPRO.sessionCopy()">העתקה למאמן</button>' : ""}<button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`;
-  modal(html, "wide");
+  modal(html, "wide"); if (back === true) listTop.back();
   bgHist(ss);
 }
 // progress across the player's games against the bots: this game against the ones before, the leak that comes back
@@ -1439,13 +1468,36 @@ async function bgHist(ss) {
 }
 OPRO.sessionReview = sessionReview;
 OPRO.sessionCopy = () => { const ss = C.session; if (ss) HH.copy({ title: "משחק מול בוטים - OUTPLAY POKER LAB", hands: ss.hands, A: ss.agg, by: HH.partsRows(ss.by || HH.partsNew()), S: ss.style, cost: ss.top }); };
-OPRO.reviewHand = (h) => { const ss = C.session, rec = ss && (ss.log.find((r) => r.hand === h) || ((ss.top || []).find((x) => x.r.hand === h) || {}).r); if (rec) openReview(rec, true); };
+OPRO.reviewHand = (h) => { const ss = C.session, rec = ss && (ss.log.find((r) => r.hand === h) || ((ss.top || []).find((x) => x.r.hand === h) || {}).r); if (rec) { listTop.keep(); openReview(rec, true); } };
 OPRO.sessionScore = () => { const ss = C.session; return ss ? { score: aggScore(ss.agg), agg: ss.agg, leaks: leaksOf(ss.agg) } : null; };
+// the place in a long list, kept while one hand of it is open
+const listTop = {
+  at: null, els: () => [document.querySelector("#opModal .opm"), document.querySelector("#opModal .opv-hands:not(.opv-costly)")],
+  keep() { listTop.at = document.querySelector("#opModal.open .opv-score") ? listTop.els().map((e) => (e ? e.scrollTop : 0)) : listTop.at; },
+  back() { const a = listTop.at; if (a) listTop.els().forEach((e, i) => { if (e) e.scrollTop = a[i]; }); listTop.at = null; },
+};
+// in a long hand the open decision can stand under the buttons: the list moves just enough to show it
+function showOpen() {
+  const m = document.querySelector("#opModal .opm"), d = m && m.querySelector(".opr-d[open]"), h = m && m.querySelector(".opm-h"), f = m && m.querySelector(".opm-f"); if (!d || !h || !f) return;
+  const r = (e) => e.getBoundingClientRect(), need = r(d).bottom + 10 - r(f).top, room = r(d).top - r(h).bottom - 8;
+  if (need > 0) m.scrollTop += Math.max(0, Math.min(need, room));
+}
 function modal(html, cls) {
   let m = document.getElementById("opModal");
-  if (!m) { m = document.createElement("div"); m.id = "opModal"; m.addEventListener("click", (e) => { if (e.target === m) OPRO.closeModal(); }); document.body.appendChild(m); }
-  m.innerHTML = `<div class="opm ${cls || ""}">${html}</div>`; m.classList.add("open");
+  if (!m) { m = document.createElement("div"); m.id = "opModal"; m.addEventListener("click", (e) => { if (e.target === m) OPRO.closeModal(); }); document.body.appendChild(m); sheetPull(m); }
+  const still = m.classList.contains("open"); // one window in place of another: no second entrance
+  m.innerHTML = `<div class="opm ${cls || ""}${still ? " still" : ""}" role="dialog" aria-modal="true">${html}</div>`; m.classList.add("open");
+  const h = m.querySelector(".opm-h h3"), x = m.querySelector(".opm-x"); if (h) m.firstElementChild.setAttribute("aria-label", h.textContent); if (x) x.setAttribute("aria-label", "סגירה");
 }
+// on a phone, a pull down on the top line closes the sheet
+function sheetPull(m) {
+  let y0 = null, dy = 0; const el = () => m.querySelector(".opm");
+  m.addEventListener("touchstart", (e) => { y0 = window.innerWidth < 700 && e.target.closest && e.target.closest(".opm-h") && !e.target.closest("button") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  m.addEventListener("touchmove", (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); const o = el(); if (o) { o.style.animation = "none"; o.style.transform = `translateY(${dy}px)`; } }, { passive: true });
+  const end = () => { if (y0 == null) return; y0 = null; const o = el(); if (dy > 90) OPRO.closeModal(); else if (o) o.style.transform = ""; };
+  m.addEventListener("touchend", end); m.addEventListener("touchcancel", end);
+}
+OPRO.sheet = modal;
 OPRO.closeModal = () => { const m = document.getElementById("opModal"); if (m) m.classList.remove("open"); };
 
 /* =====================================================================
@@ -1862,7 +1914,7 @@ HH.copy = (src) => {
 };
 HH.skipTxt = (skip) => { const e = Object.entries(skip || {}).filter(([, v]) => v > 0); return e.length ? "דילגתי על " + e.map(([k, v]) => `${v} (${HH_WHY[k] || k})`).join(", ") + "." : ""; };
 const hhWords = (w) => w.replace(/^סשן /, "משחק ").replace(/לפני הסשן הבא/g, "לפני המשחק הבא").replace(/בסשן הבא/g, "במשחק הבא").replace(/בסשן הזה/g, "בידיים האלו").replace(/היום:/g, "בידיים האלו:");
-HH.review = () => {
+HH.review = (back) => {
   const L = HH.last; if (!L) return;
   const A = newAgg(); L.recs.forEach((r) => r.decisions.forEach((d) => aggAdd(A, d)));
   const sc = aggScore(A), leaks = leaksOf(A), by = HH.parts(L.recs), words = coachWords(A, sc, leaks).map(hhWords).concat(HH.whereWords(A, by));
@@ -1888,14 +1940,14 @@ HH.review = () => {
   ${rows ? `<div class="opc-t">יד אחרי יד (לחיצה לניתוח המלא)</div><div class="opv-hands">${rows}</div>` : '<p class="opc-empty">לא מצאתי בידיים האלו החלטות שיש להן תשובה.</p>'}
   ${notes.map((t) => `<p class="opr-note">${bidi(t)}</p>`).join("")}
   <p class="opr-note">הידיים לא נשמרו בשום מקום. כשסוגרים או מרעננים את הדף, הניתוח נמחק.</p>
-  <div class="opm-f"><button type="button" class="btn" onclick="OPRO.hh.copy()">העתקה למאמן</button><button type="button" class="btn" onclick="OPRO.hh.open()">ניתוח חדש</button><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`, "wide");
+  <div class="opm-f"><button type="button" class="btn" onclick="OPRO.hh.copy()">העתקה למאמן</button><button type="button" class="btn" onclick="OPRO.hh.open()">ניתוח חדש</button><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`, "wide"); if (back === true) listTop.back();
 };
 HH.hand = (i) => {
-  const L = HH.last, r = L && L.recs.find((x) => x.i === i); if (!r) return;
+  const L = HH.last, r = L && L.recs.find((x) => x.i === i); if (!r) return; listTop.keep();
   modal(`<div class="opm-h"><h3>יד #${r.i}</h3><button type="button" class="opm-x" onclick="OPRO.closeModal()">✕</button></div>
    <div class="opr-top"><div><span>היד שלך</span><div class="ltr">${r.hole.map(cardHTML).join("")}</div></div><div><span>מקום</span><div>${esc(r.posName || r.pos)}${r.effBB ? " · " + ISO(r.effBB + "BB") : ""}</div></div>${r.board.length ? `<div><span>בורד</span><div class="ltr">${r.board.map(cardHTML).join("")}</div></div>` : ""}</div>
-   ${r.decisions.length ? r.decisions.map(decisionBlock).join("") : '<p class="opc-empty">לא היו לך החלטות ביד הזו.</p>'}
-   <div class="opm-f"><button type="button" class="btn" onclick="OPRO.hh.review()">חזרה לרשימה</button><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`, "wide");
+   ${r.decisions.length ? decisionList(r.decisions) : '<p class="opc-empty">לא היו לך החלטות ביד הזו.</p>'}
+   <div class="opm-f"><button type="button" class="btn" onclick="OPRO.hh.review(true)">חזרה לרשימה</button><button type="button" class="btn gold" onclick="OPRO.closeModal()">סגור</button></div>`, "wide"); showOpen();
 };
 
 /* =====================================================================

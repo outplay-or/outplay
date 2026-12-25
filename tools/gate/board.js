@@ -15,11 +15,12 @@ const LIB = () => {
   const vis = (e) => { for (let x = e; x; x = x.parentElement) if (+getComputedStyle(x).opacity < 0.2) return false; return true; };
   // what covers the board, the pot, the result line and the hero's own cards on the table T; percent
   window.brdLook = (T) => {
-    const board = [...T.querySelectorAll(".board .card")].map(box), parts = [], hit = {}; T.querySelectorAll(".seat").forEach((s) => s.querySelectorAll(".plate,.av,.hole .card,.dbtn,.postag,.secs").forEach((e) => { const q = box(e); if (q.w && vis(e)) parts.push([(s.classList.contains("hero") ? "hero " : "") + (e.classList.contains("back") ? "back" : e.className.split(" ")[0]), q]); }));
+    const board = [...T.querySelectorAll(".board .card")].map(box), parts = [], hit = {}; T.querySelectorAll(".seat").forEach((s) => s.querySelectorAll(".plate,.av,.hole .card,.dbtn,.postag,.secs").forEach((e) => { const q = box(e); if (q.w && vis(e)) parts.push([(s.classList.contains("heroseat") ? "hero " : "") + (e.classList.contains("back") ? "back" : e.className.split(" ")[0]), q]); }));
     const see = (name, q, list) => list.forEach(([c, o]) => { const v = Math.round(cut(o, q)); if (v > (hit[name] || [0])[0]) hit[name] = [v, c]; }), BB = board.map((q) => ["board", q]), pot = T.querySelector(".potpill"), rs = T.querySelector(".resultbar");
     board.forEach((q, i) => see("card " + (i + 1), q, parts)); if (pot) see("pot", box(pot), parts.concat(BB)); if (rs) see("result", box(rs), parts.concat(BB));
-    const hero = T.querySelector(".seat.hero"); if (hero) { const oth = parts.filter((x) => !/^hero/.test(x[0])).concat(pot ? [["pot", box(pot)]] : []).concat(rs ? [["result", box(rs)]] : []); [...hero.querySelectorAll(".hole .card")].forEach((e, i) => see("own card " + (i + 1), box(e), oth)); }
-    const t = T.getBoundingClientRect(), bd = T.querySelector(".board"); return { hit, top: bd ? Math.round(bd.getBoundingClientRect().top - t.top) : null, size: T.style.getPropertyValue("--ss"), h: Math.round(t.height), n: board.length };
+    const hero = T.querySelector(".seat.heroseat"); if (hero) { const oth = parts.filter((x) => !/^hero/.test(x[0])).concat(pot ? [["pot", box(pot)]] : []).concat(rs ? [["result", box(rs)]] : []); [...hero.querySelectorAll(".hole .card")].forEach((e, i) => see("own card " + (i + 1), box(e), oth)); }
+    T.querySelectorAll(".seat:not(.heroseat) .hole .card").forEach((e) => { if (!e.classList.contains("back")) see("an open card", box(e), (pot ? [["pot", box(pot)]] : []).concat(rs ? [["result", box(rs)]] : [])); });
+    const t = T.getBoundingClientRect(), bd = T.querySelector(".board"); return { hit, top: bd ? Math.round(bd.getBoundingClientRect().top - t.top) : null, size: T.style.getPropertyValue("--avs"), h: Math.round(t.height), n: board.length };
   };
   window.brdStart = (n, seed) => {
     let x = seed * 7919 + n * 104729; Math.random = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
@@ -41,13 +42,26 @@ const LIB = () => {
         for (let g = 0; g < 90 && G.current != null && G.street !== "SHOWDOWN"; g++) { const mine = G.current === hero(), k = G.street + (mine ? ", your turn" : ", another's turn"); if (!seen[k] && (G.street === "RIVER" || G.street === "FLOP")) { seen[k] = 1; await draw(); see(k); } revealSeat = G.current; act("call"); }
         clearTimeout(nextTimer); G.pendingReveal = false; await draw(); clearTimeout(nextTimer); see("the end"); return out; }, [n, SEED]);
       if (OUT) await p.screenshot({ path: path.join(OUT, `${z}-${n}-end.png`) });
-      r.forEach(([k, m]) => { looks++; hs.add(m.h); const x = name(m.hit); if (x) bad.push(`${n} players, ${k}: ${x}`); if (m.n !== (/^FLOP/.test(k) ? 3 : 5)) bad.push(`${n} players, ${k}: ${m.n} board cards`); });
+      r.forEach(([k, m]) => { looks++; hs.add(n + ": " + m.h); const x = name(m.hit); if (x) bad.push(`${n} players, ${k}: ${x}`); if (m.n !== (/^FLOP/.test(k) ? 3 : 5)) bad.push(`${n} players, ${k}: ${m.n} board cards`); });
       const five = r.filter((x) => !/^FLOP/.test(x[0])), tops = five.map((x) => x[1].top), sizes = [...new Set(r.map((x) => x[1].size))]; if (Math.max(...tops) - Math.min(...tops) > 3) bad.push(`${n} players: the board moves ${tops.join(" to ")}`); if (sizes.length > 1) bad.push(`${n} players: the seats change their size ${sizes.join(" to ")}`);
       const q = await p.evaluate(async () => { showHandAt(history.length - 1); await new Promise((z) => setTimeout(z, 200)); const out = [], N = rp.H.events.length, size = new Set(); for (let i = -1; i < N; i++) { rpGo(i); const m = brdLook($("rpTbl")); size.add(m.size); out.push([i + 1, m.hit]); } $("historyModal").classList.remove("open"); return { out, size: [...size] }; });
       q.out.forEach(([k, hit]) => { looks++; const x = name(hit); if (x) bad.push(`${n} players, replay step ${k}: ${x}`); }); if (q.size.length > 1) bad.push(`${n} players: the seats change their size in the replay`);
       await p.evaluate(() => { try { backToLobby(); } catch (e) {} });
     }
-    ok(!bad.length, `${z}, ${NS[0]}-${NS[NS.length - 1]} players: nothing covers the board, the pot, the result or your cards (${looks} looks)${bad.length ? ": " + bad.length + " faults: " + bad.slice(0, 4).join("; ") : ""}`); ok(hs.size === 1, `${z}: one table height through the hand (${[...hs].join(", ")})`); await p.context().close();
+    ok(!bad.length, `${z}, ${NS[0]}-${NS[NS.length - 1]} players: nothing covers the board, the pot, the result or your cards (${looks} looks)${bad.length ? ": " + bad.length + " faults: " + bad.slice(0, 4).join("; ") : ""}`); ok(hs.size === NS.length, `${z}: one table height through the hand (${[...hs].join(", ")})`); await p.context().close();
+  };
+  // 1b. the closed coach button: beside the table, on no player, card, pot or action button (once it grew over half of a phone)
+  const pill = async ([w, h]) => {
+    const p = await open(w, h, w < 700 || h < 500), z = w + "x" + h, bad = []; let looks = 0;
+    for (const n of NS) {
+      const r = await p.evaluate(async (n) => { brdStart(n, 7); Object.assign(OPRO.coach.cfg, { on: true, open: false, pauseOnMistake: false }); newHand(); for (let g = 0; g < 60 && !(G.street !== "PREFLOP" && G.current === heroSeat()); g++) { revealSeat = G.current; act("call"); } render(); await new Promise((q) => setTimeout(q, 420));
+        const c = document.getElementById("opCoach"), b = (e) => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height }; }; if (!c || getComputedStyle(c).display === "none") return { none: 1 };
+        const a = b(c), cut = (o) => { const x = Math.min(a.r, o.r) - Math.max(a.l, o.l), y = Math.min(a.b, o.b) - Math.max(a.t, o.t); return x > 2 && y > 2 ? Math.round((100 * x * y) / (o.w * o.h)) : 0; };
+        return { w: Math.round(a.w), h: Math.round(a.h), out: a.l < -1 || a.t < -1 || a.r > innerWidth + 1 || a.b > innerHeight + 1, hit: [...document.querySelectorAll("#table .seat .plate,#table .seat .av,#table .seat .hole .card,#table .board .card,#table .potpill,#actionbar button")].map((e) => [e.className.split(" ")[0] || e.id, b(e)]).filter((x) => x[1].w).map((x) => [x[0], cut(x[1])]).filter((x) => x[1] > 0) }; }, n);
+      looks++; if (r.none) bad.push(`${n} players: no button`); else { if (r.h > 60 || r.w > 230) bad.push(`${n} players: it is ${r.w}x${r.h}`); if (r.out) bad.push(`${n} players: outside the screen`); if (r.hit.length) bad.push(`${n} players: on ${r.hit.map((x) => x.join(" ")).join("%, ")}%`); }
+      await p.evaluate(() => { try { backToLobby(); } catch (e) {} });
+    }
+    ok(!bad.length, `${z}, ${NS[0]}-${NS[NS.length - 1]} players: the coach button stands beside the table (${looks} looks)${bad.length ? ": " + bad.slice(0, 5).join("; ") : ""}`); await p.context().close();
   };
   // 2. the number of players and the average stack, in 13 hands with all-ins and side pots
   const count = async () => {
@@ -60,6 +74,6 @@ const LIB = () => {
         try { backToLobby(); } catch (e) {} } return { hands, checks, outs, bad }; });
     ok(!o.bad.length && o.outs > 5, `the number of players and the average stack are right in ${o.hands} hands (${o.checks} looks, ${o.outs} of them in a run-out)${o.bad.length ? ": " + o.bad.length + " faults: " + o.bad.slice(0, 3).join("; ") : ""}`); await p.context().close();
   };
-  await Promise.all(SZ.map(board).concat(count())); ok(!errs.length, "no page errors " + errs.slice(0, 3).join(" | "));
+  await Promise.all(SZ.map(board).concat(count())); await Promise.all(SZ.concat([[844, 390], [1366, 650], [1440, 900]]).map(pill)); ok(!errs.length, "no page errors " + errs.slice(0, 3).join(" | "));
   await br.close(); console.log(fails ? fails + " FAILED" : "ALL OK"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("ERR", e.message); process.exit(1); });

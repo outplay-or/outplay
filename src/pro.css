@@ -33,32 +33,89 @@
 .opc-more{color:#22D160;font-weight:700;font-size:12px;margin-top:7px}
 .opc-tg{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#A3AFA9;cursor:pointer}
 .opc-tg input{accent-color:#22D160}
-@media (max-width:760px){#opCoach{top:118px;bottom:auto;left:8px;border-radius:99px}body[data-kind=port].ingame #opCoach{top:auto;bottom:calc(var(--dock-h,170px) + 10px)}#opCoach .opc-h{padding:6px 10px}#opCoach .opb{display:none}}
+@media (max-width:760px){#opCoach{top:118px;bottom:auto;left:8px;border-radius:99px}#opCoach .opc-h{padding:6px 10px}#opCoach .opb{display:none}}
 .opc-sheet>*{margin-bottom:10px}
 
-/* modal */
-#opModal{position:fixed;inset:0;z-index:200;background:#000b;display:none;align-items:center;justify-content:center;padding:16px;direction:rtl}
-#opModal.open{display:flex}
-.opm{background:#101513;border:1px solid #222C28;border-radius:16px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:18px;color:#F3F6F4;font-family:Heebo,system-ui,sans-serif;box-shadow:0 20px 60px #000}
+/* the window: a sheet from the bottom on a phone, a centred window on a wide screen. The top line and the buttons stay in place, the middle scrolls */
+#opModal{position:fixed;inset:0;z-index:200;background:rgba(2,4,3,.62);display:none;align-items:center;justify-content:center;padding:16px;direction:rtl}
+#opModal.open{display:flex;animation:opmFade .2s}
+.opm{--opx:18px;position:relative;box-sizing:border-box;background:#0D1210;border:1px solid #222C28;border-radius:20px;width:min(520px,100%);max-height:86vh;max-height:86dvh;overflow:auto;overscroll-behavior:contain;padding:0 var(--opx);color:#F3F6F4;font-family:Heebo,system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:opmPop .25s ease-out;scrollbar-width:thin;scrollbar-color:#2E3A35 transparent}
 .opm.wide{width:min(680px,100%)}
-.opm-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-.opm-h h3{margin:0;font-size:19px}
-.opm-x{background:#0b100e;border:1px solid #222C28;color:#A3AFA9;border-radius:9px;width:32px;height:32px;cursor:pointer;font-size:14px}
-.opm-f{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.opm>:last-child:not(.opm-f){margin-bottom:calc(18px + env(safe-area-inset-bottom))}
+.opm-h{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 calc(var(--opx)*-1) 8px;padding:12px var(--opx) 10px;background:#0D1210}
+.opm-h h3{margin:0;font-size:18px;font-weight:800;line-height:1.25}
+.opm-x{flex:none;display:grid;place-items:center;background:transparent;border:1px solid #222C28;color:#A3AFA9;border-radius:11px;width:40px;height:40px;cursor:pointer;font-size:15px;padding:0}
+.opm-x:hover{color:#F3F6F4;border-color:#2E3A35}
+.opm-f{position:sticky;bottom:0;z-index:3;display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:16px calc(var(--opx)*-1) 0;padding:12px var(--opx) calc(14px + env(safe-area-inset-bottom));background:#0B0F0D;border-top:1px solid #222C28}
+.opm-f .btn{flex:1 1 0;min-width:92px;min-height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:12px;border:1px solid #2E3A35;background:#101513;color:#F3F6F4;font:800 15px/1.2 Heebo,system-ui,sans-serif;padding:6px 8px;box-shadow:none}
+.opm-f .btn:hover{border-color:#3d4b45}
+.opm-f .btn.gold{background:#22D160;border-color:#22D160;color:#03140A}
+.opm-f .btn.gold:hover{background:#2ede6d}
+@keyframes opmFade{from{opacity:0}}
+@keyframes opmPop{from{opacity:0;transform:translateY(14px)}}
+@keyframes opmUp{from{opacity:0;transform:translateY(40px)}}
+@media (max-width:699px){
+  #opModal{align-items:flex-end;padding:0}
+  .opm,.opm.wide{--opx:14px;width:100%;max-height:88vh;max-height:88dvh;border-width:1px 0 0;border-radius:20px 20px 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.6);animation:opmUp .28s cubic-bezier(.2,.8,.3,1)}
+  .opm-h{padding-top:20px}
+  .opm-h:before{content:"";position:absolute;top:8px;left:50%;width:42px;height:5px;margin-left:-21px;border-radius:3px;background:#2E3A35}
+}
+/* a phone held sideways: every line of height counts */
+@media (min-width:700px) and (max-height:520px){
+  #opModal{padding:6px}
+  .opm{max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);border-radius:16px}
+  .opm-h{padding:7px var(--opx) 6px;margin-bottom:4px}
+  .opm-f{margin-top:10px;padding:8px var(--opx) calc(8px + env(safe-area-inset-bottom))}
+  .opm-f .btn{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){#opModal.open,.opm,.opm.wide{animation:none}}
 .ltr{direction:ltr;display:inline-flex;align-items:center}
-.opr-top{display:flex;align-items:flex-end;gap:22px;margin-bottom:12px;flex-wrap:wrap}
+/* the review of a hand: the cards on top, then a line for every decision. The one that cost most is open, a tap opens the others */
+.opr-top{display:flex;align-items:flex-end;gap:10px 22px;margin-bottom:12px;flex-wrap:wrap}
 .opr-top>div>span{display:block;font-size:12px;color:#A3AFA9;margin-bottom:4px}
-.opr-d{border:1px solid #222C28;border-radius:12px;padding:11px 12px;margin-bottom:10px;background:#0b100e}
+.opr-d{border:1px solid #222C28;border-radius:14px;margin-bottom:8px;background:#101513;overflow:hidden}
 .opr-d.mistake{border-color:#E5484D88}.opr-d.good{border-color:#22D16055}.opr-d.warn,.opr-d.inaccuracy{border-color:#F5A62377}
-.opr-dh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
-.opr-dh span{color:#A3AFA9}.opr-dh em{margin-inline-start:auto;color:#ff6b70;font-style:normal;font-weight:800}
+.opr-d.blunder{border-color:#E5484D}
+.opr-dh{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:32px;list-style:none;cursor:default}
+.opr-dh::-webkit-details-marker{display:none}
+details.opr-d>.opr-dh{cursor:pointer;padding-inline-end:36px;position:relative}
+details.opr-d>.opr-dh:after{content:"";position:absolute;inset-inline-end:16px;top:50%;width:8px;height:8px;margin-top:-6px;border:solid #A3AFA9;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+details.opr-d[open]>.opr-dh:after{transform:rotate(225deg);margin-top:-2px}
+.opr-dh:focus-visible{outline:2px solid #22D160;outline-offset:-3px;border-radius:14px}
+.opr-dh .opb{flex:none}
+.opr-dt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.opr-dt b{font-size:15.5px;font-weight:800;line-height:1.25;color:#F3F6F4}
+.opr-dt span{font-size:12.5px;line-height:1.35;color:#A3AFA9}
+.opr-dh em{flex:none;color:#ff6b70;font-style:normal;font-weight:800;font-size:14px}
+.opr-db{padding:0 14px 14px}
 .opr-d p{margin:8px 0 0;font-size:14px;line-height:1.6}
-.opr-board{margin-top:8px}.opr-board .opc{width:28px;height:38px;font-size:12px}
+.opr-db>:first-child{margin-top:0}
+.opr-board{margin-bottom:10px}.opr-board .opc{width:28px;height:38px;font-size:12px}
+.opr-figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.opr-figs>div{background:#0B0F0D;border:1px solid #222C28;border-radius:12px;padding:8px 12px}
+.opr-figs span{display:block;font-size:12px;color:#A3AFA9}
+.opr-figs b{display:block;font-size:20px;font-weight:800;line-height:1.25;color:#F3F6F4}
+.opr-figs b.w{font-size:16px;line-height:1.4}
+.opr-figs b.g{color:#22D160}.opr-figs b.r{color:#ff6b70}
+.opr-why{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:7px}
+.opr-why li{position:relative;padding-inline-start:16px;font-size:14.5px;line-height:1.55;color:#D9E0DC}
+.opr-why li:before{content:"";position:absolute;inset-inline-start:0;top:.62em;width:6px;height:6px;border-radius:50%;background:#22D160}
+.opr-why li.nt{color:#A3AFA9;font-size:13px}.opr-why li.nt:before{background:#4A5852}
 .opr-best b{color:#22D160}
 .opr-note{color:#A3AFA9!important;font-size:12.5px!important}
 .opr-src{color:#A3AFA9!important;font-size:12px!important;margin-top:4px!important}.opr-src b{color:#22D160}
 .opr-x{margin-top:6px}
-.opr-grid{margin-top:10px}
+.opr-grid{margin-top:12px}
+.opm .opb{border-radius:8px;font-size:12.5px;font-weight:800;padding:5px 9px}
+/* the parts inside the window stand one step lighter than the window itself */
+.opm :is(.opv-score,.opv-kpi>div,.opv-src>div,.opv-tbw,.opv-fb,.opv-leak,.opv-h,.opc-leak,.opc-last,.opc-sum>div){background:#101513}
+.opm :is(.opv-kpi>div,.opv-src>div,.opv-leak,.opv-tbw,.opv-h,.opc-leak,.opc-sum>div){border-radius:12px}
+.opm .opv-fb{border-radius:14px}
+
+.opm.still{animation:none}
+.opm-h{touch-action:none}
+.spotnote{border-color:#22D16055!important}
+.spotlog{font-size:13px;line-height:1.7;color:#A3AFA9;border:1px solid #222C28;border-radius:12px;background:#101513;padding:10px 12px;max-height:34vh;overflow:auto}
 
 /* 13x13 grid */
 .opgrid{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;direction:ltr;max-width:440px;user-select:none;touch-action:none}
@@ -160,16 +217,6 @@ body[data-kind=port].ingame #opChatW{bottom:calc(var(--dock-h,170px) + 10px)}
 .op-url{width:100%;background:#0b100e;border:1px solid #2D3A35;color:#F3F6F4;border-radius:10px;padding:10px;font:13px monospace;direction:ltr}
 #opStar{background:#1a221e;color:#F5B84A;border:1px solid #F5B84A88;border-radius:999px;width:28px;height:24px;font-size:14px;cursor:pointer;line-height:1}
 #opStar.on{background:#F5B84A;color:#1a1000}
-/* classic deck: white faces, real suit glyphs (fix: diamonds/clubs looked like hearts/spades) */
-body.deck2 .card:not(.back){background:linear-gradient(170deg,#ffffff,#eef1ef)!important;box-shadow:0 5px 12px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.18)}
-body.deck2 .card.s-h,body.deck2 .card.s-d{color:#d1242c}
-body.deck2 .card.s-s,body.deck2 .card.s-c{color:#14181b}
-body.deck2 .card .big{text-shadow:none}
-body.deck2 .card .bg{opacity:.9;font-size:.5em;right:.08em;bottom:.08em}
-body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
-/* 4-colour deck: suit glyph a bit clearer */
-.card .bg{opacity:.24}
-.card.ghostc{filter:grayscale(.35);opacity:.85}
 
 .gym-board{direction:ltr;display:inline-flex;gap:4px;padding:6px 8px;border-radius:12px;background:#101513;border:1px solid #222C28}
 
@@ -208,7 +255,6 @@ body.deck2 .card .big{left:.06em;right:auto;bottom:.06em;font-size:.5em}
 /* session review */
 .opb.best{background:#22D160;color:#03140A;border:1px solid #22D160}
 .opb.blunder{background:#E5484D;color:#fff;border:1px solid #E5484D}
-.opr-d.blunder{border-color:#E5484D}
 .opr-best b.me{color:#F3F6F4}
 .sc-hi{color:#22D160!important}.sc-mid{color:#F5B84A!important}.sc-lo{color:#ff6b70!important}
 .opc-rv{display:block;width:calc(100% - 24px);box-sizing:border-box;margin-top:8px;padding:9px 10px;border-radius:10px;border:1px solid #22D16066;background:#22D16014;color:#22D160;font:700 13px Heebo,system-ui,sans-serif;cursor:pointer}

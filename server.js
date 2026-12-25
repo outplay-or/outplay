@@ -1217,7 +1217,7 @@ function pricesOut(now) {
 }
 
 const PRODUCTS = ["lab", "bots", "both"];
-const TABLE_PREF_KEYS = ["qb", "hs", "deck", "size", "rng", "unit", "pre", "post", "theme", "bg", "face", "back", "anim", "sound", "preact", "hud4"];
+const TABLE_PREF_KEYS = ["qb", "hs", "deck", "size", "rng", "unit", "pre", "post", "theme", "bg", "face", "back", "anim", "sound", "preact", "hud", "hud4"];
 const hasPlan = (a) => !!a && ((a.subUntil !== undefined && a.subUntil !== null) || !!a.tier || !!a.trialStart || a.botsUntil !== undefined);
 function applyLink(a, lv) { if (a.labLinkOnly || ((a.subUntil === undefined || a.subUntil === null) && !a.tier)) startPlan(a, lv); }
 function joinOf(req) {

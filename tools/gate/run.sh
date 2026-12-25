@@ -38,6 +38,7 @@ step "coach room, the buttons on the top line: the eye (every live hand for the 
 step "a whole coached session by real clicks: the calendar, booking with the card, the room, hands, the coach's buttons, a refresh in the middle of a hand, the end, the summary mail that waits for its videos, the student's home" timeout 240 node tools/gate/session.js . 8297
 step "connections in a coached session: the coach's or a student's net stops and comes back, the room is closed or opened again, a page from an older version" timeout 120 node tools/gate/links.js . 8296
 step "the table on phones, 2-9 players: the board, the pot, the result and your cards never covered, also in the replay; the number of players and the average stack right through all-ins" timeout 180 node tools/gate/board.js . 8298
+step "coach room, the action panel from three devices: time bank, a typed amount, sizes, steps, all-in, keys, an action marked early" timeout 120 node tools/gate/actions.js . 8292
 step "error log, daily backup and status page; admin stays signed in" timeout 90 node tools/gate/errlog.js . 8248 "$(mktemp -d)/errlog.png"
 step "admin center from the owner's coach login: only his username, checked on the server, nothing for other coaches" timeout 90 node tools/gate/owner.js . 8283
 step "sign-in page drawn in its final look, branded 404 for unknown addresses" timeout 90 node tools/gate/signin.js . "$(mktemp -d)/signin.png"

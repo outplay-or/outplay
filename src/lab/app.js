@@ -36,7 +36,7 @@ function cardsOf(key, r) {
   let s2; do s2 = ss[Math.floor(r() * 4)]; while (s2 === s1); return [a + s1, b + s2];
 }
 const SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
-const cardHTML = (c) => `<div class="cd ${c[1] === "h" ? "red" : c[1] === "d" ? "dia" : c[1] === "c" ? "clb" : ""}"><span class="r">${c[0] === "T" ? "10" : c[0]}</span><span class="s">${SUIT[c[1]]}</span></div>`;
+const cardHTML = (c) => `<div class="cd ${c[1] === "h" ? "red" : c[1] === "d" ? "dia" : c[1] === "c" ? "clb" : ""}"><span class="r">${c[0] === "T" ? "10" : c[0]}<i>${SUIT[c[1]]}</i></span><span class="s">${SUIT[c[1]]}</span></div>`;
 const logo = () => `<svg class="lg" viewBox="0 0 370 100" xmlns="http://www.w3.org/2000/svg" style="direction:ltr" role="img" aria-label="OUTPLAY"><g><circle cx="50" cy="50" r="48" fill="#17B84C"/><circle cx="50" cy="50" r="41" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-dasharray="16.1 16.1" transform="rotate(-11 50 50)"/><circle cx="50" cy="50" r="41" fill="none" stroke="#0A0D0C" stroke-width="14" stroke-dasharray="3 29.2" stroke-dashoffset="-6.5" transform="rotate(-11 50 50)" opacity=".85"/><circle cx="50" cy="50" r="31" fill="#0A0D0C" stroke="#FFFFFF" stroke-width="3"/><path fill="#FFFFFF" d="M50 30C50 30 34 44 34 54c0 6 4.5 10 9.5 10 2.5 0 4.5-1 5.5-2.5-.4 4-2.5 7.5-6 9.5h14c-3.5-2-5.6-5.5-6-9.5 1 1.5 3 2.5 5.5 2.5C61.5 64 66 60 66 54 66 44 50 30 50 30Z"/></g><text direction="ltr" x="104" y="68" font-family="Montserrat,Heebo,sans-serif" font-weight="900" font-style="italic" font-size="62" letter-spacing="-1.2" fill="#F3F6F4">UT<tspan fill="#22D160">PLAY</tspan></text><text direction="ltr" x="108" y="94" font-family="Montserrat,Heebo,sans-serif" font-weight="700" font-size="14" letter-spacing="6" fill="#A3AFA9">POKER LAB</text></svg>`;
 // 13x13 range grid: cls(i) -> "in" | "mx" | ""
 function grid13(cls, me) {
@@ -50,69 +50,82 @@ function grid13(cls, me) {
 const pctR = (fn) => { let t = 0; for (let i = 0; i < S.N; i++) t += fn(i) * S.nCombos[i]; return t / 1326; };
 
 /* ---------- the table ---------- */
+// The same look as the live table: a rail with green felt, a circle with the position and a plate with the stack for every
+// seat, and the player's own plate at the bottom with the cards above it.
 // T: { n, hero (acting index), seats: [{ st, f (folded), bet, bk ("ai"|"rz"|""), act }], pot, potSub, cards }
+const bbAmt = (x) => `<span class="ltr">${nf(x)}<small>BB</small></span>`;
+const CHIPS = [[0.5, "#f0b43c", "#9a6a12"], [1, "#d94545", "#8c2326"], [5, "#2f7de1", "#1b4c91"], [25, "#2fa862", "#1a6b3b"], [100, "#2b2e36", "#0f1115"]];
+// a small pile of round chips, the biggest at the bottom (as on the live table)
+function chipPile(bb) {
+  const pile = []; let rem = bb;
+  for (let k = CHIPS.length - 1; k >= 0 && pile.length < 5; k--) { let n = Math.floor(rem / CHIPS[k][0] + 1e-9); rem -= n * CHIPS[k][0]; while (n-- > 0 && pile.length < 5) pile.push(k); }
+  if (!pile.length) pile.push(0);
+  const H = 20 + (pile.length - 1) * 3.6 + 1.6;
+  return `<svg class="pile" style="--n:${pile.length - 1}" viewBox="0 0 20 ${H.toFixed(1)}" aria-hidden="true">${pile.map((k, j) => { const y = H - 11.6 - j * 3.6; return `<circle cx="10" cy="${(y + 1.5).toFixed(1)}" r="9.6" fill="${CHIPS[k][2]}"/><circle cx="10" cy="${y.toFixed(1)}" r="9.6" fill="${CHIPS[k][1]}"/><circle cx="10" cy="${y.toFixed(1)}" r="8.1" fill="none" stroke="#fff" stroke-opacity=".92" stroke-width="2.9" stroke-dasharray="3.4 2.96"/>`; }).join("")}</svg>`;
+}
+// the middle of the table and how far the seats are from it, in percent of the table's box
+const TB = { cx: 50, cy: 47, rx: 41, ry: 40 };
 function tableHTML(T) {
-  const names = NAMES_N[T.n] || ["SB", "BB"];
-  const cx = 50, cy = 45, rx = 41, ry = 39;
-  let h = '<div class="tbl"><div class="felt"></div>';
-  h += `<div class="pot" style="top:${T.board ? 37 : 42}%"><b>${bbTxt(T.pot)}</b><span>${T.potSub || "בקופה"}</span></div>`;
+  const names = NAMES_N[T.n] || ["SB", "BB"], { cx, cy, rx, ry } = TB;
+  let h = `<div class="tbl${T.board ? " hasb" : ""}"><div class="felt"></div>`;
+  h += `<div class="pot"><div>קופה <b>${bbAmt(T.pot)}</b></div>${T.potSub ? `<span>${T.potSub}</span>` : ""}</div>`;
   for (let k = 0; k < T.n; k++) {
     const a = (T.hero + k) % T.n, s = T.seats[a] || {}, th = Math.PI / 2 + (k * 2 * Math.PI) / T.n;
-    const x = cx + rx * Math.cos(th), y = cy + ry * Math.sin(th) + (k === 0 ? 3 : 0);
-    const bx = k === 0 ? x - 22 : cx + (x - cx) * 0.55, by = k === 0 ? y - 3 : cy + (y - cy) * 0.55;
-    const cls = ["seat", s.f ? "fold" : "", k === 0 ? "hero" : "", s.act ? "act" : ""].join(" ");
-    h += `<div class="${cls}" style="left:${x}%;top:${y}%">${names[a] === "BTN" ? `<span class="dl${x >= 50 ? " r" : ""}${y > cy ? " b" : ""}${x < 20 || x > 80 ? " e" : ""}">D</span>` : ""}<div class="bx"><div class="ps">${names[a]}${k === 0 ? " · אתה" : ""}</div><div class="st">${s.f && !s.show ? "Fold" : bbTxt(s.st)}</div></div></div>`;
-    if (s.bet) h += `<div class="seat chipw" data-k="${k}" data-sx="${x}" data-sy="${y}" style="left:${bx}%;top:${by}%;width:auto"><span class="bt ${s.bk || ""}" style="position:static;transform:none;display:inline-block">${s.bk === "ai" ? "All-in " : ""}${bbTxt(s.bet)}</span></div>`;
+    const x = cx + rx * Math.cos(th), y = cy + ry * Math.sin(th);
+    const cls = ["seat", s.f ? "fold" : "", k === 0 ? "hero" : x > 49 ? "rt" : "", s.act ? "act" : "", s.bk === "ai" ? "ai" : ""].filter(Boolean).join(" ");
+    const dl = names[a] === "BTN" ? '<span class="dl" title="Dealer">D</span>' : "", st = s.f && !s.show ? "Fold" : s.bk === "ai" && !(s.st > 0) ? "All-in" : bbAmt(s.st);
+    h += `<div class="${cls}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%">` + (k === 0
+      ? `<div class="bx"><span class="pd">${names[a]}</span><div class="me"><div class="ps">אתה</div><div class="st">${st}</div></div>${dl}</div>`
+      : `<div class="bx"><div class="ps">${names[a]}</div><div class="st">${st}</div></div>${dl}`) + "</div>";
+    if (s.bet) h += `<div class="seat chipw" data-k="${k}" data-sx="${x.toFixed(2)}" data-sy="${y.toFixed(2)}" style="left:${(k === 0 ? x : cx + (x - cx) * 0.55).toFixed(2)}%;top:${(k === 0 ? y - 30 : cy + (y - cy) * 0.55).toFixed(2)}%"><span class="bt ${s.bk || ""}">${chipPile(s.bet)}<i>${bbAmt(s.bet)}</i></span></div>`;
   }
-  if (T.board) h += `<div class="brd" style="position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) scale(.58);display:flex;gap:6px;z-index:2">${T.board.map(cardHTML).join("")}</div>`;
-  h += `<div class="hero-cards" style="bottom:23%">${T.cards.map(cardHTML).join("")}</div></div>`;
+  if (T.board) h += `<div class="brd">${T.board.map(cardHTML).join("")}</div>`;
+  h += `<div class="hero-cards">${T.cards.map(cardHTML).join("")}</div></div>`;
   return h;
 }
-// a bet chip that would sit under the player's cards, the board, the pot or a seat moves to the nearest clear spot:
-// along its line from the seat to the middle (the table's centre is 50%/45%, as in tableHTML), a little higher or lower,
-// a little to the side. A chip that is clear stays where tableHTML put it. If no spot is clear, the one that covers the
-// least, where a folded seat counts least. The dealer button counts as taken too. A chip never moves to where it looks like another seat's bet: it stays nearer
-// its own seat than any other. Each chip is measured once; the spots are tried as numbers, not on the page.
+// a bet that would lie on the player's cards, the board, the pot or a seat moves to the nearest clear spot: along its line
+// from the seat to the middle, a little higher or lower, a little to the side. A bet that is clear stays where tableHTML put it.
+// If no spot is clear, the one that covers the least, where a folded seat counts least. The dealer button counts as taken too.
+// A bet never moves to where it looks like another seat's: it stays nearer its own seat than any other. The player's own bet
+// lies above the player's cards. Each bet is measured once; the spots are tried as numbers, not on the page.
 // Runs after a table is on the page, and again on resize.
 function placeChips(root) {
   if (!root) return;
   root.querySelectorAll(".tbl").forEach((tb) => {
-    const R = (e) => e.getBoundingClientRect(), T = R(tb);
+    const R = (e) => e.getBoundingClientRect(), T = R(tb), { cx, cy } = TB;
     if (!T.width) return;
-    const txt = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
     const hit = (a, b) => a.left < b.right + 2 && a.right > b.left - 2 && a.top < b.bottom + 2 && a.bottom > b.top - 2;
     const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    const taken = [...tb.querySelectorAll(".hero-cards .cd, .brd .cd")].map((e) => [R(e), 3]).concat([...tb.querySelectorAll(".seat .dl")].map((e) => [R(e), 2]))
-      .concat([...tb.querySelectorAll(".seat:not(.chipw)")].map((e) => [R(e.querySelector(".bx")), e.classList.contains("fold") ? 0.5 : 2]))
-      .concat([...tb.querySelectorAll(".pot b")].map((e) => [txt(e), 2]), [...tb.querySelectorAll(".pot span")].map((e) => [txt(e), 1]));
+    const all = (q, w) => [...tb.querySelectorAll(q)].map((e) => [R(e), typeof w === "function" ? w(e) : w]);
+    const taken = all(".hero-cards .cd,.brd .cd", 3).concat(all(".seat .dl", 2), all(".pot", 2), all(".seat.hero .bx", 2),
+      all(".seat:not(.chipw):not(.hero) .ps,.seat:not(.chipw):not(.hero) .st", (e) => (e.closest(".seat").classList.contains("fold") ? 0.5 : 2)));
     const at = (x, y) => [T.left + (T.width * x) / 100, T.top + (T.height * y) / 100];
     const seats = [...tb.querySelectorAll(".seat:not(.chipw)")].map((e) => at(parseFloat(e.style.left), parseFloat(e.style.top)));
-    [...tb.querySelectorAll(".chipw")].forEach((c) => {
-      const sx = +c.dataset.sx, sy = +c.dataset.sy, own = c.dataset.k === "0", r0 = R(c.firstElementChild);
-      // the usual spot, as tableHTML puts it (also after a resize, when the chip may have moved before)
-      const x0 = own ? sx - 22 : 50 + (sx - 50) * 0.55, y0 = own ? sy - 3 : 45 + (sy - 45) * 0.55;
-      const ox = (r0.left + r0.right) / 2 - (T.left + (T.width * parseFloat(c.style.left)) / 100), oy = (r0.top + r0.bottom) / 2 - (T.top + (T.height * parseFloat(c.style.top)) / 100);
-      const rect = ([x, y]) => { const cx = T.left + (T.width * x) / 100 + ox, cy = T.top + (T.height * y) / 100 + oy; return { left: cx - r0.width / 2, right: cx + r0.width / 2, top: cy - r0.height / 2, bottom: cy + r0.height / 2 }; };
-      // the player's own chip sits beside their seat, left first; the others go to the nearest spot around the usual one,
-      // where a step toward the middle (away from the seat) counts more than a step to the side
+    const top = Math.min(...[...tb.querySelectorAll(".hero-cards .cd")].map((e) => R(e).top), Infinity);
+    // the player's own bet last: the others have fewer places to go to
+    [...tb.querySelectorAll(".chipw")].sort((a, b) => (a.dataset.k === "0") - (b.dataset.k === "0")).forEach((c) => {
+      const sx = +c.dataset.sx, sy = +c.dataset.sy, own = c.dataset.k === "0", r0 = R(c.firstElementChild), w = r0.width, hh = r0.height;
+      const x0 = own ? sx : cx + (sx - cx) * 0.55, y0 = own ? (top < Infinity ? ((top - 6 - hh / 2 - T.top) / T.height) * 100 : sy - 30) : cy + (sy - cy) * 0.55;
+      const rect = ([x, y]) => { const [px, py] = at(x, y); return { left: px - w / 2, right: px + w / 2, top: py - hh / 2, bottom: py + hh / 2 }; };
+      // the nearest spot around the usual one, where a step toward the middle (away from the seat) counts more than a step to the side
       const tries = [], [mx, my] = at(sx, sy), p0 = at(x0, y0), d0 = Math.hypot(p0[0] - mx, p0[1] - my);
-      if (own) [[-22, -3], [22, -3], [-22, 3], [22, 3], [-26, -8], [26, -8]].forEach(([dx, dy], j) => tries.push([sx + dx, sy + dy, j]));
-      else [0.55, 0.65, 0.45, 0.75, 0.35, 0.85, 0.25].forEach((f) => [0, -4, 4, -8, 8, -12, 12, -16].forEach((dy) => [0, -4, 4, -8, 8, -12, 12].forEach((dx) => {
-        const x = 50 + (sx - 50) * f + dx, y = 45 + (sy - 45) * f + dy, [qx, qy] = at(x, y);
+      if (own) [0, -2, -4, -6, -8, -10, -12, 2, 4, 8, 12, 16].forEach((dy) => [0, -4, 4, -8, 8, -12, 12, -16, 16, -20, 20, -24, 24, -28, 28].forEach((dx) => tries.push([x0 + dx, y0 + dy, Math.abs(dx) + Math.abs(dy) * 1.3])));
+      else [0.55, 0.6, 0.65, 0.5, 0.45, 0.75, 0.35, 0.85, 0.25].forEach((f) => [0, -4, 4, -8, 8, -12, 12, -16, 16].forEach((dy) => [0, -4, 4, -8, 8, -12, 12, -16, 16, -20, 20, -24, 24].forEach((dx) => {
+        const x = cx + (sx - cx) * f + dx, y = cy + (sy - cy) * f + dy, [qx, qy] = at(x, y);
         tries.push([x, y, Math.hypot(qx - p0[0], qy - p0[1]) + 0.75 * Math.max(0, Math.hypot(qx - mx, qy - my) - d0)]);
       })));
       tries.sort((a, b) => a[2] - b[2]);
-      // a moved chip stays clearly nearer its own seat than any other (the player's own chip keeps its place beside them)
+      // a moved bet stays clearly nearer its own seat than any other (the player's own bet lies above the player's cards)
       const mine = ([x, y]) => {
-        if (own || (x === x0 && y === y0)) return true;
-        const [px, py] = at(x, y), d = Math.hypot(px + ox - mx, py + oy - my);
-        return seats.every(([qx, qy]) => (Math.abs(qx - mx) < 1 && Math.abs(qy - my) < 1) || 0.9 * Math.hypot(px + ox - qx, py + oy - qy) > d);
+        if (own) return true;
+        const [px, py] = at(x, y), d = Math.hypot(px - mx, py - my), lim = x === x0 && y === y0 ? 1 : 0.9;
+        return seats.every(([qx, qy]) => (Math.abs(qx - mx) < 1 && Math.abs(qy - my) < 1) || lim * Math.hypot(px - qx, py - qy) > d);
       };
       let best = null, least = Infinity;
       for (const t of tries) {
         const r = rect(t); if (r.left < T.left || r.right > T.right || r.top < T.top || r.bottom > T.bottom || !mine(t)) continue;
         if (!taken.some(([b]) => hit(r, b))) { best = t; break; }
-        const a = taken.reduce((n, [b, w]) => n + area(r, b) * w, 0); if (a < least) { least = a; best = t; }
+        const a = taken.reduce((n, [b, q]) => n + area(r, b) * q, 0); if (a < least) { least = a; best = t; }
       }
       const b = best || [x0, y0];
       c.style.left = b[0] + "%"; c.style.top = b[1] + "%";
@@ -131,7 +144,7 @@ function preTable(n, hero, st, ante, acts, cards, after) {
     if (t === "f") { seats[a].f = true; continue; }
     const add = amt - (seats[a].bet || 0); pot += add; seats[a].st -= add; seats[a].bet = amt; seats[a].bk = t === "j" ? "ai" : "rz"; seats[a].act = true;
   }
-  return { n, hero, seats, pot, potSub: ante ? `בקופה (כולל אנטה ${L("1BB")})` : "בקופה", cards };
+  return { n, hero, seats, pot, potSub: ante ? `כולל אנטה ${L("1BB")}` : "", cards };
 }
 const foldsUpTo = (from, to) => { const o = []; for (let a = from; a < to; a++) o.push([a, "f"]); return o; };
 const posName = (n, a) => (n === 9 ? POS9 : POS6)[a];
@@ -207,7 +220,7 @@ const DRILLS = {
           const e = S.evCall(p.i, p.b, p.st, p.ante, p.cb), d = e.ev - e.fold, right = d > 0 ? "call" : "fold", close = Math.abs(d) < CLOSE;
           const g = gradeEV(a, right, Math.abs(d), close);
           return Object.assign(g, {
-            right, rightTxt: right === "call" ? "משלם" : "פולד", unit: "bb",
+            right, rightTxt: right === "call" ? "משלם" : "פולד", unit: "bb", figs: [["אקוויטי נדרש", pct(e.need)], ["האקוויטי שלך", pct(e.eq), e.eq >= e.need ? "g" : "r"]],
             why: close ? `שתי הפעולות כמעט שוות (${evTxt(d)}).` : `יש לך ${L(pct(e.eq))} מול הטווח שלו, וצריך ${L(pct(e.need))}. ${right === "call" ? "משלמים." : "מקפלים."}`,
             det: `<p>${posName(n, sh)} עושה כאן אול-אין עם בערך ${L(pct(e.rangePct))} מהידיים (טווח נאש). מול הטווח הזה ל-${k} יש ${L(pct(e.eq))} אקוויטי.</p>
               <p>המחיר: משלמים ${bbTxt(toCall)} כדי לזכות בקופה, אז צריך ${L(pct(e.need))}. EV של תשלום: <b>${evTxt(e.ev)}</b>, פולד: <b>${evTxt(e.fold)}</b>.</p>
@@ -326,7 +339,7 @@ const DRILLS = {
       const set = [right]; for (const v of [wrong1, right + 9, right - 8, right + 15, right - 14]) if (v > 2 && v < 98 && set.every((x) => Math.abs(x - v) >= 4) && set.length < 4) set.push(v);
       const opts = set.sort((a, b) => a - b).map((v) => ["v" + v, L(v + "%")]);
       const deep = Math.max(40, Math.ceil((p.bet + 10) / 10) * 10); // both players have more than the bet
-      const T = { n: 2, hero: 0, seats: [{ st: deep, bet: 0 }, { st: deep - p.bet, bet: p.bet, bk: "rz", act: true }], pot: p.pot, potSub: "בקופה לפני ההימור", cards, board };
+      const T = { n: 2, hero: 0, seats: [{ st: deep, bet: 0 }, { st: deep - p.bet, bet: p.bet, bk: "rz", act: true }], pot: p.pot, potSub: "לפני ההימור", cards, board };
       return {
         T, tags: ["ריבר", "הדס-אפ"], opts,
         q: p.m ? "באיזו תדירות צריך להמשיך?" : "כמה אקוויטי צריך כדי לשלם?", sub: `היריב מהמר ${p.bet}BB לקופה של ${p.pot}BB`,
@@ -403,7 +416,7 @@ Object.assign(DRILLS, {
       for (let a = 0; a < hero; a++) if (a !== p.sh && a !== sb) { seats[a].f = true; seats[a].show = true; }
       seats[p.sh].bet = p.st[p.sh]; seats[p.sh].st = 0; seats[p.sh].bk = "ai"; seats[p.sh].act = true;
       if (p.sh !== sb && sb !== hero) { seats[sb].f = true; seats[sb].show = true; }
-      const T = { n, hero, seats, pot: 0.5 + 1 + 1 + p.st[p.sh] - (p.sh === sb ? 0.5 : 0), potSub: `בקופה (כולל אנטה ${L("1BB")})`, cards };
+      const T = { n, hero, seats, pot: 0.5 + 1 + 1 + p.st[p.sh] - (p.sh === sb ? 0.5 : 0), potSub: `כולל אנטה ${L("1BB")}`, cards };
       const pays = payOf(n);
       return {
         T, tags: ["שולחן גמר", `${n} שחקנים`, "ICM"], extra: `<div class="pays"><span class="pl">הפרסים</span>${pays.map((v, j) => `<span><b>${j + 1}</b> ${L(Math.round(v) + "%")}</span>`).join("")}</div>`,
@@ -414,7 +427,7 @@ Object.assign(DRILLS, {
           const g = a === right ? { grade: "best", loss: 0 } : close ? { grade: "good", loss: 0 } : { grade: Math.abs(d) < 0.6 ? "inacc" : Math.abs(d) < 1.5 ? "mistake" : "blunder", loss: 0 };
           const chipRight = x.eq > x.needChip ? "call" : "fold";
           return Object.assign(g, {
-            right, rightTxt: right === "call" ? "משלם" : "פולד", unit: "none",
+            right, rightTxt: right === "call" ? "משלם" : "פולד", unit: "none", figs: [["נדרש בצ'יפים", pct(x.needChip)], ["נדרש ב-ICM", pct(x.needIcm)], ["האקוויטי שלך", pct(x.eq), x.eq >= x.needIcm ? "g" : "r"]],
             why: close ? `כמעט שוויון בכסף (${L((d >= 0 ? "+" : "") + d.toFixed(2) + "%")} מהפרסים).` : `יש לך ${L(pct(x.eq))} מול הטווח שלו. בצ'יפים צריך ${L(pct(x.needChip))}, אבל ב-ICM צריך ${L(pct(x.needIcm))}. ${right === "call" ? "משלמים." : "מקפלים."}`,
             det: `<p>${chipRight !== right ? `<b>כאן ICM הופך את ההחלטה:</b> לפי צ'יפים בלבד ${chipRight === "call" ? "משלמים" : "מקפלים"}. ` : ""}הפסד עולה לך יותר כסף ממה שזכייה מרוויחה, ולכן צריך יותר אקוויטי מהמחיר בצ'יפים (בבל פקטור ${L(x.bf.toFixed(2))}).</p>
               <p>כמה מהפרסים שווה כל תוצאה: פולד <b>${L(x.evFold.toFixed(1) + "%")}</b>, ניצחון ${L(x.win.toFixed(1) + "%")}, הפסד ${L(x.lose.toFixed(1) + "%")}. תשלום שווה בממוצע <b>${L(x.evCall.toFixed(1) + "%")}</b></p>
@@ -648,7 +661,7 @@ Object.assign(DRILLS, {
           const g = { grade: v === right ? "best" : off <= 5 ? "good" : off <= 12 ? "inacc" : "mistake", loss: 0 };
           const call = e.ev > e.fold;
           return Object.assign(g, {
-            right: "v" + right, rightTxt: right + "%", unit: "none",
+            right: "v" + right, rightTxt: right + "%", unit: "none", figs: [["אקוויטי נדרש", pct(e.need)], ["האקוויטי שלך", pct(e.eq), e.eq >= e.need ? "g" : "r"]],
             why: `ל-${k} יש ${L(right + "%")} מול הטווח שלו. צריך ${L(pct(e.need))} כדי לשלם, אז ${call ? "משלמים" : "מקפלים"}.`,
             det: `<p>${posName(n, sh)} עושה אול-אין ב-${p.st}BB עם בערך ${L(pct(e.rangePct))} מהידיים (טווח נאש). אקוויטי מול טווח הוא הממוצע מול כל היד שהוא יכול להחזיק, לפי מספר הקומבינציות של כל יד.</p>
               <p>מה זה אומר: משלמים ${bbTxt(p.st - 1)}, צריך ${L(pct(e.need))}, ויש ${L(pct(e.eq))}. ${L("EV")} של תשלום: <b>${evTxt(e.ev)}</b>, פולד: <b>${evTxt(e.fold)}</b>.</p>
@@ -727,7 +740,7 @@ Object.assign(DRILLS, {
           const g = { grade: acc >= 0.9 ? "best" : acc >= 0.8 ? "good" : acc >= 0.65 ? "inacc" : acc >= 0.45 ? "mistake" : "blunder", loss: 0 };
           const tp = Math.round(pctR(tw) * 100), mp = Math.round(pctR((i) => (PAINT.has(i) ? 1 : 0)) * 100);
           return Object.assign(g, {
-            right: "done", rightTxt: "", unit: "none",
+            right: "done", rightTxt: "", unit: "none", head: `התאמה של ${L(sc + "%")} לטווח`, figs: [["הטווח הנכון", tp + "%"], ["צבעת", mp + "%"]],
             why: `התאמה של ${L(sc + "%")} לטווח. הטווח הנכון הוא בערך ${L(tp + "%")} מהידיים, וצבעת ${L(mp + "%")}.${miss ? ` חסרות ${L(String(miss))} ידיים.` : ""}${extra ? ` ${L(String(extra))} ידיים מיותרות.` : ""}`,
             det: `<div class="legend"><span class="lg-k in"></span>צבעת ונכון <span class="lg-k miss"></span>חסר <span class="lg-k ext"></span>מיותר <span class="lg-k mx"></span>יד מעורבת</div>${grid13((i) => { const w = tw(i), x = PAINT.has(i); return w > 0.05 && w < 0.95 ? "mx" : w >= 0.95 ? (x ? "in" : "miss") : x ? "ext" : ""; })}
               <p>${push ? "בטווח פוש לפי נאש ידיים עם אס וזוגות נכנסות ראשונות, ואחריהן ידיים סוטד מחוברות. ככל שיש פחות שחקנים אחריך, הטווח רחב יותר." : "ככל שהעמדה מאוחרת יותר, הטווח רחב יותר: ידיים סוטד וידיים עם אס נכנסות קודם, ואופסוט חלשות אחרונות."} ידיים מעורבות נספרות לפי התדירות שלהן.</p>`,
@@ -901,9 +914,9 @@ function showQ() {
   APP.innerHTML = `<div class="drillv">
     <div class="dbar"><button class="x" id="qx" aria-label="יציאה">✕</button><div class="tt"><b>${esc(title)}</b><div class="prog"><i style="width:${(100 * RUN.k) / RUN.list.length}%"></i></div></div><span class="mu sm">${L(RUN.k + 1 + "/" + RUN.list.length)}</span></div>
     <div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}${RUN.o.review ? `<span class="tag y">${esc(D.he)}</span>` : ""}${RUN.o.preview ? '<span class="tag y">תצוגה מקדימה</span>' : ""}</div>
-    ${Q.view || tableHTML(Q.T) + (Q.extra || "")}
+    <div class="qv${Q.extra ? " ex" : ""}">${Q.view || tableHTML(Q.T) + (Q.extra || "")}</div>
     <div class="prompt"><div class="q">${Q.q}</div><div class="a">${Q.sub}</div></div>
-    <div class="acts${Q.list ? " list" : ""}" style="--n:${Q.opts.length}">${Q.opts.map((o, j) => `<button class="btn ${({ fold: "f", call: "c", raise: "r", jam: "j" })[o[0]] || "o"}" data-a="${o[0]}" data-k="${j + 1}">${actEn(o[1])}${o[2] ? `<small>${String(o[2]).replace(/^ל-/, "")}</small>` : ""}</button>`).join("")}</div>
+    <div class="acts n${Q.opts.length}${Q.list ? " list" : Q.opts.some((o) => /[א-ת]/.test(actEn(o[1]))) ? "" : " ltra"}" style="--n:${Q.opts.length}">${Q.opts.map((o, j) => `<button class="btn ${({ fold: "f", call: "c", raise: "r", jam: "j" })[o[0]] || "o"}" data-a="${o[0]}" data-k="${j + 1}">${actEn(o[1])}${o[2] ? `<small>${String(o[2]).replace(/^ל-/, "")}</small>` : ""}</button>`).join("")}</div>
   </div><div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>`;
   $("qx").onclick = () => { RUN = null; route(); };
   APP.querySelectorAll(".acts .btn").forEach((b) => (b.onclick = () => answer(b.dataset.a)));
@@ -915,14 +928,18 @@ function answer(a) {
   RUN.done = true;
   const it = RUN.list[RUN.k], R = RUN.q.answer(a);
   RUN.res.push({ mod: it.mod, grade: R.grade, loss: R.loss || 0, p: it.p });
-  APP.querySelectorAll(".acts .btn").forEach((b) => { b.disabled = true; if (b.dataset.a === R.right) b.style.outline = "2px solid #22D160"; });
+  APP.querySelectorAll(".acts .btn").forEach((b) => { b.disabled = true; if (b.dataset.a === R.right) b.classList.add("right"); });
   const cost = R.unit === "bb" && R.loss > 0 ? `עלה לך ${L(R.loss.toFixed(2) + "BB")}` : R.unit === "freq" ? "לפי תדירויות (קירוב)" : "";
   const last = RUN.k + 1 >= RUN.list.length;
-  $("sheetIn").innerHTML = `<div class="gr"><span class="gchip g-${R.grade}">${R.label || GRADE_HE[R.grade]}</span><span class="cost">${cost}</span></div>
+  // what was chosen and what is best stand beside the grade, the numbers next to them, then the reason
+  const my = RUN.q.opts.length > 1 ? (RUN.q.opts.find((o) => o[0] === a) || [])[1] || "" : "", off = R.grade !== "best" && R.rightTxt;
+  const head = R.head || (off ? `${R.ansLbl || "התשובה הכי טובה"}: ${R.rightTxt}` : my), sub = [off && my ? `בחרת: ${my}` : "", cost].filter(Boolean).join(" · ");
+  const nx = RUN.list[RUN.k + 1], go = last ? "לסיכום" : TQM(it.mod) ? "לשאלה הבאה" : it.mod === "hq" && nx && nx.mod === "hq" && nx.p.h === it.p.h ? "להחלטה הבאה" : "לתרגיל הבא";
+  $("sheetIn").innerHTML = `<div class="gr${R.figs ? " wf" : ""}"><span class="gchip g-${R.grade}">${R.label || GRADE_HE[R.grade]}</span><div class="grt">${head ? `<b>${head}</b>` : ""}${sub ? `<span>${sub}</span>` : ""}</div></div>
+    ${R.figs ? `<div class="figs n${R.figs.length}">${R.figs.map(([n, v, c]) => `<div><span>${n}</span><b class="${c || ""}">${L(v)}</b></div>`).join("")}</div>` : ""}
     <div class="why">${R.why}</div>
-    ${R.grade !== "best" && R.rightTxt ? `<div class="ansl">${R.ansLbl || "התשובה הכי טובה"}: <b>${R.rightTxt}</b></div>` : ""}
     ${R.det || (R.src && /קירוב|הערכה|הנחה/.test(R.src)) ? `<details class="more"><summary>עוד פרטים</summary><div class="det">${R.det}${R.src && /קירוב|הערכה|הנחה/.test(R.src) ? `<div class="src">${R.src}</div>` : ""}</div></details>` : ""}
-    <button class="btn pri full" id="qn">${last ? "לסיכום" : "הבא"}</button>`;
+    <div class="shf"><button class="btn pri full" id="qn">${go}</button></div>`;
   requestAnimationFrame(() => $("sheet").classList.add("on"));
   $("qn").onclick = next;
   if (ME && ME.signedIn && !ME.noPlay && !RUN.o.preview) RUN.post = api("/api/lab/answer", { mod: it.mod, choice: R.choice, grade: R.grade, loss: R.loss || 0, spot: it.p, sk: skOf(it.mod, it.p), rid: it.rid || "", link: (RUN.o.link && RUN.o.link.id) || "", hw: RUN.o.hw || "", ch: RUN.o.ch ? RUN.o.ch.id : "", chi: it.chi == null ? -1 : it.chi, daily: RUN.o.daily || "" }).then((d) => { tqGot(it, d); if (d && d.free && ME.access) ME.access.free = d.free; if (d && d.freeDone && ME.access && ME.access.free) ME.access.free.left = 0; if (d && d.progress) ME.progress = d.progress; if (d && d.daily) ME.daily = d.daily; if (d && d.league && RUN) RUN.lgGot = (RUN.lgGot || 0) + (d.league.got || 0); });
@@ -938,7 +955,7 @@ function summaryView() {
   APP.innerHTML = `<div class="sum">
     <div class="mu">${esc(o.review ? "חזרה על טעויות" : o.ch ? o.ch.title || "אתגר ספוט" : o.title || DRILLS[o.mod].he)}</div>
     <div class="big">${score}</div><div class="mu">ציון הסבב</div>
-    <div class="bars">${Object.keys(cnt).map((g) => `<div><b>${cnt[g]}</b>${GRADE_HE[g]}</div>`).join("")}</div>
+    <div class="bars">${Object.keys(cnt).map((g) => `<div class="b-${g}${cnt[g] ? "" : " nil"}"><b>${cnt[g]}</b>${GRADE_HE[g]}</div>`).join("")}</div>
     <p>${score >= 90 ? "סבב חזק. השחקן שמחליט ככה לאורך זמן מרוויח." : score >= 70 ? "סבב טוב, עם כמה החלטות לשפר." : "יש כאן ליק ברור. כדאי לעבור על הטעויות ולחזור לתרגיל."}${lossBB > 0.05 ? ` הטעויות עלו ${L(lossBB.toFixed(2) + "BB")}.` : ""}</p>
     ${o.daily && ME && ME.daily && ME.daily.fin ? `<p><b>התרגיל היומי הושלם.</b>${ME.daily.streak > 1 ? ` ${ME.daily.streak} ימים ברצף.` : ""} מחר מחכה לך תרגיל חדש.</p>` : ""}
     ${RUN.lgGot ? `<p class="mu sm">${RUN.lgGot} נקודות לליגה החודשית</p>` : ""}
