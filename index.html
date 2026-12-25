@@ -11114,6 +11114,7 @@ OPRO.say = (t) => rtSend("msg", t);
 OPRO.toggleChat = () => { RT.open = !RT.open; if (RT.open) markSeen(); renderChat(); if (RT.open) setTimeout(() => { const i = document.getElementById("opChatIn"); if (i && window.innerWidth > 760) i.focus(); }, 50); };
 function renderChat() {
   let w = document.getElementById("opChatW");
+  document.body.classList.toggle("chaton", inRoom()); // the coach's button makes room for the chat button at once, not only with the next action
   if (!inRoom()) { if (w) w.remove(); return; }
   if (!w) { w = document.createElement("div"); w.id = "opChatW"; document.body.appendChild(w); }
   const me = mySeat;
@@ -11165,7 +11166,7 @@ function handoffBoot() {
 setInterval(() => {
   try {
     if (inRoom()) { if (!document.getElementById("opChatW")) renderChat(); if (!RT.polling) rtPoll(); turnWatch(); }
-    else { const w = document.getElementById("opChatW"); if (w) w.remove(); }
+    else { const w = document.getElementById("opChatW"); if (w) { w.remove(); document.body.classList.remove("chaton"); } }
     if (!soloHero()) { const c = document.getElementById("opCoach"); if (c && (!G || G.ended || soloHero() == null)) c.remove(); }
   } catch (e) {}
 }, 700);
