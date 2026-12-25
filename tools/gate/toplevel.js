@@ -117,6 +117,7 @@ const ids = (r) => ((r.j && r.j.sessions) || []).map((s) => s.id);
   r = await book("rotem", "FULLADV1"); ok(r.j && r.j.waitlist && r.j.place === 1 && (await card("rotem")) === "0/0/1", "full: a top player joins the waitlist, nothing is taken from the card");
   ok((await cancel("full3", "FULLADV1")).j.ok, "a seat opens");
   r = await req("POST", "/api/book/accept", pl("rotem"), { id: "FULLADV1" }); ok(r.j && r.j.ok && (await card("rotem")) === "0/0/0", "the seat is taken with the top card");
+  ok((await cancel("full4", "FULLADV1")).j.ok && /מקום אחד פנוי/.test(plain((await req("GET", "/book/FULLADV1", pl("gali"))).t)), "one place left is written in words");
 
   // ---- 7. from the quiz straight to a session's page, and a payment there ----
   const quiz = async (n, parts) => { const raw = JSON.stringify({ ts: Date.now(), name: n, email: n + "@x.com", level: "basic", parts, track: "full" }); return (await req("POST", "/api/site/quiz", "", raw, signed(SITE, raw))).j; };
@@ -173,6 +174,10 @@ const ids = (r) => ((r.j && r.j.sessions) || []).map((s) => s.id);
     const fit = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), txt = () => p.evaluate(() => document.body.innerText.replace(/[\u2066-\u2069\u2060]/g, "")), shot = async (n) => { if (OUT) await p.screenshot({ path: path.join(OUT, n + "-" + nm + ".png"), fullPage: true }); };
     await p.goto(B + "/"); await p.waitForFunction(() => /אימונים לשריון/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
     let v = await txt(); ok(/אימונים לשריון ברמות טופ ומתקדמים/.test(v) && /· מתקדמים/.test(v) && (await fit()), nm + ": the home lists the sessions with their level"); await shot("home");
+    // every open session: the date on one line, the details whole (next to it on a computer, under it on a phone), nothing broken in the middle
+    const rows = await p.evaluate(() => [...document.querySelectorAll("#stuHome .sh-sub")].map((e) => { const box = (x) => { const r = document.createRange(); r.selectNodeContents(x); const c = [...r.getClientRects()].filter((q) => q.width > 0); return { top: Math.min(...c.map((q) => q.top)), h: Math.max(...c.map((q) => q.bottom)) - Math.min(...c.map((q) => q.top)) }; }, d = box(e.parentElement.firstChild), s = box(e); return { t: e.textContent, date: Math.round(d.h), sub: Math.round(s.h), under: s.top > d.top + 8 }; }));
+    const whole = rows.length > 1 && rows.every((x) => x.sub < 26 && x.date < 26 && x.under === (nm === "phone")); ok(whole, nm + ": each open session reads in whole lines" + (whole ? "" : " " + JSON.stringify(rows)));
+    ok(rows.some((x) => / מקום אחד$/.test(x.t)) && !rows.some((x) => /(^|\D)1 מקומות/.test(x.t)), nm + ": one place left is written in words" + (rows.some((x) => /מקום אחד$/.test(x.t)) ? "" : " " + rows.map((x) => x.t).join(" | ")));
     await p.goto(B + "/book/" + A2); v = await txt(); ok(/עם הכרטיסייה של טופ נכנסים גם לאימונים של מתקדמים\./.test(v) && (await fit()), nm + ": the session's page"); await shot("book");
     await p.goto(B + "/my"); v = await txt(); ok(/אימונים פתוחים ברמות טופ ומתקדמים/.test(v) && (await fit()), nm + ": my sessions"); await shot("my");
     await p.goto(B + "/sessions/top"); ok(/ליד כל אימון כתובה הרמה שלו/.test(await txt()) && (await fit()), nm + ": the top level page"); await shot("sessions");
