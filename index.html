@@ -321,12 +321,7 @@ body.student #remoteToggleCreate,body.student #remoteCreatePane,body.student #ta
 .lg-row .a{font-weight:900;font-size:11.5px;padding:1px 8px;border-radius:999px}
 .a.fold{background:#27323d;color:#aebccb}.a.check,.a.call{background:#e9e6da;color:#1f1d17}.a.bet,.a.raise{background:#2bd46a;color:#04120a}.a.allin{background:#d9363d;color:#fff}.a.post{background:#1d2c3a;color:#8fb3d0}
 /* ---------- modals ---------- */
-.privacy{position:fixed;inset:0;background:radial-gradient(800px 500px at 50% 30%,#0f2a20,#05080c);z-index:150;display:none;align-items:center;justify-content:center;padding:20px}
-.privacy.open{display:flex}
-.privacybox{text-align:center;max-width:380px;width:100%;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:24px;padding:28px 22px}
 .privlabel{font-size:12px;letter-spacing:.14em;color:var(--muted);font-weight:800}
-.privacybox h2{font-size:34px;margin:8px 0 10px}
-.privacybox p{color:var(--muted);line-height:1.6;margin:0 0 18px}
 .modal{position:fixed;inset:0;background:rgba(2,5,8,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:120;display:none;align-items:flex-start;justify-content:center;padding:3vh 12px;overflow:auto}
 .modal.open{display:flex}
 .modalbox{width:min(1080px,100%);background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:22px;padding:20px;box-shadow:0 40px 90px rgba(0,0,0,.65)}
@@ -1365,15 +1360,6 @@ render();
   </div>
 </section>
 
-<div class="privacy" id="privacy">
-  <div class="privacybox">
-    <div class="privlabel">תור פרטי</div>
-    <h2 id="privName" aria-live="polite"></h2>
-    <p>מעבירים את המכשיר לשחקן הבא. הקלפים נשארים מוסתרים עד שילחץ על הצגת קלפים.</p>
-    <button type="button" class="btn gold wide" onclick="reveal()">הצג את הקלפים שלי</button>
-  </div>
-</div>
-
 <div class="modal" id="archiveModal"><div class="modalbox" id="archiveBox"></div></div>
 <div class="modal" id="historyModal"><div class="modalbox" id="historyBox"></div></div>
 <div class="modal" id="dlgModal" style="z-index:140"><div class="modalbox narrow" id="dlgBox"></div></div>
@@ -1643,13 +1629,11 @@ function loadSpot(spot){
    G.fullSeq++;G.acted=new Set();mark(r.seat);
  }
  G.current=spot.actorSeat!=null?spot.actorSeat:(spot.heroSeat!=null?spot.heroSeat:0);
- wasShown={};revealSeat=null;handPotTrail=[];
+ wasShown={};revealSeat=G.current;handPotTrail=[];
  $('lobby').classList.add('hidden');$('game').classList.remove('hidden');$('exitBtn').classList.remove('hidden');$('hudmini').classList.remove('hidden');$('topStatus').classList.add('hidden');
- render();
- $('privName').textContent=G.p[G.current].name;
- $('privacy').classList.add('open');sfx('turn');
+ render();sfx('turn');
 }
-function backToLobby(){clearInterval(timer);clearInterval(levelTimer);G=null;$('privacy').classList.remove('open');$('exitBtn').classList.add('hidden');$('hudmini').classList.add('hidden');$('topStatus').classList.remove('hidden');$('game').classList.add('hidden');$('lobby').classList.remove('hidden');switchTab('free')}
+function backToLobby(){clearInterval(timer);clearInterval(levelTimer);G=null;$('exitBtn').classList.add('hidden');$('hudmini').classList.add('hidden');$('topStatus').classList.remove('hidden');$('game').classList.add('hidden');$('lobby').classList.remove('hidden');switchTab('free')}
 function confirmBackToLobby(){
  $('historyBox').innerHTML=`<h2>יציאה מהשולחן</h2><p class="muted">ההתקדמות בסשן הנוכחי תימחק. להמשיך?</p>
    <div style="display:flex;gap:8px;margin-top:16px">
@@ -1777,8 +1761,8 @@ function startSession(){if(document.body.classList.contains('nobots')&&$('soloBo
  soundOn=+($('sound')?.value||0)===1;try{localStorage.setItem('op_sound',soundOn?'1':'0')}catch(e){}wasShown={};try{if(soundOn)ensureAudio();}catch(e){}
  if($('soloBots')&&$('soloBots').value==='1'){let humanSeat=+($('soloSeat')?.value||0);G.botSeats=Array.from({length:n},(_,i)=>i).filter(i=>i!==humanSeat)}else{G.botSeats=[]}
  botScheduledFor=null;clearTimeout(botTimer);
- // newHand ran before botSeats existed: close the "pass the device" cover it opened, also when the player acts first
- if(G.botSeats&&G.botSeats.length){if(G.botSeats.includes(G.current)){$('privacy').classList.remove('open');revealSeat=null;render()}else privacy()}
+ // newHand ran before it was known which seats are bots: give the first turn now
+ if(G.botSeats.includes(G.current)){revealSeat=null;render()}else openTurn();
  playerStats={};statsProcessedHands=0;
  G.bountyOn=$('tourneyFormat')&&$('tourneyFormat').value==='1';
  if(G.bountyOn){
@@ -1853,7 +1837,7 @@ function newHand(){if(G.isSpot){showSpotDebrief();return}if(G.ended)return;apply
  /* a blind that went all-in when posting has no decision: skip it, and run the board out when nobody is left to act */
  if(G.current!=null&&(G.p[G.current].allin||G.p[G.current].fold))G.current=nextSeat(G.current,true);
  if(G.current==null||noBetPossible()){G.current=null;G.turnLeft=G.decision=0;return runout()}
- G.turnLeft=G.decision=turnClockSecs();render();privacy()
+ G.turnLeft=G.decision=turnClockSecs();render();openTurn()
 }
 function callAmt(i){return Math.max(0,G.maxBet-G.p[i].bet)}function minRaiseTo(){return G.maxBet===0?G.bb:G.maxBet+G.lastFullRaise}
 function canRaise(i){let q=G.p[i],c=callAmt(i);if(q.fold||q.allin||q.stack<=c)return false;if(!G.acted.has(i))return true;if(G.lastActSeq[i]<G.fullSeq)return true;let faced=G.lastFacing[i]??G.maxBet;return(G.maxBet-faced)>=G.lastFullRaise}
@@ -1872,11 +1856,11 @@ function act(type,target){if(G.paused||G.ended||G.current==null||revealSeat!==G.
 function actors(){return G.p.map((q,i)=>({q,i})).filter(x=>!x.q.fold&&!x.q.allin&&x.q.stack>0)}function liveIds(){return G.p.map((q,i)=>!q.fold?i:null).filter(x=>x!==null)}
 function roundDone(){let a=actors();return !a.length||a.every(x=>G.acted.has(x.i)&&x.q.bet===G.maxBet)}
 function noBetPossible(){let a=actors();return a.length===0||(a.length===1&&callAmt(a[0].i)===0)}
-function advance(){let live=liveIds();if(live.length===1)return awardFold(live[0]);if(roundDone()){if(noBetPossible())return runout();return nextStreet()}G.current=nextSeat(G.current,true);G.turnLeft=G.decision=turnClockSecs();render();privacy()}
+function advance(){let live=liveIds();if(live.length===1)return awardFold(live[0]);if(roundDone()){if(noBetPossible())return runout();return nextStreet()}G.current=nextSeat(G.current,true);G.turnLeft=G.decision=turnClockSecs();render();openTurn()}
 function dealBoard(n){G.deck.pop();for(let k=0;k<n;k++)G.board.push(G.deck.pop())}
 function nextStreet(){G.p.forEach(q=>q.bet=0);G.maxBet=0;G.lastFullRaise=G.bb;G.acted=new Set();G.fullSeq=0;G.lastActSeq=Array(G.n).fill(-1);G.lastFacing=Array(G.n).fill(null);G.actionLabel=Array(G.n).fill(null);
  if(G.street==='PREFLOP'){dealBoard(3);G.street='FLOP'}else if(G.street==='FLOP'){dealBoard(1);G.street='TURN'}else if(G.street==='TURN'){dealBoard(1);G.street='RIVER'}else return showdown();
- if(noBetPossible())return runout();G.current=nextSeat(G.button,true);G.turnLeft=G.decision=turnClockSecs();G.log.push(G.street);render();privacy()
+ if(noBetPossible())return runout();G.current=nextSeat(G.button,true);G.turnLeft=G.decision=turnClockSecs();G.log.push(G.street);render();openTurn()
 }
 function revealStreetLabel(){
  let n=G.revealCount!=null?G.revealCount:G.board.length;
@@ -2038,8 +2022,9 @@ setInterval(()=>{try{if(!G||G.ended||G.paused||G.current==null||G.street==='SHOW
  if(Date.now()-_bwT>8000){_bwT=Date.now();_bwTries++;if(_bwTries>=2){_bwTries=0;const cs=G.current;revealSeat=cs;try{act(callAmt(cs)>0?'fold':'call')}catch(e){}}else{botScheduledFor=null;maybeBotAct()}}}catch(e){}},2000);
 setInterval(()=>{try{if(G&&G.auto&&!G.paused&&!G.ended&&G.street==='SHOWDOWN'&&G.finishedAt&&!(remoteMode&&!isHost)&&Date.now()-G.finishedAt>HAND_REVIEW_MS+3500&&!G.waitReentry&&$('endModal')&&!$('endModal').classList.contains('open')){G.pendingReveal=false;G.finishedAt=Date.now();G.handResult=null;G.button=nextSeat(G.button);newHand()}}catch(e){}},1500);
 function finishTournament(i){try{sendSessionSummary()}catch(e){}soloClear();G.ended=true;G.current=null;render();if(G.isSpot){showSpotDebrief();return}$('endTitle').textContent=i!=null?`${G.p[i].name} ניצח/ה את הסשן`:'הסשן הושלם';try{const el=$('endPlaces'),pl=G.places||[],rows=G.p.map((q,k)=>({k,pl:k===i?1:pl[k]})).filter(x=>x.pl).sort((a,b)=>a.pl-b.pl);el.innerHTML=(!isCashMode()&&rows.length>1)?rows.map(x=>`<div><b>${x.pl}</b><span>${esc(G.p[x.k].name)}</span></div>`).join(''):'';el.style.display=el.innerHTML?'':'none'}catch(e){}$('endModal').classList.add('open')}
-function privacy(){if(G.current==null||G.ended)return;revealSeat=null;if(remoteMode)return;if(G.botSeats&&G.botSeats.includes(G.current))return;if(G.botSeats&&G.botSeats.length===G.n-1&&!G.isSpot){revealSeat=G.current;$('privacy').classList.remove('open');render();return}$('privName').textContent=G.p[G.current].name;$('privacy').classList.add('open');beep()}
-function reveal(){revealSeat=G.current;$('privacy').classList.remove('open');render()}
+// the seat in turn plays at once, with its cards open and no window in between. A bot's cards stay closed (in the first hand
+// of a game startSession calls again, once it is known which seats are bots), and in a room each player has his own device
+function openTurn(){if(G.current==null||G.ended)return;revealSeat=null;if(remoteMode||(G.botSeats?G.botSeats.includes(G.current):!G.isSpot))return;revealSeat=G.current;render()}
 window.RIT=parseInt(localStorage.getItem('op_rit')||'0')||0;
 function isCashMode(){return !!(G&&G.mode&&String(G.mode)[0]==='c')}
 /* cash: a player who lost the stack buys in again for the starting stack before the next hand (as at a cash table);
@@ -2057,7 +2042,8 @@ async function requestRabbit(){
  if(!remoteMode||isHost){G.rabbitShown=!G.rabbitShown;render();return}
  try{await fetch('/api/kv/append',{method:'POST',headers:authHdr(),body:JSON.stringify({key:`room_${myRoom}_queue`,item:{seat:mySeat,type:'rabbit',amount:0,id:Date.now()+'_'+Math.random()}})})}catch(e){}
 }
-function togglePause(){if(remoteMode&&!isHost)return;G.paused=!G.paused;render();if(!G.paused){armNext();botScheduledFor=null;maybeBotAct()}}function nextManual(){if(G.street==='SHOWDOWN'&&!G.ended){G.button=nextSeat(G.button);newHand()}}
+// going on after a pause gives the turn back (a game that was refreshed on the player's own turn is resumed on pause, with no open seat)
+function togglePause(){if(remoteMode&&!isHost)return;G.paused=!G.paused;render();if(!G.paused){if(!remoteMode)openTurn();armNext();botScheduledFor=null;maybeBotAct()}}function nextManual(){if(G.street==='SHOWDOWN'&&!G.ended){G.button=nextSeat(G.button);newHand()}}
 function tick(){
  if(!G||G.paused||G.ended||G.current==null||!G.decision)return;
  G.turnLeft--;
@@ -3039,7 +3025,6 @@ function wheelAdjustRaise(ev){
  let r=$('raiseRange');if(r)r.value=el.value;
 }
 function ensureAudio(){if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}
-function beep(){try{if(!soundOn)return;ensureAudio();let o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=660;g.gain.value=.0001;o.connect(g);g.connect(actx.destination);let t=actx.currentTime;g.gain.exponentialRampToValueAtTime(.05,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.start(t);o.stop(t+.2)}catch(e){}}
 /* ---- OUTPLAY sounds: synthesized table sounds (cards, chips, check knock, fold, all-in, win).
    Same synth for live play (actx) and for the hand videos (an offline AudioContext routed into the recording). ---- */
 // recorded table sounds: Kenney "Casino Audio" and "Impact Sounds" (CC0, kenney.nl). Cleanest takes, trimmed, low-passed and
@@ -4709,7 +4694,7 @@ async function leaveRoom(silent){
  clearSessionLocal();linkBad='';linkErrAt=hostGoneAt=0;
  remoteMode=false;myRoom=null;mySeat=null;isHost=false;hostToken=null;seatToken=null;history=[];statsStore={};G=null;_metaCache=null;lastPermSig='';reqSig='';
  $('remoteWaitingRoom').classList.add('hidden');$('exitBtn').classList.add('hidden');$('hudmini').classList.add('hidden');$('topStatus').classList.remove('hidden');
- $('privacy').classList.remove('open');$('game').classList.add('hidden');$('lobby').classList.remove('hidden');
+ $('game').classList.add('hidden');$('lobby').classList.remove('hidden');
  showRemotePane('create');switchTab('remote');
  try{if(window._lastSum&&window._lastSum.list.length&&Date.now()-window._lastSum.ts<60000){setTimeout(showEmailSummary,500);window._vidDone=null;setTimeout(()=>{genStudentVideos(true)},1500)}}catch(e){}
 }
@@ -4777,7 +4762,7 @@ function heroSeat(){
  if(!G)return 0;
  if(remoteMode&&mySeat!=null)return mySeat;
  if(G.botSeats&&G.botSeats.length){for(let i=0;i<G.n;i++)if(!G.botSeats.includes(i))return i}
- if(G.current!=null&&!G.isSpot)_lastHero=G.current;
+ if(G.current!=null)_lastHero=G.current; // every seat played by hand, and a drill position: the seat in turn stands at the bottom with its cards
  return Math.min(_lastHero,G.n-1);
 }
 function seatXY(d,n,kind){
@@ -6096,7 +6081,7 @@ function confirmBackToLobby(){
   <div class="toolbar" style="margin-top:14px">${history.length&&can('export')?`<button type="button" class="btn gold" onclick="closeModal('dlgModal');openExport()">הורדת Hand History</button>`:''}<button type="button" class="btn red" onclick="closeModal('dlgModal');${remoteMode?'leaveRoom()':'backToLobby()'}">${go}</button><button type="button" class="btn ghost" onclick="closeModal('dlgModal')">ביטול</button></div>`;
  $('dlgModal').classList.add('open');
 }
-function backToLobby(){try{pushArchive(true)}catch(e){}soloClear();clearInterval(timer);clearInterval(levelTimer);G=null;lastDockKey='';$('privacy').classList.remove('open');$('game').classList.add('hidden');$('lobby').classList.remove('hidden');switchTab('free')}
+function backToLobby(){try{pushArchive(true)}catch(e){}soloClear();clearInterval(timer);clearInterval(levelTimer);G=null;lastDockKey='';$('game').classList.add('hidden');$('lobby').classList.remove('hidden');switchTab('free')}
 new MutationObserver(()=>{if($('game').classList.contains('hidden')){$('topTools').style.display='none';document.body.classList.remove('ingame');$('hudmini').classList.add('hidden');$('topStatus').classList.remove('hidden');lastDockKey=''}}).observe($('game'),{attributes:true,attributeFilter:['class']});
 window.addEventListener('resize',()=>{if(G){lastDockKey='';render()}if(rp.H&&$('historyModal').classList.contains('open')&&$('rpTable'))rpRefresh()});
 

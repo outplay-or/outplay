@@ -36,7 +36,7 @@ const LIB = () => {
     const p = await open(w, h, true), z = w + "x" + h, bad = [], hs = new Set(); let looks = 0;
     for (const n of NS) {
       const r = await p.evaluate(async ([n, seed]) => {
-        const zz = (ms) => new Promise((q) => setTimeout(q, ms)), T = $("table"), out = [], hero = () => heroSeat(), draw = async () => { $("privacy").classList.remove("open"); render(); await zz(380); }; brdStart(n, seed); const seen = {};
+        const zz = (ms) => new Promise((q) => setTimeout(q, ms)), T = $("table"), out = [], hero = () => heroSeat(), draw = async () => { render(); await zz(380); }; brdStart(n, seed); const seen = {};
         const see = (k) => out.push([k, brdLook(T)]);
         for (let g = 0; g < 90 && G.current != null && G.street !== "SHOWDOWN"; g++) { const mine = G.current === hero(), k = G.street + (mine ? ", your turn" : ", another's turn"); if (!seen[k] && (G.street === "RIVER" || G.street === "FLOP")) { seen[k] = 1; await draw(); see(k); } revealSeat = G.current; act("call"); }
         clearTimeout(nextTimer); G.pendingReveal = false; await draw(); clearTimeout(nextTimer); see("the end"); return out; }, [n, SEED]);
@@ -54,7 +54,7 @@ const LIB = () => {
     const p = await open(1366, 768); const o = await p.evaluate(async () => { const st0 = window.setTimeout; window.setTimeout = (f, ms, ...a) => st0(f, ms > 100 ? ms / 15 : ms, ...a); const zz = (ms) => new Promise((z) => st0(z, ms)), bad = []; let checks = 0, hands = 0, outs = 0;
       for (const n of [2, 6, 9]) { brdStart(n, n); const chips = G.p.reduce((a, q) => a + q.stack + (q.total || 0), 0);
         for (let h = 0; h < 6 && !G.ended; h++) { hands++; const now0 = G.p.filter((q) => q.stack + (q.total || 0) > 0).length;
-          const see = (k) => { $("privacy").classList.remove("open"); render(); checks++; const c = +(document.querySelector(".pk-pl b") || {}).textContent, av = ((document.querySelector("#statspanel") || {}).textContent || "").match(/ממוצע([\d.]+)/), left = k === "the end" ? G.p.filter((q) => q.stack > 0).length : now0, want = (chips / left / G.bb).toFixed(1); if (c !== left) bad.push(`${n} players, hand ${h}, ${k}: count ${c}, should be ${left}`); if (!av || av[1] !== want) bad.push(`${n} players, hand ${h}, ${k}: average ${av && av[1]}, should be ${want}`); };
+          const see = (k) => { render(); checks++; const c = +(document.querySelector(".pk-pl b") || {}).textContent, av = ((document.querySelector("#statspanel") || {}).textContent || "").match(/ממוצע([\d.]+)/), left = k === "the end" ? G.p.filter((q) => q.stack > 0).length : now0, want = (chips / left / G.bb).toFixed(1); if (c !== left) bad.push(`${n} players, hand ${h}, ${k}: count ${c}, should be ${left}`); if (!av || av[1] !== want) bad.push(`${n} players, hand ${h}, ${k}: average ${av && av[1]}, should be ${want}`); };
           for (let g = 0; g < 90 && G.current != null && G.street !== "SHOWDOWN"; g++) { see(G.street); const i = G.current, q = G.p[i]; revealSeat = i; const r = Math.random(); if (r < 0.12 && canRaise(i)) act("raise", q.bet + q.stack); else if (r < 0.3 && callAmt(i) > 0) act("fold"); else act("call"); }
           for (let w = 0; w < 300 && G.street === "SHOWDOWN" && (G.pendingReveal || G.preStacks); w++) { if (w % 6 === 0) { see("the run-out"); outs++; } await zz(20); } clearTimeout(nextTimer); see("the end"); if (G.p.filter((q) => q.stack > 0).length < 2) break; nextManual(); }
         try { backToLobby(); } catch (e) {} } return { hands, checks, outs, bad }; });
