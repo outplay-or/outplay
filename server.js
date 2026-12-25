@@ -604,6 +604,8 @@ const NOT_FOUND = () => `<!doctype html><html lang="he" dir="rtl"><head><meta ch
 .lg{width:210px;max-width:80%;height:auto;margin:0 auto 18px;display:block}.n{font-size:54px;font-weight:900;color:#22D160;line-height:1;margin:6px 0 10px;letter-spacing:.04em}h1{font-size:21px;margin:0 0 8px}p{color:#A3AFA9;font-size:14.5px;line-height:1.6;margin:0 0 20px}
 a.go{display:block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;border-radius:12px;padding:13px;font-size:16px}a.go2{display:block;color:#A3AFA9;text-decoration:none;margin-top:12px;font-size:14px}a.go2:hover{color:#22D160}</style></head>
 <body><div class="b">${LOGO_SVG}<div class="n">404</div><h1>הדף הזה לא נמצא</h1><p>יכול להיות שהקישור ישן או שנפלה בו טעות.</p><a class="go" href="/">לדף הבית</a><a class="go2" href="/lab">למעבדת התרגול</a></div></body></html>`;
+// how long sessions stay on the card, in words: "4 אימונים: 3 חודשים, 8 אימונים: 6 חודשים, אימון בודד: בלי תפוגה"
+const validTxt = () => { const m = booking.cardMonths(), t = (n) => (!n ? "בלי תפוגה" : n === 1 ? "חודש" : n === 2 ? "חודשיים" : n + " חודשים"); return `4 אימונים: ${t(m[4])}, 8 אימונים: ${t(m[8])}, אימון בודד: ${t(m[1])}`; };
 const ADMIN_PAGE = (on) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OUTPLAY · ניהול</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@1,700;1,900&display=swap" rel="stylesheet">
 <style>${BASE_CSS}body{padding:22px 14px}.w{max-width:1120px;margin:0 auto}.top{display:flex;align-items:center;gap:14px;margin-bottom:6px}.lg{height:44px;width:auto}
@@ -632,7 +634,7 @@ table{min-width:640px}tbody tr:hover{background:#131a17}
 <div id="main" style="display:none"><div id="warn"></div>
 <div class="stats"><div class="stat"><b id="o1">-</b><span>אימונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o2">-</b><span>שריונים ב-7 הימים הקרובים</span></div><div class="stat"><b id="o3">-</b><span>מנויי מעבדה פעילים</span></div><div class="stat"><b id="o4">-</b><span>מנויי בוטים פעילים</span></div><div class="stat"><b id="o5">-</b><span>שאלונים מהאתר (30 יום)</span></div><div class="stat"><b id="s2">-</b><span>תלמידים רשומים</span></div></div>
 <div class="tabs"><button id="tb0" class="on" onclick="tab(0)">סקירה</button><button id="tb6" onclick="tab(6)">אימונים</button><button id="tb2" onclick="tab(2)">תלמידים</button><button id="tb1" onclick="tab(1)">מאמנים</button><button id="tb3" onclick="tab(3)">חדרים פעילים</button><button id="tb5" onclick="tab(5)">ליגה</button><button id="tb7" onclick="tab(7)">הגדרות</button><button id="tb8" onclick="tab(8)">יומן פעולות</button></div>
-<div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div><div id="bakbox" class="sm" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="baktxt"></span><button class="b" type="button" onclick="bakRun()">גיבוי עכשיו</button><a class="b" href="/api/admin/backup" download style="text-decoration:none;display:inline-block">הורדת גיבוי</a></div><details id="errbox" style="margin-top:12px"><summary class="sm" id="errsum" style="cursor:pointer">שגיאות אחרונות</summary><div id="errlist" class="sm" style="margin-top:8px;max-height:320px;overflow:auto"></div></details></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div><div class="sm" style="margin-top:12px">טעינה ידנית (תשלום בהעברה, מתנה, תיקון). מספר שלילי מוריד אימונים.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="pcMail" type="email" placeholder="המייל של התלמיד (Google)" style="flex:2;min-width:180px"><select id="pcLv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select><input id="pcN" type="number" value="5" min="-50" max="50" style="width:70px"><input id="pcDays" type="number" min="0" max="800" placeholder="תוקף בימים" title="ריק: לפי גודל הכרטיסייה (4: 90 יום, 8: 180 יום, בודד: בלי תפוגה). 0: בלי תפוגה" style="width:110px"><input id="pcNote" placeholder="הערה" style="flex:1;min-width:100px"><button class="b g" onclick="pcLoad()">טעינה</button></div><div class="sm" id="pcMsg" style="margin-top:6px"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
+<div class="pane on" id="pn0"><div class="card"><h2>מערכות</h2><div class="chips" id="sys"></div><div id="bakbox" class="sm" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="baktxt"></span><button class="b" type="button" onclick="bakRun()">גיבוי עכשיו</button><a class="b" href="/api/admin/backup" download style="text-decoration:none;display:inline-block">הורדת גיבוי</a></div><details id="errbox" style="margin-top:12px"><summary class="sm" id="errsum" style="cursor:pointer">שגיאות אחרונות</summary><div id="errlist" class="sm" style="margin-top:8px;max-height:320px;overflow:auto"></div></details></div><div class="g2"><div class="card"><h2>מנויים</h2><div id="subsbox"></div></div><div class="card"><h2>כרטיסיות אימונים</h2><div id="cardsbox"></div><div class="sm" style="margin-top:12px">טעינה ידנית (תשלום בהעברה, מתנה, תיקון). מספר שלילי מוריד אימונים.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="pcMail" type="email" placeholder="המייל של התלמיד (Google)" style="flex:2;min-width:180px"><select id="pcLv"><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select><input id="pcN" type="number" value="5" min="-50" max="50" style="width:70px"><input id="pcDays" type="number" min="0" max="800" placeholder="תוקף בימים" title="ריק: לפי גודל הכרטיסייה (${validTxt()}). 0: בלי תפוגה" style="width:110px"><input id="pcNote" placeholder="הערה" style="flex:1;min-width:100px"><button class="b g" onclick="pcLoad()">טעינה</button></div><div class="sm" id="pcMsg" style="margin-top:6px"></div></div></div><div class="card"><h2>שאלונים מהאתר</h2><table><thead><tr><th>תאריך</th><th>שם</th><th>רמה</th><th>ציון</th><th>טלפון</th><th>חשבון</th></tr></thead><tbody id="qrow"></tbody></table></div><div class="e" id="oe"></div></div>
 <div class="pane" id="pn6"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">אימונים קרובים</h2><div class="row" style="flex:1 1 280px;justify-content:flex-end"><div class="f" style="min-width:130px;flex:none">רמה<select id="slf" onchange="drawSess()"><option value="0">כל הרמות</option><option value="1">בסיס</option><option value="2">מתקדמים</option><option value="3">טופ</option></select></div><div class="f" style="min-width:150px;flex:none">מאמן<select id="scf" onchange="drawSess()"><option value="">כל המאמנים</option></select></div><button class="b g" style="padding:9px 14px" onclick="openCoachSched()">לוח האימונים של המאמן</button><button class="b" onclick="siteCheck()">מה האתר רואה</button><a class="b" style="text-decoration:none" href="/lab" target="_blank">בית המאמן במעבדה</a></div></div><table><thead><tr><th>מועד</th><th>רמה</th><th>מאמן</th><th>אימון</th><th>שחקנים</th><th>המתנה</th><th>סטטוס</th><th></th></tr></thead><tbody id="sesrow"></tbody></table><div id="sitechk" class="sm" style="display:none;margin-top:10px;border:1px solid #222C28;border-radius:10px;padding:10px 12px;line-height:1.7"></div><div class="e" id="sese"></div></div></div>
 <div class="pane" id="pn1"><div class="card"><h2>מאמן חדש</h2><div class="row"><div class="f">שם משתמש (אנגלית)<input id="nu" dir="ltr" autocapitalize="none"></div><div class="f">שם להצגה<input id="nn"></div><div class="f">סיסמה ראשונית<input id="np" dir="ltr"></div><div class="f">מנוי בימים (0 = ללא הגבלה)<input id="nd" type="number" value="0" min="0"></div><div class="f">חדרים (0 = ללא הגבלה)<input id="nr" type="number" value="0" min="0"></div><button class="go" style="width:auto;margin:0;padding:10px 22px" onclick="create()">יצירה</button></div><div class="e" id="ce"></div>
 </div>
@@ -1020,7 +1022,9 @@ function grantSub(a, product, lv, days, untilIn) {
           for purchases up to a date. A gift session opens nothing.
    gift:  the first students who come through the group link get one practice session, nothing more.
    card:  from a date, a punch card opens the bots and the hand report for d4 / d8 days from the purchase (d1 for one session).
-   valid: how long a load of sessions stays on the card (null = CARD_DAYS on the server). minPlayers: null = MIN_PLAYERS.
+   valid: how long a load of sessions stays on the card, in months: m1, m4, m8 (null = 3 for a 4-pack, 6 for an 8-pack, a
+          single never expires; days saved here before 25.12.2026 are not read). It has nothing to do with card (d4, d8) above.
+   minPlayers: null = MIN_PLAYERS.
    prices: the price list for the site, with launch prices between two dates. ---------- */
 const CFG_KEY = "outplay_cfg", ALOG_KEY = "outplay_adminlog", GIFT_KEY = "outplay_gift", NOTES_KEY = "outplay_pnotes";
 const CFG_DEF = () => ({
@@ -2248,7 +2252,7 @@ const server = http.createServer(async (req, res) => {
       }
       /* ---- the admin center's CRM: settings, the action log, the group link and one card per student ---- */
       if (p === "/api/admin/cfg" && req.method === "GET") {
-        return sendJSON(res, 200, { ok: true, cfg: CFG, eff: { valid: booking.cardDays(), minPlayers: booking.minPlayers() }, trialUsed: trialsUsed(), prices: pricesOut(),
+        return sendJSON(res, 200, { ok: true, cfg: CFG, eff: { valid: booking.cardMonths(), minPlayers: booking.minPlayers() }, trialUsed: trialsUsed(), prices: pricesOut(),
           topics: TP.list.map((t) => ({ id: t.id, title: t.title, levels: t.levels.slice(), n: { 1: TP.count(t.id, 1), 2: TP.count(t.id, 2), 3: TP.count(t.id, 3) } })) });
       }
       if (p === "/api/admin/log" && req.method === "GET") {
@@ -2312,8 +2316,8 @@ const server = http.createServer(async (req, res) => {
         if (x.gift) { if ("on" in x.gift) next.gift.on = !!x.gift.on; if ("max" in x.gift) set("gift", "max", int(x.gift.max, 0, 500, "מספר המתנות")); }
         if (x.card) { const c = x.card; if ("on" in c) next.card.on = !!c.on; if ("from" in c) set("card", "from", day(c.from, "גישה עם כרטיסייה מתאריך"));
           for (const k of ["d1", "d4", "d8"]) if (k in c) set("card", k, int(c[k], 0, 800, "ימי גישה")); }
-        if ("valid" in x) { if (x.valid === null) next.valid = null; else if (x.valid && typeof x.valid === "object") { const cd = booking.cardDays(), v = Object.assign({ d1: cd[1] || 0, d4: cd[4] || 0, d8: cd[8] || 0 }, next.valid || {});
-          for (const k of ["d1", "d4", "d8"]) if (k in x.valid) { const n = int(x.valid[k], 0, 800, "תוקף אימונים"); if (n !== null) v[k] = n; } next.valid = v; } }
+        if ("valid" in x) { if (x.valid === null) next.valid = null; else if (x.valid && typeof x.valid === "object") { const cm = booking.cardMonths(), v = { m1: cm[1], m4: cm[4], m8: cm[8] };
+          for (const k of ["m1", "m4", "m8"]) if (k in x.valid) { const n = int(x.valid[k], 0, 36, "תוקף אימונים (0 עד 36 חודשים)"); if (n !== null) v[k] = n; } next.valid = v; } }
         if ("minPlayers" in x) { if (x.minPlayers === null) next.minPlayers = null; else { const n = int(x.minPlayers, 2, 8, "מינימום שחקנים"); if (n !== null) next.minPlayers = n; } }
         if (x.prices && typeof x.prices === "object") { const P = x.prices;
           if ("from" in P) set("prices", "from", day(P.from, "מחירי השקה מתאריך")); if ("to" in P) set("prices", "to", day(P.to, "מחירי השקה עד תאריך"));
@@ -2324,13 +2328,15 @@ const server = http.createServer(async (req, res) => {
           const h = {}; for (const [k, v] of Object.entries(x.topics.hide)) if (v === true && TP.get(+k)) h[+k] = true; next.topics = { hide: h }; }
         if (bad.length) return sendJSON(res, 400, { ok: false, error: "ערך לא תקין: " + [...new Set(bad)].join(", ") });
         const flat = (o, pre, out) => { for (const [k, v] of Object.entries(o || {})) { if (v && typeof v === "object") flat(v, pre + k + ".", out); else out[pre + k] = v; } return out; };
-        const A = flat(CFG, "", {}), B = flat(next, "", {}), changed = [...new Set([...Object.keys(A), ...Object.keys(B)])].filter((k) => A[k] !== B[k]);
+        // the validity is compared by what it means (nothing saved = 3 and 6 months), so the log shows only what really changed
+        const eff = (c) => { const m = booking.cardMonths(c.valid || {}); return Object.assign({}, c, { valid: { m1: m[1], m4: m[4], m8: m[8] } }); };
+        const A = flat(eff(CFG), "", {}), B = flat(eff(next), "", {}), changed = [...new Set([...Object.keys(A), ...Object.keys(B)])].filter((k) => A[k] !== B[k]);
         if (!changed.length) return sendJSON(res, 200, { ok: true, cfg: CFG, changed: 0 });
         const prev = CFG; CFG = next;
         try { await cfgSave(); } catch (e) { CFG = prev; return sendJSON(res, 500, { ok: false, error: "שמירה נכשלה: " + e.message }); }
         for (const k of changed) alog({ what: "cfg", key: k, from: A[k] === undefined ? null : A[k], to: B[k] === undefined ? null : B[k], why });
         if (changed.some((k) => k.startsWith("minPlayers"))) booking.applyMin();
-        return sendJSON(res, 200, { ok: true, cfg: CFG, changed: changed.length, eff: { valid: booking.cardDays(), minPlayers: booking.minPlayers() } });
+        return sendJSON(res, 200, { ok: true, cfg: CFG, changed: changed.length, eff: { valid: booking.cardMonths(), minPlayers: booking.minPlayers() } });
       }
       if (p === "/api/admin/gift/link") {
         // a new code: the link that was shared before stops giving places (places already kept stay)
@@ -2480,7 +2486,7 @@ const server = http.createServer(async (req, res) => {
       const sess = (m) => ({ id: m.id, title: m.title, when: m.when, coach: m.coach, start: m.start, levelHe: m.levelHe, seats: m.seats, url: "/book/" + m.id });
       const hw = lab.hwFor(id.uid).filter((h) => !h.fin).slice(0, 4).map((h) => ({ title: h.title, n: h.n, k: h.k, due: h.due, by: h.by }));
       return sendJSON(res, 200, { ok: true, name: id.name, google: !!a.google, level: lv, levelHe: LEVEL_HE[lv],
-        cards: bk ? bk.cards[lv] || 0 : null, cardsAll: bk ? bk.cards : null,
+        cards: bk ? bk.cards[lv] || 0 : null, cardsAll: bk ? bk.cards : null, cardExp: (bk && bk.exp[lv]) || null,
         next: mine.slice(0, 3).map((m) => Object.assign(sess(m), { mine: m.mine, place: m.place || 0, offerUntil: m.offerUntil || null, room: m.mine === "booked" ? m.link : null, roomOpen: m.mine === "booked" && !!m.linkOpen })),
         open: bk ? bk.open.filter((s) => s.level === lv).slice(0, 4).map(sess) : [],
         hw, lab: hasPlan(a) && !acc.locked, labTrial: !!acc.trial, bots: hasPlan(a) && !!(acc.bots && acc.bots.open), report: hasPlan(a) && !!(acc.bots && acc.bots.open),

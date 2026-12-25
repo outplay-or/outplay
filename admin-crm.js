@@ -19,7 +19,8 @@
     "trial.on": "ניסיון עם קנייה פעיל", "trial.days": "ימי ניסיון", "trial.until": "ניסיון לקניות עד", "trial.lab": "הניסיון כולל את המעבדה", "trial.max": "מקסימום ניסיונות",
     "gift.on": "מתנה לקבוצה פעילה", "gift.max": "מספר המתנות",
     "card.on": "גישה עם כרטיסייה פעילה", "card.from": "גישה עם כרטיסייה מתאריך", "card.d1": "ימי גישה לאימון בודד", "card.d4": "ימי גישה לכרטיסייה של 4", "card.d8": "ימי גישה לכרטיסייה של 8",
-    "valid.d1": "תוקף אימון בודד", "valid.d4": "תוקף כרטיסייה של 4", "valid.d8": "תוקף כרטיסייה של 8", "valid": "תוקף אימונים", "minPlayers": "מינימום שחקנים לאימון",
+    "valid.d1": "תוקף אימון בודד", "valid.d4": "תוקף כרטיסייה של 4", "valid.d8": "תוקף כרטיסייה של 8", "valid": "תוקף אימונים",
+    "valid.m1": "תוקף אימון בודד בחודשים", "valid.m4": "תוקף כרטיסייה של 4 בחודשים", "valid.m8": "תוקף כרטיסייה של 8 בחודשים", "minPlayers": "מינימום שחקנים לאימון",
     "prices.from": "מחירי השקה מתאריך", "prices.to": "מחירי השקה עד תאריך",
   };
   const keyHe = (k) => {
@@ -85,8 +86,8 @@ ${ck("t_on", T.on, "פעיל")}${ck("t_lab", T.lab, "כולל את המעבדה"
 <div class="card"><h2>גישה לבוטים ולדוח עם כרטיסייה</h2><div class="sm">הימים נספרים מיום הקנייה ונוספים על מה שנשאר. חל על קניות מהתאריך שנבחר.</div>
 ${ck("c_on", C.on, "פעיל")}<div class="row">${fld("c_from", "מתאריך", C.from, "date")}${fld("c_d4", "כרטיסייה של 4: ימים", C.d4, "number", ' min="0"')}${fld("c_d8", "כרטיסייה של 8: ימים", C.d8, "number", ' min="0"')}${fld("c_d1", "אימון בודד: ימים (0 = בלי)", C.d1, "number", ' min="0"')}</div>
 <div class="row" style="margin-top:8px">${why("c_why")}${save("saveCard", "c_ok")}</div>
-<div class="card"><h2>תוקף אימונים בכרטיסייה</h2><div class="sm">חל על טעינות חדשות. מה שכבר נטען נשאר עם התוקף שלו. 0 = בלי תפוגה.</div>
-<div class="row">${fld("v_d1", "אימון בודד: ימים", V[1] || 0, "number", ' min="0"')}${fld("v_d4", "כרטיסייה של 4: ימים", V[4] || 0, "number", ' min="0"')}${fld("v_d8", "כרטיסייה של 8: ימים", V[8] || 0, "number", ' min="0"')}</div>
+<div class="card"><h2>תוקף אימונים בכרטיסייה</h2><div class="sm">נספר בחודשים מיום הקנייה, עד סוף היום. חל על טעינות חדשות, ומה שכבר נטען נשאר עם התוקף שלו. 0 = בלי תפוגה. לימי הגישה לבוטים ולדוח יש הגדרה נפרדת.</div>
+<div class="row">${fld("v_m1", "אימון בודד: חודשים", V[1] || 0, "number", ' min="0" max="36"')}${fld("v_m4", "כרטיסייה של 4: חודשים", V[4] || 0, "number", ' min="0" max="36"')}${fld("v_m8", "כרטיסייה של 8: חודשים", V[8] || 0, "number", ' min="0" max="36"')}</div>
 <div class="row" style="margin-top:8px">${why("v_why")}${save("saveValid", "v_ok")}</div>
 <div class="card"><h2>מינימום שחקנים לאימון</h2><div class="sm">נבדק ב-09:00 ביום האימון. פחות מזה, האימון מתבטל והאימונים חוזרים לכרטיסייה.</div>
 <div class="row">${fld("m_n", "שחקנים", d.eff.minPlayers, "number", ' min="2" max="8"')}</div><div class="row" style="margin-top:8px">${why("m_why")}${save("saveMin", "m_ok")}</div>
@@ -117,7 +118,7 @@ ${ck("g_on", g.on, "פעיל")}<div class="row">${fld("g_max", "כמה מתנו�
   const CRM = (window.CRM = {});
   CRM.saveTrial = () => put({ trial: { on: $("t_on").checked, lab: $("t_lab").checked, days: num("t_days"), until: $("t_until").value, max: num("t_max") || 0 } }, "t_why", "t_ok");
   CRM.saveCard = () => put({ card: { on: $("c_on").checked, from: $("c_from").value, d1: num("c_d1") || 0, d4: num("c_d4") || 0, d8: num("c_d8") || 0 } }, "c_why", "c_ok");
-  CRM.saveValid = () => put({ valid: { d1: num("v_d1") || 0, d4: num("v_d4") || 0, d8: num("v_d8") || 0 } }, "v_why", "v_ok");
+  CRM.saveValid = () => put({ valid: { m1: num("v_m1") || 0, m4: num("v_m4") || 0, m8: num("v_m8") || 0 } }, "v_why", "v_ok");
   CRM.saveMin = () => put({ minPlayers: num("m_n") }, "m_why", "m_ok");
   CRM.saveTopics = () => { const hide = {}; for (const t of CF.topics || []) if (!$("tq_" + t.id).checked) hide[t.id] = true; put({ topics: { hide } }, "tq_why", "tq_ok"); };
   CRM.saveGift = () => put({ gift: { on: $("g_on").checked, max: num("g_max") || 0 } }, "g_why", "g_ok");

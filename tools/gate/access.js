@@ -56,7 +56,7 @@ const signinAgain = (n, email, ck) => req("POST", "/api/player/google", ck || ""
   ok(c.card.on && c.card.from === "2027-02-01" && c.card.d4 === 30 && c.card.d8 === 60 && c.card.d1 === 0, "settings: card access 30/60 days from 1.2.2027, a single none");
   ok(c.gift.on && c.gift.max === 25, "settings: the gift for the first 25");
   ok(c.prices.pct[1] === 20 && c.prices.pct[4] === 25 && c.prices.pct[8] === 30 && c.prices.fix["2-4"] === 650 && c.prices.fix["3-4"] === 790, "settings: January discounts 20/25/30%, 650 and 790");
-  ok(r.j.eff.minPlayers === 5 && r.j.eff.valid[4] === 90 && r.j.eff.valid[8] === 180 && r.j.eff.valid[1] === 0, "settings: minimum 5, validity 90/180, a single never expires");
+  ok(r.j.eff.minPlayers === 5 && r.j.eff.valid[4] === 3 && r.j.eff.valid[8] === 6 && r.j.eff.valid[1] === 0, "settings: minimum 5, a 4-pack is valid 3 months and an 8-pack 6, a single never expires");
   ok((await cfg({ trial: { days: 0 } })).s === 400, "settings: a bad value is refused");
   // a session opened before the change takes the new minimum (not checked yet)
   await clock({ set: IL(2027, 1, 10, 10) }); // Sunday 10.1.2027
@@ -139,6 +139,7 @@ const signinAgain = (n, email, ck) => req("POST", "/api/player/google", ck || ""
   await pay({ txn: "T-B1", email: "bar@x.com", level: "advanced", sessions: 4 });
   h = await home(Bc); ok(h.bots && h.report && !h.lab && !h.botsTrial && near(h.botsUntil, 30), "B: a 4-pack in February: bots and report for 30 days, no trial, no lab");
   await wait(300); ok(mailTo("bar@x.com", /עם הכרטיסייה פתוחים לך המשחק מול הבוטים ודוח הניתוח/).length === 1, "B: the payment mail says what the card opened");
+  ok(mailTo("bar@x.com", /נטענו <b>4<\/b> אימונים לכרטיסייה של רמת מתקדמים, בתוקף עד 3\.5\.2027\./).length === 1 && h.cardExp && h.cardExp.until === "3.5.2027", "B: the mail and the home say until when the sessions are good: 3 months");
   await pay({ txn: "T-B2", email: "bar@x.com", level: "advanced", sessions: 8 });
   h = await home(Bc); ok(near(h.botsUntil, 90), "B: an 8-pack on top adds 60 days to what is left (90)");
   k = await card("email=bar@x.com"); ok(k.bots.src === "card" && !k.trial, "B: the student card: from the card, no trial");
@@ -146,6 +147,7 @@ const signinAgain = (n, email, ck) => req("POST", "/api/player/google", ck || ""
   await pay({ txn: "T-C1", email: "chen@x.com", level: "basic", sessions: 1 });
   h = await home(Cc); ok(!h.bots && !h.report && !h.lab, "C: a single opens nothing");
   await wait(300); ok(!mailTo("chen@x.com", /פתוחים לך|ימי ניסיון/).length, "C: the payment mail promises nothing");
+  ok(mailTo("chen@x.com", /נטען <b>אימון אחד<\/b> לכרטיסייה של רמת בסיס\./).length === 1 && h.cards === 1 && !h.cardExp, "C: a single has no end date, in the mail and at home");
   // paid before the account: counted once, at sign-in
   await pay({ txn: "T-D1", email: "dana@x.com", level: "basic", sessions: 8 });
   const D = (await student("dana", "dana@x.com", "basic")).ck;
@@ -161,11 +163,13 @@ const signinAgain = (n, email, ck) => req("POST", "/api/player/google", ck || ""
   r = await req("GET", "/api/admin/log?email=chen@x.com", admin);
   ok(r.j.list.some((x) => x.what === "credit" && x.to.add === 4 && x.why === "שולם בהעברה") && r.j.list.some((x) => x.what === "access" && x.by === "system"), "log: the load and what it opened");
   // validity of sessions on the card, set in the admin center (new loads only)
-  ok((await cfg({ valid: { d4: 45 } })).j.changed >= 1, "settings: a 4-pack valid 45 days");
+  ok((await cfg({ valid: { m4: 2 } })).j.changed >= 1, "settings: a 4-pack valid 2 months");
   await pay({ txn: "T-C2", email: "chen@x.com", level: "basic", sessions: 4 });
-  r = await req("GET", "/api/book/me", Cc); ok(r.j.exp[1] && r.j.exp[1].until === "20.3.2027", "C: the new 4-pack is valid until 20.3.2027 " + JSON.stringify(r.j.exp));
+  r = await req("GET", "/api/book/me", Cc); ok(r.j.exp[1] && r.j.exp[1].until === "3.4.2027", "C: the new 4-pack is valid until 3.4.2027 " + JSON.stringify(r.j.exp));
+  k = await card("email=chen@x.com"); ok(k.book.lots.filter((x) => x.exp).length === 2 && k.book.lots.some((x) => new Date(x.exp).toISOString().startsWith("2027-05-03")), "C: the 4-pack loaded before keeps its 3 months");
+  r = await req("GET", "/api/admin/log?what=cfg", admin); ok(r.j.list.some((x) => x.key === "valid.m4" && x.to === 2), "log: the change of the validity");
   await cfg({ valid: null });
-  ok((await req("GET", "/api/admin/cfg", admin)).j.eff.valid[4] === 90, "settings: back to the server's validity");
+  ok((await req("GET", "/api/admin/cfg", admin)).j.eff.valid[4] === 3, "settings: back to 3 months");
   // card access off
   await cfg({ card: { on: false } });
   const Hc = (await student("hila", "hila@x.com", "basic")).ck; await pay({ txn: "T-H1", email: "hila@x.com", level: "basic", sessions: 4 });
