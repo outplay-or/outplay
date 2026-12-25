@@ -5681,8 +5681,8 @@ function drawStillTable(c,H,o){
   if(won){const wt='זוכה +'+u(H.collect[i]);c.font=`900 17px ${F}`;const ww=c.measureText(wt).width+24,wy=Math.max(2,sy-AV-30);c.fillStyle='#22D160';rr(sx-ww/2,wy,ww,26,13);c.fill();c.fillStyle='#03140A';c.textAlign='center';c.fillText(wt,sx,wy+19)}
  });
 }
-/* Hebrew text on a canvas: draw it right-to-left and keep each amount ("2.5 BB", "+7") one unit */
-function opCvBidi(c){if(c.__bidi)return c;const ft=c.fillText.bind(c),st=c.strokeText.bind(c),HE=/[\u0590-\u05FF]/,fix=t=>String(t).replace(/((?<![\u0590-\u05FF])[+\-−#])?\d[\d.,/]*(?:\s*(?:BB|bb|%))?/g,'\u200E$&');
+/* Hebrew text on a canvas: draw it right-to-left and keep each amount ("2.5 BB", "+7") one unit. No look-behind in the pattern: iPhones before iOS 16.4 cannot read one, and then the whole page does not load */
+function opCvBidi(c){if(c.__bidi)return c;const ft=c.fillText.bind(c),st=c.strokeText.bind(c),HE=/[\u0590-\u05FF]/,fix=t=>String(t).replace(/[+\-−#]?\d[\d.,/]*(?:\s*(?:BB|bb|%))?/g,(m,k,s)=>/\d/.test(m[0])||!HE.test(s[k-1]||'')?'\u200E'+m:m[0]+'\u200E'+m.slice(1));
  const wrap=f=>(t,x,y,m)=>{if(HE.test(t)){c.save();c.direction='rtl';f(fix(t),x,y,m);c.restore()}else f(t,x,y,m)};
  c.fillText=wrap(ft);c.strokeText=wrap(st);c.__bidi=1;return c}
 /* one card look for every exported picture and video: same faces and backs as the table */

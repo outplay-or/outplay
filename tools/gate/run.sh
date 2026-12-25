@@ -9,6 +9,7 @@ step "syntax" bash -c 'node -c server.js && node -c booking.js && node -c admin-
 step "build is up to date" bash -c 'node tools/build-index.js >/dev/null && git diff --quiet -- index.html lab.html content/'
 step "Hebrew poker wording" node tools/lang-check.js
 step "every table has a source" node tools/sources.js
+step "older iPhones can read the page code" node tools/older-phones.js
 for t in kv smtp l1 f1 f2; do step "stability: $t" timeout 300 node tools/stability-tests/$t.js; done
 step "regression: blinds, cards, TDA, all-in, long bot runs" timeout 600 node tools/gate/regress.js . 8071
 step "live coach: seat names, push/fold, calls vs all-in, amounts" timeout 900 node tools/gate/coach.js .
