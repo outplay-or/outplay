@@ -36,7 +36,7 @@ const mailsTo = (a) => mails().filter((m) => m.to === a);
 const mailProblems = require("./mailsafe.js");
 // a key hand's header in the mail: "יד 1 #44" (the number in its own left-to-right span)
 const keyH = (html, h) => new RegExp("יד \\d <span[^>]*>#" + h + "</span>").test(html);
-const plain = (h) => h.replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const plain = (h) => h.replace(/<[^>]+>|\u200f/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 const TP = require(path.join(DIR, "topics.js"));
 async function waitMail(a, n, ms) { const t = Date.now(); while (Date.now() - t < ms) { if (mailsTo(a).length >= n) return true; await sleep(300); } return false; }

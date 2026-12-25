@@ -12,6 +12,9 @@ const GRADE_HE = { best: "הכי טוב", good: "טוב", inacc: "אי-דיוק"
 const PTS = { best: 100, good: 90, inacc: 65, mistake: 30, blunder: 0 };
 const LV_HE = { 1: "בסיס", 2: "מתקדמים", 3: "טופ" };
 const L = (t) => `<span class="ltr">${t}</span>`;
+// a Hebrew text as people write it: a card keeps its suit next to its own rank ("A♠J♥"), "QQ+" its plus, "-2" its sign, and two
+// English pieces in a row ("BTN, BB שילם") the order of reading. What is already between LRI and PDI marks stays as it is
+const rd = (t) => String(t).split(/(\u2066[^\u2069]*\u2069)/).map((x, i) => { if (i % 2) return x; x = x.replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069"); return /[\u0590-\u05ff]/.test(t) ? x.replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +)(?=[A-Za-z0-9\u2066(])/g, "$1$2\u200f") : x; }).join("");
 const nf = (x) => (Math.round(x * 10) / 10).toString();
 const bbTxt = (x) => L(nf(x) + "BB");
 const bbTxt2 = (x) => L(x.toFixed(2) + "BB");
@@ -210,7 +213,7 @@ const DRILLS = {
             right, rightTxt: right === "call" ? "משלם" : "פולד", unit: "bb",
             why: close ? `שתי הפעולות כמעט שוות (${evTxt(d)}).` : `יש לך ${L(pct(e.eq))} מול הטווח שלו, וצריך ${L(pct(e.need))}. ${right === "call" ? "משלמים." : "מקפלים."}`,
             det: `<p>${posName(n, sh)} עושה כאן אול-אין עם בערך ${L(pct(e.rangePct))} מהידיים (טווח נאש). מול הטווח הזה ל-${k} יש ${L(pct(e.eq))} אקוויטי.</p>
-              <p>המחיר: משלמים ${bbTxt(toCall)} כדי לזכות בקופה, אז צריך ${L(pct(e.need))}. EV של תשלום: <b>${evTxt(e.ev)}</b>, פולד: <b>${evTxt(e.fold)}</b>.</p>
+              <p>המחיר: משלמים ${bbTxt(toCall)} כדי לזכות בקופה, אז צריך ${L(pct(e.need))}. ה-EV של תשלום: <b>${evTxt(e.ev)}</b>, פולד: <b>${evTxt(e.fold)}</b>.</p>
               <div class="legend">טווח האול-אין שלו:</div>${grid13((i) => (S.inPush(p.ante, p.b, i, p.st) ? "in" : ""), p.i)}`,
             src: "נאש ב-chip EV - חישוב מדויק",
           });
@@ -456,14 +459,14 @@ Object.assign(DRILLS, {
       const H = ((CONTENT && CONTENT.hq) || []).find((x) => x.id === p.h), st = H && H.steps[p.s]; if (!st) return missingQ();
       const extra = `<div class="hv-meta"><span class="tag">${esc(H.pos)}</span><span class="tag">${esc(H.vs)}</span><span class="tag">${esc(H.stack)}</span><span class="tag g">קופה ${esc(st.pot)}</span></div>`;
       return {
-        view: handView(H.hero, st.board, p.s === 0 ? esc(H.setup) : esc(st.ctx || H.setup), extra), tags: [esc(H.t), `${p.s + 1}/${H.steps.length}`],
-        q: esc(st.q), sub: "", opts: st.opts.map((o, j) => ["o" + j, esc(o[0])]),
+        view: handView(H.hero, st.board, p.s === 0 ? rd(esc(H.setup)) : rd(esc(st.ctx || H.setup)), extra), tags: [rd(esc(H.t)), `${p.s + 1}/${H.steps.length}`],
+        q: rd(esc(st.q)), sub: "", opts: st.opts.map((o, j) => ["o" + j, rd(esc(o[0]))]),
         answer(a) {
           const j = +a.slice(1), o = st.opts[j], best = st.opts.reduce((b, x, k) => (x[1] > st.opts[b][1] ? k : b), 0);
           const g = { grade: o[1] >= 2 ? "best" : o[1] === 1 ? "inacc" : "mistake", loss: 0 };
           const last = p.s === H.steps.length - 1;
-          return Object.assign(g, { right: "o" + best, rightTxt: esc(st.opts[best][0]), unit: "none", why: esc(o[2]),
-            det: `${st.opts.filter((x, k) => k !== j).map((x) => `<p><b>${esc(x[0])}:</b> ${esc(x[2])}</p>`).join("")}${last && H.live ? `<p><b>בלייב:</b> ${esc(H.live)}</p>` : ""}${last && H.lesson ? `<p><b>השיעור:</b> ${esc(H.lesson)}</p>` : ""}`,
+          return Object.assign(g, { right: "o" + best, rightTxt: rd(esc(st.opts[best][0])), unit: "none", why: rd(esc(o[2])),
+            det: `${st.opts.filter((x, k) => k !== j).map((x) => `<p><b>${rd(esc(x[0]))}:</b> ${rd(esc(x[2]))}</p>`).join("")}${last && H.live ? `<p><b>בלייב:</b> ${rd(esc(H.live))}</p>` : ""}${last && H.lesson ? `<p><b>השיעור:</b> ${rd(esc(H.lesson))}</p>` : ""}`,
             src: "ידיים לדוגמה שלנו, עם ציון לכל אפשרות" });
         },
       };
@@ -496,11 +499,11 @@ function tqBuild(tid, p) {
   const cards = splitCards(S.cards), board = splitCards(S.board);
   const felt = cards.length || board.length ? `<div class="hview tqf"><div class="hv-row">${board.length ? `<div><div class="hv-l">הבורד</div><div class="hv-cards">${board.map(cardHTML).join("")}</div></div>` : ""}${cards.length ? `<div><div class="hv-l">${cards.length === 1 ? "הקלף שלך" : "היד שלך"}</div><div class="hv-cards">${cards.map(cardHTML).join("")}</div></div>` : ""}</div></div>` : "";
   return {
-    view: `${felt}<div class="card tqq">${tqMath(esc(S.q))}</div>`, tags: ["נושא " + tid], q: "", sub: "",
-    list: S.opts.length > 4 || S.opts.some((o) => String(o).length > 12), opts: ord.map((j) => ["o" + j, tqMath(esc(S.opts[j]))]),
+    view: `${felt}<div class="card tqq">${tqMath(rd(esc(S.q)))}</div>`, tags: ["נושא " + tid], q: "", sub: "",
+    list: S.opts.length > 4 || S.opts.some((o) => String(o).length > 12), opts: ord.map((j) => ["o" + j, tqMath(rd(esc(S.opts[j])))]),
     answer(a) {
       const j = +String(a).slice(1), right = j === S.ans;
-      return { grade: right ? "best" : "mistake", loss: 0, choice: j, label: right ? "נכון" : "לא נכון", ansLbl: "התשובה הנכונה", right: "o" + S.ans, rightTxt: tqMath(esc(S.opts[S.ans])), unit: "none", why: tqMath(esc(S.why)), det: "", src: "" };
+      return { grade: right ? "best" : "mistake", loss: 0, choice: j, label: right ? "נכון" : "לא נכון", ansLbl: "התשובה הנכונה", right: "o" + S.ans, rightTxt: tqMath(rd(esc(S.opts[S.ans]))), unit: "none", why: tqMath(rd(esc(S.why))), det: "", src: "" };
     },
   };
 }
@@ -715,7 +718,7 @@ Object.assign(DRILLS, {
       const n = 9, hero = n - 1 - p.b, push = p.kd === "push";
       const tw = (i) => (push ? (S.inPush(1, p.b, i, p.st) ? 1 : 0) : LIVE.open(p.b, p.e).m[S.classes[i]] || 0);
       PAINT = new Set();
-      const sub = push ? `${posName(n, hero)}, ${p.st}BB, כולם קיפלו אליך. צבע את כל הידיים שעושים איתן אול-אין.` : `${posName(n, hero)}, ${p.e}BB, כולם קיפלו אליך. צבע את כל הידיים שפותחים איתן.`;
+      const sub = rd(push ? `${posName(n, hero)}, ${p.st}BB, כולם קיפלו אליך. צבע את כל הידיים שעושים איתן אול-אין.` : `${posName(n, hero)}, ${p.e}BB, כולם קיפלו אליך. צבע את כל הידיים שפותחים איתן.`);
       return {
         view: `<div class="pwrap"><div class="pbar"><span>צבעת <b id="pgc" class="ltr">0%</b> מהידיים</span><button class="btn sm2" id="pgclr">ניקוי</button></div>${paintGrid(PAINT)}</div>`,
         mount: paintMount, tags: ["טורניר עם אנטה", "9 שחקנים", `ערימה ${push ? p.st : p.e}BB`],
@@ -823,7 +826,7 @@ Object.assign(DRILLS, {
             right: best, rightTxt: HE[best], unit: "freq",
             why: `${k} כאן: ${mixTxt(w, HE)}.${w.bluff > 0.05 ? " ה-\u20664-bet\u2069 כאן הוא בלוף עם בלוקר." : ""}`,
             det: `<p>${blind ? "מול \u20663-bet\u2069 מהבליינדים אתה בעמדה אחרי הפלופ, אז אפשר לשלם רחב יותר: ידיים סוטד וזוגות מממשים טוב את האקוויטי." : "בלי עמדה קשה לממש אקוויטי, אז משלמים צר יותר ומעדיפים \u20664-bet\u2069 או פולד."} מול \u20663-bet\u2069 מעמדה מאוחרת הטווח שלו רחב יותר, ולכן ממשיכים יותר.</p>
-              <p>ה-\u20664-bet\u2069 בנוי מידיים חזקות (QQ+, AK) ומעט בלופים עם אס קטן סוטד, שהוא בלוקר ל-AA ול-AK שלו.</p>
+              <p>ה-\u20664-bet\u2069 בנוי מידיים חזקות (${rd("QQ+")} ו-AK) ומעט בלופים עם אס קטן סוטד, שהוא בלוקר ל-AA ול-AK שלו.</p>
               <div class="legend">ירוק: ממשיכים תמיד · ירוק כהה: לפעמים</div>${grid13((j) => { if (!wIn(DR.RFI[p.me], S.classes[j])) return ""; const x = v3W(p.me, p.three, S.classes[j]), c = 1 - x.fold; return c >= 0.9 ? "in" : c > 0.1 ? "mx" : ""; }, p.i)}`,
             src: "טבלאות טווחים מפורסמות ל-100BB, בעיבוד שלנו - קירוב",
           });

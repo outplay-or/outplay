@@ -62,7 +62,8 @@ const seen = async (p, sel, ms = 8000) => { try { await p.locator(sel).first().w
   }
   await wait(1800); ok(/דנה/.test(await coach.locator("#waitSeats").innerText()) && /יוני/.test(await coach.locator("#waitSeats").innerText()), "the coach sees both students: " + (await coach.locator("#waitSeats").innerText()).replace(/\s+/g, " ").slice(0, 120));
   await click(coach, "#waitStartBtn", "start the game"); await must(await table(coach), "the table is open for the coach"); for (const s of [dana, yoni]) ok(await table(s), "the table is open for " + s.nm);
-  // 5. hands, by the buttons on the screen
+  // 5. hands, by the buttons on the screen. The line that ends a hand ("דנה +16.0 BB") is read on every screen: the name, the sign, the amount
+  for (const p of [coach, dana, yoni]) await p.evaluate("window.__win={n:0,bad:[]};(()=>{const f=" + require("./order.js").toString() + ";setInterval(()=>document.querySelectorAll('.resultbar,.winfloat').forEach((e)=>{__win.n++;f(e).forEach((x)=>{const k=x.join(' | ');if(!__win.bad.includes(k))__win.bad.push(k)})}),300)})()").catch(() => {});
   const all = [coach, dana, yoni], st = (p) => p.evaluate(() => (typeof G === "undefined" || !G ? null : { h: G.hand, st: G.street, cur: G.current, me: mySeat, hist: history.length }));
   let acts = { coach: 0, dana: 0, yoni: 0 };
   async function turn(p) { // one action of the player whose buttons are open
@@ -79,6 +80,7 @@ const seen = async (p, sel, ms = 8000) => { try { await p.locator(sel).first().w
   await tool(coach, "#btnRoom", "the room panel"); await wait(300); await shot(coach, "room-panel"); ok(await coach.locator("#dlgBox button.red:visible", { hasText: "סיום האימון" }).count(), "the room panel has the button that ends the session"); await click(coach, coach.locator("#dlgBox .iconbtn").first(), "close the panel");
   await tool(coach, "#btnHist", "the hands"); await wait(400); await shot(coach, "history"); const cl = coach.locator(".modal.open .mhead button.iconbtn:visible").first(); if (await cl.count()) await click(coach, cl, "close the hands"); else await coach.keyboard.press("Escape");
   await wait(200); ok(!(await coach.locator(".modal.open:visible").count()), "the hands window is closed");
+  { const w = await Promise.all([coach, dana, yoni].map((p) => p.evaluate(() => window.__win || { n: 0, bad: [] }).catch(() => ({ n: 0, bad: [] })))); ok(w[0].n > 0 && w.reduce((a, x) => a + x.n, 0) > 5 && w.every((x) => !x.bad.length), "the line that ends a hand reads in order on every screen " + JSON.stringify(w.map((x) => [x.n, x.bad.slice(0, 2)]))); }
   // 7. a student refreshes in the middle of a hand
   await play(async () => { const s = await st(coach); return s && s.st !== "SHOWDOWN" && s.h >= 2; }, 15000); const h0 = await st(dana); await dana.reload(); ok(await table(dana, 12000), "after a refresh the student is back at the table"); const h1 = await st(dana); ok(h1 && h1.me === h0.me, "in the same seat " + JSON.stringify([h0, h1])); await shot(dana, "refreshed");
   ok(await play(async () => ((await st(coach)) || {}).hist >= 4, 60000), "four hands were played " + JSON.stringify(acts)); await shot(yoni, "table");
