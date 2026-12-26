@@ -461,7 +461,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       <p class="mut seats">${p.seats.booked} מתוך ${p.seats.max} שחקנים. האימון יוצא לפועל מ-${p.seats.min} שחקנים. אפשר לבטל עד ${ISO(hm(deadline(s)))} ביום האימון.</p></div>`;
     if (!who) return h + signIn(s.id, q) + FOOT;
     // c: the card that pays here (0: none). up: a player of a higher level who sits in this session too
-    const v = mineView(who, base), m = v.mine.find((x) => x.id === s.id), c = payLv(v.cards, s.level), up = v.level > s.level && openTo(s.level).includes(v.level), box = c || (up ? v.level : s.level);
+    const v = mineView(who, base), m = v.mine.find((x) => x.id === s.id), c = payLv(v.cards, s.level), up = v.level > s.level && openTo(s.level).includes(v.level), box = c || (up ? v.level : s.level), buy = cardFor(s.level, v.level || 0);
     const upTxt = (up || c > s.level) && isOpen(s) ? `<p class="mut" style="margin-top:10px">עם הכרטיסייה של ${LV[c > s.level ? c : v.level]} נכנסים גם לאימונים של ${LV[s.level]}.</p>` : "";
     h += `<div class="card"><div class="row"><h2>הכרטיסייה שלך</h2><span class="mut">${esc(who.email)}</span></div><div class="bal">${[1, 2, 3].map((l) => `<div${l === box ? ' style="border-color:#22D16077"' : ""}><b>${v.cards[l]}</b><span>${LV[l]}</span></div>`).join("")}</div>${v.exp[box] ? `<p class="mut" style="margin-top:10px">${expLine(v, [box]).trim()}</p>` : ""}${upTxt}</div><div class="card">`;
     const none = up ? "אין לך אימונים פנויים בכרטיסייה." : `אין לך אימונים פנויים בכרטיסייה של רמת ${esc(p.levelHe)}.`, one = c > s.level ? `אימון אחד מהכרטיסייה של ${LV[c]}` : "אימון אחד מהכרטיסייה";
@@ -470,7 +470,7 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       ${m.canCancel ? `<div class="btns"><button class="ghost" onclick="if(confirm('לבטל את השריון? האימון יחזור לכרטיסייה'))act('/api/book/cancel',{id:'${s.id}'})">ביטול השריון</button></div>` : `<p class="mut">הביטול נסגר ב-${ISO(m.deadline)}.</p>`}`;
     else if (m && m.mine === "offered") h += `<p><span class="pill y">התפנה לך מקום</span> שמור לך עד ${ISO(m.offerUntil)}.</p><div class="btns"><button class="go" onclick="act('/api/book/accept',{id:'${s.id}'})">אישור המקום (${one})</button><button class="ghost" onclick="act('/api/book/cancel',{id:'${s.id}'})">לא תודה</button></div>`;
     else if (m && m.mine === "waiting") h += `<p><span class="pill y">ברשימת ההמתנה, מקום ${m.place}</span></p><p class="mut">אם יתפנה מקום תקבל הודעה, ויהיו לך 30 דקות לאשר.</p><div class="btns"><button class="ghost" onclick="act('/api/book/cancel',{id:'${s.id}'})">יציאה מרשימת ההמתנה</button></div>`;
-    else if (p.seats.left) h += c > 0 ? `<div class="btns"><button class="go" onclick="act('/api/book',{id:'${s.id}',phone:($('ph')||{}).value})">שריון מקום (${one})</button></div>` : (PAY_URL[s.level] ? `<p>${none}</p><div class="btns"><a class="go" style="text-decoration:none;text-align:center" href="${esc(payLink(s, who.email))}">לתשלום ושריון המקום</a></div><p class="mut">אחרי התשלום המקום נשמר לך לבד, והכרטיסייה נטענת לחשבון לפי המייל ${ISO(who.email)}.</p>`
+    else if (p.seats.left) h += c > 0 ? `<div class="btns"><button class="go" onclick="act('/api/book',{id:'${s.id}',phone:($('ph')||{}).value})">שריון מקום (${one})</button></div>` : (PAY_URL[buy] ? `<p>${none}</p><div class="btns"><a class="go" style="text-decoration:none;text-align:center" href="${esc(payLink(s, who.email, buy))}">לתשלום ושריון המקום</a></div><p class="mut">אחרי התשלום המקום נשמר לך לבד, והכרטיסייה${buy > s.level ? " של " + LV[buy] : ""} נטענת לחשבון לפי המייל ${ISO(who.email)}.</p>`
       : `<p>${none}</p><p class="mut">אחרי רכישת כרטיסייה האימונים נכנסים לחשבון לבד, לפי המייל.</p>`);
     else if (p.waitlistOpen) h += `<p>האימון מלא. אפשר להיכנס לרשימת ההמתנה: אם יתפנה מקום תקבל הודעה ו-30 דקות לאשר.</p><div class="btns"><button class="go" onclick="act('/api/book',{id:'${s.id}',phone:($('ph')||{}).value})">כניסה לרשימת ההמתנה</button></div>`;
     else { const alt = alternatives(s, who.email, v.fits), mix = v.fits.length > 1; h += `<p>האימון מלא וגם רשימת ההמתנה מלאה.</p>${alt.length ? `<p>אימונים עם מקום פנוי${mix ? "" : " באותה רמה"}:</p>${alt.map((a) => `<p><a href="/book/${a.id}">${esc(whenTxt(a.start))} · ${esc(a.coachName)}${mix ? " · " + LV[a.level] : ""}</a></p>`).join("")}` : `<p class="mut">כרגע אין אימון אחר פתוח${mix ? "" : " באותה רמה"}.</p>`}`; }
@@ -531,8 +531,11 @@ async function act(u,b,el){const m=el||$('m');m.className='msg';m.textContent='.
       ${s.status !== "cancelled" && Date.parse(s.start) > Date.now() ? `<div class="btns"><button class="ghost" onclick="if(confirm('לבטל את האימון? כל השחקנים יקבלו את האימון בחזרה לכרטיסייה והודעה'))act('/api/coach/sessions/cancel',{id:'${s.id}'},$('m_${s.id}'))">ביטול האימון</button>${s.series ? `<button class="ghost" onclick="if(confirm('לבטל את כל האימונים הבאים בסדרה?'))act('/api/coach/sessions/cancel',{id:'${s.id}',series:true},$('m_${s.id}'))">ביטול הסדרה מכאן והלאה</button>` : ""}</div><div class="msg" id="m_${s.id}"></div>` : ""}</div>`).join("") : '<p class="mut">עוד אין אימונים.</p>'}</div>`;
     return h + CLIENT + FOOT;
   }
-  function payLink(s, email) {
-    const u = PAY_URL[s.level], q = `email=${encodeURIComponent(email)}&session=${encodeURIComponent(s.id)}&level=${LVKEY[s.level]}`;
+  // the card a player buys from a session's page: a player of a higher level who sits here too buys the card of that level
+  // (a top player buys the top card, which opens the advanced sessions as well); without a payment page for it, the session's own
+  const cardFor = (sl, own) => (own > sl && openTo(sl).includes(own) && PAY_URL[own] ? own : sl);
+  function payLink(s, email, lv) {
+    const u = PAY_URL[lv], q = `email=${encodeURIComponent(email)}&session=${encodeURIComponent(s.id)}&level=${LVKEY[lv]}`;
     return u + (u.includes("?") ? "&" : "?") + q;
   }
   // the level's sessions (the site's quiz sends the player here: /sessions/advanced?q=<quiz id>)

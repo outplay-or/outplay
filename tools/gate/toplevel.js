@@ -124,11 +124,13 @@ const ids = (r) => ((r.j && r.j.sessions) || []).map((s) => s.id);
   let ip = 0; const join = async (n, id, q) => (await req("POST", "/api/player/google", "", { credential: `tok:${n}0001:${n}@x.com:${n}`, book: id, q }, { "X-Forwarded-For": "10.0.0." + ++ip })).ck;
   let q = await quiz("sivan", { a: 4, b: 22, c: 8 }); ok(q.level === "top" && /\/sessions\/top/.test(q.sessions), "the quiz says top, and sends to the top sessions");
   let C = await join("sivan", A2, q.id); h = await home(C); ok(h.level === 3 && h.cards === 0 && h.open.some((s) => s.id === A2), "signed in from an advanced session's page: the level is top");
-  pg = (await req("GET", "/book/" + A2, C)).t; ok(/אין לך אימונים פנויים בכרטיסייה\./.test(plain(pg)) && /href="https:\/\/pay\.test\/adv\?[^"]*level=advanced/.test(pg), "an empty card: the way to pay for this session");
+  pg = (await req("GET", "/book/" + A2, C)).t; ok(/אין לך אימונים פנויים בכרטיסייה\./.test(plain(pg)) && pg.includes(`href="https://pay.test/top?email=sivan%40x.com&amp;session=${A2}&amp;level=top"`) && /והכרטיסייה של טופ נטענת לחשבון/.test(plain(pg)), "an empty card: a top player pays for the top card, also from an advanced session's page");
   r = await pay({ txn: "top1", email: "sivan@x.com", level: "top", sessions: 4, session: A2 }); ok(r.j && r.j.credited === 4 && r.j.booked, "a top card bought from an advanced session's page: the seat is booked");
   h = await home(C); ok(h.level === 3 && h.cards === 3 && h.next[0] && h.next[0].id === A2, "3 left on the top card, the session is next");
   m = await mailOf("sivan@x.com", /נרשמת לאימון/); ok(m && /לכרטיסייה של רמת טופ, ואחד מהם שימש לשריון הזה\./.test(plain(m.html)), "the payment mail");
-  q = await quiz("yarden", { a: 4, b: 20, c: 6 }); C = await join("yarden", A2, q.id); r = await pay({ txn: "adv1", email: "yarden@x.com", level: "advanced", sessions: 4, session: T1 });
+  q = await quiz("yarden", { a: 4, b: 20, c: 6 }); C = await join("yarden", A2, q.id);
+  pg = (await req("GET", "/book/" + A2, C)).t; ok(pg.includes(`href="https://pay.test/adv?email=yarden%40x.com&amp;session=${A2}&amp;level=advanced"`) && !/הכרטיסייה של טופ/.test(plain(pg)), "an advanced player pays for the advanced card, as before");
+  r = await pay({ txn: "adv1", email: "yarden@x.com", level: "advanced", sessions: 4, session: T1 });
   ok(q.level === "advanced" && r.j && r.j.credited === 4 && !r.j.booked, "an advanced card with a top session in the payment: loaded, not booked");
   await join("nadav", A2, ""); r = await pay({ txn: "adv2", email: "nadav@x.com", level: "advanced", sessions: 1, session: A2 }); ok(r.j && r.j.booked, "no quiz: an advanced session bought and booked");
   list = (await req("GET", "/api/admin/players", admin)).j.list; const byMail = (e) => (list.find((x) => x.google === e + "@x.com") || {}).tier;
@@ -163,6 +165,11 @@ const ids = (r) => ((r.j && r.j.sessions) || []).map((s) => s.id);
   srv.kill("SIGTERM"); await new Promise((res) => { srv.on("exit", res); setTimeout(res, 9000); }); srv = boot(); ok(await up(), "server up again");
   r = await cancel("gali", A2); ok(r.j && r.j.refunded && (await card("gali")) === "0/0/1", "cancelled after the restart: back on the top card");
   list = (await req("GET", "/api/admin/players", admin)).j.list; ok(tier("fix1") === 3 && (await req("GET", "/api/admin/log?what=player", admin)).j.list.filter((e) => e.by === "system" && e.act === "tier").length === 3, "the levels that were put right stay, and are not written twice");
+
+  // no payment page for the top card yet: the button leads to the card of the session itself
+  { srv.kill("SIGTERM"); await new Promise((res) => { srv.on("exit", res); setTimeout(res, 9000); }); const t0 = env.PAY_URL_TOP; env.PAY_URL_TOP = ""; srv = boot(); ok(await up(), "server up without a payment page for the top card");
+    q = await quiz("ofek", { a: 4, b: 22, c: 8 }); C = await join("ofek", A2, q.id); pg = (await req("GET", "/book/" + A2, C)).t; ok(q.level === "top" && /href="https:\/\/pay\.test\/adv\?[^"]*level=advanced/.test(pg), "then a top player is led to the advanced session's own card");
+    env.PAY_URL_TOP = t0; }
 
   // ---- 11. the pages, on a phone and on a computer ----
   const { chromium } = require("playwright"), br = await chromium.launch(); if (OUT) fs.mkdirSync(OUT, { recursive: true });
