@@ -1130,7 +1130,131 @@
    "best"
   ]
  },
- {"id": "a first limp from UTG with trash: the answer is a fold", "n": 9, "seat": "UTG", "eff": 20, "hole": ["7s", "2h"], "act": "call", "want": ["warn"], "text": "72o מחוץ לטווח הפתיחה של UTG, אז עדיף פולד"},
- {"id": "a first limp from UTG with AQo: the answer is a raise", "n": 9, "seat": "UTG", "eff": 20, "hole": ["As", "Qd"], "act": "call", "want": ["warn"], "text": "AQo בתוך טווח הפתיחה של UTG, אז עדיף לפתוח ברייז"},
- {"id": "a first limp from the HJ with 13BB and trash: the answer is a fold", "n": 9, "seat": "HJ", "eff": 13, "hole": ["9s", "5h"], "act": "call", "want": ["warn"], "text": "95o מחוץ לטווח הפתיחה של HJ, אז עדיף פולד"}
+ {
+  "id": "a first limp from UTG with trash: the answer is a fold",
+  "n": 9,
+  "seat": "UTG",
+  "eff": 20,
+  "hole": [
+   "7s",
+   "2h"
+  ],
+  "act": "call",
+  "want": [
+   "warn"
+  ],
+  "text": "72o מחוץ לטווח הפתיחה של UTG, אז עדיף פולד"
+ },
+ {
+  "id": "a first limp from UTG with AQo: the answer is a raise",
+  "n": 9,
+  "seat": "UTG",
+  "eff": 20,
+  "hole": [
+   "As",
+   "Qd"
+  ],
+  "act": "call",
+  "want": [
+   "warn"
+  ],
+  "text": "AQo בתוך טווח הפתיחה של UTG, אז עדיף לפתוח ברייז"
+ },
+ {
+  "id": "a first limp from the HJ with 13BB and trash: the answer is a fold",
+  "n": 9,
+  "seat": "HJ",
+  "eff": 13,
+  "hole": [
+   "9s",
+   "5h"
+  ],
+  "act": "call",
+  "want": [
+   "warn"
+  ],
+  "text": "95o מחוץ לטווח הפתיחה של HJ, אז עדיף פולד"
+ },
+ {
+  "id": "final table, 2 left of 9, 12BB each: the BB pays an all-in of the SB with K8o (chip price, no pressure of places)",
+  "mode": "ft40",
+  "n": 9,
+  "out": 7,
+  "pos": "BB",
+  "eff": 12,
+  "before": {
+   "SB": "jam",
+   "BTN": "jam"
+  },
+  "hole": [
+   "Ks",
+   "8h"
+  ],
+  "act": "call",
+  "wantLvl": [
+   "best"
+  ],
+  "text": "שולחן גמר"
+ },
+ {
+  "id": "final table, 2 left of 9, 12BB each: folding K8o to the all-in of the SB is a mistake",
+  "mode": "ft40",
+  "n": 9,
+  "out": 7,
+  "pos": "BB",
+  "eff": 12,
+  "before": {
+   "SB": "jam",
+   "BTN": "jam"
+  },
+  "hole": [
+   "Ks",
+   "8h"
+  ],
+  "act": "fold",
+  "wantLvl": [
+   "mistake",
+   "blunder"
+  ],
+  "text": "שולחן גמר"
+ },
+ {
+  "id": "final table, 4 left of 9, 12BB each: the BB pays an all-in of the SB with A9o",
+  "mode": "ft40",
+  "n": 9,
+  "out": 5,
+  "pos": "BB",
+  "eff": 12,
+  "before": {
+   "SB": "jam"
+  },
+  "hole": [
+   "As",
+   "9h"
+  ],
+  "act": "call",
+  "wantLvl": [
+   "best"
+  ],
+  "text": "שולחן גמר"
+ },
+ {
+  "id": "final table, all 9 still in, 12BB each: the BB pays an all-in of the SB with TT",
+  "mode": "ft40",
+  "n": 9,
+  "pos": "BB",
+  "eff": 12,
+  "before": {
+   "SB": "jam"
+  },
+  "hole": [
+   "Ts",
+   "Td"
+  ],
+  "act": "call",
+  "wantLvl": [
+   "best"
+  ],
+  "text": "שולחן גמר"
+ }
 ]

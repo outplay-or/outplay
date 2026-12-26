@@ -18,14 +18,17 @@ const srv = cp.spawn("node", ["server.js"], { cwd: REPO, env: Object.assign({}, 
       const r = await p.evaluate((sp) => {
         if (sp.n) { $("num").value = String(sp.n); renderPlayers(); }
         if (sp.ante === false) $("ante").value = "0";
+        if (sp.mode) sel = sp.mode; // the game type (for example ft40, a final table)
         window.botThinkMs = botThinkMs = () => 1e9; startSession();
+        // players who are already out before this hand (sp.out of them)
+        if (sp.out) { let k = sp.out; for (let i = G.n - 1; i >= 0 && k; i--) if (i !== heroSeat()) { Object.assign(G.p[i], { stack: 0, bet: 0, total: 0, busted: true }); k--; } newHand(); }
         if (sp.live) { G.botLevel = "live"; G.persona = {}; }
         const h = heroSeat();
         const at = () => (sp.seat ? posLabels(G.n, G.hs.inHand, G.hs.sbSeat, G.hs.bbSeat)[h] === sp.seat : GTO.pos(h).cat === sp.pos);
         for (let k = 0; k < 20 && !at(); k++) newHand();
         if (!at()) return { err: "pos " + GTO.pos(h).cat };
         const bb = G.bb, set = sp.stacks || {}; const trace = [], USED = {};
-        G.p.forEach((q, i) => { const want = (i === h ? sp.eff : set[GTO.pos(i).cat] || sp.others || sp.eff) * bb; q.stack = Math.max(0, want - q.total); });
+        G.p.forEach((q, i) => { if (sp.out && !(q.hole && q.hole.length === 2)) return; const want = (i === h ? sp.eff : set[GTO.pos(i).cat] || sp.others || sp.eff) * bb; q.stack = Math.max(0, want - q.total); });
         G.p[h].hole = sp.hole;
         // live table: a bot profile by position name (for example the opener built to open too wide)
         if (sp.live && sp.persona) G.p.forEach((q, i) => { const nm = posLabels(G.n, G.hs.inHand, G.hs.sbSeat, G.hs.bbSeat)[i]; if (sp.persona[nm]) G.persona[i] = sp.persona[nm]; });

@@ -7355,6 +7355,13 @@ ICM.eq = (stacks, prizes) => {
   liveIdx.forEach((i, a) => (out[i] = r[a]));
   return out;
 };
+// the same at a table where players are already out (T = each seat's chips when the hand began): a seat that began the hand with
+// nothing holds no place, so whoever goes out now gets the prize of his own place and does not share it with the empty seats
+ICM.eqAt = (T, stacks, prizes) => {
+  const a = []; T.forEach((x, i) => { if (x > 1e-9) a.push(i); });
+  if (a.length === stacks.length) return ICM.eq(stacks, prizes);
+  const r = ICM.eq(a.map((i) => stacks[i]), prizes), out = new Float64Array(stacks.length); a.forEach((i, k) => (out[i] = r[k])); return out;
+};
 // final stacks after an all-in between `who` (2 or 3 players) given the showdown order (best first); dead = chips of others in the pot
 ICM.settle = (base, invest, order, dead) => {
   const f = base.slice(); const left = {}; order.forEach((p) => (left[p] = invest[p]));
@@ -7414,7 +7421,7 @@ ICM.solve = (sh, behind, opt) => {
   opt = opt || {};
   const st = opt.prizes ? { prizes: opt.prizes } : ICM.structure(), tb = opt.tb || ICM.table(sh);
   const prizes = opt.linear || !st ? null : st.prizes;
-  const util = (fin) => (prizes ? ICM.eq(fin, prizes) : fin);
+  const util = (fin) => (prizes ? ICM.eqAt(tb.T, fin, prizes) : fin);
   const key = [sh, behind.join("."), tb.T.join("."), tb.c.join("."), prizes ? prizes.join(".") : "chips", opt.iters || 0].join("|");
   if (solveCache.has(key)) return solveCache.get(key);
   const N = S.N, K = behind.length;
@@ -7462,7 +7469,7 @@ function u3(sol, me, p1, p2, dist, prizes) {
   const dead = tb.pot - tb.c[me] - tb.c[p1] - tb.c[p2];
   const base = tb.r.slice(); [me, p1, p2].forEach((p) => (base[p] = 0));
   const who = [me, p1, p2]; let u = 0;
-  for (const key in dist) { const order = key.split("").map((x) => who[+x]); const fin = ICM.settle(base, inv, order, dead); u += dist[key] * (prizes ? ICM.eq(fin, prizes)[me] : fin[me]); }
+  for (const key in dist) { const order = key.split("").map((x) => who[+x]); const fin = ICM.settle(base, inv, order, dead); u += dist[key] * (prizes ? ICM.eqAt(tb.T, fin, prizes)[me] : fin[me]); }
   return u;
 }
 // hero's EV (prize equity) of shoving these exact cards vs folding, with up to two callers
