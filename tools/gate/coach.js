@@ -12,8 +12,9 @@ const srv = cp.spawn("node", ["server.js"], { cwd: REPO, env: Object.assign({}, 
   await new Promise((r) => setTimeout(r, 1500));
   const b = await chromium.launch(); const out = [];
   try {
-    for (const sp of SPOTS) {
-      const p = await b.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (/coach/.test(m.text())) errs.push(m.text()); });
+    // three pages side by side; the lines come out in the order of the list
+    let nx = 0; const work = async () => { for (let q; (q = nx++) < SPOTS.length;) {
+      const sp = SPOTS[q], p = await b.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (/coach/.test(m.text())) errs.push(m.text()); });
       await p.goto("http://127.0.0.1:" + PORT + "/"); await p.waitForTimeout(900);
       const r = await p.evaluate((sp) => {
         if (sp.n) { $("num").value = String(sp.n); renderPlayers(); }
@@ -38,9 +39,10 @@ const srv = cp.spawn("node", ["server.js"], { cwd: REPO, env: Object.assign({}, 
           if (!a) act("fold"); else if (a === "jam") act("raise", G.p[i].bet + G.p[i].stack); else if (a === "call") act("call"); else act("raise", a * bb);
         }
         if (G.current !== h) return { err: "hero not to act", street: G.street, cur: G.current, h, trace, log: G.log.slice(-5), paused: G.paused, rs: revealSeat };
-        // the hero opens first (sp.open, in BB), then the players after act by position name (sp.after), then the hero decides
-        if (sp.open) {
-          revealSeat = h; act("raise", sp.open * bb); const U2 = {};
+        // the hero opens first (sp.open, in BB) or pays the open in front of it (sp.paid), then the players after act by position
+        // name (sp.after), then the hero decides
+        if (sp.open || sp.paid) {
+          revealSeat = h; if (sp.paid) act("call"); else act("raise", sp.open * bb); const U2 = {};
           for (let g = 0; g < 30 && G.current !== h && G.street === "PREFLOP"; g++) {
             const i = G.current, nm = posLabels(G.n, G.hs.inHand, G.hs.sbSeat, G.hs.bbSeat)[i], cat = (sp.after || {})[nm] ? nm : GTO.pos(i).cat, a = U2[cat] ? null : (sp.after || {})[cat]; if (a) U2[cat] = 1; revealSeat = i;
             if (!a) act("fold"); else if (a === "jam") act("raise", G.p[i].bet + G.p[i].stack); else if (a === "call") act("call"); else act("raise", a * bb);
@@ -68,9 +70,10 @@ const srv = cp.spawn("node", ["server.js"], { cwd: REPO, env: Object.assign({}, 
       const okK = sp.carried === undefined || (r.carried || null) === sp.carried;
       const okC = sp.c == null || Math.abs((r.c || 0) - sp.c) < 0.05;
       const okT = !sp.text || (r.text || "").includes(sp.text);
-      out.push({ tier: sp.tier, id: sp.id, pass: !!(okG && okC && okT && okK && !errs.length), r, errs });
+      out[q] = { tier: sp.tier, id: sp.id, pass: !!(okG && okC && okT && okK && !errs.length), r, errs };
       await p.close();
-    }
+    } };
+    await Promise.all([work(), work(), work()]);
     // the coach's sentences drawn in a Hebrew box: the words stand in the order of reading
     const T = [...new Map(out.map((o) => o.r.text || "").filter(Boolean).map((t) => [t.replace(/\d+(\.\d+)?/g, "#"), t])).values()], w = await b.newPage({ viewport: { width: 700, height: 900 } });
     const watch = fs.readFileSync(path.join(REPO, "index.html"), "utf8").match(/<script>\/\* keep "מה-BB"[^\n]*<\/script>/)[0]; // the watcher that every page of the platform runs over its texts

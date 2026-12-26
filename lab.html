@@ -798,22 +798,26 @@ const BBD = (() => {
     "SB:BTN": [[26, 70.5], [60, 70.5]], // the SB vs a BTN open, 26-60BB only (40BB: 71.4 and 67.9-73.2)
   };
   // 3-bet % (all sizes) when deeper than 25BB
-  const R3 = { EP: [[25, 5], [50, 6], [100, 6]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 10], [40, 12.8], [100, 11]], BTN: [[25, 13], [40, 12.5], [100, 12]], SB: [[30, 12], [60, 12]], "SB:BTN": [[26, 16.5], [60, 16.5]] };
+  // BTN: 18.6-19 at 30BB (GTO Wizard, BBZ), 17.2-17.9 at 40BB (Simple GTO, GTO Wizard, Poker Academy, BBZ), 14 at 100BB
+  const R3 = { EP: [[25, 6], [40, 6.8], [100, 6.2]], HJ: [[25, 8.5], [40, 8.8], [100, 8.5]], CO: [[25, 12.5], [40, 12.8], [100, 11]], BTN: [[25, 19.2], [30, 18.8], [40, 17.6], [100, 14]], SB: [[30, 13.5], [40, 13], [60, 12.5]], "SB:BTN": [[26, 17.5], [40, 17.3], [60, 16.5]] };
+  // the all-in part of those re-raises when deeper than 25BB (% of all hands): gone by 40-50BB, and gone almost everywhere near the money
+  const AI = { EP: [[26, 2.5], [30, 1.5], [38, 0]], HJ: [[26, 4], [30, 2.6], [40, 0.6], [44, 0]], CO: [[26, 6.5], [30, 5], [40, 1.7], [46, 0]], BTN: [[26, 12.5], [30, 10.5], [40, 3.9], [50, 0]], SB: [[30, 5.3], [40, 2], [46, 0]], "SB:BTN": [[26, 11], [30, 9], [40, 4.2], [50, 0]] };
   // open size the fold % above was measured at: a bigger open buys fewer defends
   const REF = { SB: 3.5, "SB:BTN": 2.3 };
   const SRC = {
     EP: "GTO Wizard / PokerNews (Robinson, 05/2026): BB מול פתיחה קטנה מ-UTG מקפל 27.4% ב-25BB ו-32.2% ב-50BB",
     HJ: "בלוג GTO Wizard (Brokos, 12/2026): BB מול 2.3BB מ-HJ ב-40BB - פולד 29.6%, תשלום 60.6%, 3-bet 8.8%",
     CO: "בלוג GTO Wizard (Carter, 04/2025) ו-Simple GTO: BB מול 2.3BB מ-CO ב-40BB - פולד 28-30%, תשלום 57-60%, 3-bet 12.8%",
-    BTN: "GTO Wizard (Carter) ו-gtopreflop: BB מול 2BB מ-BTN ב-20BB מקפל 9.5-12.8%; PokerCoaching (Little) ו-GTO Wizard (Brokos): 14.5-15.6%. אנחנו באמצע, והידיים שבין המקורות נחשבות מעורבות",
+    BTN: "GTO Wizard (Carter) ו-gtopreflop: BB מול 2BB מ-BTN ב-20BB מקפל 9.5-12.8%; PokerCoaching (Little) ו-GTO Wizard (Brokos): 14.5-15.6%. אנחנו באמצע, והידיים שבין המקורות נחשבות מעורבות. ב-40BB מול 2.3BB: פולד 20.8-22.8%, 3-bet ואול-אין 17.2-17.9% (GTO Wizard, Poker Academy, Simple GTO, BBZ)",
     SB: "GTO Wizard (Brokos) ו-Simple GTO: BB מול רייז של 3-3.5BB מה-SB ב-40BB מקפל 25-27.6%. החלוקה בין תשלום ל-3-bet היא הערכה שלנו",
     "SB:BTN": "Poker Academy (Pedzich) ו-GTO Wizard (Brokos): ה-SB מול 2.3BB מ-BTN ב-40BB מקפל 68-73%, עושה 3-bet או אול-אין 16-21% ומשלם בערך 12%",
   };
   const lerp = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, fa] = tab[i - 1], [b, fb] = tab[i]; return fa + ((fb - fa) * (x - a)) / (b - a); } return tab[tab.length - 1][1]; };
   const grpOf = (g, hero) => (hero === "SB" ? (g === "BTN" ? "SB:BTN" : null) : g === "EP" || g === "HJ" || g === "CO" || g === "BTN" || g === "SB" ? g : null);
-  // a bigger open buys fewer defends: about 2 points more folds for each 0.1BB above 2.1BB
+  // a bigger open buys fewer defends: about 2 points more folds for each 0.1BB above 2.1BB. Against the BTN the first step
+  // is bigger (2.3BB at 40BB: folds 20.8% in Poker Academy and 22.8% in GTO Wizard, 11-16% against 2-2.1BB)
   const target = (grp, osz, eff) => {
-    const fold = Math.min(grp === "SB:BTN" ? 85 : 70, lerp(FOLD[grp], eff) + 20 * Math.max(0, Math.min(1.5, osz - (REF[grp] || 2.1))));
+    const up = Math.max(0, Math.min(1.5, osz - (REF[grp] || 2.1))), fold = Math.min(grp === "SB:BTN" ? 85 : 70, lerp(FOLD[grp], eff) + 20 * up + (grp === "BTN" && eff > 25 ? 20 * Math.min(0.2, up) : 0));
     return { fold, r3: eff > 25 ? lerp(R3[grp], eff) : null };
   };
   const play = (k) => {
@@ -825,14 +829,20 @@ const BBD = (() => {
     return f;
   };
   const BLUFF = ["A5s", "A4s", "A3s", "A2s", "K9s", "76s", "65s", "K8s", "87s", "54s", "Q9s", "T8s", "98s", "J9s", "K7s", "K6s", "97s", "86s", "75s", "64s", "Q8s", "J8s", "K5s", "T7s", "53s"];
+  // against a BTN open the BB also re-raises offsuit hands that play badly as a call
+  const BLUFF_BTN = ["A5s", "A4s", "A3s", "K6s", "K7s", "K5s", "Q8s", "J8s", "Q9s", "T8s", "KTo", "QTo", "A9o", "K9o", "97s", "86s", "75s", "A8o", "J9o", "Q7s", "K8s", "64s", "T7s", "Q9o", "65s", "76s", "54s", "A7o", "53s", "J9s"];
+  // the all-ins above 25BB: hands that do not like a call after a small re-raise, not the top of the range (Poker Academy, 40BB SB)
+  const JAMS = ["AQo", "JTs", "QTs", "88", "77", "AJo", "KTs", "KJs", "66", "KQo", "55", "44", "QJs", "99", "ATo", "A5s", "33", "22", "A4s"];
   const TRAP = ["AA", "KK", "AKs", "QQ", "AKo"];
   const JAMSHARE = 15.9 / 30.5; // solver all-in % / our jam-or-fold % (BB vs BTN 2BB, 20BB, ante; opener range from LIVE)
   const cache = new Map();
   // weights per class: { k: { fold, call, raise, jam } }, plus the frequencies reached and the source
-  function weights(grpIn, osz, effIn, hero) {
+  // icm: the game pays by places (bubble, final table). Published solutions near the money keep about 70% of the re-raises
+  // above 25BB and almost none of the all-ins (GTO Wizard, Poker Academy, ThinkGTO)
+  function weights(grpIn, osz, effIn, hero, icm) {
     const grp = grpOf(grpIn, hero); if (!grp) return null;
-    const eff = Math.max(10, Math.min(100, Math.round(effIn))), o = Math.round(osz * 10) / 10;
-    const key = grp + "|" + o + "|" + eff; if (cache.has(key)) return cache.get(key);
+    const eff = Math.max(10, Math.min(100, Math.round(effIn))), o = Math.round(osz * 10) / 10, near$ = !!icm && eff > 25;
+    const key = grp + "|" + o + "|" + eff + (near$ ? "|icm" : ""); if (cache.has(key)) return cache.get(key);
     const N = S.N, O = RS.openRange(grpIn, eff), tg = target(grp, o, eff);
     const eq = new Float64Array(N), sc = new Float64Array(N);
     for (let i = 0; i < N; i++) { eq[i] = S.eqVs(i, O).eq; sc[i] = eq[i] * play(S.classes[i]); }
@@ -844,12 +854,21 @@ const BBD = (() => {
     };
     const ix = (ks) => ks.map((k) => S.idxOf[k]).filter((i) => i != null);
     const byEq = S.classes.map((k, i) => i).sort((a, b) => eq[b] - eq[a]), bySc = S.classes.map((k, i) => i).sort((a, b) => sc[b] - sc[a]);
+    const top = S.classes.map((k, i) => eq[i] - (/^[^A].o$|^A[2-9]o$/.test(k) ? 0.05 : 0)), byTop = S.classes.map((k, i) => i).sort((a, b) => top[b] - top[a]);
+    // the value part of a small re-raise: the best hands always, the next ones less and less (they are a fine call too)
+    const topDown = (order, pctT) => {
+      let a = 0, b = 60, L = pctT; const at = (x) => { let cum = 0, got = 0; const r = []; for (const i of order) { const p = S.nCombos[i] / 13.26, mid = cum + p / 2; cum += p; const k = Math.max(0, Math.min(1, (1.5 * x - mid) / x)); if (!k) break; r.push([i, left[i] * k]); got += left[i] * k * p; } return [got, r]; };
+      for (let q = 0; q < 26; q++) { L = (a + b) / 2; if (at(L)[0] < pctT) a = L; else b = L; }
+      const [got, r] = at(L); r.forEach(([i, x]) => { w[i].raise += x; left[i] -= x; }); return got;
+    };
     let r3 = 0, jam = 0;
     if (eff > 25) {
-      // polar 3-bet: half value from the top, half suited bluffs with a blocker / playability
-      r3 += fill(byEq, "raise", tg.r3 * 0.5);
-      r3 += fill(ix(BLUFF), "raise", tg.r3 - r3, 0.6);
-      if (r3 < tg.r3 - 0.05) r3 += fill(byEq, "raise", tg.r3 - r3); // bluff list used up: the rest from the top
+      // the all-in part first, then a polar small 3-bet: half value from the top, half bluffs with a blocker / playability
+      const all = tg.r3 * (near$ ? 0.7 : 1), j = lerp(AI[grp], eff) * (near$ ? 0.12 : 1), small = all - (j > 0.25 ? j : 0);
+      if (j > 0.25) jam = fill(ix(JAMS), "jam", j, 0.85);
+      r3 += topDown(byTop, small * 0.5);
+      r3 += fill(ix(grp === "BTN" ? BLUFF_BTN : BLUFF), "raise", small - r3, grp === "BTN" ? 0.5 : 0.6);
+      if (r3 < small - 0.05) r3 += fill(byEq, "raise", small - r3); // bluff list used up: the rest from the top
     } else {
       // under 25BB: the re-raise is an all-in from the re-steal solve, plus a few small raises (traps and bluffs)
       // jam-or-fold alone jams wider than a solver that can also call: keep the share the solver jams (vs BTN at 20BB
@@ -866,20 +885,21 @@ const BBD = (() => {
     w.forEach((x) => (x.fold = Math.max(0, 1 - x.call - x.raise - x.jam)));
     // the edge between defending and folding: the sources differ by a few points and the hand order is ours, so hands
     // near the line are mixed (both answers fine); hands further away keep a clear answer
-    const near = {};
+    const near = {}, edge = {};
     { const F = tg.fold, band = Math.max(3, 0.2 * Math.min(F, 100 - F)); let cum = 0;
       for (const i of bySc.slice().reverse()) { const p = (S.nCombos[i] / 1326) * 100, mid = cum + p / 2; cum += p;
-        if (Math.abs(mid - F) < 1.5 * band) near[S.classes[i]] = 1;
+        if (Math.abs(mid - F) < 1.5 * band) near[S.classes[i]] = edge[S.classes[i]] = 1;
         if (mid <= F - band || mid >= F + band) continue;
         const t = (mid - (F - band)) / (2 * band), agg = w[i].raise + w[i].jam, cont = Math.max(agg, t);
         w[i].call = Math.max(0, cont - agg); w[i].fold = Math.max(0, 1 - cont); } }
+    if (eff > 25) w.forEach((x, i) => { const a = x.raise + x.jam; if (a > 0.05 && a < 0.95) near[S.classes[i]] = 1; });
     let call = 0, fold = 0; w.forEach((x, i) => { call += (x.call * S.nCombos[i]) / 13.26; fold += (x.fold * S.nCombos[i]) / 13.26; });
-    const res = { w, near, fold, call, raise: r3, jam, grp, hero: hero === "SB" ? "SB" : "BB", osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || (grp === "CO" && Math.abs(eff - 40) > 5) || ((grp === "SB" || grp === "SB:BTN") && Math.abs(eff - 40) > 12) };
+    const res = { w, near, edge, fold, call, raise: r3, jam, grp, hero: hero === "SB" ? "SB" : "BB", osz: o, eff, src: SRC[grp], approxDepth: eff > 60 || (grp === "CO" && Math.abs(eff - 40) > 5) || ((grp === "SB" || grp === "SB:BTN") && Math.abs(eff - 40) > 12) };
     if (cache.size > 120) cache.clear();
     cache.set(key, res); return res;
   }
   const of = (grp, osz, eff, k) => { const r = weights(grp, osz, eff); return r ? r.w[S.idxOf[k]] : null; };
-  return { weights, of, target, SRC, FOLD, R3 };
+  return { weights, of, target, SRC, FOLD, R3, AI };
 })();
 OPRO.bbd = BBD;
 
@@ -936,6 +956,262 @@ const SBI = (() => {
 })();
 OPRO.sbi = SBI;
 
+/* ---- tournaments with a BB ante, three spots before the flop (chip EV; `icm` = the game pays by places) ----
+   T3.open: a seat with one open in front of it (every seat but the BB; the BB, and the SB against the BTN, come from BBD).
+   T3.over: the same when one or two players already paid for the open.
+   T3.face: the opener facing a 3-bet, with nobody else in the hand; with `sq`, the opener or a player who paid for the open,
+   facing a re-raise after that call (a squeeze). T3.squeezeJam: the same when the re-raise is an all-in.
+   T3.overJam: the opener facing an all-in over the open. T3.firstJam: facing a first-in all-in deeper than 25BB.
+   How often each action is taken comes from published solver results (T3.SRC). Which hands do it is our own construction:
+   for an open, by equity against the opener's range; for a 3-bet, by what paying and going all-in are worth against the
+   3-bettor's range, with two numbers fitted so the shares at the usual 3-bet size are the published ones. So the shares are
+   anchored, the hand lists are an approximation, and hands with more than one good answer are marked `near`. ---- */
+const T3 = (() => {
+  const N = S.N, ALL = S.classes.map((k, i) => i), nC = S.nCombos;
+  const lerp = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, fa] = tab[i - 1], [b, fb] = tab[i]; return fa + ((fb - fa) * (x - a)) / (b - a); } return tab[tab.length - 1][1]; };
+  const ix = (s) => s.split(" ").map((k) => S.idxOf[k]);
+  // how much of its equity a hand keeps after the flop: suited and connected more; low, gapped and weak offsuit hands less
+  const KEEP = S.classes.map((k) => {
+    const hi = RK.indexOf(k[0]), lo = RK.indexOf(k[1]), gap = hi - lo;
+    if (k.length === 2) return 0.93 + 0.01 * Math.min(8, hi);
+    if (k[2] === "s") return 1.05 + (hi === 12 ? 0.03 : 0) + (gap < 5 ? [0, 0.05, 0.035, 0.015, 0][gap] : hi >= 11 ? 0 : -0.02 * (gap - 4)) - (hi < 9 && gap > 2 ? 0.04 : 0);
+    return 0.93 + (gap === 1 ? 0.03 : gap === 2 ? 0.015 : 0) + (lo >= 8 ? 0.045 : 0) - (hi === 12 && lo < 8 ? 0.02 : 0) - (hi < 12 && lo < 7 ? 0.04 : 0);
+  });
+  // ---- 1. re-raise % (all sizes) and paying % of all hands against a 2.3BB open, by seat and opener
+  const VS = { "EP:EP": [6.2, 5.2], "HJ:EP": [6.2, 5.6], "HJ:HJ": [6.8, 7.5], "CO:EP": [5.4, 9.5], "CO:HJ": [7.5, 9.5], "BTN:EP": [4.4, 16.9], "BTN:HJ": [7, 16], "BTN:CO": [9, 15.1], "SB:EP": [7.5, 12.4], "SB:HJ": [12.5, 12.7], "SB:CO": [13.1, 14.4] };
+  // the all-in part of the re-raises (% of all hands), by depth
+  const AI = { "SB:EP": [[26, 4.5], [30, 3.5], [40, 1.7], [46, 0]], "SB:HJ": [[26, 8], [30, 6.9], [40, 1.7], [46, 0]], "SB:CO": [[26, 9], [30, 7.2], [40, 1.8], [46, 0]], IP: [[26, 3], [30, 1.6], [36, 0]] };
+  const JAMS = ix("AQo JTs QTs 88 77 AJo KTs KJs KQo 66 55 44 QJs 99 ATo A5s 33 22 A4s K9s Q9s");
+  const SQALL = ix("JTs AQo QTs AQs TT 99 88 77 AJs KQs AJo KTs KJs QJs KQo 66 55 44 T9s ATs A5s A4s 33 22 K9s Q9s JJ AKo"); // all-ins over an open and a call
+  const BLUFF = { IP: ix("A2s A3s K7s Q8s J8s A9o K6s A4s T8s K5s A8o KTo A5s 97s Q7s 86s K8s T7s 75s"), SB: ix("A2s A3s A4s K7s K8s Q8s J8s T8s A9o K6s A5s 97s K5s KTo QTo 86s A8o Q7s J7s T7s 75s K4s") };
+  const pct = (w, a) => { let t = 0; for (const i of ALL) t += w[i][a] * nC[i]; return t / 13.26; };
+  // give `act` to hands in this order until p % of all hands, out of the room these hands have in `from`
+  const fill = (w, ord, act, p, cap, from) => { let got = 0; const want = p * 13.26; for (const i of ord) { if (got >= want - 1e-9) break; const x = w[i], room = from.reduce((s, a) => s + x[a], 0), c = Math.min(room, Math.max(0, cap - x[act]), (want - got) / nC[i]); if (c <= 1e-6) continue; let r = c; for (const a of from) { const d = Math.min(x[a], r); x[a] -= d; r -= d; } x[act] += c; got += c * nC[i]; } return got / 13.26; };
+  // the same, but fading out: the best hands always, the next ones less and less
+  const fade = (w, ord, act, p) => { let a = 0, b = 60, L = p; const at = (x) => { let cum = 0, got = 0; const r = []; for (const i of ord) { const q = nC[i] / 13.26, k = Math.max(0, Math.min(1, (1.5 * x - cum - q / 2) / x)); cum += q; if (!k) break; r.push([i, w[i].fold * k]); got += w[i].fold * k * q; } return [got, r]; }; for (let q = 0; q < 26; q++) { L = (a + b) / 2; if (at(L)[0] < p) a = L; else b = L; } const [got, r] = at(L); r.forEach(([i, x]) => { w[i][act] += x; w[i].fold -= x; }); return got; };
+  const put = (m, k, v) => { if (m.size > 160) m.clear(); m.set(k, v); return v; };
+  const oc = new Map(), fc = new Map();
+  function open(me, op, osz0, eff0, icm) {
+    if (me === "BB" || (me === "SB" && (op === "BTN" || op === "SB"))) return BBD.weights(op, osz0, eff0, me, icm);
+    const id = me + ":" + op, V0 = VS[id]; if (!V0) return null;
+    const eff = Math.max(26, Math.min(100, Math.round(eff0 / 2) * 2)), osz = Math.round(osz0 * 10) / 10, key = id + "|" + osz + "|" + eff + (icm ? "|icm" : ""); if (oc.has(key)) return oc.get(key);
+    // near the money: fewer re-raises, almost no all-ins and fewer hands that pay
+    const V = icm ? [V0[0] * 0.85, V0[1] * 0.75] : V0;
+    // a bigger open gets fewer answers: about 0.8 points for each 0.1BB (BTN against UTG folds 75.2% to 2.1BB and 82.7% to 3BB)
+    const f = Math.max(0.35, Math.min(1.2, 1 - (8.3 * (osz - 2.3)) / (V[0] + V[1]))), rT = V[0] * Math.sqrt(f), cT = Math.max(0, (V[0] + V[1]) * f - rT), jT = Math.min(rT * 0.6, lerp(AI[id] || AI.IP, eff) * (icm ? 0.12 : 1));
+    const O = RS.openRange(op, eff), eq = S.classes.map((k, i) => S.eqVs(i, O).eq), sc = ALL.map((i) => eq[i] * KEEP[i]), top = ALL.map((i) => eq[i] - (/^[^A].o$|^A[2-9]o$/.test(S.classes[i]) ? 0.05 : 0));
+    const byTop = ALL.slice().sort((a, b) => top[b] - top[a]), bySc = ALL.slice().sort((a, b) => sc[b] - sc[a]), near = {}, edge = {}; // edge: near the line between paying and folding
+    const w = ALL.map(() => ({ fold: 1, call: 0, raise: 0, jam: 0 }));
+    const jam = jT > 0.25 ? fill(w, JAMS, "jam", jT, 0.85, ["fold"]) : 0, val = fade(w, byTop, "raise", (rT - jam) * 0.5);
+    fill(w, bySc, "call", cT, 1, ["fold"]); // the hands that pay: the best of the rest
+    const bl = fill(w, BLUFF[me === "SB" ? "SB" : "IP"], "raise", rT - jam - val, 0.65, ["fold", "call"]); // the bluffs: around the line between paying and folding
+    if (bl < rT - jam - val - 0.05) fill(w, bySc, "raise", rT - jam - val - bl, 0.65, ["fold", "call"]);
+    { const c1 = pct(w, "call"); if (c1 < cT) fill(w, bySc, "call", cT - c1, 1, ["fold"]); }
+    // near the line between paying and folding both answers are fine: the sources differ a little, and the order of the hands is ours
+    const line = cT + rT, band = Math.max(1.5, 0.14 * line), want = pct(w, "call"); let cum = 0;
+    for (const i of bySc) { const p = nC[i] / 13.26, d = cum + p / 2 - line; cum += p; if (Math.abs(d) < 1.7 * band) near[S.classes[i]] = edge[S.classes[i]] = 1; if (Math.abs(d) < band) { const x = w[i], room = x.fold + x.call; x.call = room * (0.5 - d / (2 * band)); x.fold = room - x.call; } }
+    { const g = want / (pct(w, "call") || 1); w.forEach((x) => { if (x.fold > 0.02 && x.call > 0) { const c = Math.min(x.call + x.fold, x.call * g); x.fold += x.call - c; x.call = c; } }); }
+    w.forEach((x, i) => { const a = x.raise + x.jam; if (a > 0.05 && a < 0.95) near[S.classes[i]] = 1; });
+    return put(oc, key, { w, near, edge, me, op, osz, eff, icm: !!icm, src: SRC[id] || SRC.VS, fold: pct(w, "fold"), call: pct(w, "call"), raise: pct(w, "raise"), jam: pct(w, "jam") });
+  }
+  // ---- 1b. an open and n players who paid for it. Published for the BB against a CO open and a BTN call: folds 38.8, pays 49.1,
+  // re-raises 12.1 at 40BB (5.9 all-in, 6.2 to 9.8BB; GTO Wizard), and 39.4 / 48.9 / 11.6 at 80BB (1.5 all-in, 10.1 to 12.3BB; Poker
+  // Academy). Against the open alone it folds 29, so a caller adds about 10 points of folds (fewer when deeper); the share of re-raises stays, and more
+  // of them are all-in. Against a BTN open and an SB call at 40BB: pays 57.9, re-raises 13.6 (9.2 all-in; GTO Wizard). With two
+  // callers the BB still re-raises 13% against the CO and 7.9% against UTG (GTO Wizard, 100BB). The other seats: our estimate
+  const SQJ = [[20, 0.8], [30, 0.65], [40, 0.49], [50, 0.32], [60, 0.2], [80, 0.13], [100, 0.05]]; // the all-in part of the re-raises
+  const SQBL = { BB: ix("A5s A4s A3s A2s K6s K7s K5s Q8s J8s T7s 97s 86s 75s 64s A9o K9o A8o 53s Q7s J7s"), SB: BLUFF.SB, IP: BLUFF.IP };
+  const vc = new Map();
+  function over(me, op, osz0, eff0, n0, icm) {
+    const n = Math.min(2, Math.max(1, n0 || 1)), eff = Math.max(16, Math.min(100, Math.round(eff0 / 2) * 2)), osz = Math.round(osz0 * 10) / 10, key = [me, op, osz, eff, n, icm ? 1 : 0].join("|"); if (vc.has(key)) return vc.get(key);
+    const B = me === "BB" ? BBD.weights(op, osz, eff, me, icm) : open(me, op, osz, eff, icm); if (!B) return null;
+    const bb = me === "BB", g = bb ? "BB" : me === "SB" ? "SB" : "IP", R0 = B.raise + B.jam, rT = R0 * (op === "BTN" ? 0.78 : 0.95), fT = bb ? Math.min(88, B.fold + lerp([[40, 10], [80, 6.5]], eff) * (op === "BTN" ? 0.75 : 1) + (n - 1) * 3) : Math.min(96, B.fold + (100 - B.fold) * 0.2 + (n - 1) * 1.5);
+    const cT = Math.max(0, 100 - fT - rT), jT = rT * Math.min(0.85, lerp(SQJ, eff) * (op === "BTN" ? 1.35 : ["EP", "HJ"].includes(op) ? 0.7 : 1)) * (icm && eff > 25 ? 0.45 : 1);
+    const O = RS.openRange(op, eff), eq = S.classes.map((k, i) => S.eqVs(i, O).eq), sc = ALL.map((i) => eq[i] * (KEEP[i] + (S.classes[i].length === 2 ? 0.05 : /s$/.test(S.classes[i]) ? 0.04 : -0.03))), top = ALL.map((i) => eq[i] - (/^[^A].o$|^A[2-9]o$/.test(S.classes[i]) ? 0.05 : 0));
+    const byTop = ALL.slice().sort((a, b) => top[b] - top[a]), bySc = ALL.slice().sort((a, b) => sc[b] - sc[a]), near = {}, edge = {}, w = ALL.map(() => ({ fold: 1, call: 0, raise: 0, jam: 0 }));
+    const jam = jT > 0.25 ? fill(w, SQALL, "jam", jT, 0.9, ["fold"]) : 0, val = fade(w, byTop, "raise", (rT - jam) * 0.6);
+    fill(w, bySc, "call", cT, 1, ["fold"]);
+    const bl = fill(w, SQBL[g], "raise", rT - jam - val, 0.6, ["fold", "call"]); if (bl < rT - jam - val - 0.05) fill(w, bySc, "raise", rT - jam - val - bl, 0.6, ["fold", "call"]);
+    { const c1 = pct(w, "call"); if (c1 < cT) fill(w, bySc, "call", cT - c1, 1, ["fold"]); }
+    // both answers are fine in a wide band around the line: the share is published for two spots only
+    const line = 100 - fT, band = Math.max(2, 0.2 * Math.min(line, fT)), want = pct(w, "call"); let cum = 0;
+    for (const i of bySc) { const p = nC[i] / 13.26, d = cum + p / 2 - line; cum += p; if (Math.abs(d) < 1.8 * band) near[S.classes[i]] = edge[S.classes[i]] = 1; if (Math.abs(d) < band) { const x = w[i], room = x.fold + x.call; x.call = room * (0.5 - d / (2 * band)); x.fold = room - x.call; } }
+    { const q = want / (pct(w, "call") || 1); w.forEach((x) => { if (x.fold > 0.02 && x.call > 0) { const c = Math.min(x.call + x.fold, x.call * q); x.fold += x.call - c; x.call = c; } }); }
+    w.forEach((x, i) => { const a = x.raise + x.jam; if (a > 0.05 && a < 0.95) near[S.classes[i]] = 1; });
+    return put(vc, key, { w, near, edge, me, op, osz, eff, n, icm: !!icm, src: SRC.OVER, fold: pct(w, "fold"), call: pct(w, "call"), raise: pct(w, "raise"), jam: pct(w, "jam") });
+  }
+  // ---- 2. the opener facing a 3-bet: how much of the opening range folds and re-raises all-in (above 60BB a 4-bet); the rest pays.
+  // t: from a seat with position / from the SB / from the BB. x: the 3-bet size the shares were published for. icm: points added near the money
+  const TG = {
+    IP: { x: [[20, 5], [30, 6.2], [40, 6.8], [100, 7.5]], fold: [[20, 24], [26, 31], [30, 35], [40, 39], [60, 38], [100, 40]], agg: [[20, 29], [26, 25], [30, 22], [40, 19], [50, 18], [60, 16], [100, 14]], icm: [16, 5] },
+    SB: { x: [[20, 5], [30, 6.4], [40, 8], [100, 9.5]], fold: [[20, 42], [30, 39], [40, 36], [50, 35], [100, 38]], agg: [[20, 24], [26, 17], [30, 14], [40, 10], [50, 7], [100, 8]], icm: [20, 9] },
+    BB: { x: [[20, 6], [30, 7], [40, 9.1], [50, 9], [100, 10]], fold: [[20, 44], [30, 45], [40, 48.5], [50, 47], [80, 42], [100, 42]], agg: [[20, 22], [26, 15], [30, 12], [40, 10.6], [50, 8.5], [60, 7.5], [100, 8]], icm: [10, 2] },
+  };
+  // after a call of the open (a squeeze). The opener with callers behind (op): the CO folds 70, pays 14 and re-raises 16 against
+  // 12.3BB at 80BB (Poker Academy); it goes all-in with 25 at 30BB and 9 at 100BB; UTG pays 36 and re-raises 7 at 100BB and goes
+  // all-in with 31 at 30BB (GTO Wizard). The player who paid for the open, after the opener folded (ca): the BTN pays 54 at 100BB
+  // and 11 at 30BB, and goes on more often than the opener (GTO Wizard); the shares in between follow the price, so that a re-raise
+  // with any two hands does not win by itself. oop: the same from the SB. Our estimate wherever nothing is published
+  const SQ = {
+    x: { IP: [[20, 6], [30, 7.5], [40, 8.5], [100, 10.5]], SB: [[20, 6], [30, 8], [40, 9.5], [80, 12], [100, 12.5]], BB: [[20, 6], [30, 8], [40, 9.8], [80, 12.3], [100, 12.5]] },
+    op: { fold: [[20, 66], [30, 69], [40, 70], [80, 70], [100, 65]], agg: [[20, 30], [30, 25], [40, 22], [60, 18], [80, 16], [100, 9.5]], icm: [10, 2] },
+    ep: { fold: [[20, 58], [30, 61], [40, 62], [80, 60], [100, 57]], agg: [[20, 37], [30, 31], [40, 27], [60, 20], [80, 14], [100, 7]], icm: [10, 2] },
+    ca: { fold: [[20, 66], [30, 64], [40, 59], [60, 50], [80, 45], [100, 41]], agg: [[20, 30], [30, 25], [40, 18], [60, 9], [80, 6], [100, 5]], icm: [16, 2] },
+    oop: { fold: [[20, 62], [30, 62], [40, 60], [100, 55]], agg: [[20, 30], [30, 25], [40, 18], [60, 11], [100, 7]], icm: [16, 2] },
+  };
+  const BYOP = { EP: 0.62, HJ: 0.86, CO: 1.05, BTN: 1.12 }; // against the BB, a UTG open goes all-in less and a BTN open more
+  // the strongest hands mostly pay: at 30BB paying with AA is worth more than going all-in with it, and at 40BB they pay in every solution
+  const TRAP = { AA: 0.8, KK: 0.5, QQ: 0.3, AKs: 0.3 };
+  const SRC = {
+    VS: "פתרונות סולבר שפורסמו ל-30-40BB עם אנטה (Poker Academy, GTO Wizard, Card Player). חלק מהכיסאות ממקור אחד",
+    "BTN:CO": "Poker Academy ו-GTO Wizard: BTN מול 2.3BB מ-CO ב-40BB - פולד 75%, תשלום 15%, 3-bet בערך 9%",
+    "BTN:EP": "GTO Wizard (Brokos): BTN מול 2.3BB מ-UTG ב-40BB - פולד 78.7%, תשלום 16.9%, 3-bet 4.4%",
+    FACE: "GTO Wizard, Poker Academy ו-GTO Preflop: הפותח מול 3-bet, 20-50BB",
+    OVER: "GTO Wizard ו-Poker Academy: ה-BB מול פתיחה מ-CO ותשלום של ה-BTN ב-40BB וב-80BB. שאר המצבים - הערכה שלנו לפי זה",
+    SQ: "GTO Wizard ו-Poker Academy: הפותח מול רייז אחרי שמישהו שילם, 30BB, ‏80BB ו-100BB; מי ששילם - GTO Wizard ומחיר הקופה",
+  };
+  // sq (optional) = { n: players who paid for the open, me: the seat of the one who paid and now faces the re-raise, or nothing for the opener }
+  function face(op, t, X0, osz0, eff0, nb, icm, sq) {
+    const eff = Math.max(16, Math.min(100, Math.round(eff0 / 2) * 2)), X = Math.round(X0 * 2) / 2, osz = Math.round(osz0 * 10) / 10, key = [op, t, X, osz, eff, nb || 0, icm ? 1 : 0, sq ? sq.n + (sq.me || "") : ""].join("|"); if (fc.has(key)) return fc.get(key);
+    const O = new Float32Array(N); if (sq && sq.me) { const c = open(sq.me, op, osz, Math.max(26, eff)); if (!c) return null; for (let i = 0; i < N; i++) O[i] = c.w[i].call; }
+    else { const m = nb ? LIVE.open(nb, eff).m : null, R = m ? null : RS.openRange(op, eff); for (let i = 0; i < N; i++) O[i] = m ? wIn(m, S.classes[i]) : R[i]; }
+    const B = sq ? over(t, op, 2.3, Math.max(26, eff), sq.n, icm) : open(t, op, 2.3, Math.max(26, eff), icm); if (!B) return null; const T = new Float32Array(N); for (let i = 0; i < N; i++) T[i] = B.w[i].raise;
+    const g3 = t === "BB" || t === "SB" ? t : "IP", G0 = sq ? Object.assign({ x: SQ.x[g3] }, SQ[!sq.me ? (op === "EP" ? "ep" : "op") : sq.me === "SB" ? "oop" : "ca"]) : TG[op === "SB" ? "IP" : g3], dead = 1 + (t === "BB" ? 0.5 : t === "SB" ? 1 : 1.5) + (sq ? sq.n * osz : 0), M = eff, x0 = Math.min(lerp(G0.x, eff), M * 0.45), W = S.W, E = S.E;
+    // hands inside the opening range first: the shares are fitted on them; the others get an answer at the end by the same prices
+    const io = ALL.filter((i) => O[i] > 0.01), it = ALL.filter((i) => T[i] > 0.01), nIn = io.length; ALL.forEach((i) => { if (!(O[i] > 0.01)) io.push(i); });
+    let n = nIn; const e = io.map((i) => S.eqVs(i, T).eq), ow = io.map((i, a) => (a < nIn ? O[i] * nC[i] : 0)), tot = ow.reduce((a, b) => a + b, 0);
+    const goal = { fold: (lerp(G0.fold, eff) + (icm ? G0.icm[0] : 0)) / 100, agg: (lerp(G0.agg, eff) * (t === "BB" && !sq ? BYOP[op] || 1 : 1) + (icm ? G0.icm[1] : 0)) / 100 }, soft = 0.2 + 0.01 * x0, trap = io.map((i) => TRAP[S.classes[i]]);
+    const J = new Float64Array(N), C = new Float64Array(it.length), jam = new Float64Array(N), out = io.map(() => [0, 0, 0]);
+    const pay1 = (a, x, rho) => e[a] * KEEP[io[a]] * rho * (2 * x + dead) * (1 + 0.6 * Math.max(0, e[a] - 0.55)) - (x - osz);
+    // a bigger or smaller 3-bet changes the price; two thirds of the change is taken, so one odd size does not flip the whole range
+    const pay = (a, x, rho) => { const p0 = pay1(a, x0, rho); return x === x0 ? p0 : p0 + 0.65 * (pay1(a, x, rho) - p0); };
+    const probs = (x, rho, tax) => { let f = 0, g = 0; for (let a = 0; a < n; a++) { const o = out[a]; if (trap[a] != null) { o[0] = 0; o[1] = trap[a]; o[2] = 1 - trap[a]; } else { const p = Math.exp(pay(a, x, rho) / soft), j = Math.exp(Math.min(40, (jam[a] - tax) / soft)), z = 1 + p + j; o[0] = 1 / z; o[1] = p / z; o[2] = j / z; } f += o[0] * ow[a]; g += o[2] * ow[a]; } return [f / tot, g / tot]; };
+    // what an all-in is worth with every hand, from the hands f (inclusive) to l, against the 3-bettor's current answer
+    const worth = (x, f, l) => { for (let a = f; a < l; a++) { const i = io[a]; let all = 0, cw = 0, ce = 0; for (let b = 0; b < it.length; b++) { const j = it[b], w = W[i * N + j] * T[j]; all += w; cw += w * C[b]; ce += w * C[b] * E[i * N + j]; } const pc = all ? cw / all : 0, q = cw ? ce / cw : 0.5; jam[a] = (1 - pc) * (x + osz + dead) + pc * (q * (2 * M + dead) - (M - osz)); } };
+    // the 3-bettor's answer to an all-in moves a part of the way (k) in every round, so the two sides settle instead of swinging
+    const answer = (x, k) => {
+      const need = (M - x) / (2 * M + dead);
+      for (let b = 0; b < it.length; b++) { const j = it[b]; let num = 0, den = 0; for (let a = 0; a < nIn; a++) { if (J[a] < 1e-4) continue; const w = W[j * N + io[a]] * J[a]; num += w * E[j * N + io[a]]; den += w; } const g = den ? num / den - need : 1, c = 1 / (1 + Math.exp(-g / 0.012)); C[b] += k * (c - C[b]); }
+      worth(x, 0, nIn);
+    };
+    const toJ = (k) => { for (let a = 0; a < nIn; a++) J[a] += k * (O[io[a]] * out[a][2] - J[a]); };
+    for (let a = 0; a < nIn; a++) J[a] = e[a] > 0.5 ? O[io[a]] : 0;
+    let rho = 0.9, tax = 1;
+    for (let round = 0; round < 12; round++) {
+      const k = round < 1 ? 1 : round < 4 ? 0.5 : 0.3;
+      answer(x0, k);
+      // the two fitted numbers: how much equity is kept after paying, and the price of risking the whole stack
+      let a0 = round ? tax - 3 : -12, a1 = round ? tax + 3 : 25;
+      for (let k = 0; k < (round ? 9 : 14); k++) { tax = (a0 + a1) / 2; let r0 = round || k > 3 ? rho - 0.15 : 0.2, r1 = round || k > 3 ? rho + 0.15 : 2.4, s; for (let q = 0; q < 11; q++) { rho = (r0 + r1) / 2; s = probs(x0, rho, tax); if (s[0] > goal.fold) r0 = rho; else r1 = rho; } if (s[1] > goal.agg) a0 = tax; else a1 = tax; }
+      toJ(k);
+    }
+    // the same hands against the real size of this 3-bet
+    const real = () => { for (let r = 0; r < 12; r++) { answer(X, 0.25); sh = probs(X, rho, tax); toJ(0.25); } };
+    let sh = probs(x0, rho, tax); if (X !== x0) real();
+    // never so many folds that a 3-bet with any two hands wins by itself
+    const post = t === "BB" ? 1 : t === "SB" ? 0.5 : 0, lim = (0.97 * (X - post)) / (X - post + osz + dead + post);
+    if (sh[0] > lim && !icm && !sq) { let r0 = rho, r1 = rho + 0.8; for (let q = 0; q < 12; q++) { rho = (r0 + r1) / 2; sh = probs(X, rho, tax); if (sh[0] > lim) r0 = rho; else r1 = rho; } real(); }
+    worth(X, nIn, N); n = N; probs(X, rho, tax);
+    const w = ALL.map(() => null), near = {}, keeps = {}, CW = new Float32Array(N), JR = new Float32Array(N); let cT = 0, tT = 0;
+    for (let a = 0; a < N; a++) { if (out[a][0] < 0.005) keeps[S.classes[io[a]]] = 1; const o = out[a].map((v) => (v < 0.03 ? 0 : v)), z = o[0] + o[1] + o[2]; w[io[a]] = { fold: o[0] / z, call: o[1] / z, jam: o[2] / z }; if (Math.max(...o) < 0.9 * z) near[S.classes[io[a]]] = 1; if (a < nIn) JR[io[a]] = J[a]; }
+    for (let b = 0; b < it.length; b++) { const j = it[b]; CW[j] = C[b]; cT += C[b] * T[j] * nC[j]; tT += T[j] * nC[j]; }
+    return put(fc, key, { w, near, keeps, op, t, X, osz, eff, icm: !!icm, sq: sq || null, O, T, J: JR, C: CW, src: sq ? SRC.SQ : SRC.FACE, fold: 100 * sh[0], jam: 100 * sh[1], call: 100 * (1 - sh[0] - sh[1]), callsJam: (100 * cT) / tT, need: (M - X) / (2 * M + dead) });
+  }
+  // ---- 3. the opener facing an all-in over the open, nobody else in (chip EV). Two all-in ranges are looked at: the wide one of
+  // the all-in-or-fold solve (RS), and a narrow one with the all-in share of published solutions, which can also pay or re-raise
+  // small. How many hands pay: just enough that an all-in with any two cards does not win by itself. At 40BB this gives 21-22%
+  // of the opening range, as published (Poker Academy: CO 21.7%, BTN 21.0% against 40BB from the SB)
+  const PUB = { BB: 0.52, SB: 0.72, IP: 0.42 }; // at 25BB and less: published all-in share / the share of the all-in-or-fold solve
+  const jc = new Map(), LOW = ix("72o 83o 94o T4o");
+  function overJam(op, t, osz0, eff0, nb) {
+    const eff = Math.max(6, Math.min(100, Math.round(eff0))), osz = Math.round(osz0 * 10) / 10, key = [op, t, osz, eff, nb || 0].join("|"); if (jc.has(key)) return jc.get(key);
+    const g = t === "BB" || t === "SB" ? t : "IP", O = new Float32Array(N); { const m = nb ? LIVE.open(nb, eff).m : null, R = m ? null : RS.openRange(op, eff); for (let i = 0; i < N; i++) O[i] = m ? wIn(m, S.classes[i]) : R[i]; }
+    const sol = RS.solve({ op, o: osz, n: 8, stacks: Array(8).fill(eff) }, null), wide = Float32Array.from(sol.J), narrow = new Float32Array(N);
+    if (eff <= 25) { let all = 0; for (const i of ALL) all += wide[i] * nC[i]; let left = all * PUB[g]; for (const i of ALL.slice().sort((a, b) => sol.ev[b] - sol.ev[a])) { if (left <= 0) break; const c = Math.min(1, left / nC[i]); narrow[i] = c; left -= c * nC[i]; } }
+    else { const B = open(t, op, 2.3, Math.min(40, eff)); let j = 0; if (B) for (const i of ALL) { narrow[i] = B.w[i].jam; j += narrow[i] * nC[i]; } if (j < 26) for (const i of JAMS.slice(0, 9)) narrow[i] = Math.max(narrow[i], 0.5); }
+    const mix = new Float32Array(N); { const a = eff <= 25 ? 0.5 : eff >= 33 ? 0 : (0.5 * (33 - eff)) / 8; for (const i of ALL) mix[i] = a * wide[i] + (1 - a) * narrow[i]; }
+    const post = t === "BB" ? 1 : t === "SB" ? 0.5 : 0, dead = t === "BB" ? 1.5 : t === "SB" ? 2 : 2.5, win = osz + 2.5, M = eff, need = (M - osz) / (2 * M + dead), e = ALL.map((i) => S.eqVs(i, mix).eq), ord = ALL.filter((i) => O[i] > 0.01).sort((a, b) => e[b] - e[a]);
+    let tot = 0, best = 0; for (const i of ord) { tot += O[i] * nC[i]; if (e[i] >= need) best += O[i] * nC[i]; }
+    let share = 0.4; const C = new Float32Array(N);
+    for (let k = 0; k < 6; k++) {
+      const line = share * tot, band = Math.max(8, 0.12 * line); let cum = 0; C.fill(0);
+      for (const i of ord) { const c = O[i] * nC[i], mid = cum + c / 2; cum += c; C[i] = Math.max(0, Math.min(1, (line + band - mid) / (2 * band))); }
+      const X = new Float32Array(N); for (const i of ord) X[i] = C[i] * O[i];
+      const loss = M - post - (LOW.reduce((a, i) => a + S.eqVs(i, X).eq, 0) / LOW.length) * (2 * M + dead); share = Math.max(0.05, Math.min(1, loss > 0 ? win / (win + loss) : 1));
+      if (eff <= 25) share = (share + best / tot) / 2; // short, the price itself decides more hands
+    }
+    let cut = 1; for (const i of ord) if (C[i] >= 0.5) cut = Math.min(cut, e[i]); // the weakest hand that pays, as equity against the mix
+    for (const i of ALL) if (!(O[i] > 0.01)) C[i] = e[i] >= cut ? 1 : 0;
+    return put(jc, key, { O, wide, narrow, mix, C, e, cut, share: 100 * share, eff, osz, need });
+  }
+  // ---- 3b. an all-in over an open that was already paid (a squeeze all-in): the price rule again, shared between the k players who
+  // paid or opened and can still answer. R0: the hands this player has here; the all-in range is the all-in part of T3.over
+  const qc = new Map();
+  function squeezeJam(op, t, osz0, eff0, n, k, nb, me) {
+    const eff = Math.max(8, Math.min(100, Math.round(eff0))), osz = Math.round(osz0 * 10) / 10, key = [op, t, osz, eff, n, k, nb || 0, me || ""].join("|"); if (qc.has(key)) return qc.get(key);
+    const O = new Float32Array(N); if (me) { const c = open(me, op, osz, Math.max(26, eff)); if (!c) return null; for (let i = 0; i < N; i++) O[i] = c.w[i].call; }
+    else { const m = nb ? LIVE.open(nb, eff).m : null, R = m ? null : RS.openRange(op, eff); for (let i = 0; i < N; i++) O[i] = m ? wIn(m, S.classes[i]) : R[i]; }
+    // the shorter the stacks, the more hands go all-in: the published share at 40BB is the narrow end, from the same order of hands
+    const share0 = lerp([[8, 24], [12, 19], [16, 16], [20, 13.5], [25, 11], [30, 8.5], [40, 6], [60, 3], [100, 2.2]], eff) * ({ EP: 0.55, HJ: 0.75, CO: 1, BTN: 1.25 }[op] || 1) * (t === "BB" ? 1 : 0.85), J = new Float32Array(N);
+    { let left = share0 * 13.26; const eqO = S.classes.map((c, i) => S.eqVs(i, RS.openRange(op, Math.max(20, eff))).eq), ord = SQALL.concat(ALL.slice().sort((a, b) => eqO[b] - eqO[a]).filter((i) => !SQALL.includes(i))); if (eff <= 25) for (const i of ix("AA KK QQ AKs")) { J[i] = 0.6; left -= 0.6 * nC[i]; } for (const i of ord) { if (left <= 0) break; const c = Math.min(1 - J[i], left / nC[i]); J[i] += c; left -= c * nC[i]; } }
+    const post = t === "BB" ? 1 : t === "SB" ? 0.5 : 0, dead = 1 + (t === "BB" ? 0.5 : t === "SB" ? 1 : 1.5) + n * osz, win = (1 + n) * osz + 2.5, M = eff, need = (M - osz) / (2 * M + dead), e = ALL.map((i) => S.eqVs(i, J).eq), ord = ALL.filter((i) => O[i] > 0.01).sort((a, b) => e[b] - e[a]);
+    let tot = 0, best = 0; for (const i of ord) { tot += O[i] * nC[i]; if (e[i] >= need) best += O[i] * nC[i]; }
+    let one = 0.3; const C = new Float32Array(N);
+    for (let r = 0; r < 6; r++) {
+      const line = one * tot, band = Math.max(6, 0.15 * line); let cum = 0; C.fill(0);
+      for (const i of ord) { const c = O[i] * nC[i], mid = cum + c / 2; cum += c; C[i] = Math.max(0, Math.min(1, (line + band - mid) / (2 * band))); }
+      const Y = new Float32Array(N); for (const i of ord) Y[i] = C[i] * O[i];
+      const loss = M - post - (LOW.reduce((a, i) => a + S.eqVs(i, Y).eq, 0) / LOW.length) * (2 * M + dead), all = loss > 0 ? win / (win + loss) : 1; one = Math.max(0.05, 1 - Math.pow(1 - Math.min(0.97, all), 1 / Math.max(1, k)));
+      if (eff <= 25) one = (one + Math.min(1, best / tot)) / 2; // short, the price itself decides more hands
+    }
+    let cut = 1; for (const i of ord) if (C[i] >= 0.5) cut = Math.min(cut, e[i]);
+    for (const i of ALL) if (!(O[i] > 0.01)) C[i] = e[i] >= cut ? 1 : 0;
+    return put(qc, key, { O, J, C, e, cut, share: 100 * one, eff, osz, need });
+  }
+  // ---- 4. a first-in all-in deeper than 25BB, k players still to act (this one included). Nobody opens this way in the published
+  // solutions, so there is no all-in range to answer: mostly the price rule again, shared between the k players, and partly (less
+  // when deeper) the best answer to the all-in range of 25BB
+  const gc = new Map();
+  function firstJam(k, eff0, post, ante) {
+    const eff = Math.max(20, Math.min(400, Math.round(eff0))), key = [k, eff, post, ante ? 1 : 0].join("|"); if (gc.has(key)) return gc.get(key);
+    const J = S.rangeOf((j) => S.inPush(ante, Math.min(8, Math.max(1, k)), j, 25)), e = ALL.map((i) => S.eqVs(i, J).eq), ord = ALL.slice().sort((a, b) => e[b] - e[a]), win = ante ? 2.5 : 1.5, need = (eff - post) / (2 * eff + win - post), C = new Float32Array(N);
+    let one = 0.1, best = 0; for (const i of ALL) if (e[i] >= need + 0.01) best += nC[i] / 1326;
+    for (let r = 0; r < 6; r++) {
+      const line = one * 1326, band = Math.max(5, 0.1 * line); let cum = 0; C.fill(0);
+      for (const i of ord) { const mid = cum + nC[i] / 2; cum += nC[i]; C[i] = Math.max(0, Math.min(1, (line + band - mid) / (2 * band))); }
+      const loss = eff - (LOW.reduce((a, i) => a + S.eqVs(i, C).eq, 0) / LOW.length) * (2 * eff + win - post), all = loss > 0 ? win / (win + loss) : 1; one = Math.max(0.012, 1 - Math.pow(1 - Math.min(0.95, all), 1 / Math.max(1, k)));
+    }
+    { const v = eff <= 40 ? 0.33 : Math.max(0.15, 0.33 - (0.18 * (eff - 40)) / 60); one = (1 - v) * one + v * Math.max(one, best); }
+    let cut = 1, got = 0; for (const i of ord) { if (got + nC[i] / 2 > one * 1326) break; got += nC[i]; cut = e[i]; }
+    return put(gc, key, { e, J, cut, need, one: 100 * one });
+  }
+  // how the opener re-raises a 3-bet: the share of small 4-bets. Published (GTO Preflop, 8-max with an ante): all of them are
+  // all-in at 20-40BB, 59.6% at 50BB and 13.9% at 100BB; Simple GTO also has only all-ins from 40BB down. The same for every hand, so the size says nothing about the hand
+  const small4 = (eff) => lerp([[42, 0], [50, 0.4], [60, 0.55], [80, 0.75], [100, 0.86], [150, 0.95]], eff);
+  return { open, over, face, overJam, squeezeJam, firstJam, small4, VS, AI, TG, SQ, KEEP, SRC };
+})();
+OPRO.t3 = T3;
+/* the grade of a decision against the shares of a range table, one rule for the coach, the practice library and the lab.
+   w = the share of each action with this hand (agg = a raise or a small re-raise), k = the action taken.
+   way: the hand goes on either way (pays or re-raises); the split between the two is an approximation, so an inaccuracy at most.
+   split: the published solutions disagree about folding this hand, so a fold is fine.
+   over: an all-in where solutions rarely (1) or almost never (2) go all-in */
+function rangeGrade(R) {
+  const w = R.w, k = R.k, mine = w[k] || 0, jam = w.jam || 0, top = k === "fold" ? w.agg + w.call + jam : k === "jam" ? Math.max(w.fold, w.agg + w.call, jam) : Math.max(w.agg, w.call, w.fold);
+  if (mine >= 0.25 || R.split) return "good";
+  if (R.over) return R.over > 1 || w.fold >= 0.85 ? "mistake" : "inaccuracy";
+  return mine > 0.05 || top < 0.85 || R.way ? "inaccuracy" : "mistake";
+}
+// the same rule for a drill: w = { fold, call, raise, jam }, ch = the answer. deep: the depth, where an all-in over an open is rare
+function drillGrade(w, ch, best, o) {
+  if (ch === best) return "best";
+  const c = o || {}, x = { agg: w.raise || 0, call: w.call || 0, fold: w.fold || 0, jam: w.jam || 0 }, k = ch === "raise" ? "agg" : ch;
+  return { good: "good", inaccuracy: "inacc", mistake: "mistake" }[rangeGrade({ w: x, k, way: (k === "call" || k === "agg") && x.fold <= 0.15, split: k === "fold" && !!c.split && x.fold < 0.25, over: k === "jam" && c.deep && x.jam < 0.05 ? (c.deep >= 60 ? 2 : 1) : 0 })];
+}
+// cash at 100BB: the published solutions are far apart on the opener's answer to a 3-bet (the CO folds between 27% and 64% of its
+// opens to the BTN), so a fold is wrong only with the hands that go on in all of them
+const cashSplit = (cat, k) => !/^(AA|KK|QQ|JJ|AKs|AKo|AQs)$/.test(k) && !(["CO", "BTN", "SB"].includes(cat) && /^(TT|AJs|KQs)$/.test(k));
+
 /* =====================================================================
    OUTPLAY - the new practice lab (/lab): home, sign-in, drill links, the table screen, grading and progress.
    Built into lab.html by tools/build-index.js, after the engines taken from src/pro.js (@engine blocks):
@@ -956,6 +1232,7 @@ const L = (t) => `<span class="ltr">${t}</span>`;
 const rd = (t) => String(t).split(/(\u2066[^\u2069]*\u2069)/).map((x, i) => { if (i % 2) return x; x = x.replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069"); return /[\u0590-\u05ff]/.test(t) ? x.replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +| +(?=\())(?=[A-Za-z0-9\u2066(])/g, "$1$2\u200f") : x; }).join("");
 const nf = (x) => (Math.round(x * 10) / 10).toString();
 const bbTxt = (x) => L(nf(x) + "BB");
+const noCut = (h) => String(h).replace(/\u2066([345]-bet)\u2069/g, (m, t) => L(t)); // "3-bet" never breaks at its hyphen at the end of a line
 const bbTxt2 = (x) => L(x.toFixed(2) + "BB");
 const evTxt = (x) => L((x >= 0 ? "+" : "") + x.toFixed(2) + "BB");
 let ME = null, CFG = {};
@@ -1091,6 +1368,9 @@ function gradeFreq(w, chosen, best) {
   if (chosen === best) return { grade: "best", loss: 0 };
   return { grade: mine >= 0.25 ? "good" : mine > 0.05 ? "inacc" : "mistake", loss: 0 };
 }
+// the same rule the coach uses for range tables (drillGrade in the engine): paying or re-raising with a hand that goes on either
+// way is an inaccuracy at most, and a fold is weighed against every way of going on
+const gradeWay = (w, chosen, best, o) => ({ grade: drillGrade(w, chosen, best, o), loss: 0 });
 const mixTxt = (w, names) => Object.keys(names).filter((a) => (w[a] || 0) > 0.02).sort((a, b) => w[b] - w[a]).map((a) => `${names[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
 // pick a hand: score(i) -> weight, a few tries
 function pickHand(r, score, tries) { let best = 0, bw = -1; for (let t = 0; t < (tries || 40); t++) { const i = ri(r, 0, S.N - 1), w = score(i) * (0.5 + r()); if (w > bw) { bw = w; best = i; } } return best; }
@@ -1203,23 +1483,23 @@ const DRILLS = {
     build(p) {
       const n = 9, a = { EP: 0, HJ: 4, CO: 5, BTN: 6 }[p.g], hero = 8, k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
       const acts = foldsUpTo(0, a).concat([[a, "r", p.o]]).concat(foldsUpTo(a + 1, hero));
-      const T = preTable(n, hero, p.e, 1, acts, cards), short = p.e <= 25, to = Math.round(p.o * (short ? 2.75 : 4) * 10) / 10;
+      const T = preTable(n, hero, p.e, 1, acts, cards), short = p.e <= 25, ai = short || BBD.weights(p.g, p.o, p.e).jam > 1, to = Math.round(p.o * (short ? 2.75 : 4) * 10) / 10;
       const names = { fold: "פולד", call: "משלם", raise: short ? "רייז קטן" : "\u20663-bet\u2069", jam: "אול-אין" };
       const opts = [["fold", "פולד"], ["call", "משלם", bbTxt(p.o - 1)], ["raise", short ? "רייז" : "\u20663-bet\u2069", "ל-" + bbTxt(to)]];
-      if (short) opts.push(["jam", "אול-אין", bbTxt(p.e)]);
+      if (ai) opts.push(["jam", "אול-אין", bbTxt(p.e)]);
       return {
         T, tags: ["טורניר עם אנטה", `ערימה ${p.e}BB`],
         q: "מה עושים מה-BB?", sub: `${posName(n, a)} פתח ל-${p.o}BB, כולם קיפלו`,
         opts,
         answer(ch) {
           const B = BBD.weights(p.g, p.o, p.e), w = B.w[p.i], acts2 = opts.map((x) => x[0]);
-          const best = acts2.slice().sort((x, y) => (w[y] || 0) - (w[x] || 0))[0], g = gradeFreq(w, ch, best);
+          const best = acts2.slice().sort((x, y) => (w[y] || 0) - (w[x] || 0))[0], g = gradeWay(w, ch, best, { deep: short ? 0 : p.e });
           const need = (p.o - 1) / (p.o * 2 + 1.5);
           return Object.assign(g, {
             right: best, rightTxt: names[best], unit: "freq",
             why: `${k} כאן: ${mixTxt(w, names)}.`,
             det: `<p>מול פתיחה כזו ה-BB מקפל בערך <b>${Math.round(B.fold)}%</b> מהידיים, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, ${names.raise} ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}.</p>
-              <p>כדי לשלם משקיעים ${bbTxt(p.o - 1)} בקופה של ${bbTxt(p.o * 2 + 1.5)}: צריך רק כ-${L(Math.round(need * 100) + "%")} אקוויטי. לכן עם אנטה ופתיחה קטנה מגנים רחב.${short ? " בעומק כזה רוב ה-3-bet הוא אול-אין." : ""}</p>
+              <p>כדי לשלם משקיעים ${bbTxt(p.o - 1)} בקופה של ${bbTxt(p.o * 2 + 1.5)}: צריך רק כ-${L(Math.round(need * 100) + "%")} אקוויטי. לכן עם אנטה ופתיחה קטנה מגנים רחב.${short ? " בעומק כזה רוב ה-3-bet הוא אול-אין." : ai ? " בעומק כזה חלק מה-3-bet הוא אול-אין, בעיקר עם זוגות ועם אסים." : ""}</p>
               <div class="legend">ירוק: ממשיכים תמיד · ירוק כהה: לפעמים</div>${grid13((i) => { const x = B.w[i], c = 1 - x.fold; return c >= 0.9 ? "in" : c > 0.1 ? "mx" : ""; }, p.i)}`,
             src: "החלוקה לידיים היא קירוב",
           });
@@ -1553,6 +1833,32 @@ function v3W(me, three, k) {
   const raise = Math.min(1, wv + wb), call = Math.min(wc, 1 - raise);
   return { raise, call, fold: Math.max(0, 1 - raise - call), value: wv, bluff: wb };
 }
+// the same spot in a tournament with an ante, 20-40BB (T3.face in the engine): the sizes are the ones the shares were published for
+const V3 = { seat: { EP: 0, HJ: 4, CO: 5, BTN: 6, BB: 8 }, open: 2.2, IP: { 20: 5, 25: 5.5, 30: 6, 40: 7 }, BB: { 20: 6, 25: 6.5, 30: 7, 40: 9 } };
+const v3Size = (p) => (V3[p.three] || V3.IP)[p.e];
+const v3T = (p) => T3.face(p.me, p.three, v3Size(p), V3.open, p.e, 8 - V3.seat[p.me]);
+function v3Tour(p) {
+  const n = 9, a = V3.seat[p.me], t = V3.seat[p.three], k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c)), blind = p.three === "BB", to = v3Size(p);
+  const acts = foldsUpTo(0, a).concat([[a, "r", V3.open]]).concat(foldsUpTo(a + 1, t)).concat([[t, "r", to]]).concat(foldsUpTo(t + 1, n));
+  const T = preTable(n, a, p.e, 1, acts, cards); T.seats[a].act = false; T.seats[a].bk = "";
+  const HE = { fold: "פולד", call: "משלם", jam: "אול-אין" };
+  return {
+    T, tags: ["טורניר עם אנטה", `ערימה ${p.e}BB`, blind ? "תשחק בעמדה" : "תשחק בלי עמדה"],
+    q: "מה עושים מול \u20663-bet\u2069?", sub: `פתחת מ-${posName(n, a)} ל-${bbTxt(V3.open)}, ${posName(n, t)} עשה \u20663-bet\u2069 ל-${bbTxt(to)}`,
+    opts: [["fold", "פולד"], ["call", "משלם", bbTxt(to - V3.open)], ["jam", "אול-אין", bbTxt(p.e)]],
+    answer(ch) {
+      const F = v3T(p), x = F.w[p.i], w = { fold: x.fold, call: x.call, raise: x.jam }, W = { fold: x.fold, call: x.call, jam: x.jam };
+      const best = ["fold", "call", "jam"].sort((u, v) => W[v] - W[u])[0], g = gradeWay(w, ch === "jam" ? "raise" : ch, best === "jam" ? "raise" : best), need = (to - V3.open) / (T.pot + to - V3.open);
+      return Object.assign(g, {
+        right: best, rightTxt: HE[best], unit: "freq", why: `${k} כאן: ${mixTxt(W, HE)}.`,
+        det: `<p>מתוך הידיים שפתחת מקפלים כאן בערך <b>${Math.round(F.fold)}%</b>, משלמים עם ${Math.round(F.call)}%, ואול-אין עם ${Math.round(F.jam)}%. בעומק הזה ה-\u20664-bet\u2069 הוא אול-אין.</p>
+          <p>כדי לשלם משקיעים ${bbTxt(to - V3.open)} בקופה של ${bbTxt(T.pot + to - V3.open)}: צריך כ-${L(Math.round(need * 100) + "%")} אקוויטי. ${blind ? "אתה בעמדה אחרי הפלופ, אז ידיים סוטד וזוגות מממשים טוב את האקוויטי." : "בלי עמדה קשה יותר לממש אקוויטי, אז קודם כל מקפלים ידיים אופסוט חלשות, כמו A7o ו-K9o."}</p>
+          <div class="legend">ירוק: ממשיכים תמיד · ירוק כהה: לפעמים</div>${grid13((j) => { if (!(F.O[j] > 0.05)) return ""; const c = 1 - F.w[j].fold; return c >= 0.9 ? "in" : c > 0.1 ? "mx" : ""; }, p.i)}`,
+        src: "התדירויות לפי פתרונות סולבר שפורסמו. החלוקה לידיים היא קירוב",
+      });
+    },
+  };
+}
 // painting: the painted cells live here while the question is open
 let PAINT = null;
 function paintGrid(sel) {
@@ -1743,29 +2049,37 @@ Object.assign(DRILLS, {
     },
   },
   vs3bet: {
-    he: "מול \u20663-bet\u2069", prod: "ranges", tier: 2, desc: "פתחת וקיבלת \u20663-bet\u2069: פולד, משלם או \u20664-bet\u2069",
+    he: "מול \u20663-bet\u2069", prod: "ranges", tier: 2, desc: "פתחת וקיבלת \u20663-bet\u2069, בטורניר ובקאש",
     gen(r) {
-      const me = pick(r, ["EP", "HJ", "CO", "BTN"]), toBlind = me === "BTN" || r() < 0.5;
-      const three = toBlind ? pick(r, ["SB", "BB"]) : pick(r, ["HJ", "CO", "BTN"].filter((x) => ["EP", "HJ", "CO", "BTN"].indexOf(x) > ["EP", "HJ", "CO", "BTN"].indexOf(me)));
+      const ev = ["EP", "HJ", "CO", "BTN"], me = pick(r, ev), toBlind = me === "BTN" || r() < 0.5, tour = r() < 0.67;
+      // two of three questions: a tournament with an ante (e = the depth), against the BB or a seat behind the opener (the
+      // published numbers against the SB come from one place only); the rest cash at 100BB
+      const three = toBlind ? (tour ? "BB" : pick(r, ["SB", "BB"])) : pick(r, ["HJ", "CO", "BTN"].filter((x) => ev.indexOf(x) > ev.indexOf(me)));
+      if (tour) {
+        const e = pick(r, [20, 25, 30, 40, 40]), F = v3T({ me, three, e });
+        const i = pickHand(r, (i) => { if (!(F.O[i] > 0.3)) return 0; const w = F.w[i], mx = Math.max(w.fold, w.call, w.jam); return mx < 0.9 ? 1 : 0.5; });
+        return { me, three, e, i, c: ri(r, 1, 1e6) };
+      }
       let best = S.idxOf.AQs, bw = -1;
       for (let t = 0; t < 40; t++) { const i = ri(r, 0, S.N - 1), k = S.classes[i]; if (!wIn(DR.RFI[me], k)) continue; const w = v3W(me, three, k), mx = Math.max(w.fold, w.call, w.raise), sc = (mx < 0.9 ? 1 : 0.6) * (0.5 + r()); if (sc > bw) { bw = sc; best = i; } }
       return { me, three, i: best, c: ri(r, 1, 1e6) };
     },
     build(p) {
+      if (p.e) return v3Tour(p);
       const n = 6, a = { EP: 0, HJ: 1, CO: 2, BTN: 3 }[p.me], t = { HJ: 1, CO: 2, BTN: 3, SB: 4, BB: 5 }[p.three], k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
       const blind = p.three === "SB" || p.three === "BB", to = blind ? 10 : 7.5, f4 = blind ? 22 : 20;
       const acts = foldsUpTo(0, a).concat([[a, "r", 2.5]]).concat(foldsUpTo(a + 1, t)).concat([[t, "r", to]]).concat(foldsUpTo(t + 1, n).filter((x) => x[0] !== a));
       const T = preTable(n, a, 100, 0, acts, cards); T.seats[a].act = false; T.seats[a].bk = "";
       const HE = { fold: "פולד", call: "משלם", raise: "\u20664-bet\u2069" };
       return {
-        T, tags: ["100BB", "6 שחקנים", blind ? "תשחק בעמדה" : "תשחק בלי עמדה"],
+        T, tags: ["קאש 100BB", "6 שחקנים", blind ? "תשחק בעמדה" : "תשחק בלי עמדה"],
         q: "מה עושים מול \u20663-bet\u2069?", sub: `פתחת מ-${posName(n, a)} ל-${L("2.5BB")}, ${p.three} עשה \u20663-bet\u2069 ל-${bbTxt(to)}`,
         opts: [["fold", "פולד"], ["call", "משלם", bbTxt(to - 2.5)], ["raise", "\u20664-bet\u2069", "ל-" + bbTxt(f4)]],
         answer(ch) {
-          const w = v3W(p.me, p.three, k), best = ["fold", "call", "raise"].sort((x, y) => w[y] - w[x])[0], g = gradeFreq(w, ch, best);
+          const w = v3W(p.me, p.three, k), best = ["fold", "call", "raise"].sort((x, y) => w[y] - w[x])[0], split = cashSplit(p.me, k) && w.fold < 0.25, g = gradeWay(w, ch, best, { split });
           return Object.assign(g, {
             right: best, rightTxt: HE[best], unit: "freq",
-            why: `${k} כאן: ${mixTxt(w, HE)}.${w.bluff > 0.05 ? " ה-\u20664-bet\u2069 כאן הוא בלוף עם בלוקר." : ""}`,
+            why: `${k} כאן: ${mixTxt(w, HE)}.${w.bluff > 0.05 ? " ה-\u20664-bet\u2069 כאן הוא בלוף עם בלוקר." : ""}${split ? " על היד הזו הפתרונות שפורסמו חלוקים, אז גם פולד סביר." : ""}`,
             det: `<p>${blind ? "מול \u20663-bet\u2069 מהבליינדים אתה בעמדה אחרי הפלופ, אז אפשר לשלם רחב יותר: ידיים סוטד וזוגות מממשים טוב את האקוויטי." : "בלי עמדה קשה לממש אקוויטי, אז משלמים צר יותר ומעדיפים \u20664-bet\u2069 או פולד."} מול \u20663-bet\u2069 מעמדה מאוחרת הטווח שלו רחב יותר, ולכן ממשיכים יותר.</p>
               <p>ה-\u20664-bet\u2069 בנוי מידיים חזקות (${rd("QQ+")} ו-AK) ומעט בלופים עם אס קטן סוטד, שהוא בלוקר ל-AA ול-AK שלו.</p>
               <div class="legend">ירוק: ממשיכים תמיד · ירוק כהה: לפעמים</div>${grid13((j) => { if (!wIn(DR.RFI[p.me], S.classes[j])) return ""; const x = v3W(p.me, p.three, S.classes[j]), c = 1 - x.fold; return c >= 0.9 ? "in" : c > 0.1 ? "mx" : ""; }, p.i)}`,
@@ -1805,7 +2119,7 @@ const SK = {
   eqrange: (p) => { const n = p.b >= 5 ? 9 : 6; return `מול ${posName(n, n - 1 - p.b)} · ${p.st}BB`; },
   combos: (p) => (p.kd === "n" ? `קומבינציות ${p.cls}` : `בלופים בריבר ${Math.round(p.f * 100)}%`),
   paint: (p) => `${p.kd === "push" ? "פוש" : "פתיחה"} ${posName(9, 8 - p.b)} · ${p.kd === "push" ? p.st : p.e}BB`,
-  vs3bet: (p) => `${p.me} מול ${p.three}`,
+  vs3bet: (p) => `${p.me} מול ${p.three} · ${p.e || 100}BB`,
   cashopen: (p) => `קאש ${p.pos === "EP" ? "UTG" : p.pos} · 100BB`,
   cashvs: (p) => `קאש ${p.me === "EP" ? "UTG" : p.me} מול ${p.op === "EP" ? "UTG" : p.op}`,
 };
@@ -1846,7 +2160,7 @@ function showQ() {
     <div class="dbar"><button class="x" id="qx" aria-label="יציאה">✕</button><div class="tt"><b>${esc(title)}</b><div class="prog"><i style="width:${(100 * RUN.k) / RUN.list.length}%"></i></div></div><span class="mu sm">${L(RUN.k + 1 + "/" + RUN.list.length)}</span></div>
     <div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}${RUN.o.review ? `<span class="tag y">${esc(D.he)}</span>` : ""}${RUN.o.preview ? '<span class="tag y">תצוגה מקדימה</span>' : ""}</div>
     ${Q.view || tableHTML(Q.T) + (Q.extra || "")}
-    <div class="prompt"><div class="q">${Q.q}</div><div class="a">${Q.sub}</div></div>
+    <div class="prompt"><div class="q">${noCut(Q.q)}</div><div class="a">${noCut(Q.sub)}</div></div>
     <div class="acts${Q.list ? " list" : ""}" style="--n:${Q.opts.length}">${Q.opts.map((o, j) => `<button class="btn ${({ fold: "f", call: "c", raise: "r", jam: "j" })[o[0]] || "o"}" data-a="${o[0]}" data-k="${j + 1}">${actEn(o[1])}${o[2] ? `<small>${String(o[2]).replace(/^ל-/, "")}</small>` : ""}</button>`).join("")}</div>
   </div><div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>`;
   $("qx").onclick = () => { RUN = null; route(); };
@@ -1863,9 +2177,9 @@ function answer(a) {
   const cost = R.unit === "bb" && R.loss > 0 ? `עלה לך ${L(R.loss.toFixed(2) + "BB")}` : R.unit === "freq" ? "לפי תדירויות (קירוב)" : "";
   const last = RUN.k + 1 >= RUN.list.length;
   $("sheetIn").innerHTML = `<div class="gr"><span class="gchip g-${R.grade}">${R.label || GRADE_HE[R.grade]}</span><span class="cost">${cost}</span></div>
-    <div class="why">${R.why}</div>
+    <div class="why">${noCut(R.why)}</div>
     ${R.grade !== "best" && R.rightTxt ? `<div class="ansl">${R.ansLbl || "התשובה הכי טובה"}: <b>${R.rightTxt}</b></div>` : ""}
-    ${R.det || (R.src && /קירוב|הערכה|הנחה/.test(R.src)) ? `<details class="more"><summary>עוד פרטים</summary><div class="det">${R.det}${R.src && /קירוב|הערכה|הנחה/.test(R.src) ? `<div class="src">${R.src}</div>` : ""}</div></details>` : ""}
+    ${R.det || (R.src && /קירוב|הערכה|הנחה/.test(R.src)) ? `<details class="more"><summary>עוד פרטים</summary><div class="det">${noCut(R.det)}${R.src && /קירוב|הערכה|הנחה/.test(R.src) ? `<div class="src">${R.src}</div>` : ""}</div></details>` : ""}
     <button class="btn pri full" id="qn">${last ? "לסיכום" : "הבא"}</button>`;
   requestAnimationFrame(() => $("sheet").classList.add("on"));
   $("qn").onclick = next;
@@ -2143,7 +2457,7 @@ function tabMake() {
     const Q = DRILLS[CB.cur.mod].build(CB.cur.p);
     h += `<div class="card"><h2>אתגר ספוט</h2>
       <div class="frm"><select id="chMod" class="inp">${drillOpts(CB.mod)}</select><input class="inp" id="chT" maxlength="60" placeholder="שם האתגר" value="${esc(CB.title || "")}"></div>
-      <div class="chprev"><div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}<span class="tag y"><bdi>${esc(skOf(CB.cur.mod, CB.cur.p))}</bdi></span></div>${Q.view || tableHTML(Q.T)}${Q.extra || ""}<div class="prompt"><div class="q">${Q.q}</div><div class="a">${Q.sub}</div></div></div>
+      <div class="chprev"><div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}<span class="tag y"><bdi>${esc(skOf(CB.cur.mod, CB.cur.p))}</bdi></span></div>${Q.view || tableHTML(Q.T)}${Q.extra || ""}<div class="prompt"><div class="q">${noCut(Q.q)}</div><div class="a">${noCut(Q.sub)}</div></div></div>
       <div class="shr"><button class="btn" id="chNew">ספוט אחר</button><button class="btn" id="chAdd" ${CB.spots.length >= 5 ? "disabled" : ""}>הוספה לאתגר</button></div>
       ${CB.spots.length ? `<div class="chsel">${CB.spots.map((x, j) => `<span class="tag g">${j + 1}. <bdi>${esc(skOf(x.mod, x.p))}</bdi> <button class="xx" data-rm="${j}" aria-label="הסרה">✕</button></span>`).join("")}</div>` : ""}
       <button class="btn pri full" id="chGo" ${CB.spots.length ? "" : "disabled"}>יצירת אתגר${CB.spots.length ? ` (${CB.spots.length} ${CB.spots.length > 1 ? "ספוטים" : "ספוט"})` : ""}</button><div id="chOut"></div></div>`;

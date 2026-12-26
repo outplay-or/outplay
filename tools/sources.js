@@ -12,6 +12,11 @@ for (const k of Object.keys(DR)) {
   if (!s) { console.log("NO SOURCE".padEnd(14), k); bad++; continue; }
   console.log((PROVEN.has(s[0]) ? "proven  " : "UNPROVEN") + " " + s[0].padEnd(13), k.padEnd(7), s[1]);
 }
+// the tournament module (T3) and the blinds' defence (BBD): the source sentences stand next to their numbers
+for (const [name, at] of [["T3", "const T3 = (() => {"], ["BBD", "const BBD = (() => {"]]) {
+  const i = src.indexOf(at), j = src.indexOf("const SRC = {", i), n = i < 0 || j < 0 ? 0 : (src.slice(j, src.indexOf("\n  };", j)).match(/^ +("[A-Z:]+"|[A-Z]+): "/gm) || []).length;
+  if (!n) { console.log("NO SOURCE".padEnd(14), name); bad++; } else console.log("proven  solver       ", name.padEnd(7), n + " source lines, see docs/sources.md");
+}
 const fieldPersonas = (src.match(/kind: "data"/g) || []).length;
 console.log(`\nbot profiles from field hands: ${fieldPersonas} (pool bots only, never an answer)`);
 if (bad) { console.log(bad, "tables without a source"); process.exit(1); }

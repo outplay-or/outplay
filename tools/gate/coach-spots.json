@@ -1055,10 +1055,10 @@
    "mistake",
    "blunder"
   ],
-  "text": "פתרון הריסטיל"
+  "text": "התשלום מפסיד מול שניהם"
  },
  {
-  "id": "opener vs all-in: UTG 20BB opens, BB all-in, AJo call (exact)",
+  "id": "opener vs all-in: UTG 20BB opens, BB all-in, AJo call (a close hand: right against a wide all-in range, wrong against a narrow one)",
   "n": 8,
   "seat": "UTG",
   "eff": 20,
@@ -1072,8 +1072,10 @@
   },
   "act": "call",
   "wantLvl": [
-   "best"
-  ]
+   "best",
+   "good"
+  ],
+  "text": "תלוי ביריב"
  },
  {
   "id": "opener vs all-in: BTN 25BB opens, BB all-in, AQs fold (exact)",
@@ -1256,5 +1258,685 @@
    "best"
   ],
   "text": "שולחן גמר"
+ },
+ {
+  "id": "opener vs all-in: UTG 20BB opens, BB all-in, AJo fold (the same close hand, both answers are fine)",
+  "n": 8,
+  "seat": "UTG",
+  "eff": 20,
+  "hole": [
+   "Ac",
+   "Jd"
+  ],
+  "open": 2.1,
+  "after": {
+   "BB": "jam"
+  },
+  "act": "fold",
+  "wantLvl": [
+   "best",
+   "good"
+  ],
+  "text": "תלוי ביריב"
+ },
+ {
+  "id": "opener vs all-in: CO 40BB opens, SB all-in, AKo fold",
+  "n": 8,
+  "seat": "CO",
+  "eff": 40,
+  "hole": [
+   "Ac",
+   "Kd"
+  ],
+  "open": 2.3,
+  "after": {
+   "SB": "jam"
+  },
+  "act": "fold",
+  "wantLvl": [
+   "mistake"
+  ]
+ },
+ {
+  "id": "opener vs all-in: CO 40BB opens, SB all-in, KTo call",
+  "n": 8,
+  "seat": "CO",
+  "eff": 40,
+  "hole": [
+   "Kc",
+   "Td"
+  ],
+  "open": 2.3,
+  "after": {
+   "SB": "jam"
+  },
+  "act": "call",
+  "wantLvl": [
+   "mistake"
+  ]
+ },
+ {
+  "id": "opener vs 3-bet: CO 40BB opens, BTN 3-bets to 6.8BB, AKs fold",
+  "n": 8,
+  "seat": "CO",
+  "eff": 40,
+  "hole": [
+   "Ac",
+   "Kc"
+  ],
+  "open": 2.3,
+  "after": {
+   "BTN": 6.8
+  },
+  "act": "fold",
+  "wantLvl": [
+   "mistake"
+  ]
+ },
+ {
+  "id": "opener vs 3-bet: CO 40BB opens, BTN 3-bets to 6.8BB, AQs call",
+  "n": 8,
+  "seat": "CO",
+  "eff": 40,
+  "hole": [
+   "Ac",
+   "Qc"
+  ],
+  "open": 2.3,
+  "after": {
+   "BTN": 6.8
+  },
+  "act": "call",
+  "wantLvl": [
+   "best",
+   "good",
+   "inacc"
+  ]
+ },
+ {
+  "id": "opener vs 3-bet: CO 40BB opens, BTN 3-bets to 6.8BB, A9o fold",
+  "n": 8,
+  "seat": "CO",
+  "eff": 40,
+  "hole": [
+   "Ac",
+   "9d"
+  ],
+  "open": 2.3,
+  "after": {
+   "BTN": 6.8
+  },
+  "act": "fold",
+  "want": "good"
+ },
+ {
+  "id": "opener vs 3-bet: BTN 20BB opens, BB 3-bets to 6BB, AKo fold",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 20,
+  "hole": [
+   "Ac",
+   "Kd"
+  ],
+  "open": 2,
+  "after": {
+   "BB": 6
+  },
+  "act": "fold",
+  "wantLvl": [
+   "mistake"
+  ]
+ },
+ {
+  "id": "opener vs 3-bet: BTN 20BB opens, BB 3-bets to 6BB, T8o fold",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 20,
+  "hole": [
+   "Tc",
+   "8d"
+  ],
+  "open": 2,
+  "after": {
+   "BB": 6
+  },
+  "act": "fold",
+  "want": "good"
+ },
+ {
+  "id": "vs an open: BTN 40BB, CO opens, AA pays (a re-raise and a call are both played)",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 40,
+  "hole": [
+   "Ac",
+   "Ad"
+  ],
+  "before": {
+   "CO": 2.3
+  },
+  "act": "call",
+  "wantLvl": [
+   "best",
+   "good",
+   "inacc"
+  ]
+ },
+ {
+  "id": "vs an open: BTN 40BB, CO opens, KQs fold",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 40,
+  "hole": [
+   "Kc",
+   "Qc"
+  ],
+  "before": {
+   "CO": 2.3
+  },
+  "act": "fold",
+  "wantLvl": [
+   "mistake"
+  ]
+ },
+ {
+  "id": "vs an open: BTN 40BB, UTG opens, K7o call",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 40,
+  "hole": [
+   "Kc",
+   "7d"
+  ],
+  "before": {
+   "UTG": 2.3
+  },
+  "act": "call",
+  "wantLvl": [
+   "mistake"
+  ]
+ },
+ {
+  "id": "3-bettor vs all-in: CO opens 40BB, BTN 3-bets to 6.8BB, CO all-in, KK fold",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 40,
+  "hole": [
+   "Kc",
+   "Kd"
+  ],
+  "before": {
+   "CO": 2.3
+  },
+  "open": 6.8,
+  "after": {
+   "CO": "jam"
+  },
+  "act": "fold",
+  "wantLvl": [
+   "mistake"
+  ],
+  "text": "עשית 3-bet ל-6.8BB"
+ },
+ {
+  "id": "3-bettor vs all-in: CO opens 40BB, BTN 3-bets to 6.8BB, CO all-in, Q7s call",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 40,
+  "hole": [
+   "Qc",
+   "7c"
+  ],
+  "before": {
+   "CO": 2.3
+  },
+  "open": 6.8,
+  "after": {
+   "CO": "jam"
+  },
+  "act": "call",
+  "wantLvl": [
+   "inacc",
+   "mistake"
+  ]
+ },
+ {
+  "id": "vs an open: BTN 100BB, CO opens, AQs all-in (solutions almost never go all-in here)",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 100,
+  "hole": [
+   "Ac",
+   "Qc"
+  ],
+  "before": {
+   "CO": 2.3
+  },
+  "act": "jam",
+  "wantLvl": [
+   "mistake"
+  ],
+  "text": "אול-אין מול פתיחה"
+ },
+ {
+  "id": "vs an open: BB 40BB, BTN opens, 55 all-in",
+  "n": 8,
+  "seat": "BB",
+  "eff": 40,
+  "hole": [
+   "5c",
+   "5d"
+  ],
+  "before": {
+   "BTN": 2.3
+  },
+  "act": "jam",
+  "wantLvl": [
+   "best",
+   "good",
+   "inacc"
+  ]
+ },
+ {
+  "id": "vs an open: BB 40BB, BTN opens, AKs pays (the hand goes on either way)",
+  "n": 8,
+  "seat": "BB",
+  "eff": 40,
+  "hole": [
+   "Ac",
+   "Kc"
+  ],
+  "before": {
+   "BTN": 2.3
+  },
+  "act": "call",
+  "wantLvl": [
+   "good",
+   "inacc"
+  ]
+ },
+ {
+  "id": "cash: CO opens, BTN 3-bets, KJo fold (the published solutions disagree: both answers are fine)",
+  "mode": "c100",
+  "ante": false,
+  "n": 6,
+  "seat": "CO",
+  "eff": 100,
+  "hole": [
+   "Kc",
+   "Jd"
+  ],
+  "open": 2.5,
+  "after": {
+   "BTN": 7.5
+  },
+  "act": "fold",
+  "want": "good",
+  "text": "חלוקים"
+ },
+ {
+  "id": "cash: CO opens, BTN 3-bets, KJo call",
+  "mode": "c100",
+  "ante": false,
+  "n": 6,
+  "seat": "CO",
+  "eff": 100,
+  "hole": [
+   "Kc",
+   "Jd"
+  ],
+  "open": 2.5,
+  "after": {
+   "BTN": 7.5
+  },
+  "act": "call",
+  "want": "good"
+ },
+ {
+  "id": "cash: CO opens, BTN 3-bets, AKs fold",
+  "mode": "c100",
+  "ante": false,
+  "n": 6,
+  "seat": "CO",
+  "eff": 100,
+  "hole": [
+   "Kc",
+   "Ac"
+  ],
+  "open": 2.5,
+  "after": {
+   "BTN": 7.5
+  },
+  "act": "fold",
+  "wantLvl": [
+   "mistake"
+  ]
+ },
+ {
+  "id": "cash: CO opens, BTN 3-bets, Q9o call",
+  "mode": "c100",
+  "ante": false,
+  "n": 6,
+  "seat": "CO",
+  "eff": 100,
+  "hole": [
+   "Qc",
+   "9d"
+  ],
+  "open": 2.5,
+  "after": {
+   "BTN": 7.5
+  },
+  "act": "call",
+  "wantLvl": [
+   "mistake"
+  ]
+ },
+ {
+  "id": "BB pays an open and a call with T9s, 40BB",
+  "n": 8,
+  "seat": "BB",
+  "eff": 40,
+  "hole": [
+   "Ts",
+   "9s"
+  ],
+  "before": {
+   "CO": 2.3,
+   "BTN": "call"
+  },
+  "text": "מול פתיחה ותשלום",
+  "act": "call",
+  "want": "good"
+ },
+ {
+  "id": "BB folds 72o to an open and a call, 40BB",
+  "n": 8,
+  "seat": "BB",
+  "eff": 40,
+  "hole": [
+   "7s",
+   "2h"
+  ],
+  "before": {
+   "CO": 2.3,
+   "BTN": "call"
+  },
+  "act": "fold",
+  "want": "good"
+ },
+ {
+  "id": "BB pays an open and a call with 72o, 40BB",
+  "n": 8,
+  "seat": "BB",
+  "eff": 40,
+  "hole": [
+   "7s",
+   "2h"
+  ],
+  "before": {
+   "CO": 2.3,
+   "BTN": "call"
+  },
+  "act": "call",
+  "want": "mistake"
+ },
+ {
+  "id": "BB folds AJs to an open and a call, 40BB",
+  "n": 8,
+  "seat": "BB",
+  "eff": 40,
+  "hole": [
+   "As",
+   "Js"
+  ],
+  "before": {
+   "CO": 2.3,
+   "BTN": "call"
+  },
+  "act": "fold",
+  "want": [
+   "mistake"
+  ]
+ },
+ {
+  "id": "BB goes all-in with JTs over an open and a call, 40BB",
+  "n": 8,
+  "seat": "BB",
+  "eff": 40,
+  "hole": [
+   "Js",
+   "Ts"
+  ],
+  "before": {
+   "CO": 2.3,
+   "BTN": "call"
+  },
+  "act": "jam",
+  "want": "good"
+ },
+ {
+  "id": "BB goes all-in with K4o over an open and a call, 40BB",
+  "n": 8,
+  "seat": "BB",
+  "eff": 40,
+  "hole": [
+   "Ks",
+   "4h"
+  ],
+  "before": {
+   "CO": 2.3,
+   "BTN": "call"
+  },
+  "act": "jam",
+  "want": [
+   "mistake",
+   "inaccuracy"
+  ]
+ },
+ {
+  "id": "BB squeezes AA to 10BB, 40BB",
+  "n": 8,
+  "seat": "BB",
+  "eff": 40,
+  "hole": [
+   "As",
+   "Ah"
+  ],
+  "before": {
+   "CO": 2.3,
+   "BTN": "call"
+  },
+  "to": 10,
+  "act": "raise",
+  "want": "good"
+ },
+ {
+  "id": "BB pays with 86s at 20BB",
+  "n": 8,
+  "seat": "BB",
+  "eff": 20,
+  "hole": [
+   "8s",
+   "6s"
+  ],
+  "before": {
+   "CO": 2,
+   "BTN": "call"
+  },
+  "act": "call",
+  "want": "good"
+ },
+ {
+  "id": "BTN pays with Q5o an open and a call, 40BB",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 40,
+  "hole": [
+   "Qs",
+   "5h"
+  ],
+  "before": {
+   "HJ": 2.3,
+   "CO": "call"
+  },
+  "act": "call",
+  "want": "mistake"
+ },
+ {
+  "id": "CO opens, BTN pays, BB squeezes: CO folds K9s, 40BB",
+  "n": 8,
+  "seat": "CO",
+  "eff": 40,
+  "hole": [
+   "Ks",
+   "9s"
+  ],
+  "before": {},
+  "open": 2.3,
+  "after": {
+   "BTN": "call",
+   "BB": 9.8
+  },
+  "text": "סקוויז",
+  "act": "fold",
+  "want": "good"
+ },
+ {
+  "id": "CO opens, BTN pays, BB squeezes: CO folds AKs, 40BB",
+  "n": 8,
+  "seat": "CO",
+  "eff": 40,
+  "hole": [
+   "As",
+   "Ks"
+  ],
+  "before": {},
+  "open": 2.3,
+  "after": {
+   "BTN": "call",
+   "BB": 9.8
+  },
+  "act": "fold",
+  "want": "mistake"
+ },
+ {
+  "id": "CO opens, BTN pays, BB squeezes: CO all-in QQ, 40BB",
+  "n": 8,
+  "seat": "CO",
+  "eff": 40,
+  "hole": [
+   "Qs",
+   "Qh"
+  ],
+  "before": {},
+  "open": 2.3,
+  "after": {
+   "BTN": "call",
+   "BB": 9.8
+  },
+  "act": "jam",
+  "want": "good"
+ },
+ {
+  "id": "CO opens, BTN pays, BB squeezes: CO pays with T8s, 40BB",
+  "n": 8,
+  "seat": "CO",
+  "eff": 40,
+  "hole": [
+   "Ts",
+   "8s"
+  ],
+  "before": {},
+  "open": 2.3,
+  "after": {
+   "BTN": "call",
+   "BB": 9.8
+  },
+  "act": "call",
+  "want": [
+   "mistake",
+   "inaccuracy"
+  ]
+ },
+ {
+  "id": "BTN paid, BB squeezes, CO folds: BTN goes on with AQs, 40BB",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 40,
+  "hole": [
+   "As",
+   "Qs"
+  ],
+  "before": {
+   "CO": 2.3
+  },
+  "paid": true,
+  "after": {
+   "BB": 9.8
+  },
+  "text": "סקוויז",
+  "act": "jam",
+  "want": "good"
+ },
+ {
+  "id": "BTN paid, BB squeezes, CO folds: BTN folds TT, 40BB",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 40,
+  "hole": [
+   "Ts",
+   "Th"
+  ],
+  "before": {
+   "CO": 2.3
+  },
+  "paid": true,
+  "after": {
+   "BB": 9.8
+  },
+  "act": "fold",
+  "want": [
+   "mistake",
+   "inaccuracy"
+  ]
+ },
+ {
+  "id": "BTN paid, BB squeezes, CO folds: BTN folds 76s, 40BB",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 40,
+  "hole": [
+   "7s",
+   "6s"
+  ],
+  "before": {
+   "CO": 2.3
+  },
+  "paid": true,
+  "after": {
+   "BB": 9.8
+  },
+  "act": "fold",
+  "want": "good"
+ },
+ {
+  "id": "BTN paid, BB squeezes, CO folds: BTN pays with KQs, 100BB",
+  "n": 8,
+  "seat": "BTN",
+  "eff": 100,
+  "hole": [
+   "Ks",
+   "Qs"
+  ],
+  "before": {
+   "CO": 2.3
+  },
+  "paid": true,
+  "after": {
+   "BB": 12.5
+  },
+  "act": "call",
+  "want": "good"
  }
 ]

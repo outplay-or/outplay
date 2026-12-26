@@ -18,6 +18,7 @@ const L = (t) => `<span class="ltr">${t}</span>`;
 const rd = (t) => String(t).split(/(\u2066[^\u2069]*\u2069)/).map((x, i) => { if (i % 2) return x; x = x.replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069"); return /[\u0590-\u05ff]/.test(t) ? x.replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +| +(?=\())(?=[A-Za-z0-9\u2066(])/g, "$1$2\u200f") : x; }).join("");
 const nf = (x) => (Math.round(x * 10) / 10).toString();
 const bbTxt = (x) => L(nf(x) + "BB");
+const noCut = (h) => String(h).replace(/\u2066([345]-bet)\u2069/g, (m, t) => L(t)); // "3-bet" never breaks at its hyphen at the end of a line
 const bbTxt2 = (x) => L(x.toFixed(2) + "BB");
 const evTxt = (x) => L((x >= 0 ? "+" : "") + x.toFixed(2) + "BB");
 let ME = null, CFG = {};
@@ -153,6 +154,9 @@ function gradeFreq(w, chosen, best) {
   if (chosen === best) return { grade: "best", loss: 0 };
   return { grade: mine >= 0.25 ? "good" : mine > 0.05 ? "inacc" : "mistake", loss: 0 };
 }
+// the same rule the coach uses for range tables (drillGrade in the engine): paying or re-raising with a hand that goes on either
+// way is an inaccuracy at most, and a fold is weighed against every way of going on
+const gradeWay = (w, chosen, best, o) => ({ grade: drillGrade(w, chosen, best, o), loss: 0 });
 const mixTxt = (w, names) => Object.keys(names).filter((a) => (w[a] || 0) > 0.02).sort((a, b) => w[b] - w[a]).map((a) => `${names[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
 // pick a hand: score(i) -> weight, a few tries
 function pickHand(r, score, tries) { let best = 0, bw = -1; for (let t = 0; t < (tries || 40); t++) { const i = ri(r, 0, S.N - 1), w = score(i) * (0.5 + r()); if (w > bw) { bw = w; best = i; } } return best; }
@@ -265,23 +269,23 @@ const DRILLS = {
     build(p) {
       const n = 9, a = { EP: 0, HJ: 4, CO: 5, BTN: 6 }[p.g], hero = 8, k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
       const acts = foldsUpTo(0, a).concat([[a, "r", p.o]]).concat(foldsUpTo(a + 1, hero));
-      const T = preTable(n, hero, p.e, 1, acts, cards), short = p.e <= 25, to = Math.round(p.o * (short ? 2.75 : 4) * 10) / 10;
+      const T = preTable(n, hero, p.e, 1, acts, cards), short = p.e <= 25, ai = short || BBD.weights(p.g, p.o, p.e).jam > 1, to = Math.round(p.o * (short ? 2.75 : 4) * 10) / 10;
       const names = { fold: "פולד", call: "משלם", raise: short ? "רייז קטן" : "\u20663-bet\u2069", jam: "אול-אין" };
       const opts = [["fold", "פולד"], ["call", "משלם", bbTxt(p.o - 1)], ["raise", short ? "רייז" : "\u20663-bet\u2069", "ל-" + bbTxt(to)]];
-      if (short) opts.push(["jam", "אול-אין", bbTxt(p.e)]);
+      if (ai) opts.push(["jam", "אול-אין", bbTxt(p.e)]);
       return {
         T, tags: ["טורניר עם אנטה", `ערימה ${p.e}BB`],
         q: "מה עושים מה-BB?", sub: `${posName(n, a)} פתח ל-${p.o}BB, כולם קיפלו`,
         opts,
         answer(ch) {
           const B = BBD.weights(p.g, p.o, p.e), w = B.w[p.i], acts2 = opts.map((x) => x[0]);
-          const best = acts2.slice().sort((x, y) => (w[y] || 0) - (w[x] || 0))[0], g = gradeFreq(w, ch, best);
+          const best = acts2.slice().sort((x, y) => (w[y] || 0) - (w[x] || 0))[0], g = gradeWay(w, ch, best, { deep: short ? 0 : p.e });
           const need = (p.o - 1) / (p.o * 2 + 1.5);
           return Object.assign(g, {
             right: best, rightTxt: names[best], unit: "freq",
             why: `${k} כאן: ${mixTxt(w, names)}.`,
             det: `<p>מול פתיחה כזו ה-BB מקפל בערך <b>${Math.round(B.fold)}%</b> מהידיים, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, ${names.raise} ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}.</p>
-              <p>כדי לשלם משקיעים ${bbTxt(p.o - 1)} בקופה של ${bbTxt(p.o * 2 + 1.5)}: צריך רק כ-${L(Math.round(need * 100) + "%")} אקוויטי. לכן עם אנטה ופתיחה קטנה מגנים רחב.${short ? " בעומק כזה רוב ה-3-bet הוא אול-אין." : ""}</p>
+              <p>כדי לשלם משקיעים ${bbTxt(p.o - 1)} בקופה של ${bbTxt(p.o * 2 + 1.5)}: צריך רק כ-${L(Math.round(need * 100) + "%")} אקוויטי. לכן עם אנטה ופתיחה קטנה מגנים רחב.${short ? " בעומק כזה רוב ה-3-bet הוא אול-אין." : ai ? " בעומק כזה חלק מה-3-bet הוא אול-אין, בעיקר עם זוגות ועם אסים." : ""}</p>
               <div class="legend">ירוק: ממשיכים תמיד · ירוק כהה: לפעמים</div>${grid13((i) => { const x = B.w[i], c = 1 - x.fold; return c >= 0.9 ? "in" : c > 0.1 ? "mx" : ""; }, p.i)}`,
             src: "החלוקה לידיים היא קירוב",
           });
@@ -615,6 +619,32 @@ function v3W(me, three, k) {
   const raise = Math.min(1, wv + wb), call = Math.min(wc, 1 - raise);
   return { raise, call, fold: Math.max(0, 1 - raise - call), value: wv, bluff: wb };
 }
+// the same spot in a tournament with an ante, 20-40BB (T3.face in the engine): the sizes are the ones the shares were published for
+const V3 = { seat: { EP: 0, HJ: 4, CO: 5, BTN: 6, BB: 8 }, open: 2.2, IP: { 20: 5, 25: 5.5, 30: 6, 40: 7 }, BB: { 20: 6, 25: 6.5, 30: 7, 40: 9 } };
+const v3Size = (p) => (V3[p.three] || V3.IP)[p.e];
+const v3T = (p) => T3.face(p.me, p.three, v3Size(p), V3.open, p.e, 8 - V3.seat[p.me]);
+function v3Tour(p) {
+  const n = 9, a = V3.seat[p.me], t = V3.seat[p.three], k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c)), blind = p.three === "BB", to = v3Size(p);
+  const acts = foldsUpTo(0, a).concat([[a, "r", V3.open]]).concat(foldsUpTo(a + 1, t)).concat([[t, "r", to]]).concat(foldsUpTo(t + 1, n));
+  const T = preTable(n, a, p.e, 1, acts, cards); T.seats[a].act = false; T.seats[a].bk = "";
+  const HE = { fold: "פולד", call: "משלם", jam: "אול-אין" };
+  return {
+    T, tags: ["טורניר עם אנטה", `ערימה ${p.e}BB`, blind ? "תשחק בעמדה" : "תשחק בלי עמדה"],
+    q: "מה עושים מול \u20663-bet\u2069?", sub: `פתחת מ-${posName(n, a)} ל-${bbTxt(V3.open)}, ${posName(n, t)} עשה \u20663-bet\u2069 ל-${bbTxt(to)}`,
+    opts: [["fold", "פולד"], ["call", "משלם", bbTxt(to - V3.open)], ["jam", "אול-אין", bbTxt(p.e)]],
+    answer(ch) {
+      const F = v3T(p), x = F.w[p.i], w = { fold: x.fold, call: x.call, raise: x.jam }, W = { fold: x.fold, call: x.call, jam: x.jam };
+      const best = ["fold", "call", "jam"].sort((u, v) => W[v] - W[u])[0], g = gradeWay(w, ch === "jam" ? "raise" : ch, best === "jam" ? "raise" : best), need = (to - V3.open) / (T.pot + to - V3.open);
+      return Object.assign(g, {
+        right: best, rightTxt: HE[best], unit: "freq", why: `${k} כאן: ${mixTxt(W, HE)}.`,
+        det: `<p>מתוך הידיים שפתחת מקפלים כאן בערך <b>${Math.round(F.fold)}%</b>, משלמים עם ${Math.round(F.call)}%, ואול-אין עם ${Math.round(F.jam)}%. בעומק הזה ה-\u20664-bet\u2069 הוא אול-אין.</p>
+          <p>כדי לשלם משקיעים ${bbTxt(to - V3.open)} בקופה של ${bbTxt(T.pot + to - V3.open)}: צריך כ-${L(Math.round(need * 100) + "%")} אקוויטי. ${blind ? "אתה בעמדה אחרי הפלופ, אז ידיים סוטד וזוגות מממשים טוב את האקוויטי." : "בלי עמדה קשה יותר לממש אקוויטי, אז קודם כל מקפלים ידיים אופסוט חלשות, כמו A7o ו-K9o."}</p>
+          <div class="legend">ירוק: ממשיכים תמיד · ירוק כהה: לפעמים</div>${grid13((j) => { if (!(F.O[j] > 0.05)) return ""; const c = 1 - F.w[j].fold; return c >= 0.9 ? "in" : c > 0.1 ? "mx" : ""; }, p.i)}`,
+        src: "התדירויות לפי פתרונות סולבר שפורסמו. החלוקה לידיים היא קירוב",
+      });
+    },
+  };
+}
 // painting: the painted cells live here while the question is open
 let PAINT = null;
 function paintGrid(sel) {
@@ -805,29 +835,37 @@ Object.assign(DRILLS, {
     },
   },
   vs3bet: {
-    he: "מול \u20663-bet\u2069", prod: "ranges", tier: 2, desc: "פתחת וקיבלת \u20663-bet\u2069: פולד, משלם או \u20664-bet\u2069",
+    he: "מול \u20663-bet\u2069", prod: "ranges", tier: 2, desc: "פתחת וקיבלת \u20663-bet\u2069, בטורניר ובקאש",
     gen(r) {
-      const me = pick(r, ["EP", "HJ", "CO", "BTN"]), toBlind = me === "BTN" || r() < 0.5;
-      const three = toBlind ? pick(r, ["SB", "BB"]) : pick(r, ["HJ", "CO", "BTN"].filter((x) => ["EP", "HJ", "CO", "BTN"].indexOf(x) > ["EP", "HJ", "CO", "BTN"].indexOf(me)));
+      const ev = ["EP", "HJ", "CO", "BTN"], me = pick(r, ev), toBlind = me === "BTN" || r() < 0.5, tour = r() < 0.67;
+      // two of three questions: a tournament with an ante (e = the depth), against the BB or a seat behind the opener (the
+      // published numbers against the SB come from one place only); the rest cash at 100BB
+      const three = toBlind ? (tour ? "BB" : pick(r, ["SB", "BB"])) : pick(r, ["HJ", "CO", "BTN"].filter((x) => ev.indexOf(x) > ev.indexOf(me)));
+      if (tour) {
+        const e = pick(r, [20, 25, 30, 40, 40]), F = v3T({ me, three, e });
+        const i = pickHand(r, (i) => { if (!(F.O[i] > 0.3)) return 0; const w = F.w[i], mx = Math.max(w.fold, w.call, w.jam); return mx < 0.9 ? 1 : 0.5; });
+        return { me, three, e, i, c: ri(r, 1, 1e6) };
+      }
       let best = S.idxOf.AQs, bw = -1;
       for (let t = 0; t < 40; t++) { const i = ri(r, 0, S.N - 1), k = S.classes[i]; if (!wIn(DR.RFI[me], k)) continue; const w = v3W(me, three, k), mx = Math.max(w.fold, w.call, w.raise), sc = (mx < 0.9 ? 1 : 0.6) * (0.5 + r()); if (sc > bw) { bw = sc; best = i; } }
       return { me, three, i: best, c: ri(r, 1, 1e6) };
     },
     build(p) {
+      if (p.e) return v3Tour(p);
       const n = 6, a = { EP: 0, HJ: 1, CO: 2, BTN: 3 }[p.me], t = { HJ: 1, CO: 2, BTN: 3, SB: 4, BB: 5 }[p.three], k = S.classes[p.i], cards = cardsOf(k, mulberry(p.c));
       const blind = p.three === "SB" || p.three === "BB", to = blind ? 10 : 7.5, f4 = blind ? 22 : 20;
       const acts = foldsUpTo(0, a).concat([[a, "r", 2.5]]).concat(foldsUpTo(a + 1, t)).concat([[t, "r", to]]).concat(foldsUpTo(t + 1, n).filter((x) => x[0] !== a));
       const T = preTable(n, a, 100, 0, acts, cards); T.seats[a].act = false; T.seats[a].bk = "";
       const HE = { fold: "פולד", call: "משלם", raise: "\u20664-bet\u2069" };
       return {
-        T, tags: ["100BB", "6 שחקנים", blind ? "תשחק בעמדה" : "תשחק בלי עמדה"],
+        T, tags: ["קאש 100BB", "6 שחקנים", blind ? "תשחק בעמדה" : "תשחק בלי עמדה"],
         q: "מה עושים מול \u20663-bet\u2069?", sub: `פתחת מ-${posName(n, a)} ל-${L("2.5BB")}, ${p.three} עשה \u20663-bet\u2069 ל-${bbTxt(to)}`,
         opts: [["fold", "פולד"], ["call", "משלם", bbTxt(to - 2.5)], ["raise", "\u20664-bet\u2069", "ל-" + bbTxt(f4)]],
         answer(ch) {
-          const w = v3W(p.me, p.three, k), best = ["fold", "call", "raise"].sort((x, y) => w[y] - w[x])[0], g = gradeFreq(w, ch, best);
+          const w = v3W(p.me, p.three, k), best = ["fold", "call", "raise"].sort((x, y) => w[y] - w[x])[0], split = cashSplit(p.me, k) && w.fold < 0.25, g = gradeWay(w, ch, best, { split });
           return Object.assign(g, {
             right: best, rightTxt: HE[best], unit: "freq",
-            why: `${k} כאן: ${mixTxt(w, HE)}.${w.bluff > 0.05 ? " ה-\u20664-bet\u2069 כאן הוא בלוף עם בלוקר." : ""}`,
+            why: `${k} כאן: ${mixTxt(w, HE)}.${w.bluff > 0.05 ? " ה-\u20664-bet\u2069 כאן הוא בלוף עם בלוקר." : ""}${split ? " על היד הזו הפתרונות שפורסמו חלוקים, אז גם פולד סביר." : ""}`,
             det: `<p>${blind ? "מול \u20663-bet\u2069 מהבליינדים אתה בעמדה אחרי הפלופ, אז אפשר לשלם רחב יותר: ידיים סוטד וזוגות מממשים טוב את האקוויטי." : "בלי עמדה קשה לממש אקוויטי, אז משלמים צר יותר ומעדיפים \u20664-bet\u2069 או פולד."} מול \u20663-bet\u2069 מעמדה מאוחרת הטווח שלו רחב יותר, ולכן ממשיכים יותר.</p>
               <p>ה-\u20664-bet\u2069 בנוי מידיים חזקות (${rd("QQ+")} ו-AK) ומעט בלופים עם אס קטן סוטד, שהוא בלוקר ל-AA ול-AK שלו.</p>
               <div class="legend">ירוק: ממשיכים תמיד · ירוק כהה: לפעמים</div>${grid13((j) => { if (!wIn(DR.RFI[p.me], S.classes[j])) return ""; const x = v3W(p.me, p.three, S.classes[j]), c = 1 - x.fold; return c >= 0.9 ? "in" : c > 0.1 ? "mx" : ""; }, p.i)}`,
@@ -867,7 +905,7 @@ const SK = {
   eqrange: (p) => { const n = p.b >= 5 ? 9 : 6; return `מול ${posName(n, n - 1 - p.b)} · ${p.st}BB`; },
   combos: (p) => (p.kd === "n" ? `קומבינציות ${p.cls}` : `בלופים בריבר ${Math.round(p.f * 100)}%`),
   paint: (p) => `${p.kd === "push" ? "פוש" : "פתיחה"} ${posName(9, 8 - p.b)} · ${p.kd === "push" ? p.st : p.e}BB`,
-  vs3bet: (p) => `${p.me} מול ${p.three}`,
+  vs3bet: (p) => `${p.me} מול ${p.three} · ${p.e || 100}BB`,
   cashopen: (p) => `קאש ${p.pos === "EP" ? "UTG" : p.pos} · 100BB`,
   cashvs: (p) => `קאש ${p.me === "EP" ? "UTG" : p.me} מול ${p.op === "EP" ? "UTG" : p.op}`,
 };
@@ -908,7 +946,7 @@ function showQ() {
     <div class="dbar"><button class="x" id="qx" aria-label="יציאה">✕</button><div class="tt"><b>${esc(title)}</b><div class="prog"><i style="width:${(100 * RUN.k) / RUN.list.length}%"></i></div></div><span class="mu sm">${L(RUN.k + 1 + "/" + RUN.list.length)}</span></div>
     <div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}${RUN.o.review ? `<span class="tag y">${esc(D.he)}</span>` : ""}${RUN.o.preview ? '<span class="tag y">תצוגה מקדימה</span>' : ""}</div>
     ${Q.view || tableHTML(Q.T) + (Q.extra || "")}
-    <div class="prompt"><div class="q">${Q.q}</div><div class="a">${Q.sub}</div></div>
+    <div class="prompt"><div class="q">${noCut(Q.q)}</div><div class="a">${noCut(Q.sub)}</div></div>
     <div class="acts${Q.list ? " list" : ""}" style="--n:${Q.opts.length}">${Q.opts.map((o, j) => `<button class="btn ${({ fold: "f", call: "c", raise: "r", jam: "j" })[o[0]] || "o"}" data-a="${o[0]}" data-k="${j + 1}">${actEn(o[1])}${o[2] ? `<small>${String(o[2]).replace(/^ל-/, "")}</small>` : ""}</button>`).join("")}</div>
   </div><div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>`;
   $("qx").onclick = () => { RUN = null; route(); };
@@ -925,9 +963,9 @@ function answer(a) {
   const cost = R.unit === "bb" && R.loss > 0 ? `עלה לך ${L(R.loss.toFixed(2) + "BB")}` : R.unit === "freq" ? "לפי תדירויות (קירוב)" : "";
   const last = RUN.k + 1 >= RUN.list.length;
   $("sheetIn").innerHTML = `<div class="gr"><span class="gchip g-${R.grade}">${R.label || GRADE_HE[R.grade]}</span><span class="cost">${cost}</span></div>
-    <div class="why">${R.why}</div>
+    <div class="why">${noCut(R.why)}</div>
     ${R.grade !== "best" && R.rightTxt ? `<div class="ansl">${R.ansLbl || "התשובה הכי טובה"}: <b>${R.rightTxt}</b></div>` : ""}
-    ${R.det || (R.src && /קירוב|הערכה|הנחה/.test(R.src)) ? `<details class="more"><summary>עוד פרטים</summary><div class="det">${R.det}${R.src && /קירוב|הערכה|הנחה/.test(R.src) ? `<div class="src">${R.src}</div>` : ""}</div></details>` : ""}
+    ${R.det || (R.src && /קירוב|הערכה|הנחה/.test(R.src)) ? `<details class="more"><summary>עוד פרטים</summary><div class="det">${noCut(R.det)}${R.src && /קירוב|הערכה|הנחה/.test(R.src) ? `<div class="src">${R.src}</div>` : ""}</div></details>` : ""}
     <button class="btn pri full" id="qn">${last ? "לסיכום" : "הבא"}</button>`;
   requestAnimationFrame(() => $("sheet").classList.add("on"));
   $("qn").onclick = next;
@@ -1205,7 +1243,7 @@ function tabMake() {
     const Q = DRILLS[CB.cur.mod].build(CB.cur.p);
     h += `<div class="card"><h2>אתגר ספוט</h2>
       <div class="frm"><select id="chMod" class="inp">${drillOpts(CB.mod)}</select><input class="inp" id="chT" maxlength="60" placeholder="שם האתגר" value="${esc(CB.title || "")}"></div>
-      <div class="chprev"><div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}<span class="tag y"><bdi>${esc(skOf(CB.cur.mod, CB.cur.p))}</bdi></span></div>${Q.view || tableHTML(Q.T)}${Q.extra || ""}<div class="prompt"><div class="q">${Q.q}</div><div class="a">${Q.sub}</div></div></div>
+      <div class="chprev"><div class="ctx">${Q.tags.map((t) => `<span class="tag">${t}</span>`).join("")}<span class="tag y"><bdi>${esc(skOf(CB.cur.mod, CB.cur.p))}</bdi></span></div>${Q.view || tableHTML(Q.T)}${Q.extra || ""}<div class="prompt"><div class="q">${noCut(Q.q)}</div><div class="a">${noCut(Q.sub)}</div></div></div>
       <div class="shr"><button class="btn" id="chNew">ספוט אחר</button><button class="btn" id="chAdd" ${CB.spots.length >= 5 ? "disabled" : ""}>הוספה לאתגר</button></div>
       ${CB.spots.length ? `<div class="chsel">${CB.spots.map((x, j) => `<span class="tag g">${j + 1}. <bdi>${esc(skOf(x.mod, x.p))}</bdi> <button class="xx" data-rm="${j}" aria-label="הסרה">✕</button></span>`).join("")}</div>` : ""}
       <button class="btn pri full" id="chGo" ${CB.spots.length ? "" : "disabled"}>יצירת אתגר${CB.spots.length ? ` (${CB.spots.length} ${CB.spots.length > 1 ? "ספוטים" : "ספוט"})` : ""}</button><div id="chOut"></div></div>`;

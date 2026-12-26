@@ -3,7 +3,7 @@
    The server sends this file only to accounts whose tier opens level 2 (/api/content/gym/2.js).
    It runs inside pro.js through OPRO._gym.add: X carries the shared helpers. */
 OPRO._gym.add(2, (X) => {
-const { S, DR, ICM, BX, GYM, pick, ri, wIn, sampleCards, ISO, pct, posName, rng, gridHTML, SRC } = X;
+const { S, DR, ICM, BX, GYM, pick, ri, wIn, sampleCards, ISO, pct, posName, rng, gridHTML, SRC, T3, drillGrade, cashSplit } = X;
 const R = (...a) => X.R()(...a);
 const REALP = [["Js8s","2d6c4d",4.6,1.5,12.1,"BB","EP","call","open","f"],["2cAd","7cKh9h",4.6,1.4,19.8,"BB","EP","call","open","f"],["8h9h","Ac6c6dKs3c",4.6,1.5,24.8,"BB","EP","call","open","f"],["TsTh","4hQc8sAs",9.9,2.3,26.9,"EP","CO","open","call","f"],["Kc3c","Td4c4s",4.8,1.3,23.5,"BB","CO","call","open","c"],["Kh3s","6h8c7d",4.6,1.8,30.4,"BB","BTN","call","open","f"],["TsTh","KcAhJs3c",21.3,4.5,48.3,"EP","BTN","3bet","call","c"],["TsTh","KcAhJs3c6d",30.3,13.6,43.8,"EP","BTN","3bet","call","f"],["4d4s","3d6s7d8d",8.1,2.2,42.0,"CO","BB","call","call","c"],["8cAs","6h9h9d3s",5.0,4.0,12.9,"EP","BB","open","call","f"],["Tc9d","5d6cJc",4.6,1.4,26.8,"BB","BTN","call","open","f"],["Ts7d","6sKd4d",4.7,1.5,30.9,"BB","EP","call","open","r"],["7hJd","Ts5d6c",4.7,3.6,3.8,"HJ","BB","open","call","c"],["7s7h","ThJh6d2h",6.2,7.5,7.6,"SB","BB","call","call","c"],["Tc4c","7d8c2hQd",4.7,4.6,23.3,"BB","CO","call","open","f"],["9c6s","9s4c2d",4.7,1.8,23.5,"BB","HJ","call","open","c"],["TcTh","8hJcKcKsQh",5.0,3.0,15.4,"HJ","BB","open","call","f"],["9s9h","9c3h4h",15.6,4.2,38.1,"HJ","BTN","open","3bet","c"],["2h2d","8hQs4d5s",5.0,6.5,44.4,"BTN","BB","open","call","f"],["8sQh","9dKhTs5h",5.2,2.0,41.5,"HJ","SB","open","call","f"],["AhJh","Jc9s3c",15.7,9.2,37.5,"EP","CO","open","3bet","r"],["Qc7h","3dKd6dAh",2.1,1.5,22.4,"BB","SB","call","call","f"],["8s3s","8c2cAh",4.7,2.0,64.0,"BB","EP","call","open","c"],["8s3s","8c2cAhKs",8.7,5.0,62.0,"BB","EP","call","open","f"],["2s2h","5cAh8d7cJh",8.1,6.0,36.9,"EP","BB","open","call","f"],["Kd3d","Tc9dQd",2.1,1.1,21.3,"BB","SB","call","call","r"],["QdAd","8c9dAh",17.6,9.3,28.4,"HJ","CO","open","3bet","r"],["TcTd","4cJc6s",5.0,2.0,41.6,"BB","EP","call","open","c"],["As2c","Kh3h7s",4.5,1.0,26.9,"BB","SB","call","open","c"],["As2c","Kh3h7sQhKc",6.5,2.4,25.9,"BB","SB","call","open","f"],["KhQs","4h6dJc",6.0,3.0,36.8,"EP","CO","open","call","r"],["8c5c","3cAdKcQc",16.6,6.5,25.9,"BTN","EP","call","open","r"],["6d4d","6s2s6c4s",7.2,4.2,12.6,"BB","CO","call","open","c"],["6d4d","6s2s6c4s8s",15.6,66.5,8.4,"BB","CO","call","open","c"],["KsQh","Th5s7d4h",11.9,3.7,24.6,"CO","BB","open","call","f"],["7c9s","Jh8c5d",4.7,2.0,35.2,"BB","EP","call","open","c"],["7c9s","Jh8c5dTs",8.7,4.8,33.2,"BB","EP","call","open","r"],["Qd8h","9h8sKh",2.6,2.0,30.5,"BB","EP","call","call","c"],["Qd8h","9h8sKhAh",6.6,5.7,28.5,"BB","EP","call","call","f"],["JdJh","ThKc9s",22.1,6.8,59.4,"SB","BTN","3bet","open","r"],["9dTs","8sJh5s",2.2,2.0,72.9,"BB","SB","call","call","c"],["9dTs","8sJh5s6d",6.2,8.8,70.9,"BB","SB","call","call","c"],["9dTs","8sJh5s6dKh",23.7,26.2,62.1,"BB","SB","call","call","f"],["KdQd","Qh5h4d7h",15.9,8.8,77.2,"BB","SB","open","call","f"],["Jd9d","9s3d6h",5.7,2.2,132.7,"BTN","EP","call","open","r"],["9dKc","9c2dAs2c",8.4,3.1,194.8,"BB","HJ","call","open","f"],["8hQh","6s9sJd",4.7,1.2,10.5,"BB","EP","call","open","f"],["2h7h","KcQh4s",4.7,1.6,24.6,"BB","CO","call","open","f"],["ThAd","Qs2d7c",4.6,1.5,16.1,"BB","CO","call","open","c"],["ThAd","Qs2d7c4d",7.6,4.9,14.6,"BB","CO","call","open","f"],["9sQh","8dTcAs",4.7,2.3,19.1,"BB","HJ","call","open","c"],["9sQh","8dTcAs7c",9.2,5.0,16.8,"BB","HJ","call","open","f"],["8dQs","Td4dKs",4.7,1.9,11.8,"BB","CO","call","open","f"],["5c5d","Qs5hTc",4.7,1.7,45.2,"BB","BTN","call","open","c"],["2h2d","4h4cKsTh",7.2,3.0,34.0,"BB","SB","call","open","c"],["7hKh","3d2c6c5c",12.1,4.3,17.9,"EP","BTN","open","call","f"],["6c3c","AcTs4d",5.7,2.2,16.5,"BTN","EP","call","open","f"],["Ac7c","AhQs9s3h3s",14.6,7.8,51.4,"BB","SB","call","call","c"],["QsJd","8hQc9cTd",5.6,2.5,58.3,"HJ","BB","open","call","c"],["QsJd","8hQc9cTd6c",10.6,6.0,55.8,"HJ","BB","open","call","c"],["JdJs","As4d3c6h8c",13.1,10.0,40.6,"EP","BB","open","call","f"],["TdAs","Jc3dJd7c3s",9.0,8.5,28.2,"HJ","BB","open","call","c"],["4c7c","5h5s8hKd",4.6,2.9,39.6,"BB","BTN","call","open","f"],["9sJs","Th6cQh9c",8.2,3.5,31.3,"EP","BTN","open","call","c"],["5d3d","8sTsKd5s",8.6,5.0,53.9,"SB","BB","call","call","f"],["4c7c","9c6hTc3c",16.6,9.0,53.4,"BTN","EP","call","call","r"],["KsAs","Js4s8c6s",10.7,3.9,103.4,"EP","EP","call","call","r"],["QcKd","5h6d6h",16.1,6.0,94.4,"BTN","SB","open","3bet","f"],["KdJd","3h6d4d",6.7,3.0,60.4,"EP","CO","open","call","r"],["9sJs","2sKcTc",3.1,4.0,85.6,"BB","BTN","call","call","c"],["JdQc","Jc6sTh9hQs",10.1,11.1,61.8,"EP","BB","open","call","f"],["6dAd","4sAsQh",6.2,3.5,68.2,"BB","CO","call","open","c"],["6dAd","4sAsQhJh7h",13.2,7.0,64.7,"BB","CO","call","open","f"],["Jc7c","4cTd2d",5.0,2.0,134.6,"BB","HJ","call","open","c"]];
 // villain's range by preflop role (top x% of hands), then narrowed by "would he bet this?" on this board
@@ -53,7 +53,10 @@ function bbW(grp, ante, osz, k, eff) {
   w.call = Math.min(w.call, 1 - Math.min(1, w.raise)); w.fold = Math.max(0, 1 - w.raise - w.call);
   return w;
 }
-// opener vs a 3-bet: same logic as the bots (deepSpot)
+// the opener facing a 3-bet in a tournament with an ante, 20-40BB (T3.face, as the bots): sizes the shares were published for
+const V3 = { open: 2.2, left: { EP: 8, HJ: 4, CO: 3, BTN: 2 }, IP: { 20: 5, 25: 5.5, 30: 6, 40: 7 }, BB: { 20: 6, 25: 6.5, 30: 7, 40: 9 } };
+const v3Size = (p) => (V3[p.three] || V3.IP)[p.e], v3T = (p) => T3.face(p.me, p.three, v3Size(p), V3.open, p.e, V3.left[p.me]);
+// opener vs a 3-bet in cash at 100BB: same logic as the bots (deepSpot)
 const ORD6 = { EP: 0, HJ: 1, CO: 2, BTN: 3, SB: 4, BB: 5 };
 function v3W(me, three, k) {
   const ip = !["SB", "BB"].includes(three) ? false : true; // the opener is in position vs the blinds
@@ -171,6 +174,11 @@ const GEN = {
     const me = pick(["EP", "HJ", "CO", "BTN"]), ip = R() < 0.5 && me !== "BTN";
     const three = ip ? pick(["HJ", "CO", "BTN"].filter((x) => ["EP", "HJ", "CO", "BTN"].indexOf(x) > ["EP", "HJ", "CO", "BTN"].indexOf(me))) : pick(["SB", "BB"]);
     let best = null, bw = -1;
+    if (T3 && R() < 0.67) { // two of three questions: a tournament
+      const q = { me, three: three && three !== "SB" ? three : "BB", e: pick([20, 25, 30, 40, 40]) }, F = v3T(q); // the published numbers against the SB come from one place only
+      for (let t = 0; t < 40; t++) { const i = ri(0, 168); if (!(F.O[i] > 0.3)) continue; const w = F.w[i], mx = Math.max(w.fold, w.call, w.jam), sc = (mx < 0.9 ? 1 : 0.5) * (0.5 + R()); if (sc > bw) { bw = sc; best = S.classes[i]; } }
+      return { mod: "vs3bet", p: Object.assign(q, { k: best || "AQs" }) };
+    }
     for (let t = 0; t < 30; t++) { const k = S.classes[ri(0, 168)]; if (!wIn(DR.RFI[me], k)) continue; const w = v3W(me, three, k), mx = Math.max(w.fold, w.call, w.raise); const sc = (mx < 0.9 ? 1 : 0.6) * (0.5 + R()); if (sc > bw) { bw = sc; best = k; } }
     return { mod: "vs3bet", p: { me, three: three || "BB", k: best || "AQs" } };
   },
@@ -342,7 +350,7 @@ const BUILD = {
   },
   bbdef(sp) {
     const p = sp.p, eff = p.eff || 40;
-    const w = bbW(p.grp, p.ante, p.osz, p.k, eff), B = w.B, acts = ["fold", "call", "raise", "jam"].filter((a) => a !== "jam" || (B && B.jam > 0));
+    const w = bbW(p.grp, p.ante, p.osz, p.k, eff), B = w.B, acts = ["fold", "call", "raise", "jam"].filter((a) => a !== "jam" || (B && B.jam > 1));
     const best = acts.slice().sort((a, b) => (w[b] || 0) - (w[a] || 0))[0];
     const HE = { fold: "פולד", call: "משלם", raise: eff <= 25 ? "רייז קטן" : "3-bet", jam: "אול-אין" }, pot = p.osz + 1.5 + (p.ante ? 1 : 0), need = (p.osz - 1) / (pot + p.osz - 1);
     return {
@@ -353,21 +361,34 @@ const BUILD = {
         const mix = acts.filter((a) => w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
         const freq = B ? `<p>מול פתיחה כזו ה-BB מקפל בערך <b>${Math.round(B.fold)}%</b> מהידיים, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, ${eff <= 25 ? "רייז קטן" : "3-bet"} ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}.${eff <= 25 ? " בעומק כזה רוב ה-3-bet הוא אול-אין: ידיים חזקות שלא רוצות לשחק בלי עמדה, אסים וזוגות." : ""}</p>` : "";
         const note = B ? `<p class="opr-src">התדירויות לפי פתרונות סולבר שפורסמו. החלוקה לידיים היא קירוב.</p>` : `<p class="opr-note">3-bet: ידיים חזקות, ובלופים עם בלוקרים (כמו A5s). טבלאות הטווחים הן קירוב, לא פלט של סולבר.</p>`;
-        return { ok, loss: 0, freq: mine, top: Math.max(...acts.map((a) => w[a] || 0)), src: "range", html: `<p>${p.k} מול פתיחה ${p.grp === "EP" ? "מעמדה מוקדמת" : "מ-" + p.grp}: <b>${mix}</b>.</p>${freq}<p>כדי לשלם אתה משקיע ${(p.osz - 1).toFixed(1)}BB בקופה של ${(pot + p.osz - 1).toFixed(1)}BB, צריך רק כ-<b>${Math.round(need * 100)}%</b> אקוויטי.${p.ante && p.osz <= 2.2 ? " עם אנטה ופתיחה קטנה זה מחיר מצוין, ולכן ה-BB מגן רחב מאוד." : ""}${["EP", "HJ"].includes(p.grp) ? " מול עמדה מוקדמת הטווח שלו חזק יותר, אז מקפלים קצת יותר." : ""}</p>${note}` };
+        return { ok, loss: 0, freq: mine, top: Math.max(...acts.map((a) => w[a] || 0)), src: "range", lvl: drillGrade(w, choice, best, { deep: B && eff > 25 ? eff : 0 }), html: `<p>${p.k} מול פתיחה ${p.grp === "EP" ? "מעמדה מוקדמת" : "מ-" + p.grp}: <b>${mix}</b>.</p>${freq}<p>כדי לשלם אתה משקיע ${(p.osz - 1).toFixed(1)}BB בקופה של ${(pot + p.osz - 1).toFixed(1)}BB, צריך רק כ-<b>${Math.round(need * 100)}%</b> אקוויטי.${p.ante && p.osz <= 2.2 ? " עם אנטה ופתיחה קטנה זה מחיר מצוין, ולכן ה-BB מגן רחב מאוד." : ""}${["EP", "HJ"].includes(p.grp) ? " מול עמדה מוקדמת הטווח שלו חזק יותר, אז מקפלים קצת יותר." : ""}</p>${note}` };
       },
     };
   },
   vs3bet(sp) {
     const p = sp.p;
+    if (p.e && T3) {
+      const F = v3T(p), x = F.w[S.idxOf[p.k]], w = { fold: x.fold, call: x.call, jam: x.jam }, best = ["fold", "call", "jam"].sort((a, b) => w[b] - w[a])[0], to = v3Size(p), ip = p.three === "BB";
+      const HE = { fold: "פולד", call: "משלם", jam: "אול-אין" }, c = to - V3.open, pot = V3.open + to + 1 + (ip ? 0.5 : 1.5) + c, K = (a) => (a === "jam" ? "raise" : a), num = (v) => +v.toFixed(1);
+      return {
+        sp, title: "מה עושים מול 3-bet?", cards: sampleCards(p.k), right: best, opts: [["fold", "פולד"], ["call", "משלם"], ["jam", "אול-אין"]],
+        ctx: `טורניר עם אנטה, עומק <b>${p.e}BB</b>. פתחת מ${p.me === "EP" ? "<b>עמדה מוקדמת</b>" : `-<b>${p.me}</b>`} ל-${V3.open}BB, ו-<b>${p.three}</b> עשה ${ISO("3-bet")} ל-<b>${to}BB</b>. כולם קיפלו אליך${ip ? " - תשחק אחרי הפלופ בעמדה" : " - תשחק אחרי הפלופ בלי עמדה"}.`,
+        explain(choice) {
+          const mine = w[choice] || 0, lvl = drillGrade({ fold: x.fold, call: x.call, raise: x.jam }, K(choice), K(best));
+          const mix = ["fold", "call", "jam"].filter((a) => w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
+          return { ok: lvl === "best" || lvl === "good", loss: 0, freq: mine, top: Math.max(w.fold, w.call, w.jam), src: "range", lvl, html: `<p>${p.k}: <b>${mix}</b>.</p><p>מתוך הידיים שפתחת מקפלים כאן בערך <b>${Math.round(F.fold)}%</b>, משלמים עם ${Math.round(F.call)}%, ואול-אין עם ${Math.round(F.jam)}%. בעומק הזה ה-${ISO("4-bet")} הוא אול-אין.</p><p>כדי לשלם משקיעים ${num(c)}BB בקופה של ${num(pot)}BB: צריך כ-<b>${Math.round((100 * c) / pot)}%</b> אקוויטי. ${ip ? "אתה בעמדה אחרי הפלופ, אז ידיים סוטד וזוגות מממשים טוב את האקוויטי." : "בלי עמדה קשה יותר לממש אקוויטי, אז קודם כל מקפלים ידיים אופסוט חלשות, כמו A7o ו-K9o."}</p><p class="opr-src">התדירויות לפי פתרונות סולבר שפורסמו. החלוקה לידיים היא קירוב.</p>` };
+        },
+      };
+    }
     const w = v3W(p.me, p.three, p.k), best = Object.keys(w).filter((a) => ["fold", "call", "raise"].includes(a)).sort((a, b) => w[b] - w[a])[0];
     const HE = { fold: "פולד", call: "משלם", raise: "4-bet" }, ip = ["SB", "BB"].includes(p.three);
     return {
       sp, title: "מה עושים מול 3-bet?", cards: sampleCards(p.k), right: best, opts: [["fold", "פולד"], ["call", "משלם"], ["raise", "4-bet"]],
       ctx: `קאש, עומק 100BB. פתחת מ${p.me === "EP" ? "<b>עמדה מוקדמת</b>" : `-<b>${p.me}</b>`} ל-2.5BB, ו-<b>${p.three}</b> עשה ${ISO("3-bet")}. כולם קיפלו אליך${ip ? " - תשחק אחרי הפלופ בעמדה" : " - תשחק אחרי הפלופ בלי עמדה"}.`,
       explain(choice) {
-        const mine = w[choice] || 0, ok = mine >= 0.25 || choice === best;
+        const split = cashSplit(p.me, p.k) && w.fold < 0.25, lvl = drillGrade(w, choice, best, { split }), mine = w[choice] || 0, ok = lvl === "best" || lvl === "good";
         const mix = ["fold", "call", "raise"].filter((a) => w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
-        return { ok, loss: 0, freq: mine, top: Math.max(w.fold, w.call, w.raise), src: "range", html: `<p>${p.k}: <b>${mix}</b>${w.bluff > 0.05 ? ` (ה-4-bet כאן הוא בלוף עם בלוקר)` : ""}.</p><p>${ip ? "בעמדה אפשר לשלם רחב יותר: ידיים סוטד וזוגות מממשים טוב את האקוויטי." : "בלי עמדה קשה לממש אקוויטי, אז משלמים צר ומעדיפים 4-bet או פולד."}${["SB", "BB", "BTN"].includes(p.three) ? " 3-bet מהבליינדים או מה-BTN רחב יותר, אז מגנים יותר." : ""}</p><p class="opr-note">טבלאות הטווחים הן קירוב, לא פלט של סולבר.</p>` };
+        return { ok, loss: 0, freq: mine, top: Math.max(w.fold, w.call, w.raise), src: "range", lvl, html: `<p>${p.k}: <b>${mix}</b>${w.bluff > 0.05 ? ` (ה-4-bet כאן הוא בלוף עם בלוקר)` : ""}.${split ? " על היד הזו הפתרונות שפורסמו חלוקים, אז גם פולד סביר." : ""}</p><p>${ip ? "בעמדה אפשר לשלם רחב יותר: ידיים סוטד וזוגות מממשים טוב את האקוויטי." : "בלי עמדה קשה לממש אקוויטי, אז משלמים צר ומעדיפים 4-bet או פולד."}${["SB", "BB", "BTN"].includes(p.three) ? " 3-bet מהבליינדים או מה-BTN רחב יותר, אז מגנים יותר." : ""}</p><p class="opr-note">טבלאות הטווחים הן קירוב, לא פלט של סולבר.</p>` };
       },
     };
   },
