@@ -648,7 +648,7 @@ body[data-kind=desk] .sizerow input[type=range]{height:22px}
 .hq-head{display:flex;gap:28px;margin-bottom:14px}.hq-big{font-size:30px;font-weight:800;line-height:1}.hq-sub{font-size:12px;color:var(--muted);margin-top:4px}
 .hq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:12px}
 .hq-card{text-align:right;border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:14px;padding:14px;color:inherit;cursor:pointer;font:inherit}
-.hq-card:hover{border-color:rgba(110,255,150,.5)}.hq-cards{direction:ltr;display:flex}.hq-ct{font-weight:800;unicode-bidi:plaintext;margin:10px 0 4px}.hq-meta{font-size:12px;color:var(--muted)}.hq-best{font-size:11.5px;margin-top:8px;color:#8fd9a8}
+.hq-card:hover{border-color:rgba(110,255,150,.5)}.hq-cards{direction:ltr;display:flex}.hq-ct{font-weight:800;margin:10px 0 4px}.hq-meta{font-size:12px;color:var(--muted)}.hq-best{font-size:11.5px;margin-top:8px;color:#8fd9a8}
 .hqc{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:34px;height:46px;border-radius:7px;background:#f4f1ea;color:#111;margin-inline-end:5px;font-weight:800;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .hqc b{font-size:16px}.hqc i{font-style:normal;font-size:15px}.hqc.r{color:#c4272f}.hqc.ghost{background:rgba(255,255,255,.05);box-shadow:none;border:1px dashed var(--line)}
 .hq-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.hq-prog{font-size:12px;color:var(--muted)}
@@ -815,7 +815,7 @@ h2{font-weight:800;letter-spacing:-.01em}
           <div class="dl-title" style="margin-top:16px">מה מותר לשחקנים שמתחברים?</div>
           <div class="permbox">
             <label><input type="checkbox" id="pReport" checked> דוח אישי בסוף סשן (נתונים + ידיים גדולות)</label>
-            <label><input type="checkbox" id="pHud"> נתוני שחקנים על השולחן (VPIP, PFR...)</label>
+            <label><input type="checkbox" id="pHud"> נתוני שחקנים על השולחן (VPIP, &rlm;PFR...)</label>
             <label><input type="checkbox" id="pTags"> סימון שחקנים בצבעים והערות</label>
             <label><input type="checkbox" id="pReview"> היסטוריית ידיים וסקירה</label>
             <label><input type="checkbox" id="pExport"> הורדת Hand History</label>
@@ -1570,7 +1570,7 @@ function renderLibrary(){
  if(!spots.length){$('libraryList').innerHTML='<p class="muted" style="font-size:12.5px">אין תרגילים בסינון הזה עדיין.</p>';return}
  $('libraryList').innerHTML=spots.map(s=>`<div class="spotcard">
    <div class="spotcard-top"><div><div class="spotcard-title">${s.title}</div><div class="spotcard-tags"><span class="tagpill">${CATS[s.category]}</span><span class="tagpill diff-${s.difficulty}">${DIFFS[s.difficulty]}</span><span class="tagpill">${s.n} שחקנים</span></div></div></div>
-   <div class="spotcard-desc">${s.setupText}</div>
+   <div class="spotcard-desc">${(window.opRd||String)(s.setupText)}</div>
    <div class="spotcard-actions">
      <button class="btn gold" onclick="loadSpot(allSpots().find(x=>x.id==='${s.id}'))">טען לשולחן</button>
      ${customSpots.find(c=>c.id===s.id)?`<button class="btn ghost" onclick="deleteCustomSpot('${s.id}')">מחק</button>`:''}
@@ -1645,8 +1645,8 @@ function confirmBackToLobby(){
 function showSpotDebrief(){
  let s=G.currentSpot;if(!s){$('exitBtn').classList.add('hidden');$('hudmini').classList.add('hidden');$('topStatus').classList.remove('hidden');$('game').classList.add('hidden');$('lobby').classList.remove('hidden');return}
  $('historyBox').innerHTML=`<h2>${s.title}</h2>
-   <div class="debrief-setup"><b>המצב שהוצג:</b> ${s.setupText}</div>
-   <div class="debrief-note"><b>נקודת ההוראה:</b><br>${s.note}</div>
+   <div class="debrief-setup"><b>המצב שהוצג:</b> ${(window.opRd||String)(s.setupText)}</div>
+   <div class="debrief-note"><b>נקודת ההוראה:</b><br>${(window.opRd||String)(s.note)}</div>
    <div class="dl-title" style="margin-top:6px">מה שקרה בפועל</div>
    <div class="log">${G.log.map(x=>`<div>${esc(x)}</div>`).join('')}</div>
    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
@@ -2900,7 +2900,7 @@ function hqList(){
  <div class="hq-grid">${hands.map(h=>{const p=prog[h.id];return `<button type="button" class="hq-card" onclick="hqStart('${h.id}')">
    <div class="hq-cards">${h.hero.map(hqCard).join('')}</div>
    <div class="hq-ct">${(window.opRd||String)(h.t)}</div>
-   <div class="hq-meta">${h.pos} · ${h.stack} · ${HQ_LV[h.lvl]||''}</div>
+   <div class="hq-meta">${(window.opRd||String)(`${h.pos} · ${h.stack} · ${HQ_LV[h.lvl]||''}`)}</div>
    <div class="hq-best">${p?`שיא ${p.best}% · ${p.tries} ניסיונות`:'עוד לא שוחקה'}</div></button>`}).join('')}</div>
  <div class="toolbar" style="margin-top:14px"><label class="btn ghost sm">ייבוא ידיים (JSON)<input type="file" accept="application/json" style="display:none" onchange="hqImport(event)"></label>
  <button type="button" class="btn ghost sm" onclick="hqExport()">ייצוא ידיים</button>
@@ -2915,7 +2915,7 @@ function hqPlay(){
   const o=s.opts[i];let cls='hq-opt';if(HQ.answered){const best=Math.max(...s.opts.map(x=>x[1]));cls+=(o[1]===best?' best':o[1]>0?' ok':' bad');if(HQ.picks[HQ.step]===i)cls+=' mine'}
   return `<button type="button" class="${cls}" ${HQ.answered?'disabled':''} onclick="hqPick(${i})"><span class="hq-ol">${(window.opRd||String)((window.actEn||String)(o[0]))}</span>${HQ.answered?`<span class="hq-why">${(window.opRd||String)(o[2])}</span>`:''}</button>`}).join('');
  return `<div class="hq-top"><button type="button" class="btn ghost sm" onclick="HQ.view='list';hqRender()">חזרה</button><div class="hq-prog">שאלה ${HQ.step+1} מתוך ${n}</div></div>
- <div class="hq-table"><div class="hq-ptitle">${(window.opRd||String)(h.t)}</div><div class="hq-meta">${h.pos} מול ${h.vs} · ${h.stack}</div>
+ <div class="hq-table"><div class="hq-ptitle">${(window.opRd||String)(h.t)}</div><div class="hq-meta">${(window.opRd||String)(`${h.pos} מול ${h.vs} · ${h.stack}`)}</div>
   <div class="hq-board">${[0,1,2,3,4].map(i=>board[i]?hqCard(board[i]):'<span class="hqc ghost"></span>').join('')}</div>
   <div class="hq-hero"><span class="hq-lbl">היד שלך</span>${h.hero.map(hqCard).join('')}</div>
   <div class="hq-pot">קופה: ${s.pot||''}</div></div>
@@ -5274,7 +5274,7 @@ function renderPlayerDialog(){
   <div class="pcard"><div class="avwrap" style="--avs:76px;width:76px;height:76px"><div class="av" style="--ring:${tg.c!=null?TAG_COLORS[tg.c]:'#2a3b4b'}">${avatarSVG(name)}</div></div>
   <div><div style="font-size:22px;font-weight:900">${esc(name)}</div><div class="muted" style="font-size:13px">${s.hands} ידיים בסשן · תוצאה <b class="num" style="color:${net>=0?'#5fdc95':'#ff7b80'}">${net>=0?'+':''}${net.toFixed(1)} BB</b></div></div></div>
   <div class="dl-title">סימון צבע</div><div class="swatches">${sw}</div>
-  <div class="dl-title">הערה</div><div class="field"><textarea rows="3" placeholder="למשל: מקפל הרבה ל-3-bet, מבלף בריבר..." oninput="setNote(this.value)">${esc(tg.note||'')}</textarea></div>
+  <div class="dl-title">הערה</div><div class="field"><textarea rows="3" placeholder="למשל: מקפל הרבה ל-&lrm;3-bet, מבלף בריבר..." oninput="setNote(this.value)">${esc(tg.note||'')}</textarea></div>
   <div class="dl-title">סטטיסטיקות</div><div class="statgrid">${cells}</div>
   <div class="muted" style="font-size:11.5px;margin-top:10px;line-height:1.5">אפור = מדגם קטן</div>`;
 }
@@ -7155,8 +7155,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
 const ISO = (t) => "\u2066" + t + "\u2069"; // keep "-0.31BB" readable inside Hebrew text
 // a Hebrew text as people write it: a card keeps its suit next to its own rank, "QQ+" its plus, "-2" its sign, and two English pieces in a row their order
-const rdTxt = (t) => String(t).replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069").replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +)(?=[A-Za-z0-9\u2066(])/g, (m, a, b) => (/[\u0590-\u05ff]/.test(t) ? a + b + "\u200f" : m));
+const rdTxt = (t) => String(t).replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069").replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +| +(?=\())(?=[A-Za-z0-9\u2066(])/g, (m, a, b) => (/[\u0590-\u05ff]/.test(t) ? a + b + "\u200f" : m));
 try { if (typeof window !== "undefined" && window) window.opRd = rdTxt; } catch (e) {}
+// the same for a screen that is already drawn, where the two pieces may stand in different elements ("72s: <b>59.2%</b>"); a piece written left to right stays as it is
+const rdDom = (root) => { if (!root) return; const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = W.nextNode())) { const v = n.nodeValue, p = n.parentElement; if (!/[,.;:·|(]/.test(v) || !p || p.closest(".ltr,[dir=ltr],svg,style,textarea")) continue; const w = v.split(/(\u2066[^\u2069]*\u2069)/).map((x, i) => (i % 2 ? x : x.replace(/(^|[A-Za-z0-9%+)])((?:[,.;:]| *[·|]) +| +(?=\())(?=[A-Za-z0-9(]|$)/g, "$1$2\u200f"))).join(""); if (w !== v) n.nodeValue = w; } };
 const bbf = (x) => ISO((x >= 0 ? "+" : "") + x.toFixed(2) + "BB");
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -7672,6 +7674,7 @@ function capture(type, target) {
   const d = { hand: G.hand, street: G.street, type, label: actLabel(type, c, q, target, bb), c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(hero), posName: seatName(hero) };
   if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
   try { grade(d, hero, q, c, bb, type, target); pkoNote(d); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
+  if (d.text) d.text = rdTxt(d.text); // on the screen, in the reports and in the summary mail
   try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
   if (!C.hand || C.hand.hand !== G.hand) C.hand = { hand: G.hand, decisions: [], exploits: [] };
   if (C.hand.effBB == null) { try { const ot = G.p.map((x, j) => j).filter((j) => j !== hero && !G.p[j].fold && G.p[j].hole && G.p[j].hole.length === 2); if (ot.length) C.hand.effBB = Math.round((Math.min(startTotal(q), Math.max(...ot.map((j) => startTotal(G.p[j])))) / bb) * 10) / 10; } catch (e) {} }
@@ -7831,7 +7834,7 @@ function grade(d, hero, q, c, bb, type, target) {
           const st0 = ICM.structure();
           d.text = `${d.key} מ-${d.posName || d.pos} עם ${effBB.toFixed(1)}BB, ${order.length === 1 ? "שחקן אחד" : order.length + " שחקנים"} אחריך, ${st0.he}. לפי ICM: אול-אין ${pp(r.ev - r.fold, pool)} מהפרסים לעומת פולד` +
             ` (תשלום ב-${pct(r.pCall)} מהפעמים${r.pOver >= 0.01 ? `, ובערך ${pct(r.pOver)} גם שחקן שני נכנס` : ""}).` +
-            (chipRight !== right ? ` בלי ICM (chip EV) התשובה הייתה ${chipRight === "jam" ? "אול-אין" : "פולד"}: ${right === "fold" ? "על הבאבל הסיכון להיפסל שווה יותר מהצ'יפים שתרוויח." : "כאן הלחץ של ה-ICM על היריבים עובד לטובתך."}` : " גם בלי ICM (chip EV) זו אותה תשובה.");
+            (chipRight !== right ? ` בלי ICM \u200f(chip EV) התשובה הייתה ${chipRight === "jam" ? "אול-אין" : "פולד"}: ${right === "fold" ? "על הבאבל הסיכון להיפסל שווה יותר מהצ'יפים שתרוויח." : "כאן הלחץ של ה-ICM על היריבים עובד לטובתך."}` : " גם בלי ICM (chip EV) זו אותה תשובה.");
           if (type === "raise") d.text += " ההימור שלך גדול מחצי מהערימה, אז נחשב אותו כמו אול-אין.";
           soften(); return;
         }
@@ -10587,7 +10590,7 @@ function build(sp) {
     const r = S.evCall(p.i, p.behind, p.st, p.ante, p.cb), right = r.ev > r.fold ? "call" : "fold";
     return {
       sp, title: "משלם או פולד?",
-      ctx: `${p.ante ? "טורניר עם אנטה BB. " : ""}<b>${pos}</b> עושה פוש ראשון לקופה, <b>${p.st}BB</b> אפקטיבי. כולם קיפלו ואתה ב-<b>BB</b>.`,
+      ctx: `${p.ante ? "טורניר עם אנטה BB.\u200f " : ""}<b>${pos}</b> עושה פוש ראשון לקופה, <b>${p.st}BB</b> אפקטיבי. כולם קיפלו ואתה ב-<b>BB</b>.`,
       cards, opts: [["call", "משלם"], ["fold", "פולד"]], right,
       explain(choice) {
         const close = Math.abs(r.ev - r.fold) < CLOSE;
@@ -10976,7 +10979,7 @@ function show() {
     <h3>${Q.title}</h3><p class="gym-ctx">${Q.ctx}</p>
     ${Q.cards || Q.board ? `<div class="gym-cards ltr">${(Q.cards || []).map(cardHTML).join("")}${Q.vs ? `<span class="gym-vs">מול</span>${Q.vs.map(cardHTML).join("")}` : ""}${Q.board ? `<span class="gym-vs">בורד</span><span class="gym-board">${Q.board.map(cardHTML).join("")}</span>` : ""}</div>` : ""}
     <div class="gym-opts">${Q.opts.map(([k, l]) => `<button type="button" class="gym-opt" data-k="${esc(k)}" onclick="OPRO.gym.answer(this.dataset.k)">${esc(actEn(l))}</button>`).join("")}</div>
-    <div id="gymFb"></div></div>`;
+    <div id="gymFb"></div></div>`; rdDom(root);
 }
 GYM._why = (sd) => whySpot(sd);
 GYM._right = () => (RUN.cur ? RUN.cur.right : null); // used by tests
@@ -11007,7 +11010,7 @@ GYM.answer = function (k) {
   const src = "";
   const cost = costTxt(rt);
   document.getElementById("gymFb").innerHTML = `<div class="gym-fb ${rt.ok ? "ok" : rt.lvl === "inacc" ? "mid" : "bad"}"><div class="gym-fbh"><span class="opb ${L.cls}">${L.he}</span>${cost ? `<b>${cost}</b>` : ""}</div>${ex.html}${src}</div><div class="gym-next"><button type="button" class="btn gold" onclick="OPRO.gym.next()">${RUN.k + 1 < RUN.list.length ? "הבא" : "לסיכום"}</button></div>`;
-  const fb = document.getElementById("gymFb"); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const fb = document.getElementById("gymFb"); rdDom(fb); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
   try { if (typeof sfx === "function") sfx(rt.ok ? "right" : "wrong"); } catch (e) {}
 };
 function record(sp, ok, loss, rt) {
@@ -11103,7 +11106,7 @@ function showRange(root, Q, prog) {
   const p = Q.sp.p, sel = new Uint8Array(169);
   root.innerHTML = `${prog}<div class="gym-q"><div class="gym-qh"><span class="opb info">${MODS.range.he}</span><span class="gym-n">${RUN.k + 1}/${RUN.list.length}</span><button type="button" class="opm-x" onclick="OPRO.gym.quit()">✕</button></div>
    <h3>${Q.title}</h3><p class="gym-ctx">${Q.ctx}</p><p class="opr-note">לחץ או גרור על התאים. זוגות באלכסון, סוטד מעל, אופסוט מתחת.</p>
-   ${gridHTML(() => ({}), { paint: true, id: "gymPaint" })}<div class="gym-next"><span id="gymPct" class="gym-pct">0% מהידיים</span><button type="button" class="btn gold" id="gymRangeGo">בדוק</button></div><div id="gymFb"></div></div>`;
+   ${gridHTML(() => ({}), { paint: true, id: "gymPaint" })}<div class="gym-next"><span id="gymPct" class="gym-pct">0% מהידיים</span><button type="button" class="btn gold" id="gymRangeGo">בדוק</button></div><div id="gymFb"></div></div>`; rdDom(root);
   const g = document.getElementById("gymPaint"); let down = false, mode = 1;
   const upd = () => { document.getElementById("gymPct").textContent = pct(S.rangePct(sel)) + " מהידיים"; };
   const hit = (el) => { if (!el || !el.dataset || el.dataset.i == null || RUN.answered) return; const i = +el.dataset.i; sel[i] = mode; el.classList.toggle("in", !!mode); upd(); };
@@ -11500,5 +11503,5 @@ body[data-kind=desk] .statspanel.row:not(.hidden){grid-template-columns:repeat(4
 .logbody .lt,.logbody bdi{direction:ltr;unicode-bidi:isolate}
 </style>
 
-<script>/* keep "מה-BB" and the like on one line */(function(){var re=/([\u0590-\u05FF])-(?=[A-Za-z0-9])/g,skip={SCRIPT:1,STYLE:1,TEXTAREA:1};function t(n){var v=n.nodeValue;if(v&&v.indexOf('-')>=0){re.lastIndex=0;if(re.test(v)){re.lastIndex=0;n.nodeValue=v.replace(re,'$1-\u2060')}}}function f(r){if(!r)return;if(r.nodeType===3){if(!(r.parentNode&&skip[r.parentNode.nodeName]))t(r);return}if(r.nodeType!==1||skip[r.nodeName])return;var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return n.parentNode&&skip[n.parentNode.nodeName]?2:1}}),n;while((n=w.nextNode()))t(n)}function go(){f(document.body);new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='characterData')t(m.target);else for(var j=0;j<m.addedNodes.length;j++)f(m.addedNodes[j])}}).observe(document.body,{childList:true,subtree:true,characterData:true})}if(document.body)go();else document.addEventListener('DOMContentLoaded',go)})();</script>
+<script>/* keep "מה-BB" and the like on one line, and "3-bet" from being shown as "bet-3" in a Hebrew line */(function(){var re=/([\u0590-\u05FF])-(?=[A-Za-z0-9])/g,nb=/(^|[^A-Za-z0-9.,\u200E\u2066])(?=\d+-[A-Za-z])/g,skip={SCRIPT:1,STYLE:1,TEXTAREA:1};function t(n){var v=n.nodeValue,w;if(v&&v.indexOf('-')>=0){w=v.replace(re,'$1-\u2060').replace(nb,'$1\u200E');if(w!==v)n.nodeValue=w}}function f(r){if(!r)return;if(r.nodeType===3){if(!(r.parentNode&&skip[r.parentNode.nodeName]))t(r);return}if(r.nodeType!==1||skip[r.nodeName])return;var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return n.parentNode&&skip[n.parentNode.nodeName]?2:1}}),n;while((n=w.nextNode()))t(n)}function go(){f(document.body);new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='characterData')t(m.target);else for(var j=0;j<m.addedNodes.length;j++)f(m.addedNodes[j])}}).observe(document.body,{childList:true,subtree:true,characterData:true})}if(document.body)go();else document.addEventListener('DOMContentLoaded',go)})();</script>
 </body></html>

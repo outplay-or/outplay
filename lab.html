@@ -389,8 +389,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
 const ISO = (t) => "\u2066" + t + "\u2069"; // keep "-0.31BB" readable inside Hebrew text
 // a Hebrew text as people write it: a card keeps its suit next to its own rank, "QQ+" its plus, "-2" its sign, and two English pieces in a row their order
-const rdTxt = (t) => String(t).replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069").replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +)(?=[A-Za-z0-9\u2066(])/g, (m, a, b) => (/[\u0590-\u05ff]/.test(t) ? a + b + "\u200f" : m));
+const rdTxt = (t) => String(t).replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069").replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +| +(?=\())(?=[A-Za-z0-9\u2066(])/g, (m, a, b) => (/[\u0590-\u05ff]/.test(t) ? a + b + "\u200f" : m));
 try { if (typeof window !== "undefined" && window) window.opRd = rdTxt; } catch (e) {}
+// the same for a screen that is already drawn, where the two pieces may stand in different elements ("72s: <b>59.2%</b>"); a piece written left to right stays as it is
+const rdDom = (root) => { if (!root) return; const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = W.nextNode())) { const v = n.nodeValue, p = n.parentElement; if (!/[,.;:·|(]/.test(v) || !p || p.closest(".ltr,[dir=ltr],svg,style,textarea")) continue; const w = v.split(/(\u2066[^\u2069]*\u2069)/).map((x, i) => (i % 2 ? x : x.replace(/(^|[A-Za-z0-9%+)])((?:[,.;:]| *[·|]) +| +(?=\())(?=[A-Za-z0-9(]|$)/g, "$1$2\u200f"))).join(""); if (w !== v) n.nodeValue = w; } };
 const bbf = (x) => ISO((x >= 0 ? "+" : "") + x.toFixed(2) + "BB");
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -940,8 +942,9 @@ OPRO.sbi = SBI;
    S (Nash push/fold + equity), DR (range tables), LIVE (live MTT opening), RS (re-steal), BBD (BB defence).
    ===================================================================== */
 const $ = (id) => document.getElementById(id);
-// keep "מה-BB" and the like on one line (no line break right after the hyphen)
-(function(){var re=/([\u0590-\u05FF])-(?=[A-Za-z0-9])/g,skip={SCRIPT:1,STYLE:1,TEXTAREA:1};function t(n){var v=n.nodeValue;if(v&&v.indexOf('-')>=0){re.lastIndex=0;if(re.test(v)){re.lastIndex=0;n.nodeValue=v.replace(re,'$1-\u2060')}}}function f(r){if(!r)return;if(r.nodeType===3){if(!(r.parentNode&&skip[r.parentNode.nodeName]))t(r);return}if(r.nodeType!==1||skip[r.nodeName])return;var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return n.parentNode&&skip[n.parentNode.nodeName]?2:1}}),n;while((n=w.nextNode()))t(n)}function go(){f(document.body);new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='characterData')t(m.target);else for(var j=0;j<m.addedNodes.length;j++)f(m.addedNodes[j])}}).observe(document.body,{childList:true,subtree:true,characterData:true})}if(document.body)go();else document.addEventListener('DOMContentLoaded',go)})();
+// keep "מה-BB" and the like on one line (no line break right after the hyphen), and "3-bet" from being shown as "bet-3" in a
+// Hebrew line: a left-to-right mark before the number makes it one English word, like "c-bet"
+(function(){var re=/([\u0590-\u05FF])-(?=[A-Za-z0-9])/g,nb=/(^|[^A-Za-z0-9.,\u200E\u2066])(?=\d+-[A-Za-z])/g,skip={SCRIPT:1,STYLE:1,TEXTAREA:1};function t(n){var v=n.nodeValue,w;if(v&&v.indexOf('-')>=0){w=v.replace(re,'$1-\u2060').replace(nb,'$1\u200E');if(w!==v)n.nodeValue=w}}function f(r){if(!r)return;if(r.nodeType===3){if(!(r.parentNode&&skip[r.parentNode.nodeName]))t(r);return}if(r.nodeType!==1||skip[r.nodeName])return;var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return n.parentNode&&skip[n.parentNode.nodeName]?2:1}}),n;while((n=w.nextNode()))t(n)}function go(){f(document.body);new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='characterData')t(m.target);else for(var j=0;j<m.addedNodes.length;j++)f(m.addedNodes[j])}}).observe(document.body,{childList:true,subtree:true,characterData:true})}if(document.body)go();else document.addEventListener('DOMContentLoaded',go)})();
 const APP = $("app");
 const POS9 = ["UTG", "UTG+1", "UTG+2", "LJ", "HJ", "CO", "BTN", "SB", "BB"], POS6 = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
 const GRADE_HE = { best: "הכי טוב", good: "טוב", inacc: "אי-דיוק", mistake: "טעות", blunder: "טעות חמורה" };
@@ -950,7 +953,7 @@ const LV_HE = { 1: "בסיס", 2: "מתקדמים", 3: "טופ" };
 const L = (t) => `<span class="ltr">${t}</span>`;
 // a Hebrew text as people write it: a card keeps its suit next to its own rank ("A♠J♥"), "QQ+" its plus, "-2" its sign, and two
 // English pieces in a row ("BTN, BB שילם") the order of reading. What is already between LRI and PDI marks stays as it is
-const rd = (t) => String(t).split(/(\u2066[^\u2069]*\u2069)/).map((x, i) => { if (i % 2) return x; x = x.replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069"); return /[\u0590-\u05ff]/.test(t) ? x.replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +)(?=[A-Za-z0-9\u2066(])/g, "$1$2\u200f") : x; }).join("");
+const rd = (t) => String(t).split(/(\u2066[^\u2069]*\u2069)/).map((x, i) => { if (i % 2) return x; x = x.replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069"); return /[\u0590-\u05ff]/.test(t) ? x.replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +| +(?=\())(?=[A-Za-z0-9\u2066(])/g, "$1$2\u200f") : x; }).join("");
 const nf = (x) => (Math.round(x * 10) / 10).toString();
 const bbTxt = (x) => L(nf(x) + "BB");
 const bbTxt2 = (x) => L(x.toFixed(2) + "BB");
@@ -1402,7 +1405,7 @@ Object.assign(DRILLS, {
           const g = { grade: o[1] >= 2 ? "best" : o[1] === 1 ? "inacc" : "mistake", loss: 0 };
           const last = p.s === H.steps.length - 1;
           return Object.assign(g, { right: "o" + best, rightTxt: rd(esc(st.opts[best][0])), unit: "none", why: rd(esc(o[2])),
-            det: `${st.opts.filter((x, k) => k !== j).map((x) => `<p><b>${rd(esc(x[0]))}:</b> ${rd(esc(x[2]))}</p>`).join("")}${last && H.live ? `<p><b>בלייב:</b> ${rd(esc(H.live))}</p>` : ""}${last && H.lesson ? `<p><b>השיעור:</b> ${rd(esc(H.lesson))}</p>` : ""}`,
+            det: `${st.opts.filter((x, k) => k !== j).map((x) => `<p><b>${rd(esc(x[0]))}:</b>\u200f ${rd(esc(x[2]))}</p>`).join("")}${last && H.live ? `<p><b>בלייב:</b> ${rd(esc(H.live))}</p>` : ""}${last && H.lesson ? `<p><b>השיעור:</b> ${rd(esc(H.lesson))}</p>` : ""}`,
             src: "ידיים לדוגמה שלנו, עם ציון לכל אפשרות" });
         },
       };

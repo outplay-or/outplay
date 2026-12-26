@@ -1507,26 +1507,28 @@ function styleOf(st) {
   return { label: L[t][a], desc: T[t] + " " + A[a], tips: tips.slice(0, 3), S };
 }
 const escH = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// a text for the page and the mail: "3-bet" keeps its own order in a Hebrew line (without the mark it is shown as "bet-3")
+const txH = (t) => escH(t).replace(/(^|[^A-Za-z0-9.,\u200E\u2066])(?=\d+-[A-Za-z])/g, "$1\u200E");
 function lessonBlock(d) {
   const tid = topicOf(d), L = LESSONS[tid]; if (!L) return "";
   const S = (d.style && d.style.S) || {}, f = (v) => (v == null ? "-" : v + "%");
-  const chips = L.st.filter((k) => S[k] != null).map((k) => `<span>${STAT_LABELS[k]}: <b>${f(S[k])}</b></span>`).join("");
+  const chips = L.st.filter((k) => S[k] != null).map((k) => `<span>${txH(STAT_LABELS[k])}:\u200f <b>${f(S[k])}</b></span>`).join("");
   const dt = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(ms));
   const H = (Array.isArray(d.labHw) ? d.labHw : []).find((x) => x.mod === "tq" + tid) || null;
   const hw = topicHidden(tid) ? "" : `<div class="kp"><b>שיעורי הבית של הנושא</b>${H ? `${H.n} שאלות במעבדה, עם הסבר אחרי כל תשובה. להגיש עד \u2066${dt(H.due)}\u2069.` : "שאלות במעבדה על הנושא, עם הסבר אחרי כל תשובה."}</div>
 <p style="margin:12px 0 0"><a href="/lab/hw/${tid}" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;border-radius:12px;padding:10px 20px">לשיעורי הבית של הנושא</a></p>`;
-  return `<div class="card lsn"><span class="tg">הנושא של האימון</span><h2 style="margin-bottom:2px">${escH(L.t)}</h2><p style="margin:0;color:#A3AFA9">${escH(L.sub)}</p>
-<div class="kp"><b>המשימה אחרי האימון</b>${escH(L.hw)}</div>
-<div class="kp"><b>היעד לאימון הבא</b>${escH(L.kpi)}</div>${chips ? `<div class="chips">${chips}</div>` : ""}${hw}</div>`;
+  return `<div class="card lsn"><span class="tg">הנושא של האימון</span><h2 style="margin-bottom:2px">${txH(L.t)}</h2><p style="margin:0;color:#A3AFA9">${txH(L.sub)}</p>
+<div class="kp"><b>המשימה אחרי האימון</b>${txH(L.hw)}</div>
+<div class="kp"><b>היעד לאימון הבא</b>${txH(L.kpi)}</div>${chips ? `<div class="chips">${chips}</div>` : ""}${hw}</div>`;
 }
 // the same card in the mail after the session
 function topicMail(d, url, hw) {
   const tid = topicOf(d), L = LESSONS[tid]; if (!L) return "";
   const open = !topicHidden(tid);
-  const row = (k, v) => `<div style="font-size:14px;line-height:1.55;color:${BR.tx};margin:0 0 6px"><b style="color:${BR.gr}">${k}:</b> ${escH(v)}</div>`;
+  const row = (k, v) => `<div style="font-size:14px;line-height:1.55;color:${BR.tx};margin:0 0 6px"><b style="color:${BR.gr}">${k}:</b> ${txH(v)}</div>`;
   return mCard(`<div style="font-size:12px;font-weight:800;color:${BR.gr};margin:0 0 4px">הנושא של האימון</div>
-<div style="font-size:18px;font-weight:800;color:${BR.tx};margin:0 0 4px">${escH(L.t)}</div>
-<div style="font-size:14px;color:${BR.mu};margin:0 0 10px">${escH(L.sub)}</div>${row("המשימה אחרי האימון", L.hw)}${row("היעד לאימון הבא", L.kpi)}
+<div style="font-size:18px;font-weight:800;color:${BR.tx};margin:0 0 4px">${txH(L.t)}</div>
+<div style="font-size:14px;color:${BR.mu};margin:0 0 10px">${txH(L.sub)}</div>${row("המשימה אחרי האימון", L.hw)}${row("היעד לאימון הבא", L.kpi)}
 ${open && hw ? `<div style="font-size:14px;color:${BR.mu};margin:8px 0 0">שיעורי הבית של הנושא נמצאים בהמשך המייל: ${hw.spots.length} שאלות, והתשובות בסוף.</div>`
   : open ? `<div style="font-size:14px;color:${BR.mu};margin:8px 0 12px">שיעורי הבית של הנושא מחכים לך במעבדה: שאלות קצרות עם הסבר אחרי כל תשובה, להגיש תוך 7 ימים.</div>${mBtn(String(url).replace(/\/s\/[a-f0-9]+\/?$/, "") + "/lab/hw/" + tid, "לשיעורי הבית של הנושא", { m: "0" })}` : ""}`, { edge: `border-right:4px solid ${BR.gr};` });
 }
@@ -1558,11 +1560,11 @@ function hwList(d) {
 function labHwBlock(d) {
   const L = Array.isArray(d.labHw) ? d.labHw.filter((x) => !/^tq\d/.test(x.mod || "")) : []; if (!L.length) return "";
   const dt = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(ms));
-  return `<div class="card" style="border-right:4px solid #22D160"><h2>תרגול מהמאמן במעבדה</h2><ol class="hw">${L.map((x) => `<li><b>${escH(x.title || "שיעורי בית")}</b> · ${x.n} החלטות · להגיש עד \u2066${dt(x.due)}\u2069</li>`).join("")}</ol><p style="margin:10px 0 0"><a href="/lab" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:12px">לתרגול</a></p></div>`;
+  return `<div class="card" style="border-right:4px solid #22D160"><h2>תרגול מהמאמן במעבדה</h2><ol class="hw">${L.map((x) => `<li><b>${txH(x.title || "שיעורי בית")}</b> · ${x.n} החלטות · להגיש עד \u2066${dt(x.due)}\u2069</li>`).join("")}</ol><p style="margin:10px 0 0"><a href="/lab" style="display:inline-block;background:#22D160;color:#03140A;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:12px">לתרגול</a></p></div>`;
 }
 function hwBlock(d) {
   const T = hwList(d);
-  return `<div class="card" style="border-right:4px solid #F0B43C"><h2>שיעורי הבית שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">נבנו מהנתונים והידיים שלך באימון הזה.</p><ol class="hw">${T.map((x) => `<li><b>${escH(x[0])}</b>${escH(x[1])}</li>`).join("")}</ol></div>`;
+  return `<div class="card" style="border-right:4px solid #F0B43C"><h2>שיעורי הבית שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">נבנו מהנתונים והידיים שלך באימון הזה.</p><ol class="hw">${T.map((x) => `<li><b>${txH(x[0])}</b>${txH(x[1])}</li>`).join("")}</ol></div>`;
 }
 /* ---------- deep lesson summary: decision score, mistakes, stats vs targets, positions, curve, luck, progress ----------
    Shared by the e-mail and the /s/ page. Brand: bg #060807, surface #101513, border #222C28, text #F3F6F4, muted #A3AFA9, green #22D160. */
@@ -1700,8 +1702,8 @@ ${o.mail ? mBar([[Math.max(2, g.score), col]], "12px 0 4px") : `<div style="heig
   const top = g ? g.top.slice(0, o.mistakes || 3) : [];
   out.mistakes = top.length ? box(h2("ההחלטות לתיקון", "מסודר מהטעות היקרה ביותר. כל הסבר מחושב מהמצב המדויק ביד.") + top.map((t) => `<div style="border-top:1px solid ${BR.bd};padding:10px 0 4px">
 <div style="font-size:14px;color:${BR.tx};margin-bottom:4px"><b>יד #${t.h}</b> · ${LTR(escH(t.pos))} · ${escH(t.st === "PREFLOP" ? "לפני הפלופ" : t.st === "FLOP" ? "פלופ" : t.st === "TURN" ? "טרן" : t.st === "RIVER" ? "ריבר" : t.st)} ${t.hole.length ? `<span dir="ltr" style="display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap">${t.hole.map((c) => cardHtml(c, 24, o.mail)).join("")}</span>` : LTR(escH(t.k))} ${o.mail ? `<span style="display:inline-block;border-radius:99px;padding:0 8px;font-size:12px;font-weight:800;border:1px solid ${t.g === "m" ? BR.rd : BR.am};color:${t.g === "m" ? BR.rd : BR.am}">` : `<span style="display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:800;background:${t.g === "m" ? BR.rd : BR.am};color:${BR.on}">`}${t.g === "m" ? "טעות" : "לא מדויק"}</span></div>
-<div style="font-size:14px;color:${BR.tx}">עשית: <b>${escH(t.lab)}</b>${t.best ? ` · עדיף: <b style="color:${BR.gr}">${escH(t.best)}</b>` : ""}${t.loss > 0.05 ? ` · עלות: <b style="color:${BR.rd}">${LTR("-" + t.loss + " BB")}</b>` : ""}</div>
-<div style="font-size:13px;color:${BR.mu};line-height:1.55;margin-top:3px">${escH(t.txt)}</div></div>`).join("")) : "";
+<div style="font-size:14px;color:${BR.tx}">עשית: <b>${txH(t.lab)}</b>${t.best ? ` · עדיף: <b style="color:${BR.gr}">${txH(t.best)}</b>` : ""}${t.loss > 0.05 ? ` · עלות: <b style="color:${BR.rd}">${LTR("-" + t.loss + " BB")}</b>` : ""}</div>
+<div style="font-size:13px;color:${BR.mu};line-height:1.55;margin-top:3px">${txH(t.txt)}</div></div>`).join("")) : "";
   // stats vs targets
   const rows = statRows(d);
   out.stats = box(h2("הנתונים שלך מול הטווח המומלץ", "הפס הירוק הבהיר הוא הטווח המומלץ לשולחן של 6-9 שחקנים. ערך באפור - מעט מדי מקרים כדי לשפוט.") + rows.map((r) => {
@@ -1753,7 +1755,7 @@ function summaryPage(d) {
 .hh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px}.hh b{font-size:16px}.badge{font-size:13px;font-weight:800;border-radius:99px;padding:2px 10px;background:#1a221f}.ft{text-align:center;color:#A3AFA9;font-size:12px;margin-top:18px}ol.hw{margin:0;padding:0;list-style:none;counter-reset:h}ol.hw li{counter-increment:h;background:#161D1A;border:1px solid #222C28;border-right:3px solid #F0B43C;border-radius:12px;padding:10px 12px 10px 12px;margin:8px 0;font-size:14px}ol.hw li b{display:block;color:#F0B43C;font-size:13px;margin-bottom:2px}ol.hw li:before{content:counter(h);float:right;margin-left:10px;background:#F0B43C;color:#2b1d00;width:24px;height:24px;border-radius:50%;text-align:center;font-weight:800;line-height:24px;font-size:13px}.lsn{border-color:#22D160;box-shadow:0 0 0 1px #22D160}.lsn .tg{display:inline-block;background:#22D160;color:#03140A;font-weight:800;font-size:12px;border-radius:99px;padding:2px 10px;margin-bottom:6px}.kp{background:#161D1A;border:1px solid #222C28;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}.kp b{display:block;font-size:13px;color:#22D160;margin-bottom:2px}p.q{background:#161D1A;border:1px solid #F0B43C;border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:14px}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.chips span{background:#1a221f;border-radius:99px;padding:3px 12px;font-size:13px}.chips b{color:#22D160}.lv{display:inline-block;border-radius:99px;padding:2px 12px;font-weight:800;font-size:13px;background:#E4ECE7}.lv.adv{background:#22D160;color:#03140A}.pm{margin:8px 0;padding:0;list-style:none}.pm li{display:flex;gap:8px;margin:6px 0;font-size:14px}.pm i{font-style:normal;font-weight:800;color:#A3AFA9}</style></head><body><div class="w">
 <div class="hd"><div class="lg"><i>OUTPLAY</i> <span>POKER LAB</span></div><h1>סיכום אימון - ${escH(d.name)}</h1><p>${date}${d.coach ? " · מאמן: <bdi>" + escH(d.coach) + "</bdi>" : ""}</p></div>
 ${B.score}${B.insights}${B.curve}${B.mistakes}
-${lessonBlock(d)}<div class="card"><h2>סגנון המשחק שלך</h2><p class="style">${escH(d.style.label)}</p><p style="margin:0">${escH(d.style.desc)}</p>${d.style.tips.length ? "<ul class=tips>" + d.style.tips.map((t) => "<li>" + escH(t) + "</li>").join("") + "</ul>" : ""}</div>
+${lessonBlock(d)}<div class="card"><h2>סגנון המשחק שלך</h2><p class="style">${escH(d.style.label)}</p><p style="margin:0">${txH(d.style.desc)}</p>${d.style.tips.length ? "<ul class=tips>" + d.style.tips.map((t) => "<li>" + txH(t) + "</li>").join("") + "</ul>" : ""}</div>
 ${B.stats}${B.positions}${B.progress}
 <div class="card"><h2>שתי הידיים המרכזיות שלך</h2><p style="margin:0 0 6px;color:#A3AFA9;font-size:14px">הידיים שהכי כדאי ללמוד מהן מהאימון. לחצו על החצים כדי לעבור על היד צעד אחר צעד.</p>${LESSONS[topicOf(d)] ? `<p class="q">שאלה לכל יד: ${escH(LESSONS[topicOf(d)].ask)}</p>` : ""}<div id="hands"></div></div>${hwBlock(d)}${labHwBlock(d)}
 <div class="ft">OUTPLAY POKER LAB</div></div>
@@ -2013,7 +2015,7 @@ function summaryEmail(d, url, nx, parts) {
   const X = parts || {};
   const B = deepBlocks(d, { mistakes: 3, mail: true }), L = LESSONS[topicOf(d)];
   const date = new Date(d.ts || Date.now()).toLocaleDateString("he-IL");
-  const hw = hwList(d).map((x, i) => `<tr><td width="30" style="width:30px;vertical-align:top;padding:6px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="${BR.am}" align="center" style="width:22px;height:22px;background-color:${BR.am};border-radius:11px;color:${BR.on};font-weight:800;font-size:12px;line-height:22px;text-align:center">${i + 1}</td></tr></table></td><td style="padding:6px 0;font-size:14px;line-height:1.55;color:${BR.tx}"><b style="color:${BR.am}">${escH(x[0])}:</b> ${escH(x[1])}</td></tr>`).join("");
+  const hw = hwList(d).map((x, i) => `<tr><td width="30" style="width:30px;vertical-align:top;padding:6px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="22" height="22" bgcolor="${BR.am}" align="center" style="width:22px;height:22px;background-color:${BR.am};border-radius:11px;color:${BR.on};font-weight:800;font-size:12px;line-height:22px;text-align:center">${i + 1}</td></tr></table></td><td style="padding:6px 0;font-size:14px;line-height:1.55;color:${BR.tx}"><b style="color:${BR.am}">${txH(x[0])}:</b> ${txH(x[1])}</td></tr>`).join("");
   const head = `<div style="direction:ltr;text-align:right"><span style="font-family:Montserrat,${FONT};font-style:italic;font-weight:900;font-size:22px;color:${BR.gr}">OUTPLAY</span> <span style="font-weight:800;font-size:13px;letter-spacing:2px;color:${BR.tx}">POKER LAB</span></div>
 <div style="font-size:24px;font-weight:800;margin:10px 0 2px;color:${BR.tx}">היי ${escH(d.name)}, זה הסיכום שלך</div>
 <div style="font-size:13px;color:${BR.mu}">${date}${d.coach ? " · מאמן: " + escH(d.coach) : ""}${L ? ` · הנושא: ${escH(L.t)}` : ""}</div>
@@ -2218,7 +2220,7 @@ const lab = require("./lab.js")({ upGet,
     const tq = /^tq(\d{1,2})$/.exec(String(H.mod || "")), link = base + (tq ? "/lab/hw/" + tq[1] : "/lab");
     for (const u of users) { const pl = PLAYERS[u]; if (!pl || !pl.google) continue;
       const r = await booking.notifyStudent({ email: String(pl.google).toLowerCase(), user: pl.user }, "שיעורי בית מהמאמן - OUTPLAY",
-        [`${escH(H.byName || "המאמן")} שלח לך תרגול: <b>${escH(H.title || "שיעורי בית")}</b>.`, `${H.n} ${tq ? "שאלות על הנושא" : "החלטות"}, להגיש עד ${escH(due)}.${H.note ? " " + escH(H.note) : ""}`], ["לתרגול", link],
+        [`${escH(H.byName || "המאמן")} שלח לך תרגול: <b>${txH(H.title || "שיעורי בית")}</b>.`, `${H.n} ${tq ? "שאלות על הנושא" : "החלטות"}, להגיש עד ${escH(due)}.${H.note ? " " + txH(H.note) : ""}`], ["לתרגול", link],
         `${H.byName || "המאמן"} שלח לך שיעורי בית ב-OUTPLAY: ${H.title || ""} (${H.n} ${tq ? "שאלות" : "החלטות"}, עד ${due}). ${link}`, { ref: H.id, until: Math.min(+H.due || Infinity, booking.now() + 7 * 86400000) });
       if (r && (r.mail || r.kept)) n++; }
     return n;

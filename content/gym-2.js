@@ -207,16 +207,18 @@ const BUILD = {
   mttp(sp) {
     const p = sp.p;
     const L = (t) => `<span dir="ltr" class="gym-num">${t}</span>`;
-    const SRCN = (t) => `<p class="opr-src">מקור: <b>${t}</b>. ההסבר והתרגיל בניסוח שלנו.</p>`;
-    const GW = "GTO Wizard Blog";
+    // the answers follow published solver studies of the GTO Wizard blog: "Flop Heuristics: IP C-Betting in MTTs" (BTN against BB at 40BB; at 20BB
+    // a flop report of poker.academy), "Flop Heuristics for Defending the Blinds in MTTs", "Is Donk Betting for Donkeys?", "Donk Betting As the
+    // Covering Stack in MTTs", "The Turn Probe Bet", "Probe Betting", "Mastering Three-Bet Pots in MTTs", "Stack-to-pot ratio". A player sees no source names
+    const HOW = "לפי פתרונות סולבר שפורסמו";
     // keep "3-bet", "40BB", "25-33%" readable inside Hebrew lines
-    const FX = (t) => String(t).replace(/(\d+-bet|c-bet|\d+(?:\.\d+)?BB|\d+(?:-\d+)?%\+?|SPR [^()]*×SPR)/g, (m) => ISO(m));
+    const FX = (t) => String(t).replace(/(\d+-bet|c-bet|\d+(?:\.\d+)?BB|\d+(?:-\d+)?%\+?|SPR [^()]*×SPR)/g, (m) => ISO(m.replace("-", "-\u2060")));
     // part: the other lines that are part of the mix ("good") or close to it ("inacc"); any other line is a mistake
     const LN = { good: "גם הקו הזה הוא חלק מהתמהיל כאן, אז הבחירה שלך נכונה.", inacc: "הקו הזה קיים בתמהיל, אבל בתדירות קטנה. עם רוב הטווח עדיף הקו המרכזי." };
-    const ex = (right, opts, why, src, part) => ({ right, opts: opts.map(([k, l]) => [k, FX(l)]), explain: (k) => {
+    const ex = (right, opts, why, part, how) => ({ right, opts: opts.map(([k, l]) => [k, FX(l)]), explain: (k) => {
       const lvl = k === right ? "best" : (part && part[k]) || "mistake", lab = Object.fromEntries(opts);
       const note = lvl === "good" || lvl === "inacc" ? `<p><b>${LN[lvl]}</b> הקו המרכזי: ${FX(lab[right])}.</p>` : lvl === "mistake" ? `<p>הקו המרכזי: <b>${FX(lab[right])}</b>.</p>` : "";
-      return { ok: lvl === "best" || lvl === "good", lvl, loss: 0, src: "theory", html: `${note}<p>${FX(why)}</p>${SRCN(src)}` };
+      return { ok: lvl === "best" || lvl === "good", lvl, loss: 0, src: "theory", html: `${note}<p>${FX(why)}</p><p class="opr-src">${how || HOW}. ההסבר והתרגיל בניסוח שלנו.</p>` };
     } });
     let title = "", ctx = "", Q;
     if (p.kind === "cbet") {
@@ -229,26 +231,26 @@ const BUILD = {
         wet: "בבורד בצבע אחד או בבורד שכבר מאפשר סטרייט, ה-BB פוגע הרבה, יש לו הרבה דרואים ואיום של צ'ק-רייז. היתרון של הטווח שלך קטן, אז עושים הרבה יותר צ'קים, ומהמרים בעיקר עם ידיים חזקות ועם דרואים טובים.",
         mid: "בבורד בינוני ולא מחובר עדיין מהמרים קטן ברוב הטווח.",
       }[c];
-      Q = ex(c === "wet" ? "check" : "small", [["small", "c-bet קטן (25-33%) עם רוב הטווח"], ["big", "c-bet גדול (75%+) עם רוב הטווח"], ["check", "הרבה צ'קים, הימור רק עם חלק מהטווח"]], why, `${GW}, "Flop Heuristics: IP C-Betting in MTTs" (BTN מול BB ב-40BB); ב-20BB דוח פלופים של poker.academy`,
+      Q = ex(c === "wet" ? "check" : "small", [["small", "c-bet קטן (25-33%) עם רוב הטווח"], ["big", "c-bet גדול (75%+) עם רוב הטווח"], ["check", "הרבה צ'קים, הימור רק עם חלק מהטווח"]], why,
         c === "wet" ? { small: "inacc" } : c === "low" ? { check: "good" } : { check: "inacc" });
     } else if (p.kind === "donk") {
       title = "דונק או צ'ק?";
       ctx = `טורניר עם אנטה, ${p.bb}BB. BTN פתח ל-2BB ואתה ב-BB שילמת. הפלופ נפתח ואתה ראשון לפעול. מה עושים עם רוב הטווח?`;
       Q = ex("check", [["check", "צ'ק לפותח עם כמעט כל הטווח"], ["small", "דונק קטן עם רוב הטווח"], ["big", "דונק גדול עם הידיים החזקות"]],
         "אחרי שהגנת מה-BB הטווח של הפותח חזק יותר כמעט בכל פלופ. האקוויטי של ה-BB הוא בדרך כלל מתחת ל-45%, ובפלופים הגרועים בערך 35%. לכן משאירים את ההימור לפותח, ומשתמשים בצ'ק-רייז עם הידיים החזקות. בממוצע הסולבר עושה דונק רק בערך ב-2% מהמקרים, בעיקר בפלופים נמוכים ומחוברים. מול שחקן שכמעט לא עושה c-bet, כדאי לעשות יותר דונק.",
-        `${GW}, "Flop Heuristics for Defending the Blinds in MTTs" ו-"Is Donk Betting for Donkeys?"`, { big: "inacc" });
+        { big: "inacc" });
     } else if (p.kind === "cover") {
       title = "דונק כשאתה מכסה";
       ctx = `שולחן גמר, ICM. BTN עם 20BB פתח, ואתה ב-BB עם ערימה שמכסה אותו בהרבה. שילמת. אתה ראשון לפעול. מה משתנה?`;
       Q = ex("lead", [["lead", "דונק בחלק גדול מהטווח"], ["check", "צ'ק עם כל הטווח, כמו תמיד"], ["shove", "אול-אין עם כל הטווח"]],
         "כשאתה מכסה בהרבה, הסיכון שלך ושל היריב לא סימטרי: הוא בסכנת הדחה ואתה לא. שחקן מכוסה מקפל יותר ועושה פחות רייזים, ולכן כדאי לך לקחת את ההובלה ולהמר. בבורד זוג נמוך אתה יכול לייצג טריפס, ובאחת הסימולציות ב-20BB ה-BB עשה דונק בערך עם 38% מהטווח. ב-chip EV, בלי ICM, כמעט לא היה דונק.",
-        `${GW}, "Donk Betting As the Covering Stack in MTTs"`, { check: "inacc" });
+        { check: "inacc" });
     } else if (p.kind === "facecb") {
       title = "מול c-bet מה-BB";
       ctx = p.q === "raise" ? "אתה ב-BB אחרי שהגנת מול BTN. מול איזה גודל c-bet עושים יותר צ'ק-רייז?" : "אתה ב-BB אחרי שהגנת מול BTN. מול איזה גודל c-bet מקפלים יותר?";
       Q = p.q === "raise"
-        ? ex("small", [["small", "מול הימור קטן (33%)"], ["big", "מול הימור גדול (75%)"], ["same", "אותו דבר בשני המקרים"]], "כשה-BTN מהמר קטן הטווח שלו כולל הרבה ידיים בינוניות, והן לא אוהבות לקבל רייז. לכן מול הימור קטן ה-BB עושה יותר צ'ק-רייז. מול הימור גדול ה-BB מקפל יותר ועושה פחות רייזים, וכשהוא עושה רייז, הרייז קטן יותר.", `${GW}, "Flop Heuristics for Defending the Blinds in MTTs"`, { same: "inacc" })
-        : ex("big", [["big", "מול הימור גדול (75%)"], ["small", "מול הימור קטן (33%)"], ["same", "אותו דבר בשני המקרים"]], "מחיר הקופה: מול 33% צריך בערך 20% אקוויטי כדי לשלם, ומול 75% צריך בערך 30%. לכן מול הימור גדול ה-BB מקפל הרבה יותר ידיים חלשות.", `${GW}, "Flop Heuristics for Defending the Blinds in MTTs"`, { same: "inacc" });
+        ? ex("small", [["small", "מול הימור קטן (33%)"], ["big", "מול הימור גדול (75%)"], ["same", "אותו דבר בשני המקרים"]], "כשה-BTN מהמר קטן הטווח שלו כולל הרבה ידיים בינוניות, והן לא אוהבות לקבל רייז. לכן מול הימור קטן ה-BB עושה יותר צ'ק-רייז. מול הימור גדול ה-BB מקפל יותר ועושה פחות רייזים, וכשהוא עושה רייז, הרייז קטן יותר.", { same: "inacc" })
+        : ex("big", [["big", "מול הימור גדול (75%)"], ["small", "מול הימור קטן (33%)"], ["same", "אותו דבר בשני המקרים"]], "מחיר הקופה: מול 33% צריך בערך 20% אקוויטי כדי לשלם, ומול 75% צריך בערך 30%. לכן מול הימור גדול ה-BB מקפל הרבה יותר ידיים חלשות.", { same: "inacc" });
     } else if (p.kind === "spr") {
       const pot = p.three ? (p.deep >= 100 ? 21 : p.deep >= 60 ? 19 : 17) : 5.5, inv = p.three ? (pot - 1.5) / 2 : 2, stack = p.deep - inv, spr = stack / pot;
       const commit = spr <= 3.2;
@@ -257,22 +259,22 @@ const BUILD = {
       const need = spr / (1 + 2 * spr);
       Q = ex(commit ? "stack" : "control", [["stack", "מוכן להכניס את כל הערימה"], ["control", "לשחק זהיר יותר, לא בהכרח כל הערימה עם זוג אחד"]],
         `כדי לשלם אול-אין של כל הערימה כאן צריך בערך ${L((100 * need).toFixed(0) + "%")} אקוויטי (הנוסחה: ${L("SPR / (1 + 2×SPR)")}). ` + (commit ? "ב-SPR נמוך כמו כאן, טופ פייר טוב ואוברפייר הם כמעט הנאטס: רוב הידיים שימשיכו איתך חלשות יותר, ונכנסים עם כל הערימה." : "מעל SPR של 4 בערך, להכניס את כל הערימה עם זוג אחד מתחיל להיות מסוכן: כשהכסף נכנס עד הריבר, היריב בדרך כלל מראה יד חזקה יותר. שומרים על הקופה בגודל שמתאים ליד."),
-        `${GW}, "Stack-to-pot ratio"`, spr > 2.6 && spr < 4.2 ? { stack: "good", control: "good" } : null);
+        spr > 2.6 && spr < 4.2 ? { stack: "good", control: "good" } : null, "האקוויטי מחושב מהקופה ומהערימה");
     } else if (p.kind === "probe") {
       const t = p.turn;
       title = "פרוב בטרן";
       ctx = `BTN פתח ואתה ב-BB שילמת. בפלופ עשית צ'ק וה-BTN עשה צ'ק אחריך. הטרן נפתח, ואתה ראשון. מה עושים?`;
       const right = t === "flush" || t === "straight" ? "polar" : "check";
       const why = (right === "polar" ? (t === "flush" ? "הטרן משלים פלאש." : "הטרן משלים סטרייט אפשרי.") + " ה-BTN שעשה צ'ק בפלופ מחזיק פחות ידיים כאלה, כי עם דרואים חזקים הוא היה מהמר הרבה פעמים. לך יש יותר ידיים חזקות, אז מהמרים גדול ופולרייזד: ידיים חזקות ובלופים, ולא ידיים בינוניות." : (t === "over" ? "קלף גבוה בטרן משפר ידיים בינוניות של ה-BTN (קלפים גבוהים שעשו צ'ק)." : "קלף נמוך שלא מתחבר לכלום לא משנה את היחסים בין הטווחים.") + " בקלפים כאלה ה-BB עושה פרוב לעיתים רחוקות, ואם כן, בהימור קטן. גם בטרן הכי טוב ל-BB הוא לא מהמר יותר מבערך חצי מהטווח.");
-      Q = ex(right, [["polar", "הימור גדול ופולרייזד בחלק מהטווח"], ["check", "בעיקר צ'ק, הימור קטן לפעמים"], ["all", "הימור קטן עם כל הטווח"]], why, `${GW}, "The Turn Probe Bet" ו-"Probe Betting"`, right === "polar" ? { check: "inacc" } : { all: "inacc" });
+      Q = ex(right, [["polar", "הימור גדול ופולרייזד בחלק מהטווח"], ["check", "בעיקר צ'ק, הימור קטן לפעמים"], ["all", "הימור קטן עם כל הטווח"]], why, right === "polar" ? { check: "inacc" } : { all: "inacc" });
     } else if (p.kind === "tbp") {
       title = "קופת 3-bet ב-40BB";
       if (p.q === "flop") {
         ctx = "40BB. CO פתח, עשית 3-bet מה-BTN וה-CO שילם. הפלופ יבש ולא מחובר. ה-CO עשה צ'ק. מה עושים ברוב הטווח?";
-        Q = ex("small", [["small", "c-bet קטן עם כל הטווח כמעט"], ["big", "c-bet גדול עם טווח פולרייזד"], ["check", "הרבה צ'קים"]], "ה-3-bet הוריד את ה-SPR מתחת ל-4. ככה זוגות חזקים כמעט שווים כמו הנאטס, והעמדה פחות חשובה. בבורד יבש מהמרים עם כל הטווח בגודל קטן, כי הערימות קצרות והקופה כבר גדולה.", `${GW}, מאמרים על קופות 3-bet בטורנירים (Mastering Three-Bet Pots in MTTs)`, { check: "inacc" });
+        Q = ex("small", [["small", "c-bet קטן עם כל הטווח כמעט"], ["big", "c-bet גדול עם טווח פולרייזד"], ["check", "הרבה צ'קים"]], "ה-3-bet הוריד את ה-SPR מתחת ל-4. ככה זוגות חזקים כמעט שווים כמו הנאטס, והעמדה פחות חשובה. בבורד יבש מהמרים עם כל הטווח בגודל קטן, כי הערימות קצרות והקופה כבר גדולה.", { check: "inacc" });
       } else {
         ctx = "40BB. עשית 3-bet מה-BTN, ה-CO שילם, הימרת בפלופ והוא שילם. בטרן הוא עשה צ'ק. יש לך יד חזקה. איך ממשיכים?";
-        Q = ex("geo", [["geo", "הימור של 25-50% מהקופה, ואול-אין בריבר"], ["shove", "אול-אין עכשיו"], ["check", "צ'ק כדי לא להפחיד"]], "בעומק 40BB ובעמדה, מי שעשה 3-bet כמעט אף פעם לא עושה אול-אין בטרן. הוא מהמר 25-50% כדי שהערימות ייכנסו בצורה הדרגתית עד הריבר (גדילה גאומטרית של הקופה). ככה הוא מקבל תשלום גם מידיים חלשות יותר.", `${GW}, מאמרים על קופות 3-bet בטורנירים`, { shove: "inacc" });
+        Q = ex("geo", [["geo", "הימור של 25-50% מהקופה, ואול-אין בריבר"], ["shove", "אול-אין עכשיו"], ["check", "צ'ק כדי לא להפחיד"]], "בעומק 40BB ובעמדה, מי שעשה 3-bet כמעט אף פעם לא עושה אול-אין בטרן. הוא מהמר 25-50% כדי שהערימות ייכנסו בצורה הדרגתית עד הריבר (גדילה גאומטרית של הקופה). ככה הוא מקבל תשלום גם מידיים חלשות יותר.", { shove: "inacc" });
       }
     }
     return { sp, title: FX(title), ctx: FX(ctx), cards: null, board: p.board, opts: Q.opts, right: Q.right, explain: Q.explain };
@@ -290,7 +292,7 @@ const BUILD = {
     const he = p.kind === "ft" ? (p.pz && p.pz !== "ft" ? PZ[p.pz].he : "שולחן גמר") : p.kind === "sat" ? "באבל של סאטלייט" : "באבל";
     const stk = p.stacks.map((x, i) => (i === p.hero ? `<b><span dir="ltr">${nm(i)} ${x}BB</span> (אתה)</b>` : `<span dir="ltr">${nm(i)} ${x}BB</span>`)).join(" · ");
     const pz = icmGymPrizes(p), pzTxt = p.kind === "ft" ? `פרסים (יחסית למקום ראשון): <span dir="ltr">${pz.join(" / ")}</span>` : p.kind === "sat" ? `${n - 1} כרטיסים שווים, ומקום ${n} יוצא בלי כלום. אין יתרון למקום ראשון: רק לא לצאת.` : `${n - 1} מקומות משלמים ומקום ${n} יוצא בלי כלום (באבל)`;
-    const ctx = `${he}, ${n} שחקנים, אנטה BB. ${isPush ? `כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.` : `<b>${nm(p.sh)}</b> עושה אול-אין ראשון לקופה עם ${p.stacks[p.sh]}BB, כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.`}<br><span class="gym-stk">${stk}</span><br><span class="gym-stk">${pzTxt}</span>`;
+    const ctx = `${he}, ${n} שחקנים, אנטה BB.\u200f ${isPush ? `כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.` : `<b>${nm(p.sh)}</b> עושה אול-אין ראשון לקופה עם ${p.stacks[p.sh]}BB, כולם קיפלו אליך ב-<b>${nm(p.hero)}</b>.`}<br><span class="gym-stk">${stk}</span><br><span class="gym-stk">${pzTxt}</span>`;
     const lbl = (x) => (x === "jam" ? "אול-אין" : x === "call" ? "משלם" : "פולד");
     return {
       sp, title: isPush ? "ICM: פוש או פולד?" : "ICM: משלם או פולד?",
@@ -302,8 +304,8 @@ const BUILD = {
           ? `<p>${key} מ-${nm(p.hero)}: לפי ICM ${right === "jam" ? "עושים פוש" : "מקפלים"}. ${evTxt} משלמים לך ב-${P(r.pCall)} מהפעמים${r.pOver > 0.005 ? `, ובחלק מהן נכנס גם שחקן שני (${P(r.pOver, 1)})` : ""}.</p>`
           : `<p>הטווח של ${nm(p.sh)} לפי ICM: <b>${P(r.rangePct)}</b> מהידיים, ול-${key} יש מולו <b>${P(r.eq)}</b>. ב-chip EV היית צריך ${P(ICM.chipNeed(sol, a))}, עם ICM צריך <b>${P(r.need)}</b> (פרמיית סיכון של ${P(Math.max(0, r.need - ICM.chipNeed(sol, a)))}). ${evTxt}${r.pOver > 0.005 ? ` כולל ${P(r.pOver)} ששחקן אחריך ייכנס גם.` : ""}</p>`;
         const cmpTxt = chipRight !== right
-          ? `<p>בלי ICM (chip EV) התשובה הייתה <b>${lbl(chipRight)}</b>. ${right === "fold" ? "ההבדל: צ'יפים שמפסידים שווים יותר מצ'יפים שמרוויחים, כי ההדחה עולה בכסף." : "ההבדל: היריבים לא יכולים לשלם רחב בגלל הלחץ של ה-ICM, וזה עובד לטובתך."}</p>`
-          : `<p>גם בלי ICM (chip EV) זו אותה תשובה.</p>`;
+          ? `<p>בלי ICM \u200f(chip EV) התשובה הייתה <b>${lbl(chipRight)}</b>. ${right === "fold" ? "ההבדל: צ'יפים שמפסידים שווים יותר מצ'יפים שמרוויחים, כי ההדחה עולה בכסף." : "ההבדל: היריבים לא יכולים לשלם רחב בגלל הלחץ של ה-ICM, וזה עובד לטובתך."}</p>`
+          : `<p>גם בלי ICM \u200f(chip EV) זו אותה תשובה.</p>`;
         const grid = isPush ? (i) => ({ cls: (sol.push[i] >= 0.5 ? "in" : "") + (i === p.i ? " me" : "") }) : (i) => ({ cls: (sol.call[a][i] >= 0.5 ? "in" : "") + (i === p.i ? " me" : "") });
         return {
           ok, close: close && choice !== right, loss: 0, lossPct, src: "icm",
@@ -345,13 +347,13 @@ const BUILD = {
     const HE = { fold: "פולד", call: "משלם", raise: eff <= 25 ? "רייז קטן" : "3-bet", jam: "אול-אין" }, pot = p.osz + 1.5 + (p.ante ? 1 : 0), need = (p.osz - 1) / (pot + p.osz - 1);
     return {
       sp, title: "מגנים מה-BB?", cards: sampleCards(p.k), right: best, opts: acts.map((a) => [a, HE[a]]),
-      ctx: `${p.ante ? "טורניר עם אנטה. " : "בלי אנטה. "}<b>${p.grp === "EP" ? "עמדה מוקדמת" : p.grp}</b> פותח ל-<b>${p.osz}BB</b>, כולם קיפלו ואתה ב-<b>BB</b>, ${B ? `עומק <b>${eff}BB</b>` : "עומק 40BB ומעלה"}.`,
+      ctx: `${p.ante ? "טורניר עם אנטה. " : "בלי אנטה. "}${p.grp === "EP" ? "שחקן מ<b>עמדה מוקדמת</b>" : `<b>${p.grp}</b>`} פותח ל-<b>${p.osz}BB</b>, כולם קיפלו ואתה ב-<b>BB</b>, ${B ? `עומק <b>${eff}BB</b>` : "עומק 40BB ומעלה"}.`,
       explain(choice) {
         const mine = w[choice] || 0, ok = mine >= 0.25 || choice === best;
         const mix = acts.filter((a) => w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
         const freq = B ? `<p>מול פתיחה כזו ה-BB מקפל בערך <b>${Math.round(B.fold)}%</b> מהידיים, משלם ${Math.round(B.call)}%${B.raise > 0.5 ? `, ${eff <= 25 ? "רייז קטן" : "3-bet"} ${Math.round(B.raise)}%` : ""}${B.jam > 0.5 ? `, אול-אין ${Math.round(B.jam)}%` : ""}.${eff <= 25 ? " בעומק כזה רוב ה-3-bet הוא אול-אין: ידיים חזקות שלא רוצות לשחק בלי עמדה, אסים וזוגות." : ""}</p>` : "";
-        const note = B ? `<p class="opr-src">מקור התדירויות: ${B.src}. אילו ידיים נכנסות לכל חלק - החישוב שלנו (אקוויטי מול טווח הפתיחה ומימוש בלי עמדה), כקירוב${eff <= 25 ? ". האול-אין נבחר מתוך פתרון הריסטיל שלנו" : ""}.</p>` : `<p class="opr-note">3-bet: ידיים חזקות, ובלופים עם בלוקרים (כמו A5s). טבלאות הטווחים הן קירוב, לא פלט של סולבר.</p>`;
-        return { ok, loss: 0, freq: mine, top: Math.max(...acts.map((a) => w[a] || 0)), src: "range", html: `<p>${p.k} מול פתיחה מ-${p.grp}: <b>${mix}</b>.</p>${freq}<p>כדי לשלם אתה משקיע ${(p.osz - 1).toFixed(1)}BB בקופה של ${(pot + p.osz - 1).toFixed(1)}BB, צריך רק כ-<b>${Math.round(need * 100)}%</b> אקוויטי.${p.ante && p.osz <= 2.2 ? " עם אנטה ופתיחה קטנה זה מחיר מצוין, ולכן ה-BB מגן רחב מאוד." : ""}${["EP", "HJ"].includes(p.grp) ? " מול עמדה מוקדמת הטווח שלו חזק יותר, אז מקפלים קצת יותר." : ""}</p>${note}` };
+        const note = B ? `<p class="opr-src">התדירויות לפי פתרונות סולבר שפורסמו. החלוקה לידיים היא קירוב.</p>` : `<p class="opr-note">3-bet: ידיים חזקות, ובלופים עם בלוקרים (כמו A5s). טבלאות הטווחים הן קירוב, לא פלט של סולבר.</p>`;
+        return { ok, loss: 0, freq: mine, top: Math.max(...acts.map((a) => w[a] || 0)), src: "range", html: `<p>${p.k} מול פתיחה ${p.grp === "EP" ? "מעמדה מוקדמת" : "מ-" + p.grp}: <b>${mix}</b>.</p>${freq}<p>כדי לשלם אתה משקיע ${(p.osz - 1).toFixed(1)}BB בקופה של ${(pot + p.osz - 1).toFixed(1)}BB, צריך רק כ-<b>${Math.round(need * 100)}%</b> אקוויטי.${p.ante && p.osz <= 2.2 ? " עם אנטה ופתיחה קטנה זה מחיר מצוין, ולכן ה-BB מגן רחב מאוד." : ""}${["EP", "HJ"].includes(p.grp) ? " מול עמדה מוקדמת הטווח שלו חזק יותר, אז מקפלים קצת יותר." : ""}</p>${note}` };
       },
     };
   },
@@ -361,7 +363,7 @@ const BUILD = {
     const HE = { fold: "פולד", call: "משלם", raise: "4-bet" }, ip = ["SB", "BB"].includes(p.three);
     return {
       sp, title: "מה עושים מול 3-bet?", cards: sampleCards(p.k), right: best, opts: [["fold", "פולד"], ["call", "משלם"], ["raise", "4-bet"]],
-      ctx: `עומק 100BB. פתחת מ-<b>${p.me === "EP" ? "עמדה מוקדמת" : p.me}</b> ל-2.5BB, ו-<b>${p.three}</b> עשה ${ISO("3-bet")}. כולם קיפלו אליך${ip ? " - תשחק אחרי הפלופ בעמדה" : " - תשחק אחרי הפלופ בלי עמדה"}.`,
+      ctx: `קאש, עומק 100BB. פתחת מ${p.me === "EP" ? "<b>עמדה מוקדמת</b>" : `-<b>${p.me}</b>`} ל-2.5BB, ו-<b>${p.three}</b> עשה ${ISO("3-bet")}. כולם קיפלו אליך${ip ? " - תשחק אחרי הפלופ בעמדה" : " - תשחק אחרי הפלופ בלי עמדה"}.`,
       explain(choice) {
         const mine = w[choice] || 0, ok = mine >= 0.25 || choice === best;
         const mix = ["fold", "call", "raise"].filter((a) => w[a] > 0.02).map((a) => `${HE[a]} ${Math.round(w[a] * 100)}%`).join(" · ");
@@ -377,7 +379,7 @@ const BUILD = {
     const nm = (x) => (x === t.n - 1 ? "BB" : posName(t.n - 1 - x, t.n));
     const jamPct = S.rangePct(sol.J.map((x) => (x >= 0.5 ? 1 : 0))), openPct = S.rangePct(sol.O), callPct = S.rangePct(sol.O.map((x, b) => x * sol.C[b]));
     const stk = icm ? `<br><span class="gym-stk">${p.stacks.map((x, i) => (i === t.h ? `<b><span dir="ltr">${nm(i)} ${x}BB</span> (אתה)</b>` : `<span dir="ltr">${nm(i)} ${x}BB</span>`)).join(" · ")}</span><br><span class="gym-stk">${p.kind === "ft" ? `שולחן גמר, פרסים: <span dir="ltr">${icmGymPrizes(p).join(" / ")}</span>` : `באבל: ${p.n - 1} מקומות משלמים`}</span>` : "";
-    const ctx = `${icm ? "טורניר עם ICM" : "טורניר בלי ICM (chip EV)"}, אנטה BB. <b>${nm(t.a)}</b> פותח ראשון ל-<b>${p.o}BB</b>${t.sb !== t.a ? ", ה-SB מקפל" : ""}, ואתה ב-<b>BB</b>. הערימה האפקטיבית <b>${Math.min(p.stacks[t.h], p.stacks[t.a])}BB</b>. ריסטיל: אול-אין או פולד?${stk}`;
+    const ctx = `${icm ? "טורניר עם ICM" : "טורניר בלי ICM \u200f(chip EV)"}, אנטה BB.\u200f <b>${nm(t.a)}</b> פותח ראשון ל-<b>${p.o}BB</b>${t.sb !== t.a ? ", ה-SB מקפל" : ""}, ואתה ב-<b>BB</b>. הערימה האפקטיבית <b>${Math.min(p.stacks[t.h], p.stacks[t.a])}BB</b>. ריסטיל: אול-אין או פולד?${stk}`;
     return {
       sp, title: icm ? "ריסטיל עם ICM" : "ריסטיל: אול-אין מה-BB?", ctx, cards, opts: [["jam", "אול-אין (ריסטיל)"], ["fold", "פולד"]], right,
       explain(choice) {

@@ -73,7 +73,8 @@ const srv = cp.spawn("node", ["server.js"], { cwd: REPO, env: Object.assign({}, 
     }
     // the coach's sentences drawn in a Hebrew box: the words stand in the order of reading
     const T = [...new Map(out.map((o) => o.r.text || "").filter(Boolean).map((t) => [t.replace(/\d+(\.\d+)?/g, "#"), t])).values()], w = await b.newPage({ viewport: { width: 700, height: 900 } });
-    await w.setContent(`<body dir="rtl" style="font:16px Heebo,Arial">${T.map((t) => `<p>${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join("")}</body>`);
+    const watch = fs.readFileSync(path.join(REPO, "index.html"), "utf8").match(/<script>\/\* keep "מה-BB"[^\n]*<\/script>/)[0]; // the watcher that every page of the platform runs over its texts
+    await w.setContent(`<body dir="rtl" style="font:16px Heebo,Arial">${T.map((t) => `<p>${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`).join("")}${watch}</body>`);
     const bad = await w.evaluate("(" + require("./order.js").toString() + ")()"); out.push({ id: `the words of ${T.length} sentences stand in the order of reading`, pass: !bad.length, r: { text: JSON.stringify(bad.slice(0, 3)) }, errs: [] });
   } finally { await b.close(); srv.kill(); }
   for (const o of out) console.log((o.pass ? "ok   " : "FAIL ") + o.id + " | " + JSON.stringify(Object.assign({}, o.r, { text: (o.r.text || "").slice(0, 260) })) + (o.errs.length ? " ERR " + o.errs.join(";") : ""));

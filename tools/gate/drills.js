@@ -14,7 +14,7 @@ const SECRET = "s3cret", x = `pl|g103|${Date.now() + 86400000}`, cookie = encode
 const srv = cp.spawn("node", ["server.js"], { cwd: DIR, env: Object.assign({}, process.env, { PORT, SECRET, DATA_FILE: path.join(RUN, "acc.json"), ADMIN_PASSWORD: "adminpw", SUBS_ON: "1", LAB_TEST: "1" }), stdio: "ignore" });
 process.on("exit", () => { try { srv.kill("SIGKILL"); } catch {} });
 // runs in the page: one drill, its questions and every answer to them
-function check([m, N]) {
+async function check([m, N]) {
   const { DRILLS, mulberry, GRADE_HE, content, S } = window.__D, D = DRILLS[m], r = mulberry(20261225), out = {};
   const add = (k, ex) => { (out[k] = out[k] || { n: 0, ex: [] }).n++; if (out[k].ex.length < 2) out[k].ex.push(ex); };
   const box = (h) => { const d = document.createElement("div"); d.innerHTML = String(h == null ? "" : h); return d; }, txt = (h) => box(h).textContent;
@@ -55,7 +55,7 @@ function check([m, N]) {
   }
   // the texts drawn on a phone's width, the same sentence with other numbers once
   const D2 = document.createElement("div"), all = [...new Map([...H].map((t) => [t.replace(/\d+(\.\d+)?/g, "#"), t])).values()]; D2.style.cssText = "position:absolute;top:0;right:0;width:360px;direction:rtl"; document.body.appendChild(D2);
-  for (let i = 0; i < all.length; i += 60) { D2.innerHTML = all.slice(i, i + 60).map((t) => `<div>${t}</div>`).join(""); window.__order(D2).forEach((x) => add("words in the wrong order", x.join(" | "))); } D2.remove();
+  for (let i = 0; i < all.length; i += 60) { D2.innerHTML = all.slice(i, i + 60).map((t) => `<div>${t}</div>`).join(""); await new Promise((r) => setTimeout(r, 0)); /* the page's own watcher (WATCH) sees the new text first */ window.__order(D2).forEach((x) => add("words in the wrong order", x.join(" | "))); } D2.remove();
   return { n, tables, texts: all.length, out };
 }
 // the homework as the lab and the mail draw it, and the hands as the platform's own screen draws them: with the code that draws them
@@ -65,7 +65,9 @@ function writtenTexts() {
   const texts = (o, out = new Set()) => { if (typeof o === "string") { if (/[A-Za-z0-9♠♥♦♣]/.test(o)) out.add(o); } else if (o && typeof o === "object") Object.values(o).forEach((x) => texts(x, out)); return out; };
   const hw = JSON.parse(rf("content/homework.json")), W = [...texts([hw.topics, hw.spots])], own = rf("index.html").match(/const HQ_HANDS=\[[^\n]*\n([\s\S]*?)\n\];/)[1].split("\n").map((l) => { try { return JSON.parse(l.replace(/,\s*$/, "")); } catch { return null; } }).filter(Boolean);
   const hands = [...texts(JSON.parse(rf("content/hq-hands.json")).concat(own).map((h) => [h.setup, h.t, h.lesson, h.live, h.steps.map((s) => [s.q, s.opts.map((o) => [o[0], o[2]])])]))];
-  return [["homework in the lab", W.map((t) => tqMath(rd(esc(t))))], ["homework in the mail", W.map(hwText)], ["hands on the platform", hands.map(rdTxt)]];
+  // the watcher that every page of the platform runs over its texts (a mail has none)
+  const watch = rf("index.html").match(/<script>\/\* keep "מה-BB"[^\n]*<\/script>/)[0];
+  return [["homework in the lab", W.map((t) => tqMath(rd(esc(t)))), watch], ["homework in the mail", W.map(hwText), ""], ["hands on the platform", hands.map(rdTxt), watch]];
 }
 (async () => {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(B + "/api/config")).ok) break; } catch {} await new Promise((r) => setTimeout(r, 200)); }
@@ -78,7 +80,7 @@ function writtenTexts() {
   await Promise.all(pages.map(async (p) => { while (left.length) { const m = left.shift(); rows[m] = await p.evaluate(check, [m, N]); } }));
   for (const m of mods) { const r = rows[m], ks = Object.keys(r.out); total += r.n; tables += r.tables; if (!r.n) { bad++; console.log("FAIL", m + ": no questions"); } console.log(ks.length ? "FAIL" : "ok  ", `${m}: ${r.n} questions, ${r.tables} tables, ${r.texts} texts`); ks.forEach((k) => { bad++; console.log(`FAIL   ${m}: ${k}, ${r.out[k].n} times, e.g. ${r.out[k].ex.join("  ||  ")}`); }); }
   const w = await br.newPage({ viewport: { width: 700, height: 900 } });
-  for (const [name, list] of writtenTexts()) { await w.setContent(`<body dir="rtl" style="font:16px Heebo,Arial">${list.map((t) => `<p>${t}</p>`).join("")}</body>`); const r = await w.evaluate("(" + ORDER + ")()"); if (r.length || list.length < 100) bad++; console.log(r.length || list.length < 100 ? "FAIL" : "ok  ", `${name}: ${list.length} texts, words in the wrong order ${r.length}`, r.length ? JSON.stringify(r.slice(0, 3)) : ""); }
+  for (const [name, list, watch] of writtenTexts()) { await w.setContent(`<body dir="rtl" style="font:16px Heebo,Arial">${list.map((t) => `<p>${t}</p>`).join("")}${watch}</body>`); const r = await w.evaluate("(" + ORDER + ")()"); if (r.length || list.length < 100) bad++; console.log(r.length || list.length < 100 ? "FAIL" : "ok  ", `${name}: ${list.length} texts, words in the wrong order ${r.length}`, r.length ? JSON.stringify(r.slice(0, 3)) : ""); }
   if (errs.length) { bad++; console.log("FAIL page errors:", [...new Set(errs)].slice(0, 4).join(" | ")); }
   await br.close(); console.log(bad ? `FAIL (${bad})` : `ALL OK (${mods.length} drills, ${total} questions, ${tables} tables)`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("ERR", e); process.exit(1); });

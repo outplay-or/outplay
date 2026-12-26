@@ -33,8 +33,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
 const ISO = (t) => "\u2066" + t + "\u2069"; // keep "-0.31BB" readable inside Hebrew text
 // a Hebrew text as people write it: a card keeps its suit next to its own rank, "QQ+" its plus, "-2" its sign, and two English pieces in a row their order
-const rdTxt = (t) => String(t).replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069").replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +)(?=[A-Za-z0-9\u2066(])/g, (m, a, b) => (/[\u0590-\u05ff]/.test(t) ? a + b + "\u200f" : m));
+const rdTxt = (t) => String(t).replace(/(?:10|[2-9TJQKA])[♠♥♦♣](?:,? ?(?:10|[2-9TJQKA])[♠♥♦♣])*|[0-9A-Za-z]+\+(?![0-9A-Za-z])/g, "\u2066$&\u2069").replace(/(^|[ (])([+\-]\d(?:[\d.]*\d)?(?:BB|bb|%)?)/g, "$1\u2066$2\u2069").replace(/([A-Za-z0-9%+)\u2069])([,.;:] +| +[·|] +| +(?=\())(?=[A-Za-z0-9\u2066(])/g, (m, a, b) => (/[\u0590-\u05ff]/.test(t) ? a + b + "\u200f" : m));
 try { if (typeof window !== "undefined" && window) window.opRd = rdTxt; } catch (e) {}
+// the same for a screen that is already drawn, where the two pieces may stand in different elements ("72s: <b>59.2%</b>"); a piece written left to right stays as it is
+const rdDom = (root) => { if (!root) return; const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = W.nextNode())) { const v = n.nodeValue, p = n.parentElement; if (!/[,.;:·|(]/.test(v) || !p || p.closest(".ltr,[dir=ltr],svg,style,textarea")) continue; const w = v.split(/(\u2066[^\u2069]*\u2069)/).map((x, i) => (i % 2 ? x : x.replace(/(^|[A-Za-z0-9%+)])((?:[,.;:]| *[·|]) +| +(?=\())(?=[A-Za-z0-9(]|$)/g, "$1$2\u200f"))).join(""); if (w !== v) n.nodeValue = w; } };
 const bbf = (x) => ISO((x >= 0 ? "+" : "") + x.toFixed(2) + "BB");
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -550,6 +552,7 @@ function capture(type, target) {
   const d = { hand: G.hand, street: G.street, type, label: actLabel(type, c, q, target, bb), c: Math.min(c, q.stack), pot: G.pot, bbv: bb, key: S.key(q.hole[0], q.hole[1]), hole: q.hole.slice(), board: G.board.slice(), pos: seatCat(hero), posName: seatName(hero) };
   if (type === "call" && c > 0 && c >= q.stack) d.allIn = true;
   try { grade(d, hero, q, c, bb, type, target); pkoNote(d); } catch (e) { console.warn("coach grade", e); d.grade = "info"; d.text = "לא הצלחתי לנתח את ההחלטה הזו."; }
+  if (d.text) d.text = rdTxt(d.text); // on the screen, in the reports and in the summary mail
   try { rate(d); exploitCheck(d, hero); personaCheck(d, hero); } catch (e) { console.warn("coach rate", e); }
   if (!C.hand || C.hand.hand !== G.hand) C.hand = { hand: G.hand, decisions: [], exploits: [] };
   if (C.hand.effBB == null) { try { const ot = G.p.map((x, j) => j).filter((j) => j !== hero && !G.p[j].fold && G.p[j].hole && G.p[j].hole.length === 2); if (ot.length) C.hand.effBB = Math.round((Math.min(startTotal(q), Math.max(...ot.map((j) => startTotal(G.p[j])))) / bb) * 10) / 10; } catch (e) {} }
@@ -709,7 +712,7 @@ function grade(d, hero, q, c, bb, type, target) {
           const st0 = ICM.structure();
           d.text = `${d.key} מ-${d.posName || d.pos} עם ${effBB.toFixed(1)}BB, ${order.length === 1 ? "שחקן אחד" : order.length + " שחקנים"} אחריך, ${st0.he}. לפי ICM: אול-אין ${pp(r.ev - r.fold, pool)} מהפרסים לעומת פולד` +
             ` (תשלום ב-${pct(r.pCall)} מהפעמים${r.pOver >= 0.01 ? `, ובערך ${pct(r.pOver)} גם שחקן שני נכנס` : ""}).` +
-            (chipRight !== right ? ` בלי ICM (chip EV) התשובה הייתה ${chipRight === "jam" ? "אול-אין" : "פולד"}: ${right === "fold" ? "על הבאבל הסיכון להיפסל שווה יותר מהצ'יפים שתרוויח." : "כאן הלחץ של ה-ICM על היריבים עובד לטובתך."}` : " גם בלי ICM (chip EV) זו אותה תשובה.");
+            (chipRight !== right ? ` בלי ICM \u200f(chip EV) התשובה הייתה ${chipRight === "jam" ? "אול-אין" : "פולד"}: ${right === "fold" ? "על הבאבל הסיכון להיפסל שווה יותר מהצ'יפים שתרוויח." : "כאן הלחץ של ה-ICM על היריבים עובד לטובתך."}` : " גם בלי ICM (chip EV) זו אותה תשובה.");
           if (type === "raise") d.text += " ההימור שלך גדול מחצי מהערימה, אז נחשב אותו כמו אול-אין.";
           soften(); return;
         }
@@ -3465,7 +3468,7 @@ function build(sp) {
     const r = S.evCall(p.i, p.behind, p.st, p.ante, p.cb), right = r.ev > r.fold ? "call" : "fold";
     return {
       sp, title: "משלם או פולד?",
-      ctx: `${p.ante ? "טורניר עם אנטה BB. " : ""}<b>${pos}</b> עושה פוש ראשון לקופה, <b>${p.st}BB</b> אפקטיבי. כולם קיפלו ואתה ב-<b>BB</b>.`,
+      ctx: `${p.ante ? "טורניר עם אנטה BB.\u200f " : ""}<b>${pos}</b> עושה פוש ראשון לקופה, <b>${p.st}BB</b> אפקטיבי. כולם קיפלו ואתה ב-<b>BB</b>.`,
       cards, opts: [["call", "משלם"], ["fold", "פולד"]], right,
       explain(choice) {
         const close = Math.abs(r.ev - r.fold) < CLOSE;
@@ -3854,7 +3857,7 @@ function show() {
     <h3>${Q.title}</h3><p class="gym-ctx">${Q.ctx}</p>
     ${Q.cards || Q.board ? `<div class="gym-cards ltr">${(Q.cards || []).map(cardHTML).join("")}${Q.vs ? `<span class="gym-vs">מול</span>${Q.vs.map(cardHTML).join("")}` : ""}${Q.board ? `<span class="gym-vs">בורד</span><span class="gym-board">${Q.board.map(cardHTML).join("")}</span>` : ""}</div>` : ""}
     <div class="gym-opts">${Q.opts.map(([k, l]) => `<button type="button" class="gym-opt" data-k="${esc(k)}" onclick="OPRO.gym.answer(this.dataset.k)">${esc(actEn(l))}</button>`).join("")}</div>
-    <div id="gymFb"></div></div>`;
+    <div id="gymFb"></div></div>`; rdDom(root);
 }
 GYM._why = (sd) => whySpot(sd);
 GYM._right = () => (RUN.cur ? RUN.cur.right : null); // used by tests
@@ -3885,7 +3888,7 @@ GYM.answer = function (k) {
   const src = "";
   const cost = costTxt(rt);
   document.getElementById("gymFb").innerHTML = `<div class="gym-fb ${rt.ok ? "ok" : rt.lvl === "inacc" ? "mid" : "bad"}"><div class="gym-fbh"><span class="opb ${L.cls}">${L.he}</span>${cost ? `<b>${cost}</b>` : ""}</div>${ex.html}${src}</div><div class="gym-next"><button type="button" class="btn gold" onclick="OPRO.gym.next()">${RUN.k + 1 < RUN.list.length ? "הבא" : "לסיכום"}</button></div>`;
-  const fb = document.getElementById("gymFb"); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const fb = document.getElementById("gymFb"); rdDom(fb); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
   try { if (typeof sfx === "function") sfx(rt.ok ? "right" : "wrong"); } catch (e) {}
 };
 function record(sp, ok, loss, rt) {
@@ -3981,7 +3984,7 @@ function showRange(root, Q, prog) {
   const p = Q.sp.p, sel = new Uint8Array(169);
   root.innerHTML = `${prog}<div class="gym-q"><div class="gym-qh"><span class="opb info">${MODS.range.he}</span><span class="gym-n">${RUN.k + 1}/${RUN.list.length}</span><button type="button" class="opm-x" onclick="OPRO.gym.quit()">✕</button></div>
    <h3>${Q.title}</h3><p class="gym-ctx">${Q.ctx}</p><p class="opr-note">לחץ או גרור על התאים. זוגות באלכסון, סוטד מעל, אופסוט מתחת.</p>
-   ${gridHTML(() => ({}), { paint: true, id: "gymPaint" })}<div class="gym-next"><span id="gymPct" class="gym-pct">0% מהידיים</span><button type="button" class="btn gold" id="gymRangeGo">בדוק</button></div><div id="gymFb"></div></div>`;
+   ${gridHTML(() => ({}), { paint: true, id: "gymPaint" })}<div class="gym-next"><span id="gymPct" class="gym-pct">0% מהידיים</span><button type="button" class="btn gold" id="gymRangeGo">בדוק</button></div><div id="gymFb"></div></div>`; rdDom(root);
   const g = document.getElementById("gymPaint"); let down = false, mode = 1;
   const upd = () => { document.getElementById("gymPct").textContent = pct(S.rangePct(sel)) + " מהידיים"; };
   const hit = (el) => { if (!el || !el.dataset || el.dataset.i == null || RUN.answered) return; const i = +el.dataset.i; sel[i] = mode; el.classList.toggle("in", !!mode); upd(); };

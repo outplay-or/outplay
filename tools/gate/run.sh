@@ -24,6 +24,7 @@ step "funnel: quiz, Google sign-in, payment, booking, mails" timeout 120 node to
 step "live room through a restart and a deploy (old and new server side by side)" timeout 300 node tools/gate/restart.js .
 step "practice lab: daily drill, league, coach view, server locking, page" timeout 240 node tools/gate/lab.js .
 step "practice lab drills: a possible table in every question (stacks, bets, pot, cards), the best answer on the buttons, whole texts" timeout 120 node tools/gate/drills.js . 8288
+step "practice library: every exercise at every level, the hands screen and the table exercises: words in the order of reading, whole texts, no source names, the best answer on the buttons" timeout 120 node tools/gate/library.js . 8302
 step "topic homework: who opens which topic, answers graded on the server, homework after a session at each student's level, cancel, hidden topic, the topic in /s/, the mail and booking, kept through a restart, pages on desktop and phone, BB defence with an ante" timeout 300 node tools/gate/topics.js . 8217 "$(mktemp -d)"
 step "top players in the advanced level: sessions with the top card or the gift, cancel, waitlist, payment, lists, mails, the advanced questions in the topics; the account level follows the quiz" timeout 120 node tools/gate/toplevel.js . 8300
 step "live table traffic: requests per second, clocks on the players' screens" timeout 200 node tools/gate/traffic.js . 4 1

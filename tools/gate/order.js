@@ -21,6 +21,11 @@ module.exports = function wrongOrder(root) {
       const box = (x, y) => { const r = document.createRange(); r.setStart(n, x); r.setEnd(n, y); return r.getBoundingClientRect(); }, k = m.index + m[1].length, a = box(k - 1, k), c = box(k, k + 1);
       if (a.width && c.width && Math.abs(a.top - c.top) < 6 && c.left < a.right - 1) out.push([m[0], what, line(B)]);
     }
+    // "3-bet", "4-bet", "6-max": in a Hebrew line the number, the hyphen and the word are three pieces, and the screen shows "bet-3"
+    for (const m of n.nodeValue.matchAll(/(?<![A-Za-z0-9])(\d+)-[A-Za-z]+/g)) {
+      const box = (x, y) => { const r = document.createRange(); r.setStart(n, x); r.setEnd(n, y); return r.getBoundingClientRect(); }, a = box(m.index, m.index + 1), c = box(m.index + m[1].length + 1, m.index + m[1].length + 2);
+      if (a.width && c.width && Math.abs(a.top - c.top) < 6 && c.left < a.left) out.push([m[0], "(shown backwards)", line(B)]);
+    }
     let at = 0;
     for (const m of n.nodeValue.matchAll(/[\u0590-\u05ff"'׳״]+|[A-Za-z0-9#$+\-](?:[A-Za-z0-9.,%+\-/$#:]*[A-Za-z0-9%+$#])?/g)) {
       const before = n.nodeValue.slice(at, m.index); for (const ch of before) { if (ch === "\u2066") iso = ++isoN; else if (ch === "\u2069") iso = 0; }

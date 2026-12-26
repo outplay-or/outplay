@@ -57,9 +57,12 @@ async function room(code) {
   const HT = await room("SUMRM"); ok(!!HT, "the coach opens the room");
   const names = ["שחקן1", "שחקן2", "שחקן3"], uids = {}, stats = {}, net = {};
   names.forEach((nm, i) => { uids[nm] = "p:g" + (i + 1); stats[nm] = { hands: 40, vpip: 9 + i, pfr: 7 + i }; net[nm] = 10 - i * 7; });
+  // student 3 plays in the way that brings every line with "3-bet", "4-bet" and "c-bet" into the page and the mail
+  Object.assign(stats["שחקן3"], { opp3: 20, b3: 0, oppF3: 5, f3: 5, oppCb: 5, cb: 1, sawFlop: 12, wtsd: 6, wsd: 1, oppAts: 8, ats: 1 });
+  const ext = { "שחקן3": { g: { score: 58, n: 12, good: 6, inacc: 3, mist: 3, carr: 0, est: 0, loss: 3.1, pre: [8, 5], post: [4, 1], top: [{ h: 15, st: "PREFLOP", hole: ["Ah", "Kd"], pos: "CO", lab: "פולד מול 3-bet", best: "4-bet", loss: 2.4, txt: "AKo מ-CO מול 3-bet: היד חזקה מדי לפולד. 4-bet או אול-אין." }] } } };
   const keyHands = { "שחקן1": [hand(12, 5, "star"), hand(30, -3, "constructor")], "שחקן2": [hand(14, 2, "mistake"), hand(31, -4, "swing")], "שחקן3": [hand(15, 1, "inacc"), hand(32, 6, "swing")] };
   const t0 = Date.now();
-  const sum = await req("POST", "/api/session/summary", coach, { room: "SUMRM", sid: "S1", hands: 40, durationMin: 60, uids, stats, net, keyHands, lesson: 1 }, { "x-host-token": HT });
+  const sum = await req("POST", "/api/session/summary", coach, { room: "SUMRM", sid: "S1", hands: 40, durationMin: 60, uids, stats, net, keyHands, ext, lesson: 1 }, { "x-host-token": HT });
   ok(sum.j && sum.j.ok && sum.j.players === 3, "summary saved for the 3 students");
   const list = (sum.j && sum.j.list) || [], tokOf = (u) => { const x = list.find((y) => y.user === u); return x ? x.url.split("/s/")[1] : ""; };
   const [t1, t2, t3] = ["g1", "g2", "g3"].map(tokOf);
@@ -200,6 +203,9 @@ async function room(code) {
   // ("BTN raises to 2.2 BB, SB folds" was read as "BTN raises to SB")
   { const op = await br.newPage({ viewport: { width: 390, height: 844 } }), look = "(" + require("./order.js").toString() + ")()";
     for (const [nm, html] of [["sample", ms.html], ["student's", m1b.html], ["third student's", m3.html]]) { await op.setContent(html, { waitUntil: "domcontentloaded" }); const w = await op.evaluate(look); ok(!w.length, `the ${nm} mail reads in the right order from right to left ` + JSON.stringify(w.slice(0, 3))); }
+    { await op.goto(B + "/s/" + t3); await op.waitForTimeout(400); const w = await op.evaluate(look), tx = await op.evaluate(() => document.body.innerText); ok(!w.length && /מול .?3-bet: קל לנצל/.test(tx) && /או .?4-bet\), ויעד/.test(tx) && /היד חזקה מדי לפולד/.test(tx), "the summary page reads in the right order too, with the lines about a 3-bet in it " + JSON.stringify(w.slice(0, 3))); }
+    ok(/או .?4-bet\), ויעד/.test(M3) && /היד חזקה מדי לפולד/.test(M3), "and the third student's mail holds the same lines");
+    await op.setContent('<div dir="rtl">מקפלים יותר מדי מול 3-bet.</div>'); ok((await op.evaluate(look)).length === 1, "the check itself sees a 3-bet that is shown as bet-3");
     await op.setContent('<div dir="rtl">רייז ל-<span dir="ltr" style="unicode-bidi:embed">2.2 BB</span> · <span dir="ltr" style="unicode-bidi:embed">SB</span>: פולד</div>'); ok((await op.evaluate(look)).length === 1, "the check itself sees two words that swapped");
     await op.setContent('<div dir="rtl">עם אנטה <span dir="ltr">1BB.</span> פתחת</div>'); ok((await op.evaluate(look)).length === 1, "and a period on the wrong side of a number");
     await op.close(); }
